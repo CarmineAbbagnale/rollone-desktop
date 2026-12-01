@@ -33013,6 +33013,33 @@ const MONSTER_SPLASH_ART=new Set([
   "Wurm della Strage",
   "Xenagos, Dio dei Baccanali",
   "Xenagos, Dio della Baldoria",
+  // v1.109.13: +26 mostri, bestiario completo
+  "Zombie Putrescente",
+  "Signore degli Incubi Innominabili",
+  "Brisela, Voce del Nulla",
+  "Thassa, Dea del Mare",
+  "Il Vuoto Che Consuma",
+  "Kaltheris, il Tiranno delle Ere",
+  "Arcades Sabboth",
+  "Beledros Witherbloom",
+  "Chromium Rhuell",
+  "Galazeth Prismari",
+  "La Mente Che Divora la Realtà",
+  "Palladia-Mors",
+  "Shadrix Silverquill",
+  "Signora dei Draghi Atarka",
+  "Signora dei Draghi Dromoka",
+  "Signore dei Draghi Kolaghan",
+  "Signore dei Draghi Ojutai",
+  "Signore dei Draghi Silumgar",
+  "Tanazir Quandrix",
+  "Ugin, l'Occhio Spento",
+  "Vaevictis Asmadi",
+  "Velomachus Lorehold",
+  "Yawgmoth, Signore di Phyrexia",
+  "L'Origine Impronunciabile",
+  "L'Albero Corrotto (Fusione dell'Ordine)",
+  "Ugin, il Drago Spirito",
 ]);
 function monsterSplashSlug(name){
   return String(name||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")
@@ -47673,7 +47700,8 @@ function removeDarkGift(character, giftName) {
 (function(){
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.109.12"; // v1.109.12 (28/11): +176 mostri con illustrazione dedicata (934 su 960), tra cui Aclazotz, Purphoros, Rakdos, Sheoldred, Sorin, Teferi, Ugin, Valgavoth, Vraska, Xenagos
+var ROLLONE_CONTENT_VERSION = "1.109.13"; // v1.109.13 (1/12): +26 mostri con illustrazione dedicata, bestiario completo (960 su 960): Yawgmoth, Ugin (due versioni), Tanazir Quandrix, Velomachus Lorehold, Kaltheris, Brisela, Thassa e i signori dei draghi
+// ROLLONE_CONTENT_VERSION = "1.109.12"; // v1.109.12 (28/11): +176 mostri con illustrazione dedicata (934 su 960), tra cui Aclazotz, Purphoros, Rakdos, Sheoldred, Sorin, Teferi, Ugin, Valgavoth, Vraska, Xenagos
 // ROLLONE_CONTENT_VERSION = "1.109.11"; // v1.109.11 (28/11): +109 mostri con illustrazione dedicata (758 su 960), tra cui Akroma Angelo dell'Ira, Arcidiavolo della Disperazione, Behemoth delle Rune Nere, Colosso di ferro dimenticato, Rhonas il Signore Selvaggio, Primordiale Sepolcrale e molti altri. Lotto rilasciato su richiesta di Carmine.
 // var ROLLONE_CONTENT_VERSION = "1.109.10"; // v1.109.10 (27/11): +205 mostri con illustrazione dedicata (649 su 960), tra cui Angelo del Restauro, Boia Incatenato, Cacciatore di Sangue Voldaren, Lich Minore, Orso delle Caverne di Granito, Behemoth Marcio delle Paludi e molti altri. Lotto rilasciato su richiesta di Carmine.
 // var ROLLONE_CONTENT_VERSION = "1.109.9"; // v1.109.9 (26/11): +65 mostri con illustrazione dedicata (444 su 960), tra cui Glabrezu, Marilith, Planetar, Solar, Tarrasque, Ki-rin, Osservatore, Sfinge del valore, Signore delle mummie e molti altri. Lotto rilasciato su richiesta di Carmine.
