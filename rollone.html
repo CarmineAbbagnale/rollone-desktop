@@ -32168,8 +32168,18 @@ function classFeaturesUpTo(clsName,level){
 /* =========================================================================
    MODAL + DADO
    ========================================================================= */
-function modal(title, bodyNode, footerNode){
+/* v1.109.14: dopo la chiusura di un modale i tocchi per un istante vengono ignorati (MODAL_CLOSED_AT),
+   perché su telefoni lenti render() ricostruisce la vista (960 schede nel Bestiario) e un secondo tocco
+   sulla ✕ finiva sulla scheda sotto, riaprendola in continuazione. opts.needsRender (opzionale) dice se
+   alla chiusura serve davvero ridisegnare la vista: la scheda di un mostro non modifica nulla. */
+let MODAL_CLOSED_AT=0, MODAL_CLOSED_PERF=-1e9;
+function modalClosedRecently(ms){ return Date.now()-MODAL_CLOSED_AT<(ms||600); }
+/* Confronta l'istante REALE del tocco (ev.timeStamp), non quello in cui il gestore viene eseguito:
+   se il telefono e' bloccato per secondi, il tocco ritardato risulta comunque "subito dopo la chiusura". */
+function ghostTap(ev,ms){ return !!(ev && typeof ev.timeStamp==="number" && ev.timeStamp-MODAL_CLOSED_PERF<(ms||700) && ev.timeStamp>=MODAL_CLOSED_PERF) || modalClosedRecently(ms); }
+function modal(title, bodyNode, footerNode, opts){
   closeModal();
+  const _afterClose=(ev)=>{ MODAL_CLOSED_AT=Date.now(); MODAL_CLOSED_PERF=(ev&&typeof ev.timeStamp==="number")?ev.timeStamp:performance.now(); closeModal(); if(!(opts&&opts.needsRender&&!opts.needsRender())) render(); };
   // BUG FIX (15/10, segnalato da Carmine: "non inserisce le pedine, non vedo nessuna grafica in
   // 3d, non fa cancellare gli elementi...nulla" nello Scontro/Griglia tattica): diversi modali
   // (es. addMonsterModal) modificano STATE dentro il singolo click sulla riga della lista, ma
@@ -32182,9 +32192,9 @@ function modal(title, bodyNode, footerNode){
   // pedina) e "non cancella" (niente su cui cliccare per rimuoverlo). Questi due percorsi di
   // chiusura ora richiamano render() esattamente come già fa "Fatto" in ogni modale, così
   // qualunque modifica fatta a modale aperto si vede sempre, indipendentemente da come si chiude.
-  const back=el("div",{class:"modal-back",onclick:e=>{if(e.target===back){closeModal();render();}}});
+  const back=el("div",{class:"modal-back",onclick:e=>{if(e.target===back){_afterClose(e);}}});
   const head=el("div",{class:"modal-head"},el("h3",{},title),
-    el("button",{class:"iconbtn",onclick:()=>{closeModal();render();}},"✕"));
+    el("button",{class:"iconbtn",onclick:e=>{_afterClose(e);}},"✕"));
   const body=el("div",{class:"modal-body"},bodyNode);
   const box=el("div",{class:"modal"},head,body);
   if(footerNode) body.append(el("div",{style:"margin-top:16px;display:flex;gap:10px;justify-content:flex-end"},footerNode));
@@ -39484,6 +39494,8 @@ function showPfStatblock(m){
     el("button",{class:"btn ghost sm",onclick:closeModal},"Chiudi"));
 }
 function showStatblock(m){
+  if(modalClosedRecently(600)) return; // anti tocco fantasma dopo la chiusura
+  let _sbDirty=false;
   const sb=el("div",{class:"statblock"});
   sb.append(el("h3",{},m.n));
   // v1.109.7: illustrazione dedicata nella scheda del mostro (se presente), nascosta se non carica.
@@ -39525,9 +39537,9 @@ function showStatblock(m){
   entries(m.reactions,"Reazioni");
   entries(m.legendary,"Azioni Leggendarie");
   const foot=el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"},
-    el("button",{class:"btn sm",onclick:()=>{addMonsterToCombat(m);toast(m.n+" aggiunto allo scontro");}},"⚔ Aggiungi allo scontro"),
+    el("button",{class:"btn sm",onclick:()=>{_sbDirty=true;addMonsterToCombat(m);toast(m.n+" aggiunto allo scontro");}},"⚔ Aggiungi allo scontro"),
     el("button",{class:"btn ghost sm",onclick:()=>lootRollModal([{ref:m}],"🎲 Bottino di «"+m.n+"» (tiro giocatore)")},"🎲 Bottino (tiro giocatore)"));
-  modal(m.n, sb, foot);
+  modal(m.n, sb, foot, {needsRender:()=>_sbDirty});
 }
 /* ---- Tabella di drop legata al tiro dei giocatori, richiamabile FUORI da uno scontro attivo
    (dal Bestiario per un singolo mostro, o genericamente da Generatori per un GS a scelta) — su
@@ -39863,7 +39875,7 @@ function viewBestiary(){
         avatar.className="avatar has-portrait"+(isLegend?" avatar-legend":"");
         avatar.innerHTML=""; avatar.append(im);
       }
-      return el("div",{class:"card charcard"+(isLegend?" charcard-legend":""),onclick:()=>showStatblock(m)},
+      return el("div",{class:"card charcard"+(isLegend?" charcard-legend":""),onclick:e=>{ if(ghostTap(e,700)) return; showStatblock(m); }},
         el("div",{class:"cc-top"},el("div",{},el("h3",{style:"font-size:17px"},m.n),
           el("div",{class:"lvl"},`${m.size} ${m.type}`)),
           avatar),
@@ -47700,7 +47712,8 @@ function removeDarkGift(character, giftName) {
 (function(){
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.109.13"; // v1.109.13 (1/12): +26 mostri con illustrazione dedicata, bestiario completo (960 su 960): Yawgmoth, Ugin (due versioni), Tanazir Quandrix, Velomachus Lorehold, Kaltheris, Brisela, Thassa e i signori dei draghi
+var ROLLONE_CONTENT_VERSION = "1.109.14"; // 2/12/2026: fix Bestiario, la scheda di un mostro non si riapre piu dopo la chiusura (tocco fantasma + niente ridisegno inutile).
+// var ROLLONE_CONTENT_VERSION = "1.109.13"; // v1.109.13 (1/12): +26 mostri con illustrazione dedicata, bestiario completo (960 su 960): Yawgmoth, Ugin (due versioni), Tanazir Quandrix, Velomachus Lorehold, Kaltheris, Brisela, Thassa e i signori dei draghi
 // ROLLONE_CONTENT_VERSION = "1.109.12"; // v1.109.12 (28/11): +176 mostri con illustrazione dedicata (934 su 960), tra cui Aclazotz, Purphoros, Rakdos, Sheoldred, Sorin, Teferi, Ugin, Valgavoth, Vraska, Xenagos
 // ROLLONE_CONTENT_VERSION = "1.109.11"; // v1.109.11 (28/11): +109 mostri con illustrazione dedicata (758 su 960), tra cui Akroma Angelo dell'Ira, Arcidiavolo della Disperazione, Behemoth delle Rune Nere, Colosso di ferro dimenticato, Rhonas il Signore Selvaggio, Primordiale Sepolcrale e molti altri. Lotto rilasciato su richiesta di Carmine.
 // var ROLLONE_CONTENT_VERSION = "1.109.10"; // v1.109.10 (27/11): +205 mostri con illustrazione dedicata (649 su 960), tra cui Angelo del Restauro, Boia Incatenato, Cacciatore di Sangue Voldaren, Lich Minore, Orso delle Caverne di Granito, Behemoth Marcio delle Paludi e molti altri. Lotto rilasciato su richiesta di Carmine.
