@@ -345,6 +345,42 @@ body.game-gate .app-shell{display:none}
   border-top:2px solid var(--amber-l);border-right:2px solid var(--amber-l);opacity:.85}
 /* Pallino di notifica Community (richieste amicizia / chat non letta) — niente di simile esisteva
    prima nel nav, aggiunto il 3/11/2026 insieme al sistema nickname/presenze. */
+
+/* ---- Social (stile Instagram) ---- */
+.soc{max-width:560px;margin:0 auto}
+.soc-tabs{display:flex;gap:2px;position:sticky;top:0;z-index:5;background:var(--panelA);border-bottom:1px solid var(--line);padding:4px 0;margin-bottom:10px}
+.soc-tabs.sub{position:static;margin:8px 0}
+.soc-tab{flex:1;position:relative;background:none;border:0;color:var(--muted);cursor:pointer;padding:6px 2px;display:flex;flex-direction:column;align-items:center;font-size:18px;border-bottom:2px solid transparent}
+.soc-tab span{font-size:10px;margin-top:1px}.soc-tab.on{color:var(--gold2);border-bottom-color:var(--amber)}
+.soc-badge{position:absolute;top:0;right:18%;background:#d33;color:#fff;border-radius:9px;font-size:10px;font-style:normal;padding:0 5px}
+.soc-av{border-radius:50%;background:var(--panelSelA);color:var(--gold2);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;font-weight:700}
+.soc-av img{width:100%;height:100%;object-fit:cover}
+.soc-av.ring{box-shadow:0 0 0 2px var(--panelA),0 0 0 4px var(--amber)}.soc-av.ring.seen{box-shadow:0 0 0 2px var(--panelA),0 0 0 4px var(--line)}
+.soc-stories{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 10px}
+.soc-story{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;width:64px;flex:none;font-size:11px;text-align:center}
+.soc-story span{max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.soc-post{background:var(--panelA);border:1px solid var(--line);border-radius:12px;margin:0 0 16px;overflow:hidden}
+.soc-ph{display:flex;align-items:center;gap:10px;padding:8px 10px}.soc-nm{font-weight:600;font-size:14px}
+.soc-media{position:relative;background:#000}
+.soc-strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.soc-strip::-webkit-scrollbar{display:none}
+.soc-strip img{flex:none;width:100%;aspect-ratio:1/1;object-fit:cover;scroll-snap-align:center;display:block}
+.soc-dots{position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:5px}
+.soc-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.5)}.soc-dots i.on{background:#fff}
+.soc-heart{position:absolute;left:50%;top:50%;font-size:90px;color:#fff;transform:translate(-50%,-50%) scale(0);opacity:0;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.soc-heart.go{animation:socpop .7s ease}@keyframes socpop{0%{transform:translate(-50%,-50%) scale(0);opacity:1}40%{transform:translate(-50%,-50%) scale(1.15);opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
+.soc-act{display:flex;gap:6px;padding:6px 8px 0}.soc-ab{background:none;border:0;font-size:24px;cursor:pointer;color:var(--ink);padding:2px 6px}.soc-ab.on{color:#e0245e}
+.soc-lk{font-weight:600;font-size:13px;padding:2px 12px}.soc-capwrap{padding:2px 12px;font-size:14px;line-height:1.45;word-break:break-word}.soc-cap{display:inline}
+.soc-tag{color:var(--amber);text-decoration:none}.soc-more{background:none;border:0;color:var(--muted);padding:4px 12px 10px;cursor:pointer;font-size:13px}
+.soc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:8px}
+.soc-gt{position:relative;aspect-ratio:1/1;cursor:pointer;background:#000}.soc-gt img{width:100%;height:100%;object-fit:cover;display:block}.soc-multi{position:absolute;top:4px;right:6px;color:#fff;font-size:14px;text-shadow:0 1px 3px #000}
+.soc-person{display:flex;align-items:center;gap:10px;padding:8px 4px;cursor:pointer;border-bottom:1px solid var(--line)}.soc-person.new{background:var(--panelSelA)}
+.soc-prof{display:flex;gap:16px;align-items:center;margin:6px 0}.soc-stat{display:flex;gap:14px;font-size:13px;margin-top:6px}
+.soc-ci{display:flex;gap:8px;padding:6px 0;font-size:14px;word-break:break-word}.soc-ci.sub{margin-left:34px}.soc-cl{max-height:48vh;overflow-y:auto}
+.soc-prev{display:flex;gap:8px;flex-wrap:wrap}.soc-pt{position:relative}.soc-pt img{width:84px;height:84px;object-fit:cover;border-radius:8px}.soc-x{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.6);color:#fff;border:0;border-radius:50%;width:22px;height:22px;cursor:pointer}
+.soc-sv{position:fixed;inset:0;background:#000;z-index:100000;display:flex;align-items:center;justify-content:center}.soc-sv img{max-width:100%;max-height:100%;object-fit:contain}
+.soc-sb{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:4px}.soc-sb i{flex:1;height:3px;background:rgba(255,255,255,.35);border-radius:2px}.soc-sb i.full{background:#fff}.soc-sb i.cur{background:#fff;animation:socbar 5s linear}
+@keyframes socbar{from{transform:scaleX(0);transform-origin:left}to{transform:scaleX(1);transform-origin:left}}
+.soc-sw{position:absolute;top:22px;left:12px;display:flex;align-items:center;gap:8px;color:#fff}.soc-sx{position:absolute;top:18px;right:12px;background:none;border:0;color:#fff;font-size:24px;cursor:pointer}
 .community-notify-dot{position:absolute;top:6px;right:10px;width:9px;height:9px;border-radius:50%;
   background:#e2473b;box-shadow:0 0 6px rgba(226,71,59,.8),0 0 0 2px var(--bg,#14100b);pointer-events:none;
   animation:community-dot-pulse 1.8s ease-in-out infinite}
@@ -1265,6 +1301,8 @@ label.fld > span{display:block;font-size:12px;color:var(--muted);margin-bottom:6
    entrambi i temi chiaro/scuro), usate ora al posto delle .vtt-* in entrambe le chat. */
 .community-chat-log{display:flex;flex-direction:column;gap:8px;max-height:34vh;overflow-y:auto;padding:2px 2px 4px}
 .community-msg{max-width:92%;padding:8px 11px;border-radius:10px;font-size:13px;line-height:1.5;white-space:pre-wrap}
+.soc .community-msg,.community-msg{border-radius:18px}
+.community-msg.me{background:linear-gradient(135deg,#7a5cff,#d9449b)!important;color:#fff!important}
 .community-msg.them{align-self:flex-start;background:var(--panelB);color:var(--ink);border:1px solid var(--line)}
 .community-msg.me{align-self:flex-end;background:var(--amber-l);color:#241906}
 .community-msg .who{font-size:11px;opacity:.65;text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
@@ -12199,7 +12237,282 @@ function communityFriendsPanel(){
   }
   return wrap;
 }
+/* =========================================================================
+   SOCIAL (stile Instagram) — v1.111.0
+   Feed seguiti, Esplora (persone e #hashtag), post con più foto, like (anche doppio tocco),
+   commenti con risposte, salvati, storie 24h, profili con follow, notifiche, blocco e
+   segnalazione. Backend: tabelle social_* + RPC social_* + bucket «social» (migration
+   social_instagram_like). Tutto il testo utente passa da el()/textContent, mai innerHTML.
+   ========================================================================= */
+const SOC={tab:"feed",feed:[],feedEnd:false,loading:false,explore:[],exploreQ:"",people:[],tag:"",profile:null,profilePosts:[],profileTab:"posts",saved:[],notifs:[],unseen:0,stories:[],bar:false};
+function socUrl(p){ return p?(MP_SUPABASE_URL+"/storage/v1/object/public/social/"+p):""; }
+function socName(r){ return r&&(r.nickname?("@"+r.nickname):(r.display_name||"giocatore")); }
+function socAgo(t){ const s=Math.max(1,Math.floor((Date.now()-new Date(t).getTime())/1000)); if(s<60) return "ora"; if(s<3600) return Math.floor(s/60)+" min"; if(s<86400) return Math.floor(s/3600)+" h"; if(s<604800) return Math.floor(s/86400)+" g"; return new Date(t).toLocaleDateString("it-IT",{day:"numeric",month:"short"}); }
+function socAvatar(r,size,ring){
+  size=size||36; const u=r&&r.avatar_path?socUrl(r.avatar_path):"";
+  const d=el("div",{class:"soc-av"+(ring?" ring"+(ring==="seen"?" seen":""):""),style:"width:"+size+"px;height:"+size+"px;font-size:"+Math.round(size*0.42)+"px"});
+  if(u){ const im=el("img",{src:u,alt:"",loading:"lazy"}); im.onerror=()=>{ im.remove(); d.textContent=((r.nickname||r.display_name||"?")[0]||"?").toUpperCase(); }; d.append(im); }
+  else d.textContent=((r&&(r.nickname||r.display_name)||"?")[0]||"?").toUpperCase();
+  return d;
+}
+async function socResize(file,max,q){
+  const bmp=await createImageBitmap(file); const k=Math.min(1,max/Math.max(bmp.width,bmp.height));
+  const c=document.createElement("canvas"); c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k);
+  c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+  return await new Promise(res=>c.toBlob(b=>res(b),"image/jpeg",q||0.85));
+}
+async function socUpload(blob,prefix){
+  const sb=mpClient(); const path=MP_USER_ID+"/"+(prefix||"p")+"_"+Date.now()+"_"+Math.random().toString(36).slice(2,8)+".jpg";
+  const {error}=await sb.storage.from("social").upload(path,blob,{contentType:"image/jpeg",upsert:false});
+  if(error) throw error; return path;
+}
+function socPickImages(multiple){
+  return new Promise(res=>{ const i=document.createElement("input"); i.type="file"; i.accept="image/jpeg,image/png,image/webp"; if(multiple) i.multiple=true; i.onchange=()=>res(Array.from(i.files||[]).slice(0,multiple?10:1)); i.click(); });
+}
+function socCaption(text){
+  const box=el("div",{class:"soc-cap"}); const parts=String(text||"").split(/(#[\p{L}\p{N}_]{2,40})/u);
+  parts.forEach(p=>{ if(/^#[\p{L}\p{N}_]{2,40}$/u.test(p)) box.append(el("a",{href:"#",class:"soc-tag",onclick:e=>{ e.preventDefault(); closeModal(); SOC.tab="explore"; SOC.tag=p.slice(1); SOC.explore=[]; socLoadExplore(); render(); }},p)); else box.append(document.createTextNode(p)); });
+  return box;
+}
+/* ---- dati ---- */
+async function socLoadFeed(more){
+  const sb=mpClient(); if(!sb||SOC.loading) return; SOC.loading=true;
+  try{
+    const before=more&&SOC.feed.length?SOC.feed[SOC.feed.length-1].created_at:null;
+    const {data,error}=await sb.rpc("social_feed",{p_mode:"following",p_limit:12,p_before:before});
+    if(error) throw error; SOC.feed=more?SOC.feed.concat(data||[]):(data||[]); SOC.feedEnd=(data||[]).length<12;
+  }catch(e){ toast("Feed non disponibile: "+(e.message||e)); }
+  SOC.loading=false; if(STATE.view==="community") render();
+}
+async function socLoadExplore(){
+  const sb=mpClient(); if(!sb) return;
+  try{
+    const args=SOC.tag?{p_mode:"tag",p_tag:SOC.tag,p_limit:30}:{p_mode:"explore",p_limit:30};
+    const {data,error}=await sb.rpc("social_feed",args); if(error) throw error; SOC.explore=data||[];
+    if(SOC.exploreQ&&SOC.exploreQ.length>=2){ const r=await sb.rpc("social_search_people",{p_q:SOC.exploreQ}); SOC.people=r.data||[]; } else SOC.people=[];
+  }catch(e){ toast("Esplora non disponibile: "+(e.message||e)); }
+  if(STATE.view==="community") render();
+}
+async function socLoadStories(){
+  const sb=mpClient(); if(!sb) return;
+  try{ const {data}=await sb.rpc("social_story_bar"); SOC.stories=data||[]; }catch(e){}
+  if(STATE.view==="community") render();
+}
+async function socLoadProfile(id){
+  const sb=mpClient(); if(!sb) return; SOC.profile=null; SOC.profilePosts=[]; SOC.profileTab="posts";
+  try{
+    const p=await sb.rpc("social_profile",{p_id:id}); SOC.profile=(p.data&&p.data[0])||null;
+    const f=await sb.rpc("social_feed",{p_mode:"author",p_author:id,p_limit:30}); SOC.profilePosts=f.data||[];
+    if(id===MP_USER_ID){ const s=await sb.rpc("social_feed",{p_mode:"saved",p_limit:30}); SOC.saved=s.data||[]; }
+  }catch(e){ toast("Profilo non disponibile"); }
+  if(STATE.view==="community") render();
+}
+async function socLoadNotifs(){
+  const sb=mpClient(); if(!sb) return;
+  try{ const {data}=await sb.rpc("social_notif_list"); SOC.notifs=data||[]; SOC.unseen=SOC.notifs.filter(n=>!n.seen).length; }catch(e){}
+  if(STATE.view==="community") render();
+}
+async function socMarkSeen(){
+  const sb=mpClient(); if(!sb||!SOC.unseen) return;
+  try{ await sb.from("social_notifications").update({seen:true}).eq("to_id",MP_USER_ID).eq("seen",false); SOC.unseen=0; SOC.notifs.forEach(n=>n.seen=true); }catch(e){}
+}
+/* ---- azioni ---- */
+async function socToggleLike(p,btn,cnt){
+  const sb=mpClient(); if(!sb) return; const was=p.liked;
+  p.liked=!was; p.like_count=Number(p.like_count)+(was?-1:1); btn.classList.toggle("on",p.liked); btn.textContent=p.liked?"♥":"♡"; cnt.textContent=socLikesText(p);
+  try{ const r=was?await sb.from("social_likes").delete().eq("post_id",p.id).eq("player_id",MP_USER_ID):await sb.from("social_likes").insert({post_id:p.id}); if(r.error) throw r.error; }
+  catch(e){ p.liked=was; p.like_count=Number(p.like_count)+(was?1:-1); btn.classList.toggle("on",p.liked); btn.textContent=p.liked?"♥":"♡"; cnt.textContent=socLikesText(p); }
+}
+function socLikesText(p){ const n=Number(p.like_count); return n===0?"Nessun «mi piace»":(n===1?"1 «mi piace»":n+" «mi piace»"); }
+async function socToggleSave(p,btn){
+  const sb=mpClient(); if(!sb) return; const was=p.saved; p.saved=!was; btn.classList.toggle("on",p.saved); btn.textContent=p.saved?"🔖":"🏷";
+  try{ const r=was?await sb.from("social_saves").delete().eq("post_id",p.id).eq("player_id",MP_USER_ID):await sb.from("social_saves").insert({post_id:p.id}); if(r.error) throw r.error; }
+  catch(e){ p.saved=was; btn.classList.toggle("on",was); btn.textContent=was?"🔖":"🏷"; }
+}
+async function socToggleFollow(id,btn,after){
+  const sb=mpClient(); if(!sb) return; btn.disabled=true;
+  try{ const prof=SOC.profile; const was=prof&&prof.i_follow; const r=was?await sb.from("social_follows").delete().eq("follower_id",MP_USER_ID).eq("followee_id",id):await sb.from("social_follows").insert({followee_id:id}); if(r.error) throw r.error; if(after) after(!was); }
+  catch(e){ toast("Operazione non riuscita"); }
+  btn.disabled=false;
+}
+function socPostMenu(p){
+  const mine=p.author_id===MP_USER_ID; const body=el("div",{style:"display:flex;flex-direction:column;gap:8px"});
+  if(mine) body.append(el("button",{class:"btn danger",onclick:()=>{ closeModal(); confirmModal("Elimina post","Il post sparirà per sempre, con i suoi commenti.",async()=>{ const sb=mpClient(); const r=await sb.from("social_posts").delete().eq("id",p.id); if(r.error){ toast("Non riuscito"); return; } SOC.feed=SOC.feed.filter(x=>x.id!==p.id); SOC.explore=SOC.explore.filter(x=>x.id!==p.id); SOC.profilePosts=SOC.profilePosts.filter(x=>x.id!==p.id); toast("Post eliminato"); render(); },"Elimina"); }},"🗑 Elimina post"));
+  else{
+    body.append(el("button",{class:"btn ghost",onclick:()=>{ closeModal(); socReport({post_id:p.id}); }},"🚩 Segnala post"));
+    body.append(el("button",{class:"btn ghost",onclick:()=>{ closeModal(); confirmModal("Blocca "+socName(p),"Non vedrai più i suoi contenuti e lui non vedrà i tuoi.",async()=>{ const sb=mpClient(); const r=await sb.from("social_blocks").insert({blocked_id:p.author_id}); if(r.error){ toast("Non riuscito"); return; } SOC.feed=SOC.feed.filter(x=>x.author_id!==p.author_id); SOC.explore=SOC.explore.filter(x=>x.author_id!==p.author_id); toast("Utente bloccato"); render(); },"Blocca"); }},"⛔ Blocca "+socName(p)));
+  }
+  body.append(el("button",{class:"btn ghost",onclick:()=>{ const t=(p.caption||"")+"\n"+"Mythrender: https://mythrender.it/"; if(navigator.share) navigator.share({title:"Mythrender",text:t}).catch(()=>{}); else if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>toast("Testo copiato")); closeModal(); }},"➤ Condividi"));
+  modal("Opzioni",body);
+}
+function socReport(target){
+  const ta=el("textarea",{rows:3,maxlength:300,placeholder:"Cosa non va? (facoltativo)",style:"width:100%"});
+  modal("Segnala",el("div",{},el("p",{class:"muted",style:"font-size:13px"},"Le segnalazioni vengono controllate. Grazie per tenere pulita la community."),ta),
+    el("button",{class:"btn",onclick:async()=>{ const sb=mpClient(); const r=await sb.from("social_reports").insert(Object.assign({reason:ta.value.trim()||null},target)); closeModal(); toast(r.error?"Non riuscito":"Segnalazione inviata"); }},"Invia"));
+}
+/* ---- componenti ---- */
+function socPostCard(p,opts){
+  opts=opts||{}; const card=el("article",{class:"soc-post"});
+  const head=el("div",{class:"soc-ph"},el("div",{style:"cursor:pointer",onclick:()=>socOpenProfile(p.author_id)},socAvatar(p,34)),
+    el("div",{style:"flex:1;min-width:0;cursor:pointer",onclick:()=>socOpenProfile(p.author_id)},el("div",{class:"soc-nm"},socName(p)),el("div",{class:"muted",style:"font-size:11px"},socAgo(p.created_at))),
+    el("button",{class:"iconbtn",title:"Opzioni",onclick:()=>socPostMenu(p)},"⋯"));
+  card.append(head);
+  const imgs=p.images||[]; const media=el("div",{class:"soc-media"}); const strip=el("div",{class:"soc-strip"});
+  imgs.forEach(path=>{ const im=el("img",{src:socUrl(path),alt:"Foto di "+socName(p),loading:"lazy"}); strip.append(im); });
+  media.append(strip);
+  const heart=el("div",{class:"soc-heart"},"♥"); media.append(heart);
+  if(imgs.length>1){ const dots=el("div",{class:"soc-dots"}); imgs.forEach((_,i)=>dots.append(el("i",{class:i===0?"on":""}))); media.append(dots); strip.addEventListener("scroll",()=>{ const i=Math.round(strip.scrollLeft/strip.clientWidth); Array.from(dots.children).forEach((d,k)=>d.classList.toggle("on",k===i)); }); }
+  const actions=el("div",{class:"soc-act"}); const like=el("button",{class:"soc-ab"+(p.liked?" on":""),title:"Mi piace"},p.liked?"♥":"♡"); const cnt=el("div",{class:"soc-lk"},socLikesText(p));
+  like.onclick=()=>socToggleLike(p,like,cnt);
+  let lastTap=0; media.addEventListener("click",()=>{ const n=Date.now(); if(n-lastTap<320){ if(!p.liked) socToggleLike(p,like,cnt); heart.classList.remove("go"); void heart.offsetWidth; heart.classList.add("go"); } lastTap=n; });
+  const com=el("button",{class:"soc-ab",title:"Commenti",onclick:()=>socComments(p)},"💬");
+  const share=el("button",{class:"soc-ab",title:"Condividi",onclick:()=>{ const t=(p.caption||"")+"\nMythrender: https://mythrender.it/"; if(navigator.share) navigator.share({title:"Mythrender",text:t}).catch(()=>{}); else if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>toast("Testo copiato")); }},"➤");
+  const save=el("button",{class:"soc-ab"+(p.saved?" on":""),style:"margin-left:auto",title:"Salva"},p.saved?"🔖":"🏷"); save.onclick=()=>socToggleSave(p,save);
+  actions.append(like,com,share,save);
+  card.append(media,actions,cnt);
+  if(p.caption){ const c=el("div",{class:"soc-capwrap"},el("b",{style:"margin-right:6px"},socName(p)),socCaption(p.caption)); card.append(c); }
+  const n=Number(p.comment_count); card.append(el("button",{class:"soc-more",onclick:()=>socComments(p)},n?("Vedi tutti i "+n+" commenti"):"Aggiungi un commento"));
+  return card;
+}
+async function socComments(p){
+  const sb=mpClient(); const list=el("div",{class:"soc-cl"}); let replyTo=null;
+  const inp=el("input",{type:"text",maxlength:500,placeholder:"Aggiungi un commento…",style:"flex:1"}); const hint=el("div",{class:"muted",style:"font-size:12px;display:none"});
+  async function load(){
+    list.textContent="…"; const {data}=await sb.rpc("social_comment_list",{p_post:p.id}); list.textContent=""; const rows=data||[];
+    if(p.caption){ list.append(el("div",{class:"soc-ci"},socAvatar(p,30),el("div",{style:"flex:1"},el("b",{},socName(p)+" "),socCaption(p.caption)))); }
+    if(!rows.length) list.append(el("p",{class:"muted"},"Ancora nessun commento."));
+    const top=rows.filter(r=>!r.parent_id); const kids=rows.filter(r=>r.parent_id);
+    const row=(r,sub)=>{ const d=el("div",{class:"soc-ci"+(sub?" sub":"")},socAvatar(r,sub?24:30),el("div",{style:"flex:1;min-width:0"},el("div",{},el("b",{},socName(r)+" "),document.createTextNode(r.body)),
+      el("div",{class:"muted",style:"font-size:11px;margin-top:2px"},socAgo(r.created_at)+" · ",el("a",{href:"#",onclick:e=>{ e.preventDefault(); replyTo=r.parent_id||r.id; hint.style.display="block"; hint.textContent="Rispondi a "+socName(r)+" (tocca qui per annullare)"; inp.focus(); }},"Rispondi"),
+        (r.author_id===MP_USER_ID||p.author_id===MP_USER_ID)?[" · ",el("a",{href:"#",onclick:async e=>{ e.preventDefault(); const x=await sb.from("social_comments").delete().eq("id",r.id); if(!x.error){ p.comment_count=Math.max(0,Number(p.comment_count)-1); load(); } }},"Elimina")]:"",
+        r.author_id!==MP_USER_ID?[" · ",el("a",{href:"#",onclick:e=>{ e.preventDefault(); socReport({comment_id:r.id}); }},"Segnala")]:""))); return d; };
+    top.forEach(r=>{ list.append(row(r,false)); kids.filter(k=>k.parent_id===r.id).forEach(k=>list.append(row(k,true))); });
+  }
+  hint.onclick=()=>{ replyTo=null; hint.style.display="none"; };
+  async function send(){ const t=inp.value.trim(); if(!t) return; inp.disabled=true; const r=await sb.from("social_comments").insert({post_id:p.id,body:t,parent_id:replyTo}); inp.disabled=false; if(r.error){ toast(r.error.message||"Non riuscito"); return; } inp.value=""; replyTo=null; hint.style.display="none"; p.comment_count=Number(p.comment_count)+1; load(); }
+  inp.addEventListener("keydown",e=>{ if(e.key==="Enter") send(); });
+  modal("Commenti",el("div",{},list,hint,el("div",{style:"display:flex;gap:8px;margin-top:10px"},inp,el("button",{class:"btn",onclick:send},"Invia"))),null,{needsRender:true});
+  load();
+}
+function socComposer(){
+  let files=[]; const prev=el("div",{class:"soc-prev"}); const cap=el("textarea",{rows:4,maxlength:2200,placeholder:"Scrivi una didascalia… usa #hashtag",style:"width:100%"});
+  const draw=()=>{ prev.textContent=""; files.forEach((f,i)=>{ const im=el("img",{src:URL.createObjectURL(f),alt:""}); const x=el("button",{class:"soc-x",onclick:()=>{ files.splice(i,1); draw(); }},"✕"); prev.append(el("div",{class:"soc-pt"},im,x)); }); };
+  const pick=el("button",{class:"btn ghost",onclick:async()=>{ const f=await socPickImages(true); files=files.concat(f).slice(0,10); draw(); }},"📷 Scegli foto (max 10)");
+  const pub=el("button",{class:"btn",onclick:async()=>{
+    if(!files.length){ toast("Scegli almeno una foto"); return; } pub.disabled=true; pub.textContent="Pubblico…";
+    try{ const sb=mpClient(); const paths=[]; for(const f of files){ paths.push(await socUpload(await socResize(f,1080,0.85),"p")); }
+      const r=await sb.from("social_posts").insert({caption:cap.value.trim()||null,images:paths}); if(r.error) throw r.error;
+      closeModal(); toast("Pubblicato"); SOC.tab="feed"; SOC.feed=[]; socLoadFeed(); render();
+    }catch(e){ pub.disabled=false; pub.textContent="Pubblica"; toast("Non riuscito: "+(e.message||e)); }
+  }},"Pubblica");
+  modal("Nuovo post",el("div",{style:"display:flex;flex-direction:column;gap:10px"},pick,prev,cap,el("p",{class:"muted",style:"font-size:12px"},"Pubblica solo foto tue o che puoi condividere. Niente contenuti offensivi: i post segnalati vengono rimossi.")),pub);
+}
+async function socAddStory(){
+  const f=await socPickImages(false); if(!f.length) return;
+  try{ toast("Carico la storia…"); const path=await socUpload(await socResize(f[0],1080,0.85),"s"); const r=await mpClient().from("social_stories").insert({image_path:path}); if(r.error) throw r.error; toast("Storia pubblicata (24 ore)"); socLoadStories(); }
+  catch(e){ toast("Non riuscito: "+(e.message||e)); }
+}
+function socViewStories(group){
+  const sb=mpClient(); let i=0,timer=null;
+  const ov=el("div",{class:"soc-sv"}); const bars=el("div",{class:"soc-sb"}); const img=el("img",{alt:""});
+  const who=el("div",{class:"soc-sw"},socAvatar(group,30),el("b",{},socName(group)));
+  const x=el("button",{class:"soc-sx",onclick:()=>done()},"✕");
+  function done(){ clearTimeout(timer); ov.remove(); socLoadStories(); }
+  function show(){
+    clearTimeout(timer); bars.textContent=""; group.paths.forEach((_,k)=>bars.append(el("i",{class:k<i?"full":(k===i?"cur":"")})));
+    img.src=socUrl(group.paths[i]); if(!group.is_me){ try{ sb.from("social_story_views").insert({story_id:group.story_ids[i]}).then(()=>{}); }catch(e){} }
+    timer=setTimeout(()=>{ if(i<group.paths.length-1){ i++; show(); } else done(); },5000);
+  }
+  ov.addEventListener("click",e=>{ if(e.target.closest(".soc-sx")) return; const half=ov.clientWidth/2; if(e.clientX<half&&i>0){ i--; show(); } else if(i<group.paths.length-1){ i++; show(); } else done(); });
+  ov.append(bars,who,x,img); document.body.append(ov); show();
+}
+function socOpenProfile(id){ SOC.tab="profile"; SOC.profile=null; socLoadProfile(id); render(); }
+function socEditProfile(){
+  const pr=SOC.profile||{}; const bio=el("textarea",{rows:3,maxlength:150,style:"width:100%",placeholder:"Racconta qualcosa di te (150 caratteri)"}); bio.value=pr.bio||"";
+  const av=el("button",{class:"btn ghost",onclick:async()=>{ const f=await socPickImages(false); if(!f.length) return; try{ const path=await socUpload(await socResize(f[0],400,0.85),"a"); const r=await mpClient().from("social_profiles").upsert({player_id:MP_USER_ID,bio:bio.value.trim()||null,avatar_path:path}); if(r.error) throw r.error; closeModal(); toast("Foto profilo aggiornata"); socLoadProfile(MP_USER_ID); }catch(e){ toast("Non riuscito"); } }},"📷 Cambia foto profilo");
+  modal("Modifica profilo",el("div",{style:"display:flex;flex-direction:column;gap:10px"},av,bio),el("button",{class:"btn",onclick:async()=>{ const r=await mpClient().from("social_profiles").upsert({player_id:MP_USER_ID,bio:bio.value.trim()||null,avatar_path:pr.avatar_path||null}); closeModal(); if(r.error) toast("Non riuscito"); else{ toast("Salvato"); socLoadProfile(MP_USER_ID); } }},"Salva"));
+}
+function socGrid(posts){
+  const g=el("div",{class:"soc-grid"}); if(!posts.length) return el("p",{class:"muted",style:"padding:20px;text-align:center"},"Niente da mostrare.");
+  posts.forEach(p=>{ const t=el("div",{class:"soc-gt",onclick:()=>modal(socName(p),socPostCard(p),null,{needsRender:true})},el("img",{src:socUrl((p.images||[])[0]),alt:"",loading:"lazy"})); if((p.images||[]).length>1) t.append(el("span",{class:"soc-multi"},"❐")); g.append(t); });
+  return g;
+}
+/* ---- viste ---- */
+function socView(){
+  const root=el("div",{class:"soc"});
+  const tabs=[["feed","🏠","Home"],["explore","🔍","Esplora"],["new","➕","Pubblica"],["notif","♥","Attività"],["profile","👤","Profilo"],["amici","✉️","Messaggi"]];
+  const bar=el("div",{class:"soc-tabs"});
+  tabs.forEach(([k,ic,lb])=>{ const b=el("button",{class:"soc-tab"+(SOC.tab===k?" on":""),title:lb,onclick:()=>{
+      if(k==="new"){ socComposer(); return; }
+      SOC.tab=k; if(k==="feed"&&!SOC.feed.length) socLoadFeed(); if(k==="explore"){ SOC.tag=""; socLoadExplore(); } if(k==="notif"){ socLoadNotifs().then(()=>socMarkSeen()); } if(k==="profile") socLoadProfile(MP_USER_ID); render(); }},ic,el("span",{},lb)); if(k==="notif"&&SOC.unseen>0) b.append(el("em",{class:"soc-badge"},String(SOC.unseen))); bar.append(b); });
+  root.append(bar);
+  if(SOC.tab==="feed"){
+    const st=el("div",{class:"soc-stories"}); const mine=SOC.stories.find(s=>s.is_me);
+    const me=el("div",{class:"soc-story",onclick:()=>{ if(mine) socViewStories(mine); else socAddStory(); }},socAvatar({nickname:"io"},56,mine?"new":null),el("span",{},mine?"La tua storia":"Aggiungi")); st.append(me);
+    if(mine) st.append(el("div",{class:"soc-story",onclick:socAddStory},el("div",{class:"soc-av",style:"width:56px;height:56px;font-size:26px;border:2px dashed var(--line)"},"+"),el("span",{},"Nuova")));
+    SOC.stories.filter(s=>!s.is_me).forEach(s=>st.append(el("div",{class:"soc-story",onclick:()=>socViewStories(s)},socAvatar(s,56,s.all_seen?"seen":"new"),el("span",{},socName(s)))));
+    root.append(st);
+    if(!SOC.bar){ SOC.bar=true; socLoadStories(); socLoadNotifs(); }
+    if(!SOC.feed.length&&!SOC.loading){ if(!SOC.feedEnd||!SOC._tried){ SOC._tried=true; socLoadFeed(); } }
+    if(!SOC.feed.length&&!SOC.loading) root.append(el("div",{class:"card",style:"text-align:center"},el("p",{},"Il tuo feed è vuoto."),el("p",{class:"muted",style:"font-size:13px"},"Segui qualcuno da Esplora, oppure pubblica la tua prima foto."),el("button",{class:"btn",onclick:()=>{ SOC.tab="explore"; socLoadExplore(); render(); }},"Vai a Esplora")));
+    SOC.feed.forEach(p=>root.append(socPostCard(p)));
+    if(SOC.feed.length&&!SOC.feedEnd) root.append(el("button",{class:"btn ghost",style:"margin:10px auto;display:block",onclick:()=>socLoadFeed(true)},"Carica altri"));
+    root.append(el("button",{class:"btn ghost sm",style:"margin:6px auto;display:block",onclick:()=>{ SOC.feed=[]; SOC.feedEnd=false; socLoadFeed(); socLoadStories(); }},"↻ Aggiorna"));
+  } else if(SOC.tab==="explore"){
+    const q=el("input",{type:"search",placeholder:"Cerca persone o #hashtag",value:SOC.tag?("#"+SOC.tag):SOC.exploreQ,style:"width:100%"});
+    q.addEventListener("keydown",e=>{ if(e.key!=="Enter") return; const v=q.value.trim(); if(v.startsWith("#")){ SOC.tag=v.slice(1); SOC.exploreQ=""; } else { SOC.tag=""; SOC.exploreQ=v; } socLoadExplore(); });
+    root.append(el("div",{style:"margin:10px 0"},q));
+    if(SOC.tag) root.append(el("p",{class:"muted"},"Post con #"+SOC.tag+" · ",el("a",{href:"#",onclick:e=>{ e.preventDefault(); SOC.tag=""; socLoadExplore(); }},"togli filtro")));
+    SOC.people.forEach(r=>root.append(el("div",{class:"soc-person",onclick:()=>socOpenProfile(r.player_id)},socAvatar(r,40),el("div",{},el("b",{},socName(r)),el("div",{class:"muted",style:"font-size:12px"},r.display_name||"")))));
+    root.append(socGrid(SOC.explore));
+  } else if(SOC.tab==="notif"){
+    if(!SOC.notifs.length) root.append(el("p",{class:"muted",style:"text-align:center;padding:20px"},"Nessuna attività per ora."));
+    SOC.notifs.forEach(n=>{ const t=n.type==="like"?"ha messo «mi piace» al tuo post":(n.type==="comment"?"ha commentato il tuo post":"ha iniziato a seguirti"); root.append(el("div",{class:"soc-person"+(n.seen?"":" new"),onclick:()=>socOpenProfile(n.from_id)},socAvatar(n,38),el("div",{style:"flex:1"},el("b",{},socName(n)+" "),document.createTextNode(t),el("div",{class:"muted",style:"font-size:11px"},socAgo(n.created_at))))); });
+  } else if(SOC.tab==="profile"){
+    const pr=SOC.profile; if(!pr){ root.append(el("p",{class:"muted",style:"padding:20px;text-align:center"},"Carico il profilo…")); return root; }
+    const mine=pr.player_id===MP_USER_ID;
+    root.append(el("div",{class:"soc-prof"},socAvatar(pr,78),el("div",{style:"flex:1"},el("h3",{style:"margin:0"},socName(pr)),el("div",{class:"muted",style:"font-size:13px"},pr.display_name||""),
+      el("div",{class:"soc-stat"},el("span",{},el("b",{},String(pr.posts))," post"),el("span",{},el("b",{},String(pr.followers))," follower"),el("span",{},el("b",{},String(pr.following))," seguiti")))));
+    if(pr.bio) root.append(el("p",{style:"margin:6px 2px"},pr.bio));
+    if(mine) root.append(el("button",{class:"btn ghost",style:"width:100%",onclick:socEditProfile},"Modifica profilo"));
+    else{ const fb=el("button",{class:pr.i_follow?"btn ghost":"btn",style:"width:100%"},pr.i_follow?"Segui già":"Segui"); fb.onclick=()=>socToggleFollow(pr.player_id,fb,v=>{ pr.i_follow=v; pr.followers=Number(pr.followers)+(v?1:-1); SOC.feed=[]; render(); }); root.append(fb);
+      root.append(el("button",{class:"btn ghost sm",style:"margin-top:6px",onclick:()=>{ COMMUNITY_ACTIVE_FRIEND=pr.player_id; SOC.tab="amici"; render(); }},"💬 Messaggio"));}
+    if(mine){ const pt=el("div",{class:"soc-tabs sub"}); [["posts","Post"],["saved","Salvati"]].forEach(([k,l])=>pt.append(el("button",{class:"soc-tab"+(SOC.profileTab===k?" on":""),onclick:()=>{ SOC.profileTab=k; render(); }},l))); root.append(pt); }
+    root.append(socGrid(mine&&SOC.profileTab==="saved"?SOC.saved:SOC.profilePosts));
+  }
+  return root;
+}
+
+
+/* ---- Messaggi diretti stile Instagram: elenco conversazioni con anteprima ---- */
+SOC.dm={loaded:false,last:{}};
+async function socLoadInbox(){
+  const sb=mpClient(); if(!sb) return;
+  try{ const {data}=await sb.from("friend_chat_messages").select("sender_id,receiver_id,text,created_at").order("created_at",{ascending:false}).limit(300);
+    SOC.dm.last={}; (data||[]).forEach(m=>{ const other=m.sender_id===MP_USER_ID?m.receiver_id:m.sender_id; if(!SOC.dm.last[other]) SOC.dm.last[other]=m; });
+    SOC.dm.loaded=true; await communityLoadFriendsIfNeeded(); }catch(e){ SOC.dm.loaded=true; }
+  if(STATE.view==="community") render();
+}
+function socInbox(){
+  const card=el("div",{class:"card soc-inbox"}); card.append(el("h3",{style:"margin:0 0 8px"},"✉️ Messaggi"));
+  if(!SOC.dm.loaded){ socLoadInbox(); card.append(el("p",{class:"muted"},"Carico…")); return card; }
+  const friends=(COMMUNITY_FRIENDS_CACHE.list||[]).filter(r=>r.relation==="friend");
+  friends.sort((a,b)=>{ const x=SOC.dm.last[a.player_id],y=SOC.dm.last[b.player_id]; return (y?new Date(y.created_at):0)-(x?new Date(x.created_at):0); });
+  if(!friends.length) card.append(el("p",{class:"muted",style:"font-size:13px"},"Scrivi a chi segui reciprocamente: aggiungi un amico qui sotto e inizia la conversazione."));
+  friends.forEach(f=>{ const m=SOC.dm.last[f.player_id]; const online=typeof mpIsOnline==="function"&&mpIsOnline(f.player_id);
+    const av=socAvatar({nickname:f.display_name,display_name:f.display_name},44); if(online) av.style.boxShadow="0 0 0 2px var(--panelA),0 0 0 4px #3c9";
+    card.append(el("div",{class:"soc-person",onclick:()=>{ COMMUNITY_ACTIVE_FRIEND=f.player_id; render(); }},av,
+      el("div",{style:"flex:1;min-width:0"},el("b",{},f.display_name||"?"),el("div",{class:"muted",style:"font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"},m?((m.sender_id===MP_USER_ID?"Tu: ":"")+m.text):"Nessun messaggio")),
+      m?el("span",{class:"muted",style:"font-size:11px"},socAgo(m.created_at)):""));
+  });
+  return card;
+}
 function viewCommunity(){
+  if(MP_USER_ID && SOC.tab!=="amici"){ const w=el("div",{class:"view"}); w.append(el("h2",{},"🌐 Community")); w.append(socView()); return w; }
+  if(MP_USER_ID){ const w=viewCommunityClassic(); if(!COMMUNITY_ACTIVE_FRIEND){ w.insertBefore(socInbox(),w.children[1]||null); } const back=el("button",{class:"btn ghost sm",style:"margin-bottom:10px",onclick:()=>{ SOC.tab="feed"; COMMUNITY_ACTIVE_FRIEND=null; render(); }},"← Torna al social"); w.insertBefore(back,w.children[1]||null); return w; }
+  return viewCommunityClassic();
+}
+function viewCommunityClassic(){
   const wrap=el("div",{class:"view"});
   wrap.append(el("h2",{},"🌐 Community"));
   if(!MP_USER_ID){
@@ -14860,7 +15173,7 @@ const RPG_CATALOG_ALL=[
   {id:"pbta",name:"Powered by the Apocalypse",genre:"Narrativo",desc:"In arrivo.",status:"coming_soon",icon:"📖"},
   {id:"osr",name:"OSR",genre:"Fantasy old-school",desc:"In arrivo.",status:"coming_soon",icon:"🕯️"}
 ];
-const RPG_CATALOG=RPG_CATALOG_ALL.filter(x=>PATHFINDER_ENABLED||x.id!=="pathfinder");
+const RPG_CATALOG=RPG_CATALOG_ALL.filter(x=>x.status!=="coming_soon"&&(PATHFINDER_ENABLED||x.id!=="pathfinder"));
 
 function viewRpgLibrary(){
   const wrap=el("div",{class:"grid"});
@@ -47998,7 +48311,7 @@ function removeDarkGift(character, giftName) {
 (function(){
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.110.1"; // 2/12/2026: candidata notturna, bestiario a pagine (piu veloce), conferme con finestre a tema, testi piu leggibili, escape immagini, rifinitura grafica.
+var ROLLONE_CONTENT_VERSION = "1.111.0"; // 2/12/2026: community social stile Instagram, solo D&D visibile
 // var ROLLONE_CONTENT_VERSION = "1.110.0";
 // var ROLLONE_CONTENT_VERSION = "1.109.14"; // 2/12/2026: fix Bestiario, la scheda di un mostro non si riapre piu dopo la chiusura (tocco fantasma + niente ridisegno inutile).
 // var ROLLONE_CONTENT_VERSION = "1.109.13"; // v1.109.13 (1/12): +26 mostri con illustrazione dedicata, bestiario completo (960 su 960): Yawgmoth, Ugin (due versioni), Tanazir Quandrix, Velomachus Lorehold, Kaltheris, Brisela, Thassa e i signori dei draghi
