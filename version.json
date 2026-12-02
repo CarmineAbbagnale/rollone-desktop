@@ -1,10 +1,10 @@
 {
-  "version": "1.111.1",
+  "version": "1.111.2",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "aefc2114c2300c08aa4b39ebb9da120f627247cfcb2e334ed28b55a55b821a62",
+  "sha256": "f825570186442c392708a233ed72ea06a4d5f98f6927db2f59305c8c32870136",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "La Community ora mostra la schermata del social con accesso o registrazione. Una volta dentro trovi feed, storie, foto, commenti e messaggi. La nuova versione si scarica da sola."
+    "notice": "Aggiornamento più chiaro: tre barre di avanzamento (download, verifica dei dati, riavvio) e niente più richieste ripetute. Dentro Community trovi il social con accesso o registrazione."
   }
 }
