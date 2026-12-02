@@ -373,6 +373,16 @@ body.game-gate .app-shell{display:none}
 .soc-tag{color:var(--amber);text-decoration:none}.soc-more{background:none;border:0;color:var(--muted);padding:4px 12px 10px;cursor:pointer;font-size:13px}
 .soc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:8px}
 .soc-gt{position:relative;aspect-ratio:1/1;cursor:pointer;background:#000}.soc-gt img{width:100%;height:100%;object-fit:cover;display:block}.soc-multi{position:absolute;top:4px;right:6px;color:#fff;font-size:14px;text-shadow:0 1px 3px #000}
+.soc-th{display:flex;flex-direction:column;height:calc(100vh - 400px);min-height:300px}
+@supports(height:100dvh){.soc-th{height:calc(100dvh - 400px)}}
+.soc-thh .iconbtn,.soc-comp .iconbtn{flex:none;width:42px;min-width:0;padding:8px 0;text-align:center}
+.soc-thh{display:flex;align-items:center;gap:8px;padding:4px 0 8px;border-bottom:1px solid var(--line)}
+.soc-msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:8px 2px}
+.soc-msg{display:flex;flex-direction:column;max-width:82%}.soc-msg.mine{align-self:flex-end;align-items:flex-end}.soc-msg.them{align-self:flex-start;align-items:flex-start}
+.soc-bub{padding:7px 11px;border-radius:16px;font-size:14px;line-height:1.4;white-space:pre-wrap;word-break:break-word;background:var(--panelSelA)}
+.soc-msg.mine .soc-bub{background:var(--amber);color:#1a1209}
+.soc-card{width:230px;max-width:100%;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panelA)}.soc-card img{width:100%;display:block;max-height:240px;object-fit:cover}.soc-card .cb{padding:8px 10px}
+.soc-comp{display:flex;gap:6px;align-items:flex-end;padding-top:8px;border-top:1px solid var(--line)}.soc-comp textarea{flex:1;resize:none;max-height:110px}
 .soc-person{display:flex;align-items:center;gap:10px;padding:8px 4px;cursor:pointer;border-bottom:1px solid var(--line)}.soc-person.new{background:var(--panelSelA)}
 .soc-prof{display:flex;gap:16px;align-items:center;margin:6px 0}.soc-stat{display:flex;gap:14px;font-size:13px;margin-top:6px}
 .soc-ci{display:flex;gap:8px;padding:6px 0;font-size:14px;word-break:break-word}.soc-ci.sub{margin-left:34px}.soc-cl{max-height:48vh;overflow-y:auto}
@@ -11372,7 +11382,7 @@ function communityUpdateNavBadge(){
     const btn=document.querySelector('.nav-item[data-view="community"]');
     if(!btn) return;
     let dot=btn.querySelector(".community-notify-dot");
-    const show=COMMUNITY_BADGE.friendRequests>0||COMMUNITY_BADGE.globalUnread||COMMUNITY_BADGE.friendChatUnread;
+    const show=COMMUNITY_BADGE.friendRequests>0||COMMUNITY_BADGE.globalUnread||COMMUNITY_BADGE.friendChatUnread||(typeof SOC!=="undefined"&&SOC.followReqs&&SOC.followReqs.length>0);
     if(show&&!dot){ dot=document.createElement("span"); dot.className="community-notify-dot"; btn.appendChild(dot); }
     else if(!show&&dot){ dot.remove(); }
   }catch(e){}
@@ -12279,7 +12289,7 @@ async function socLoadFeed(more){
   const sb=mpClient(); if(!sb||SOC.loading) return; SOC.loading=true;
   try{
     const before=more&&SOC.feed.length?SOC.feed[SOC.feed.length-1].created_at:null;
-    const {data,error}=await sb.rpc("social_feed",{p_mode:"following",p_limit:12,p_before:before});
+    const {data,error}=await sb.rpc("social_feed",{p_mode:SOC.feedMode==="following"?"following":"all",p_limit:12,p_before:before});
     if(error) throw error; SOC.feed=more?SOC.feed.concat(data||[]):(data||[]); SOC.feedEnd=(data||[]).length<12;
   }catch(e){ toast("Feed non disponibile: "+(e.message||e)); }
   SOC.loading=false; if(STATE.view==="community") render();
@@ -12329,12 +12339,6 @@ async function socToggleSave(p,btn){
   try{ const r=was?await sb.from("social_saves").delete().eq("post_id",p.id).eq("player_id",MP_USER_ID):await sb.from("social_saves").insert({post_id:p.id}); if(r.error) throw r.error; }
   catch(e){ p.saved=was; btn.classList.toggle("on",was); btn.textContent=was?"🔖":"🏷"; }
 }
-async function socToggleFollow(id,btn,after){
-  const sb=mpClient(); if(!sb) return; btn.disabled=true;
-  try{ const prof=SOC.profile; const was=prof&&prof.i_follow; const r=was?await sb.from("social_follows").delete().eq("follower_id",MP_USER_ID).eq("followee_id",id):await sb.from("social_follows").insert({followee_id:id}); if(r.error) throw r.error; if(after) after(!was); }
-  catch(e){ toast("Operazione non riuscita"); }
-  btn.disabled=false;
-}
 function socPostMenu(p){
   const mine=p.author_id===MP_USER_ID; const body=el("div",{style:"display:flex;flex-direction:column;gap:8px"});
   if(mine) body.append(el("button",{class:"btn danger",onclick:()=>{ closeModal(); confirmModal("Elimina post","Il post sparirà per sempre, con i suoi commenti.",async()=>{ const sb=mpClient(); const r=await sb.from("social_posts").delete().eq("id",p.id); if(r.error){ toast("Non riuscito"); return; } SOC.feed=SOC.feed.filter(x=>x.id!==p.id); SOC.explore=SOC.explore.filter(x=>x.id!==p.id); SOC.profilePosts=SOC.profilePosts.filter(x=>x.id!==p.id); toast("Post eliminato"); render(); },"Elimina"); }},"🗑 Elimina post"));
@@ -12366,7 +12370,7 @@ function socPostCard(p,opts){
   like.onclick=()=>socToggleLike(p,like,cnt);
   let lastTap=0; media.addEventListener("click",()=>{ const n=Date.now(); if(n-lastTap<320){ if(!p.liked) socToggleLike(p,like,cnt); heart.classList.remove("go"); void heart.offsetWidth; heart.classList.add("go"); } lastTap=n; });
   const com=el("button",{class:"soc-ab",title:"Commenti",onclick:()=>socComments(p)},"💬");
-  const share=el("button",{class:"soc-ab",title:"Condividi",onclick:()=>{ const t=(p.caption||"")+"\nMythrender: https://mythrender.it/"; if(navigator.share) navigator.share({title:"Mythrender",text:t}).catch(()=>{}); else if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>toast("Testo copiato")); }},"➤");
+  const share=el("button",{class:"soc-ab",title:"Condividi",onclick:()=>socShare(p)},"➤");
   const save=el("button",{class:"soc-ab"+(p.saved?" on":""),style:"margin-left:auto",title:"Salva"},p.saved?"🔖":"🏷"); save.onclick=()=>socToggleSave(p,save);
   actions.append(like,com,share,save);
   card.append(media,actions,cnt);
@@ -12440,13 +12444,16 @@ function socGrid(posts){
 /* ---- viste ---- */
 function socView(){
   const root=el("div",{class:"soc"});
-  const tabs=[["feed","🏠","Home"],["explore","🔍","Esplora"],["new","➕","Pubblica"],["notif","♥","Attività"],["profile","👤","Profilo"],["amici","✉️","Messaggi"]];
+  const tabs=[["feed","🏠","Home"],["explore","🔍","Esplora"],["new","➕","Pubblica"],["notif","♥","Attività"],["play","🎲","Gioca"],["chat","✉️","Messaggi"],["profile","👤","Profilo"]];
   const bar=el("div",{class:"soc-tabs"});
   tabs.forEach(([k,ic,lb])=>{ const b=el("button",{class:"soc-tab"+(SOC.tab===k?" on":""),title:lb,onclick:()=>{
       if(k==="new"){ socComposer(); return; }
-      SOC.tab=k; if(k==="feed"&&!SOC.feed.length) socLoadFeed(); if(k==="explore"){ SOC.tag=""; socLoadExplore(); } if(k==="notif"){ socLoadNotifs().then(()=>socMarkSeen()); } if(k==="profile") socLoadProfile(MP_USER_ID); render(); }},ic,el("span",{},lb)); if(k==="notif"&&SOC.unseen>0) b.append(el("em",{class:"soc-badge"},String(SOC.unseen))); bar.append(b); });
+      SOC.tab=k; if(k==="feed"&&!SOC.feed.length) socLoadFeed(); if(k==="explore"){ SOC.tag=""; socLoadExplore(); } if(k==="notif"){ socLoadNotifs().then(()=>socMarkSeen()); } if(k==="profile") socLoadProfile(MP_USER_ID); if(k==="play"){ SOC.lfgLoaded=false; } if(k==="chat"){ SOC.chat=null; SOC.inboxLoaded=false; } render(); }},ic,el("span",{},lb)); if(k==="chat"&&SOC.dmUnread>0) b.append(el("em",{class:"soc-badge"},String(SOC.dmUnread))); if(k==="notif"&&Math.max(SOC.unseen,SOC.followReqs.length)>0) b.append(el("em",{class:"soc-badge"},String(Math.max(SOC.unseen,SOC.followReqs.length)))); bar.append(b); });
   root.append(bar);
   if(SOC.tab==="feed"){
+    const tg=el("div",{style:"display:flex;gap:6px;margin:0 0 8px"});
+    [["all","Per te"],["following","Seguiti"]].forEach(([k,l])=>tg.append(el("button",{class:"btn sm"+(SOC.feedMode===k?"":" ghost"),style:"flex:1",onclick:()=>{ if(SOC.feedMode===k) return; SOC.feedMode=k; SOC.feed=[]; SOC.feedEnd=false; SOC._tried=false; socLoadFeed(); render(); }},l)));
+    root.append(tg);
     const st=el("div",{class:"soc-stories"}); const mine=SOC.stories.find(s=>s.is_me);
     const me=el("div",{class:"soc-story",onclick:()=>{ if(mine) socViewStories(mine); else socAddStory(); }},socAvatar({nickname:"io"},56,mine?"new":null),el("span",{},mine?"La tua storia":"Aggiungi")); st.append(me);
     if(mine) st.append(el("div",{class:"soc-story",onclick:socAddStory},el("div",{class:"soc-av",style:"width:56px;height:56px;font-size:26px;border:2px dashed var(--line)"},"+"),el("span",{},"Nuova")));
@@ -12454,7 +12461,7 @@ function socView(){
     root.append(st);
     if(!SOC.bar){ SOC.bar=true; socLoadStories(); socLoadNotifs(); }
     if(!SOC.feed.length&&!SOC.loading){ if(!SOC.feedEnd||!SOC._tried){ SOC._tried=true; socLoadFeed(); } }
-    if(!SOC.feed.length&&!SOC.loading) root.append(el("div",{class:"card",style:"text-align:center"},el("p",{},"Il tuo feed è vuoto."),el("p",{class:"muted",style:"font-size:13px"},"Segui qualcuno da Esplora, oppure pubblica la tua prima foto."),el("button",{class:"btn",onclick:()=>{ SOC.tab="explore"; socLoadExplore(); render(); }},"Vai a Esplora")));
+    if(!SOC.feed.length&&!SOC.loading) root.append(el("div",{class:"card",style:"text-align:center"},el("p",{},(SOC.feedMode==="following"?"Nessun post dai profili che segui.":"Ancora nessun post.")),el("p",{class:"muted",style:"font-size:13px"},"Segui qualcuno da Esplora, oppure pubblica la tua prima foto."),el("button",{class:"btn",onclick:()=>{ SOC.tab="explore"; socLoadExplore(); render(); }},"Vai a Esplora")));
     SOC.feed.forEach(p=>root.append(socPostCard(p)));
     if(SOC.feed.length&&!SOC.feedEnd) root.append(el("button",{class:"btn ghost",style:"margin:10px auto;display:block",onclick:()=>socLoadFeed(true)},"Carica altri"));
     root.append(el("button",{class:"btn ghost sm",style:"margin:6px auto;display:block",onclick:()=>{ SOC.feed=[]; SOC.feedEnd=false; socLoadFeed(); socLoadStories(); }},"↻ Aggiorna"));
@@ -12466,8 +12473,16 @@ function socView(){
     SOC.people.forEach(r=>root.append(el("div",{class:"soc-person",onclick:()=>socOpenProfile(r.player_id)},socAvatar(r,40),el("div",{},el("b",{},socName(r)),el("div",{class:"muted",style:"font-size:12px"},r.display_name||"")))));
     root.append(socGrid(SOC.explore));
   } else if(SOC.tab==="notif"){
+    if(!SOC._frLoaded){ SOC._frLoaded=true; socLoadFollowReqs(); }
+    if(SOC.followReqs.length){ const fc=el("div",{class:"card",style:"margin-bottom:10px;border-color:var(--amber)"},el("b",{},"Richieste di seguirti ("+SOC.followReqs.length+")"));
+      SOC.followReqs.forEach(r=>fc.append(el("div",{class:"soc-person",style:"cursor:default"},el("div",{style:"display:flex;gap:10px;align-items:center;flex:1;min-width:0;cursor:pointer",onclick:()=>socOpenProfile(r.player_id)},socAvatar(r,40),el("b",{},socName(r))),el("button",{class:"btn sm",onclick:()=>socRespondFollow(r.player_id,true)},"Accetta"),el("button",{class:"btn ghost sm",onclick:()=>socRespondFollow(r.player_id,false)},"Rifiuta"))));
+      root.append(fc); }
     if(!SOC.notifs.length) root.append(el("p",{class:"muted",style:"text-align:center;padding:20px"},"Nessuna attività per ora."));
-    SOC.notifs.forEach(n=>{ const t=n.type==="like"?"ha messo «mi piace» al tuo post":(n.type==="comment"?"ha commentato il tuo post":"ha iniziato a seguirti"); root.append(el("div",{class:"soc-person"+(n.seen?"":" new"),onclick:()=>socOpenProfile(n.from_id)},socAvatar(n,38),el("div",{style:"flex:1"},el("b",{},socName(n)+" "),document.createTextNode(t),el("div",{class:"muted",style:"font-size:11px"},socAgo(n.created_at))))); });
+    SOC.notifs.forEach(n=>{ const t=n.type==="like"?"ha messo «mi piace» al tuo post":(n.type==="comment"?"ha commentato il tuo post":(n.type==="follow_request"?"ha chiesto di seguirti":"ha iniziato a seguirti")); root.append(el("div",{class:"soc-person"+(n.seen?"":" new"),onclick:()=>socOpenProfile(n.from_id)},socAvatar(n,38),el("div",{style:"flex:1"},el("b",{},socName(n)+" "),document.createTextNode(t),el("div",{class:"muted",style:"font-size:11px"},socAgo(n.created_at))))); });
+  } else if(SOC.tab==="chat"){
+    return el("div",{class:"soc"},bar,SOC.chat?socThread():socInboxView());
+  } else if(SOC.tab==="play"){
+    root.append(socPlayView());
   } else if(SOC.tab==="profile"){
     const pr=SOC.profile; if(!pr){ root.append(el("p",{class:"muted",style:"padding:20px;text-align:center"},"Carico il profilo…")); return root; }
     const mine=pr.player_id===MP_USER_ID;
@@ -12475,8 +12490,15 @@ function socView(){
       el("div",{class:"soc-stat"},el("span",{},el("b",{},String(pr.posts))," post"),el("span",{},el("b",{},String(pr.followers))," follower"),el("span",{},el("b",{},String(pr.following))," seguiti")))));
     if(pr.bio) root.append(el("p",{style:"margin:6px 2px"},pr.bio));
     if(mine) root.append(el("button",{class:"btn ghost",style:"width:100%",onclick:socEditProfile},"Modifica profilo"));
-    else{ const fb=el("button",{class:pr.i_follow?"btn ghost":"btn",style:"width:100%"},pr.i_follow?"Segui già":"Segui"); fb.onclick=()=>socToggleFollow(pr.player_id,fb,v=>{ pr.i_follow=v; pr.followers=Number(pr.followers)+(v?1:-1); SOC.feed=[]; render(); }); root.append(fb);
-      root.append(el("button",{class:"btn ghost sm",style:"margin-top:6px",onclick:()=>{ COMMUNITY_ACTIVE_FRIEND=pr.player_id; SOC.tab="amici"; render(); }},"💬 Messaggio"));}
+    else{
+      const fs=pr.follow_status; const lbl=fs==="accepted"?"Segui già":(fs==="pending"?"Richiesta inviata":(pr.follows_me?"Segui anche tu":"Segui"));
+      const fb=el("button",{class:(fs?"btn ghost":"btn"),style:"width:100%"},lbl);
+      fb.onclick=()=>socToggleFollow(pr.player_id,fb,st=>{ const was=pr.follow_status; pr.follow_status=st; pr.i_follow=st==="accepted"; if(was==="accepted"&&st!=="accepted") pr.followers=Math.max(0,Number(pr.followers)-1); SOC.feed=[]; if(st==="accepted") socLoadProfile(pr.player_id); else render(); });
+      root.append(el("div",{style:"display:flex;gap:6px"},el("div",{style:"flex:1"},fb),el("button",{class:"btn ghost",title:"Messaggio",onclick:()=>socOpenChat(pr.player_id,pr)},"💬"),el("button",{class:"btn ghost",title:"Condividi profilo",onclick:()=>socNativeShare("Mythrender",socName(pr)+" su Mythrender",SOC_SHARE_BASE+"?u="+encodeURIComponent(pr.nickname||""))},"↗")));
+    }
+    if(pr.is_private&&!pr.can_see&&!mine){ root.append(el("div",{class:"card",style:"text-align:center;margin-top:10px"},el("div",{style:"font-size:28px"},"🔒"),el("b",{},"Profilo privato"),el("p",{class:"muted",style:"font-size:13px;margin:4px 0 0"},"Segui questo profilo per vedere i suoi post."))); return root; }
+    if(mine){ const cb=el("input",{type:"checkbox"}); cb.checked=!!pr.is_private; cb.onchange=async()=>{ const r=await mpClient().rpc("social_set_private",{p_private:cb.checked}); if(r.error){ toast(socErr(r.error)); cb.checked=!cb.checked; return; } pr.is_private=cb.checked; toast(cb.checked?"Profilo privato: approvi tu chi ti segue":"Profilo pubblico"); };
+      root.append(el("label",{class:"muted",style:"display:flex;gap:8px;align-items:center;font-size:13px;margin:8px 2px"},cb,"Profilo privato (approvi tu chi ti segue)")); }
     if(mine){ const pt=el("div",{class:"soc-tabs sub"}); [["posts","Post"],["saved","Salvati"]].forEach(([k,l])=>pt.append(el("button",{class:"soc-tab"+(SOC.profileTab===k?" on":""),onclick:()=>{ SOC.profileTab=k; render(); }},l))); root.append(pt); }
     root.append(socGrid(mine&&SOC.profileTab==="saved"?SOC.saved:SOC.profilePosts));
   }
@@ -12484,45 +12506,327 @@ function socView(){
 }
 
 
-/* ---- Messaggi diretti stile Instagram: elenco conversazioni con anteprima ---- */
-SOC.dm={loaded:false,last:{}};
-async function socLoadInbox(){
+/*SOCV2*/
+setTimeout(()=>{ try{ if(MP_USER_ID){ socLoadInbox(); socLoadFollowReqs(); } }catch(e){} },5000);
+setInterval(()=>{ try{ if(MP_USER_ID&&!document.hidden) socLoadFollowReqs(); }catch(e){} },90000);
+/* =========================================================================
+   SOCIAL v2 (1.112.0): feed globale, segui con richieste (profili privati), chat stile Instagram
+   con richieste di messaggio, file fino a 25 MB, inviti a giocare, «Cerco giocatori», condivisione.
+   ========================================================================= */
+Object.assign(SOC,{feedMode:"all",inbox:[],inboxLoaded:false,chat:null,followReqs:[],lfg:[],lfgLoaded:false,dmUnread:0,names:{}});
+const SOC_BLOCKED_EXT=/\.(exe|apk|bat|cmd|msi|scr|sh|ps1|jar|com|vbs|dll|pif|reg)$/i;
+const SOC_SHARE_BASE="https://mythrender.it/social/";
+function socBytes(n){ n=Number(n)||0; if(n<1024) return n+" B"; if(n<1048576) return Math.round(n/1024)+" KB"; return (n/1048576).toFixed(1)+" MB"; }
+function socErr(e){ return (e&&e.message)||String(e); }
+function socFileIcon(mime,name){
+  mime=mime||""; name=(name||"").toLowerCase();
+  if(mime.startsWith("image/")) return "🖼"; if(mime.startsWith("video/")) return "🎞"; if(mime.startsWith("audio/")) return "🎵";
+  if(/pdf$/.test(name)) return "📕"; if(/\.(zip|rar|7z|tar|gz)$/.test(name)) return "🗜"; if(/\.(doc|docx|odt|txt|md|rtf)$/.test(name)) return "📄";
+  if(/\.(xls|xlsx|csv|ods)$/.test(name)) return "📊"; return "📎";
+}
+async function socCopy(text){
+  try{ if(navigator.clipboard&&navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); toast("Link copiato"); return; } }catch(e){}
+  try{ const t=document.createElement("textarea"); t.value=text; t.style.cssText="position:fixed;opacity:0"; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); toast("Link copiato"); }catch(e){ toast(text); }
+}
+async function socNativeShare(title,text,url){
+  try{
+    const cap=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Share;
+    if(cap&&cap.share){ await cap.share({title,text,url,dialogTitle:"Condividi"}); return true; }
+    if(navigator.share){ await navigator.share({title,text,url}); return true; }
+  }catch(e){ if(e&&e.name==="AbortError") return true; }
+  await socCopy(url); return false;
+}
+function socPickFile(){
+  return new Promise(res=>{ const i=document.createElement("input"); i.type="file"; i.onchange=()=>res((i.files&&i.files[0])||null); i.click(); });
+}
+async function socNameOf(id){
+  if(SOC.names[id]) return SOC.names[id];
+  try{ const {data}=await mpClient().rpc("social_profile",{p_id:id}); SOC.names[id]=(data&&data[0])||{player_id:id,display_name:"giocatore"}; }catch(e){ SOC.names[id]={player_id:id,display_name:"giocatore"}; }
+  return SOC.names[id];
+}
+/* ---- segui (richieste per i profili privati) ---- */
+async function socToggleFollow(id,btn,after){
+  const sb=mpClient(); if(!sb) return; btn.disabled=true;
+  try{
+    const fs=SOC.profile&&SOC.profile.player_id===id?SOC.profile.follow_status:null;
+    if(fs){ const r=await sb.from("social_follows").delete().eq("follower_id",MP_USER_ID).eq("followee_id",id); if(r.error) throw r.error; if(after) after(null); }
+    else{ const r=await sb.rpc("social_follow",{p_id:id}); if(r.error) throw r.error; if(after) after(r.data); }
+  }catch(e){ toast(socErr(e)||"Operazione non riuscita"); }
+  btn.disabled=false;
+}
+async function socLoadFollowReqs(){
   const sb=mpClient(); if(!sb) return;
-  try{ const {data}=await sb.from("friend_chat_messages").select("sender_id,receiver_id,text,created_at").order("created_at",{ascending:false}).limit(300);
-    SOC.dm.last={}; (data||[]).forEach(m=>{ const other=m.sender_id===MP_USER_ID?m.receiver_id:m.sender_id; if(!SOC.dm.last[other]) SOC.dm.last[other]=m; });
-    SOC.dm.loaded=true; await communityLoadFriendsIfNeeded(); }catch(e){ SOC.dm.loaded=true; }
+  try{ const {data}=await sb.rpc("social_follow_requests"); SOC.followReqs=data||[]; }catch(e){}
   if(STATE.view==="community") render();
 }
-function socInbox(){
-  const card=el("div",{class:"card soc-inbox"}); card.append(el("h3",{style:"margin:0 0 8px"},"✉️ Messaggi"));
-  if(!SOC.dm.loaded){ socLoadInbox(); card.append(el("p",{class:"muted"},"Carico…")); return card; }
-  const friends=(COMMUNITY_FRIENDS_CACHE.list||[]).filter(r=>r.relation==="friend");
-  friends.sort((a,b)=>{ const x=SOC.dm.last[a.player_id],y=SOC.dm.last[b.player_id]; return (y?new Date(y.created_at):0)-(x?new Date(x.created_at):0); });
-  if(!friends.length) card.append(el("p",{class:"muted",style:"font-size:13px"},"Scrivi a chi segui reciprocamente: aggiungi un amico qui sotto e inizia la conversazione."));
-  friends.forEach(f=>{ const m=SOC.dm.last[f.player_id]; const online=typeof mpIsOnline==="function"&&mpIsOnline(f.player_id);
-    const av=socAvatar({nickname:f.display_name,display_name:f.display_name},44); if(online) av.style.boxShadow="0 0 0 2px var(--panelA),0 0 0 4px #3c9";
-    card.append(el("div",{class:"soc-person",onclick:()=>{ COMMUNITY_ACTIVE_FRIEND=f.player_id; render(); }},av,
-      el("div",{style:"flex:1;min-width:0"},el("b",{},f.display_name||"?"),el("div",{class:"muted",style:"font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"},m?((m.sender_id===MP_USER_ID?"Tu: ":"")+m.text):"Nessun messaggio")),
-      m?el("span",{class:"muted",style:"font-size:11px"},socAgo(m.created_at)):""));
-  });
-  return card;
+async function socRespondFollow(id,accept){
+  const sb=mpClient(); if(!sb) return;
+  try{ const r=await sb.rpc("social_respond_follow",{p_follower:id,p_accept:accept}); if(r.error) throw r.error; SOC.followReqs=SOC.followReqs.filter(x=>x.player_id!==id); toast(accept?"Richiesta accettata":"Richiesta rifiutata"); SOC.inboxLoaded=false; render(); }
+  catch(e){ toast(socErr(e)); }
 }
+/* ---- condivisione ---- */
+function socPostLink(p){ return SOC_SHARE_BASE+"?p="+encodeURIComponent(p.id); }
+function socShare(p){
+  const body=el("div",{style:"display:flex;flex-direction:column;gap:8px"});
+  body.append(el("button",{class:"btn",onclick:()=>{ closeModal(); socSendPostPicker(p); }},"✉️ Invia in chat"));
+  body.append(el("button",{class:"btn ghost",onclick:async()=>{ closeModal(); await socNativeShare("Mythrender",(p.caption||"Guarda questo post su Mythrender").slice(0,140),socPostLink(p)); }},"↗ Condividi fuori dall'app (WhatsApp, Telegram, Instagram…)"));
+  body.append(el("button",{class:"btn ghost",onclick:async()=>{ closeModal(); await socCopy(socPostLink(p)); }},"🔗 Copia link"));
+  body.append(el("p",{class:"muted",style:"font-size:12px;margin:4px 0 0"},"Chi apre il link vede il post anche senza account e può scaricare l'app."));
+  modal("Condividi",body);
+}
+function socSendPostPicker(p){
+  const list=el("div",{}); const q=el("input",{type:"search",placeholder:"Cerca una persona…",style:"width:100%;margin-bottom:8px"});
+  const send=async(otherId)=>{
+    try{ const sb=mpClient(); const c=await sb.rpc("social_dm_start",{p_other:otherId}); if(c.error) throw c.error;
+      const r=await sb.rpc("social_dm_send",{p_conv:c.data,p_kind:"post",p_post:p.id}); if(r.error) throw r.error;
+      closeModal(); toast("Post inviato in chat"); SOC.inboxLoaded=false; }
+    catch(e){ toast(socErr(e)); }
+  };
+  const draw=(rows)=>{ list.textContent=""; rows.forEach(r=>{ const id=r.other_id||r.player_id; list.append(el("div",{class:"soc-person",onclick:()=>send(id)},socAvatar(r,38),el("div",{},el("b",{},socName(r)),el("div",{class:"muted",style:"font-size:12px"},r.display_name||"")))); }); if(!rows.length) list.append(el("p",{class:"muted",style:"font-size:13px"},"Cerca una persona per nome o @nickname.")); };
+  const recent=()=>(SOC.inbox||[]).filter(r=>r.accepted).slice(0,12);
+  draw(recent());
+  let tm=null; q.addEventListener("input",()=>{ clearTimeout(tm); const v=q.value.trim(); if(v.length<2){ draw(recent()); return; } tm=setTimeout(async()=>{ const r=await mpClient().rpc("social_search_people",{p_q:v}); draw((r.data||[]).filter(x=>x.player_id!==MP_USER_ID)); },300); });
+  modal("Invia a…",el("div",{},q,list));
+}
+/* ---- chat: elenco ---- */
+async function socLoadInbox(){
+  const sb=mpClient(); if(!sb||!MP_USER_ID) return;
+  try{
+    const {data,error}=await sb.rpc("social_dm_inbox"); if(error) throw error; SOC.inbox=data||[];
+    const reqs=SOC.inbox.filter(r=>!r.accepted&&r.requested_by!==MP_USER_ID).length;
+    SOC.dmUnread=SOC.inbox.filter(r=>r.accepted||r.requested_by===MP_USER_ID).reduce((a,r)=>a+Number(r.unread||0),0)+reqs;
+    COMMUNITY_BADGE.friendChatUnread=SOC.dmUnread>0; communityUpdateNavBadge();
+  }catch(e){}
+  SOC.inboxLoaded=true;
+  if(STATE.view==="community"&&SOC.tab==="chat"&&!SOC.chat) render();
+}
+setInterval(()=>{ try{ if(MP_USER_ID&&!document.hidden){ socLoadInbox(); } }catch(e){} },30000);
+function socInboxView(){
+  const root=el("div",{});
+  if(!SOC.inboxLoaded){ socLoadInbox(); root.append(el("p",{class:"muted",style:"text-align:center;padding:20px"},"Carico le chat…")); return root; }
+  root.append(el("div",{style:"display:flex;gap:8px;align-items:center;margin-bottom:8px"},el("b",{style:"flex:1"},"Messaggi"),el("button",{class:"btn sm",onclick:socNewChat},"✏️ Nuovo messaggio")));
+  const reqs=SOC.inbox.filter(r=>!r.accepted&&r.requested_by!==MP_USER_ID);
+  const rest=SOC.inbox.filter(r=>r.accepted||r.requested_by===MP_USER_ID);
+  const rowFor=(r)=>{
+    const unread=Number(r.unread)||0; const mineLast=r.last_sender===MP_USER_ID; const pend=!r.accepted&&r.requested_by===MP_USER_ID;
+    return el("div",{class:"soc-person"+(unread?" new":""),onclick:()=>socOpenChatRow(r)},socAvatar(r,46),
+      el("div",{style:"flex:1;min-width:0"},el("b",{},socName(r)),
+        el("div",{class:"muted",style:"font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"+(unread?"font-weight:700;color:var(--ink)":"")},(mineLast?"Tu: ":"")+(r.last_preview||"")+(pend?" · in attesa":""))),
+      el("div",{style:"text-align:right"},el("div",{class:"muted",style:"font-size:11px"},socAgo(r.last_at)),unread?el("em",{class:"soc-badge",style:"position:static;display:inline-block;margin-top:2px"},String(unread)):""));
+  };
+  if(reqs.length){
+    const card=el("div",{class:"card",style:"margin-bottom:10px;border-color:var(--amber)"},el("b",{},"Richieste di messaggio ("+reqs.length+")"),el("div",{class:"muted",style:"font-size:12px;margin:2px 0 6px"},"Persone che non ti seguono. Il messaggio resta qui finché non rispondi o accetti."));
+    reqs.forEach(r=>card.append(rowFor(r))); root.append(card);
+  }
+  if(!rest.length&&!reqs.length) root.append(el("div",{class:"card",style:"text-align:center"},el("p",{},"Nessuna conversazione."),el("p",{class:"muted",style:"font-size:13px"},"Cerca una persona e scrivi: se non ti segue, riceverà una richiesta di messaggio. Puoi mandare foto e file di ogni tipo (fino a 25 MB) e invitare a giocare."),el("button",{class:"btn",onclick:socNewChat},"Nuovo messaggio")));
+  rest.forEach(r=>root.append(rowFor(r)));
+  return root;
+}
+function socNewChat(){
+  const list=el("div",{}); const q=el("input",{type:"search",placeholder:"Cerca per nome o @nickname…",style:"width:100%;margin-bottom:8px"});
+  const draw=(rows)=>{ list.textContent=""; rows.forEach(r=>list.append(el("div",{class:"soc-person",onclick:()=>{ closeModal(); socOpenChat(r.player_id,r); }},socAvatar(r,40),el("div",{},el("b",{},socName(r)),el("div",{class:"muted",style:"font-size:12px"},r.display_name||""))))); if(!rows.length) list.append(el("p",{class:"muted",style:"font-size:13px"},"Scrivi almeno 2 lettere del nome.")); };
+  draw([]); let tm=null;
+  q.addEventListener("input",()=>{ clearTimeout(tm); const v=q.value.trim(); if(v.length<2){ draw([]); return; } tm=setTimeout(async()=>{ const r=await mpClient().rpc("social_search_people",{p_q:v}); draw((r.data||[]).filter(x=>x.player_id!==MP_USER_ID)); },300); });
+  modal("Nuovo messaggio",el("div",{},q,list)); setTimeout(()=>q.focus(),50);
+}
+/* ---- chat: conversazione ---- */
+function socCloseChat(){ if(SOC.chat&&SOC.chat.timer){ clearInterval(SOC.chat.timer); } SOC.chat=null; SOC.inboxLoaded=false; render(); }
+async function socOpenChat(otherId,other){
+  SOC.tab="chat"; const ch={cid:null,otherId,other:other||null,msgs:[],posts:{},conv:null,draft:"",sig:"",timer:null}; SOC.chat=ch; render();
+  try{
+    const sb=mpClient(); const c=await sb.rpc("social_dm_start",{p_other:otherId}); if(c.error) throw c.error; ch.cid=c.data;
+    if(!ch.other||(!ch.other.nickname&&!ch.other.display_name)) ch.other=await socNameOf(otherId);
+    render(); socLoadThread(true);
+  }catch(e){ toast(socErr(e)); SOC.chat=null; render(); }
+}
+function socOpenChatRow(r){
+  SOC.tab="chat"; SOC.chat={cid:r.conv_id,otherId:r.other_id,other:r,msgs:[],posts:{},conv:{id:r.conv_id,accepted:r.accepted,requested_by:r.requested_by},draft:"",sig:"",timer:null}; render(); socLoadThread(true);
+}
+function socOtherRead(ch){ const c=ch.conv; if(!c||!c.user_a) return ""; return MP_USER_ID===c.user_a?c.b_read_at:c.a_read_at; }
+async function socLoadThread(first){
+  const sb=mpClient(); const ch=SOC.chat; if(!sb||!ch||!ch.cid) return;
+  try{
+    const [mr,cr]=await Promise.all([sb.from("social_messages").select("*").eq("conv_id",ch.cid).order("created_at",{ascending:false}).limit(80),sb.from("social_conversations").select("*").eq("id",ch.cid).maybeSingle()]);
+    if(SOC.chat!==ch) return;
+    const prevCount=ch.msgs.length; ch.msgs=(mr.data||[]).slice().reverse(); if(cr.data) ch.conv=cr.data;
+    const ids=[...new Set(ch.msgs.filter(m=>m.kind==="post"&&m.post_id).map(m=>m.post_id))].filter(i=>!ch.posts[i]);
+    if(ids.length){ const r=await sb.rpc("social_post_preview",{p_ids:ids}); (r.data||[]).forEach(p=>{ ch.posts[p.id]=p; }); }
+    const sig=ch.msgs.map(m=>m.id).join(",")+"|"+(ch.conv&&ch.conv.accepted)+"|"+socOtherRead(ch);
+    const changed=first||sig!==ch.sig; ch.sig=sig;
+    if(changed) socDrawThread(first||ch.msgs.length>prevCount);
+    if(first||ch.msgs.length>prevCount){ Promise.resolve(sb.rpc("social_dm_read",{p_conv:ch.cid})).then(()=>socLoadInbox()); }
+  }catch(e){ if(first) toast("Chat non disponibile: "+socErr(e)); }
+}
+async function socSendRpc(args){
+  const sb=mpClient(); const ch=SOC.chat; if(!ch||!ch.cid) throw new Error("Chat non pronta");
+  const r=await sb.rpc("social_dm_send",Object.assign({p_conv:ch.cid},args)); if(r.error) throw r.error;
+  await socLoadThread(true);
+}
+async function socAttach(){
+  const ch=SOC.chat; if(!ch||!ch.cid) return;
+  if(!ch.conv||!ch.conv.accepted){ toast("Potrai mandare file quando la richiesta sarà accettata"); return; }
+  const f=await socPickFile(); if(!f) return;
+  if(f.size>26214400){ toast("File troppo grande (massimo 25 MB)"); return; }
+  if(SOC_BLOCKED_EXT.test(f.name)){ toast("Questo tipo di file non è consentito"); return; }
+  try{
+    toast("Carico «"+f.name+"» ("+socBytes(f.size)+")…");
+    const safe=f.name.replace(/[^\w.\-]+/g,"_").slice(-80); const path=ch.cid+"/"+Date.now()+"_"+Math.random().toString(36).slice(2,6)+"_"+safe;
+    const up=await mpClient().storage.from("social-files").upload(path,f,{contentType:f.type||"application/octet-stream",upsert:false}); if(up.error) throw up.error;
+    await socSendRpc({p_kind:"file",p_file_path:path,p_file_name:f.name,p_file_size:f.size,p_file_mime:f.type||""});
+  }catch(e){ toast("File non inviato: "+socErr(e)); }
+}
+function socInviteModal(){
+  const ch=SOC.chat; if(!ch||!ch.cid) return;
+  if(!ch.conv||!ch.conv.accepted){ toast("Potrai invitare quando la richiesta sarà accettata"); return; }
+  const all=STATE.campaigns||[];
+  const shared=all.filter(c=>c.cloudId&&c.joinCode&&c.mpRole!=="player");
+  const local=all.filter(c=>!c.cloudId);
+  const body=el("div",{style:"display:flex;flex-direction:column;gap:8px"});
+  body.append(el("p",{class:"muted",style:"font-size:13px;margin:0"},"Scegli il tavolo: "+socName(ch.other||{})+" riceve un invito con il pulsante «Unisciti»."));
+  shared.forEach(c=>body.append(el("button",{class:"btn",onclick:async()=>{ try{ closeModal(); await socSendRpc({p_kind:"invite",p_invite:{code:c.joinCode,name:c.name,system:"D&D 5e"}}); toast("Invito inviato"); }catch(e){ toast(socErr(e)); } }},"🎲 "+c.name)));
+  local.forEach(c=>body.append(el("button",{class:"btn ghost",onclick:async()=>{ closeModal(); try{ await mpShareCampaign(c); }catch(e){} if(c.joinCode) socInviteModal(); }},"Condividi online «"+c.name+"» e poi invita")));
+  if(!shared.length&&!local.length) body.append(el("p",{class:"muted"},"Non hai ancora una campagna. Creala dalla sezione Campagna e torna qui per invitare."));
+  modal("Invita a giocare",body);
+}
+function socChatMenu(){
+  const ch=SOC.chat; if(!ch) return; const body=el("div",{style:"display:flex;flex-direction:column;gap:8px"});
+  body.append(el("button",{class:"btn ghost",onclick:()=>{ closeModal(); socOpenProfile(ch.otherId); }},"👤 Vedi profilo"));
+  body.append(el("button",{class:"btn ghost",onclick:()=>{ closeModal(); confirmModal("Blocca "+socName(ch.other||{}),"Non potrete più scrivervi né vedere i contenuti dell'altro.",async()=>{ const r=await mpClient().from("social_blocks").insert({blocked_id:ch.otherId}); if(r.error){ toast("Non riuscito"); return; } toast("Utente bloccato"); socCloseChat(); },"Blocca"); }},"⛔ Blocca"));
+  modal("Opzioni chat",body);
+}
+function socBubbleMenu(m){
+  if(m.sender_id!==MP_USER_ID) return;
+  confirmModal("Elimina messaggio","Il messaggio sparirà per entrambi.",async()=>{ const r=await mpClient().from("social_messages").delete().eq("id",m.id); if(r.error){ toast("Non riuscito"); return; } socLoadThread(true); },"Elimina");
+}
+function socMsgNode(m,ch){
+  const mine=m.sender_id===MP_USER_ID; const w=el("div",{class:"soc-msg "+(mine?"mine":"them")}); let inner;
+  if(m.kind==="file"){
+    const isImg=(m.file_mime||"").startsWith("image/");
+    inner=el("div",{class:"soc-card"});
+    if(isImg){ const im=el("img",{alt:m.file_name||""}); im.style.display="none"; inner.append(im); mpClient().storage.from("social-files").createSignedUrl(m.file_path,3600).then(r=>{ if(r&&r.data&&r.data.signedUrl){ im.src=r.data.signedUrl; im.style.display="block"; } }); }
+    inner.append(el("div",{class:"cb"},el("div",{style:"display:flex;gap:8px;align-items:center"},el("span",{style:"font-size:26px"},socFileIcon(m.file_mime,m.file_name)),el("div",{style:"min-width:0"},el("div",{style:"font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px"},m.file_name||"file"),el("div",{class:"muted",style:"font-size:11px"},socBytes(m.file_size)))),
+      el("button",{class:"btn sm",style:"margin-top:8px;width:100%",onclick:async(e)=>{ const b=e.currentTarget; b.disabled=true; try{ const r=await mpClient().storage.from("social-files").createSignedUrl(m.file_path,300,{download:m.file_name||true}); if(r.error) throw r.error; const a=document.createElement("a"); a.href=r.data.signedUrl; a.target="_blank"; a.rel="noopener"; a.download=m.file_name||""; document.body.append(a); a.click(); a.remove(); }catch(err){ toast("Scaricamento non riuscito: "+socErr(err)); } b.disabled=false; }},"⬇ Scarica")));
+  } else if(m.kind==="post"){
+    const p=ch.posts[m.post_id];
+    inner=el("div",{class:"soc-card",style:"cursor:pointer",onclick:()=>{ if(p) socOpenSharedPost(p); }});
+    if(p&&p.first_image) inner.append(el("img",{src:socUrl(p.first_image),alt:"",loading:"lazy"}));
+    inner.append(el("div",{class:"cb"},el("b",{},p?socName(p):"Post"),el("div",{class:"muted",style:"font-size:12px"},p?((p.caption||"").slice(0,90)||"Foto"):"Post non più disponibile")));
+  } else if(m.kind==="invite"){
+    const iv=m.invite||{};
+    inner=el("div",{class:"soc-card"},el("div",{class:"cb"},el("div",{style:"font-size:26px"},"🎲"),el("b",{},"Invito a giocare"),el("div",{style:"margin:2px 0 8px"},iv.name||"Sessione"),el("div",{class:"muted",style:"font-size:11px;margin-bottom:8px"},iv.system||"D&D 5e"),
+      mine?el("div",{class:"muted",style:"font-size:12px"},"Invito inviato"):el("button",{class:"btn sm",style:"width:100%",onclick:async()=>{ if(iv.code) await mpJoinCampaignByCode(iv.code); }},"Unisciti")));
+  } else if(m.kind==="lfg"){
+    const iv=m.invite||{};
+    inner=el("div",{class:"soc-card"},el("div",{class:"cb"},el("div",{style:"font-size:22px"},"🙋"),el("b",{},"Candidatura"),el("div",{style:"margin:2px 0 6px"},"per «"+(iv.title||"annuncio")+"»"),m.body?el("div",{class:"muted",style:"font-size:12px;margin-bottom:6px;white-space:pre-wrap"},m.body):"",
+      mine?"":el("button",{class:"btn sm",style:"width:100%",onclick:socInviteModal},"🎲 Invita al tavolo")));
+  } else {
+    inner=el("div",{class:"soc-bub"},m.body||"");
+  }
+  let tm=null; const start=()=>{ if(!mine) return; tm=setTimeout(()=>socBubbleMenu(m),600); }; const stop=()=>{ clearTimeout(tm); };
+  inner.addEventListener("touchstart",start,{passive:true}); inner.addEventListener("touchend",stop); inner.addEventListener("touchmove",stop); inner.addEventListener("contextmenu",e=>{ if(mine){ e.preventDefault(); socBubbleMenu(m); } });
+  w.append(inner,el("div",{class:"muted",style:"font-size:10px;margin:1px 4px"},socAgo(m.created_at)));
+  return w;
+}
+function socOpenSharedPost(p){
+  const body=el("div",{});
+  if(p.first_image) body.append(el("img",{src:socUrl(p.first_image),alt:"",style:"width:100%;border-radius:10px"}));
+  body.append(el("p",{style:"margin:8px 0"},el("b",{},socName(p)+" "),document.createTextNode(p.caption||"")));
+  body.append(el("button",{class:"btn",onclick:()=>{ closeModal(); socOpenProfile(p.author_id); }},"Vai al profilo"));
+  modal("Post",body);
+}
+function socDrawThread(scroll){
+  const ch=SOC.chat; if(!ch||!ch.listEl||!ch.listEl.isConnected) return;
+  const list=ch.listEl; const atBottom=list.scrollHeight-list.scrollTop-list.clientHeight<80;
+  list.textContent="";
+  if(!ch.msgs.length) list.append(el("p",{class:"muted",style:"text-align:center;font-size:13px;margin:auto"},"Nessun messaggio. Scrivi il primo."));
+  const oRead=socOtherRead(ch); let lastMine=null; ch.msgs.forEach(m=>{ if(m.sender_id===MP_USER_ID) lastMine=m; });
+  ch.msgs.forEach(m=>{ list.append(socMsgNode(m,ch)); if(m===lastMine&&oRead&&new Date(oRead)>=new Date(m.created_at)) list.append(el("div",{class:"muted",style:"align-self:flex-end;margin:0 6px;font-size:10px"},"Visto")); });
+  if(scroll||atBottom) setTimeout(()=>{ list.scrollTop=list.scrollHeight; },20);
+  const bn=ch.bannerEl; if(bn){ bn.textContent=""; const c=ch.conv;
+    if(c&&!c.accepted&&c.requested_by&&c.requested_by!==MP_USER_ID){
+      bn.append(el("div",{class:"card",style:"margin:6px 0;border-color:var(--amber)"},el("b",{},socName(ch.other||{})+" vuole scriverti"),el("div",{class:"muted",style:"font-size:12px;margin:2px 0 8px"},"Non vi seguite. Se accetti potrete scambiarvi file e inviti. Rispondere equivale ad accettare."),
+        el("div",{style:"display:flex;gap:6px"},
+          el("button",{class:"btn sm",style:"flex:1",onclick:async()=>{ const r=await mpClient().rpc("social_dm_respond",{p_conv:ch.cid,p_accept:true}); if(r.error){ toast(socErr(r.error)); return; } toast("Richiesta accettata"); socLoadThread(true); }},"Accetta"),
+          el("button",{class:"btn ghost sm",style:"flex:1",onclick:async()=>{ const r=await mpClient().rpc("social_dm_respond",{p_conv:ch.cid,p_accept:false}); if(r.error){ toast(socErr(r.error)); return; } toast("Richiesta rifiutata"); socCloseChat(); }},"Rifiuta"),
+          el("button",{class:"btn ghost sm",style:"flex:1",onclick:socChatMenu},"Blocca…"))));
+    } else if(c&&!c.accepted&&c.requested_by===MP_USER_ID){
+      bn.append(el("p",{class:"muted",style:"font-size:12px;text-align:center;margin:6px 0"},"Richiesta inviata: quando "+socName(ch.other||{})+" accetta potrai mandare anche file e inviti."));
+    }
+  }
+}
+function socThread(){
+  const ch=SOC.chat; const root=el("div",{class:"soc-th"}); const o=ch.other||{};
+  root.append(el("div",{class:"soc-thh"},el("button",{class:"iconbtn",title:"Indietro",onclick:socCloseChat},"←"),
+    el("div",{style:"display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer",onclick:()=>socOpenProfile(ch.otherId)},socAvatar(o,34),el("b",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},socName(o))),
+    el("button",{class:"iconbtn",title:"Opzioni",onclick:socChatMenu},"⋯")));
+  ch.bannerEl=el("div",{}); root.append(ch.bannerEl);
+  ch.listEl=el("div",{class:"soc-msgs"}); root.append(ch.listEl);
+  if(!ch.cid) ch.listEl.append(el("p",{class:"muted",style:"text-align:center;margin:auto"},"Apro la chat…"));
+  const ta=el("textarea",{rows:1,maxlength:2000,placeholder:"Scrivi un messaggio…"}); ta.value=ch.draft||"";
+  ta.addEventListener("input",()=>{ ch.draft=ta.value; ta.style.height="auto"; ta.style.height=Math.min(110,ta.scrollHeight)+"px"; });
+  const send=async()=>{ const t=ta.value.trim(); if(!t||!ch.cid) return; ta.value=""; ch.draft=""; ta.style.height="auto"; try{ await socSendRpc({p_kind:"text",p_body:t}); }catch(e){ ta.value=t; ch.draft=t; toast(socErr(e)); } };
+  ta.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); send(); } });
+  root.append(el("div",{class:"soc-comp"},el("button",{class:"iconbtn",title:"Allega un file",onclick:socAttach},"📎"),el("button",{class:"iconbtn",title:"Invita a giocare",onclick:socInviteModal},"🎲"),ta,el("button",{class:"btn sm",onclick:send},"Invia")));
+  if(ch.cid&&ch.msgs.length) setTimeout(()=>socDrawThread(true),0);
+  if(!ch.timer){ ch.timer=setInterval(()=>{ if(STATE.view!=="community"||SOC.tab!=="chat"||SOC.chat!==ch){ clearInterval(ch.timer); ch.timer=null; return; } socLoadThread(false); },4000); }
+  return root;
+}
+/* ---- Cerco giocatori ---- */
+async function socLoadLfg(){
+  const sb=mpClient(); if(!sb) return;
+  try{ const {data,error}=await sb.from("social_lfg").select("*").eq("open",true).order("created_at",{ascending:false}).limit(40); if(error) throw error; SOC.lfg=data||[]; await Promise.all([...new Set(SOC.lfg.map(l=>l.author_id))].map(socNameOf)); }catch(e){ toast("Annunci non disponibili: "+socErr(e)); }
+  SOC.lfgLoaded=true; if(STATE.view==="community") render();
+}
+function socLfgNew(){
+  const t=el("input",{type:"text",maxlength:80,placeholder:"Titolo (es. Cerco 3 giocatori per Phandelver)",style:"width:100%"});
+  const sys=el("select",{style:"width:100%"}); ["D&D 5e","Pathfinder 2e","Altro"].forEach(s=>sys.append(el("option",{value:s},s)));
+  const wh=el("input",{type:"text",maxlength:80,placeholder:"Quando (es. venerdì sera, online)",style:"width:100%"});
+  const seats=el("input",{type:"number",min:1,max:12,value:3,style:"width:100%"});
+  const bd=el("textarea",{rows:3,maxlength:500,placeholder:"Descrizione, livello, stile di gioco…",style:"width:100%"});
+  const pub=el("button",{class:"btn",onclick:async()=>{ const title=t.value.trim(); if(title.length<3){ toast("Scrivi un titolo"); return; } const r=await mpClient().from("social_lfg").insert({title,system:sys.value,when_text:wh.value.trim()||null,seats:Math.max(1,Math.min(12,Number(seats.value)||3)),body:bd.value.trim()||null}); if(r.error){ toast(socErr(r.error)); return; } closeModal(); toast("Annuncio pubblicato"); socLoadLfg(); }},"Pubblica");
+  modal("Nuovo annuncio",el("div",{style:"display:flex;flex-direction:column;gap:8px"},t,sys,wh,el("label",{class:"muted",style:"font-size:12px"},"Posti liberi",seats),bd,pub));
+}
+async function socLfgApply(l){
+  try{
+    const sb=mpClient(); const c=await sb.rpc("social_dm_start",{p_other:l.author_id}); if(c.error) throw c.error;
+    const r=await sb.rpc("social_dm_send",{p_conv:c.data,p_kind:"lfg",p_body:"Mi candido per «"+l.title+"». Ci sono!",p_invite:{lfg_id:l.id,title:l.title}}); if(r.error) throw r.error;
+    toast("Candidatura inviata in chat"); SOC.inboxLoaded=false; socOpenChat(l.author_id,SOC.names[l.author_id]);
+  }catch(e){ toast(socErr(e)); }
+}
+function socPlayView(){
+  const root=el("div",{});
+  root.append(el("div",{style:"display:flex;gap:8px;align-items:center;margin-bottom:8px"},el("b",{style:"flex:1"},"🎲 Cerco giocatori"),el("button",{class:"btn sm",onclick:socLfgNew},"➕ Nuovo annuncio")));
+  root.append(el("p",{class:"muted",style:"font-size:12px;margin:0 0 8px"},"Trova un tavolo o pubblica il tuo. Chi si candida ti scrive in chat e tu lo inviti con un tocco."));
+  if(!SOC.lfgLoaded){ socLoadLfg(); root.append(el("p",{class:"muted",style:"text-align:center;padding:16px"},"Carico gli annunci…")); return root; }
+  if(!SOC.lfg.length) root.append(el("div",{class:"card",style:"text-align:center"},el("p",{},"Nessun annuncio aperto."),el("p",{class:"muted",style:"font-size:13px"},"Sii il primo a cercare giocatori.")));
+  SOC.lfg.forEach(l=>{
+    const au=SOC.names[l.author_id]||{}; const mine=l.author_id===MP_USER_ID;
+    const c=el("div",{class:"card",style:"margin-bottom:10px"},
+      el("div",{style:"display:flex;gap:8px;align-items:center;cursor:pointer",onclick:()=>socOpenProfile(l.author_id)},socAvatar(au,34),el("div",{},el("b",{},socName(au)),el("div",{class:"muted",style:"font-size:11px"},socAgo(l.created_at)))),
+      el("h4",{style:"margin:8px 0 2px"},l.title),
+      el("div",{class:"muted",style:"font-size:12px"},l.system+(l.when_text?" · "+l.when_text:"")+" · "+l.seats+(l.seats===1?" posto":" posti")),
+      l.body?el("p",{style:"margin:6px 0;font-size:13px;white-space:pre-wrap"},l.body):"");
+    if(mine){ c.append(el("div",{style:"display:flex;gap:6px"},el("button",{class:"btn ghost sm",style:"flex:1",onclick:async()=>{ const r=await mpClient().from("social_lfg").update({open:false}).eq("id",l.id); if(r.error){ toast("Non riuscito"); return; } socLoadLfg(); }},"Chiudi annuncio"),el("button",{class:"btn ghost sm",style:"flex:1",onclick:()=>{ SOC.tab="chat"; render(); }},"Candidature in chat"))); }
+    else c.append(el("button",{class:"btn sm",style:"width:100%",onclick:()=>socLfgApply(l)},"🙋 Candidati"));
+    root.append(c);
+  });
+  return root;
+}
+
 function socLanding(){
   const w=el("div",{class:"view"}); w.append(el("h2",{},"🌐 Community"));
   const c=el("div",{class:"card soc-land",style:"text-align:center;max-width:520px;margin:0 auto"});
   c.append(el("div",{style:"font-size:42px"},"📸"),el("h3",{style:"margin:6px 0"},"Il social di Mythrender"),
-    el("p",{class:"muted",style:"font-size:14px"},"Pubblica foto delle tue partite, segui altri giocatori, guarda le storie, metti «mi piace», commenta e scrivi in privato. Tutto gratis."));
+    el("p",{class:"muted",style:"font-size:14px"},"Pubblica foto delle tue partite, segui altri giocatori, guarda le storie, scrivi in chat, manda file e inviti a giocare, trova un tavolo con «Cerco giocatori». Tutto gratis."));
   const f=el("div",{style:"display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;font-size:13px;text-align:left"});
-  ["🏠 Feed dei seguiti","🔍 Esplora e #hashtag","⭕ Storie da 24 ore","♥ Mi piace e commenti","🔖 Post salvati","✉️ Messaggi privati"].forEach(t=>f.append(el("div",{class:"soc-person",style:"cursor:default;border:0;padding:4px"},t)));
+  ["🏠 Feed globale","🔍 Esplora e #hashtag","⭕ Storie da 24 ore","✉️ Chat e file fino a 25 MB","🎲 Inviti a giocare","🙋 Cerco giocatori"].forEach(t=>f.append(el("div",{class:"soc-person",style:"cursor:default;border:0;padding:4px"},t)));
   c.append(f,el("button",{class:"btn",style:"width:100%",onclick:async()=>{ try{ await mpEnsureIdentity(); }catch(e){} render(); }},"Accedi o registrati per entrare"),
     el("p",{class:"muted",style:"font-size:12px;margin-top:8px"},"L'account è facoltativo: il resto dell'app funziona anche senza. Versione contenuti "+(typeof ROLLONE_CONTENT_VERSION!=="undefined"?ROLLONE_CONTENT_VERSION:"1.111.1")+"."));
   w.append(c); return w;
 }
 function viewCommunity(){
   if(!MP_USER_ID) return socLanding();
-  if(MP_USER_ID && SOC.tab!=="amici"){ const w=el("div",{class:"view"}); w.append(el("h2",{},"🌐 Community")); w.append(socView()); return w; }
-  if(MP_USER_ID){ const w=viewCommunityClassic(); if(!COMMUNITY_ACTIVE_FRIEND){ w.insertBefore(socInbox(),w.children[1]||null); } const back=el("button",{class:"btn ghost sm",style:"margin-bottom:10px",onclick:()=>{ SOC.tab="feed"; COMMUNITY_ACTIVE_FRIEND=null; render(); }},"← Torna al social"); w.insertBefore(back,w.children[1]||null); return w; }
-  return viewCommunityClassic();
+  const w=el("div",{class:"view"}); w.append(el("h2",{},"🌐 Community")); w.append(socView()); return w;
 }
 function viewCommunityClassic(){
   const wrap=el("div",{class:"view"});
@@ -48326,7 +48630,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.111.2";
+    var __me="1.112.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -48345,7 +48649,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.111.2"; // 2/12/2026: aggiornamento con tre barre (download, verifica, riavvio) e fine del ciclo di richieste ripetute
+var ROLLONE_CONTENT_VERSION = "1.112.0"; // 2/12/2026: social v2 (richieste di follow, chat con file e inviti, Cerco giocatori, condivisione)
 // var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile Instagram, schermata di accesso al social
 // var ROLLONE_CONTENT_VERSION = "1.110.0";
 // var ROLLONE_CONTENT_VERSION = "1.109.14"; // 2/12/2026: fix Bestiario, la scheda di un mostro non si riapre piu dopo la chiusura (tocco fantasma + niente ridisegno inutile).
