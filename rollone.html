@@ -376,6 +376,8 @@ body.game-gate .app-shell{display:none}
 .soc-th{display:flex;flex-direction:column;height:calc(100vh - 400px);min-height:300px}
 @supports(height:100dvh){.soc-th{height:calc(100dvh - 400px)}}
 .soc-thh .iconbtn,.soc-comp .iconbtn{flex:none;width:42px;min-width:0;padding:8px 0;text-align:center}
+.soc .iconbtn,.soc-ph .iconbtn,.soc-post .iconbtn{flex:none;width:auto;min-width:40px;padding:6px 10px;text-align:center}
+.soc-thh .iconbtn,.soc-comp .iconbtn{width:42px;padding:8px 0}
 .soc-thh{display:flex;align-items:center;gap:8px;padding:4px 0 8px;border-bottom:1px solid var(--line)}
 .soc-msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:8px 2px}
 .soc-msg{display:flex;flex-direction:column;max-width:82%}.soc-msg.mine{align-self:flex-end;align-items:flex-end}.soc-msg.them{align-self:flex-start;align-items:flex-start}
@@ -48630,7 +48632,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.112.0";
+    var __me="1.112.1";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -48649,7 +48651,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.112.0"; // 2/12/2026: social v2 (richieste di follow, chat con file e inviti, Cerco giocatori, condivisione)
+var ROLLONE_CONTENT_VERSION = "1.112.1"; // 2/12/2026: social, tasto opzioni dei post più piccolo
 // var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile Instagram, schermata di accesso al social
 // var ROLLONE_CONTENT_VERSION = "1.110.0";
 // var ROLLONE_CONTENT_VERSION = "1.109.14"; // 2/12/2026: fix Bestiario, la scheda di un mostro non si riapre piu dopo la chiusura (tocco fantasma + niente ridisegno inutile).
