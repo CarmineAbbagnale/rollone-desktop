@@ -1,10 +1,10 @@
 {
-  "version": "1.111.0",
+  "version": "1.111.1",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "c4e91597b7f7b4e414914b2a1fede1f5490799ffa171db87ec6c96b97ff58ab6",
+  "sha256": "aefc2114c2300c08aa4b39ebb9da120f627247cfcb2e334ed28b55a55b821a62",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Nuova community in stile Instagram: feed, foto, storie, like, commenti, follow, profili e messaggi. Restano visibili solo le sezioni D&D. La nuova versione si scarica da sola."
+    "notice": "La Community ora mostra la schermata del social con accesso o registrazione. Una volta dentro trovi feed, storie, foto, commenti e messaggi. La nuova versione si scarica da sola."
   }
 }
