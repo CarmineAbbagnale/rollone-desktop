@@ -2508,6 +2508,13 @@ html.platform-desktop[data-theme="dark"]{--muted:#c2ac82}
 
 
 /* ===== v1.110.0 rifinitura grafica (additiva) ===== */
+/* mini gioco: centrato e proporzionale alla finestra (anche a tutto schermo) */
+#app .rpg-root{width:100%;margin-left:auto!important;margin-right:auto!important}
+@media (min-width:1500px){#app .rpg-root{zoom:1.2}}
+@media (min-width:1900px){#app .rpg-root{zoom:1.4}}
+@media (min-width:2400px){#app .rpg-root{zoom:1.75}}
+@media (min-width:1500px) and (min-height:0){.pixel-nav,.rpg-bottomnav{max-width:min(912px,100vw)}}
+
 /* tipografia v1.110.0: numeri e statistiche in sans-serif nitido, titoli restano Cinzel */
 :root{--mr-num:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mr-fs-meta:13px;--mr-fs-body:16px;--mr-fs-op:16px}
 .abil .mod,.abil .score,.statbox .big,.cc-scorebox .v,.hero-stat-val,.companion-roll-total,.qty-val,.dieqty-val,.roll-result,.pointpool{font-family:var(--mr-num)!important;font-variant-numeric:tabular-nums;letter-spacing:0}
@@ -2519,6 +2526,7 @@ html.platform-desktop[data-theme="dark"]{--muted:#c2ac82}
 .sidebar .nav-item .label,.sidebar .nav-item>span:last-child{white-space:normal;line-height:1.2}
 .sidebar .nav-item{height:auto;min-height:44px}
 
+#app [style*="font-size:12px"],#app [style*="font-size: 12px"]{font-size:13px!important}
 @media (max-width:640px){
 #app [style*="font-size:12px"],#app [style*="font-size: 12px"]{font-size:13px!important}
 #app [style*="font-size:13px"],#app [style*="font-size: 13px"]{font-size:14px!important}
@@ -14832,7 +14840,9 @@ function viewSettings(){
    modo la logica D&D esistente: è una vista aggiuntiva nel router, uguale
    a qualsiasi altra (vedi switch in render()).
    ========================================================================= */
-const RPG_CATALOG=[
+/* v1.110.1: per ora si vede solo D&D. Rimetti true per riattivare Pathfinder (i dati salvati non vengono toccati). */
+const PATHFINDER_ENABLED=false;
+const RPG_CATALOG_ALL=[
   {id:"dnd",name:"D&D 5e",genre:"Fantasy",desc:"Dungeons & Dragons, quinta edizione. Schede, classi, bestiario, forgia, compendio, campagne condivise.",status:"active",icon:"🐉"},
   {id:"pathfinder",name:"Pathfinder",genre:"Fantasy",desc:"Pathfinder Seconda Edizione (Remaster). Sezione «Impara a giocare» per chi non ci ha mai giocato, più creazione personaggio con 8 Popoli, 13 Classi e armi/armature. In espansione.",status:"beta",icon:"🗡️"},
   {id:"coc",name:"Call of Cthulhu",genre:"Horror",desc:"In arrivo.",status:"coming_soon",icon:"🐙"},
@@ -14850,6 +14860,8 @@ const RPG_CATALOG=[
   {id:"pbta",name:"Powered by the Apocalypse",genre:"Narrativo",desc:"In arrivo.",status:"coming_soon",icon:"📖"},
   {id:"osr",name:"OSR",genre:"Fantasy old-school",desc:"In arrivo.",status:"coming_soon",icon:"🕯️"}
 ];
+const RPG_CATALOG=RPG_CATALOG_ALL.filter(x=>PATHFINDER_ENABLED||x.id!=="pathfinder");
+
 function viewRpgLibrary(){
   const wrap=el("div",{class:"grid"});
   wrap.append(el("h2",{style:"color:var(--gold2)"},"📚 RPG Library"));
@@ -32348,6 +32360,7 @@ function mrSearchIndex(){
   const rows=[];
   const add=(kind,label,name,sub,open)=>{ const k=mrNorm(name); if(k) rows.push({kind,label,name:String(name),sub:sub||"",k,open}); };
   try{ allMonsters().forEach(m=>add("m","Mostro",m.n,[m.type,m.size,m.cr!=null?("GS "+m.cr):""].filter(Boolean).join(" · "),()=>showStatblock(m))); }catch(e){}
+  try{ if(PATHFINDER_ENABLED) Object.values(PF_BESTIARY).forEach(m=>{ if(m&&m.name) add("p","Mostro PF2e",m.name,[(m.traits||[]).slice(0,2).join(", "),m.level!==undefined?("Liv. "+m.level):""].filter(Boolean).join(" · "),()=>showPfStatblock(m)); }); }catch(e){}
   try{ SPELLS.forEach(sp=>add("s","Incantesimo",sp.n,[(sp.lv===0?"Trucchetto":("Liv. "+sp.lv)),sp.sc].filter(x=>x!==""&&x!=null).join(" · "),()=>showSpell(sp))); }catch(e){}
   try{ TREASURE.forEach(it=>add("t","Tesoro",it.n,[it.cat,it.rar].filter(Boolean).join(" · "),()=>showTreasure(it))); }catch(e){}
   try{ FEATS_DB.forEach(f=>add("f","Talento",f.name,f.category||"",()=>showFeatByName(f.name))); }catch(e){}
@@ -32451,7 +32464,7 @@ function mrSnapshot(){
     localStorage.setItem(SAVEKEY+"_bak",JSON.stringify({t:Date.now(),raw})); }catch(e){ try{ localStorage.removeItem(SAVEKEY+"_bak"); }catch(_){} }
 }
 function mrBackupInfo(){ try{ const b=JSON.parse(localStorage.getItem(SAVEKEY+"_bak")||"null"); return b&&b.raw?b:null; }catch(e){ return null; } }
-function confirmModal(title,msg,onYes,yesLabel){
+function confirmModal(title,msg,onYes,yesLabel,onCancel){
   /* v1.110.0: la conferma e un livello sovrapposto: NON chiude la finestra che l'ha aperta
      (prima la distruggeva, l'utente perdeva il contesto). Annulla rimuove solo se stessa. */
   const VERBS={Eliminare:"Elimina",Svuotare:"Svuota",Rigenerare:"Rigenera",Rimuovere:"Rimuovi",Sciogliere:"Sciogli",Concludere:"Concludi",Sovrascrivere:"Sovrascrivi",Riportare:"Riporta",Ripristinare:"Ripristina",Cancellare:"Cancella",Azzerare:"Azzera",Genera:"Genera"};
@@ -32465,11 +32478,11 @@ function confirmModal(title,msg,onYes,yesLabel){
     if(e.key==="Escape"){ e.stopPropagation(); close(); }
     else if(e.key==="Tab"){ const f=[noBtn,yesBtn].filter(b=>!b.disabled); if(!f.length) return; const i=f.indexOf(document.activeElement); e.preventDefault(); f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus(); }
   };
-  const close=()=>{ document.removeEventListener("keydown",onKey,true); if(back.parentNode) back.remove(); try{ if(_prev&&_prev.isConnected) _prev.focus(); }catch(_){} };
+  let _yes=false; const close=()=>{ document.removeEventListener("keydown",onKey,true); const was=!!back.parentNode; if(back.parentNode) back.remove(); try{ if(_prev&&_prev.isConnected) _prev.focus(); }catch(_){} if(was&&!_yes&&onCancel){ try{ onCancel(); }catch(_){} } };
   document.addEventListener("keydown",onKey,true);
   back.onclick=e=>{ if(e.target===back) close(); };
   const noBtn=el("button",{class:"btn ghost",onclick:close},"Annulla");
-  const yesBtn=el("button",{class:"btn red",onclick:()=>{ if(yesBtn.disabled) return; yesBtn.disabled=true; close(); try{ mrSnapshot(); }catch(_){} try{ onYes(); }catch(err){ console.error(err); try{ toast("Operazione non riuscita. Riprova."); }catch(_){} } }},label);
+  const yesBtn=el("button",{class:"btn red",onclick:()=>{ if(yesBtn.disabled) return; yesBtn.disabled=true; _yes=true; close(); try{ mrSnapshot(); }catch(_){} try{ onYes(); }catch(err){ console.error(err); try{ toast("Operazione non riuscita. Riprova."); }catch(_){} } }},label);
   window.__mrCid=(window.__mrCid||0)+1; const _tid="mrct"+window.__mrCid, _mid="mrcm"+window.__mrCid;
   const box=el("div",{class:"modal",role:"alertdialog","aria-modal":"true","aria-labelledby":_tid,"aria-describedby":_mid},
     el("div",{class:"modal-head"},el("h3",{id:_tid},title)),
@@ -35220,6 +35233,7 @@ function render(){
   // Scelta del gioco (D&D 5e / Pathfinder / ...): da v1.50.0 viene PRIMA della scelta
   // Giocatore/DM (ordine invertito su richiesta esplicita di Carmine). Finché non è impostata,
   // l'app mostra solo renderGameGate() e nient'altro.
+  if(!PATHFINDER_ENABLED && STATE.rpgGame!=="dnd"){ STATE.rpgGame="dnd"; if(/^pf/.test(String(STATE.view))) STATE.view="home"; try{ save(); }catch(e){} }
   if(!STATE.rpgGame){ renderGameGate(); return; }
   document.body.classList.remove("game-gate");
   const _gameGateRoot=document.getElementById("gameGateRoot"); if(_gameGateRoot) _gameGateRoot.remove();
@@ -43197,8 +43211,7 @@ function viewGuild(){
     el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"},
       el("button",{class:"btn ghost sm",onclick:()=>{ refreshGuildIfDue(true); render(); toast("Missioni aggiornate"); }},"🔄 Aggiorna ora"),
       el("button",{class:"btn ghost sm",style:"color:#b04a4a",onclick:()=>{
-        if(confirm("Sciogliere la gilda? Staff, bacheca missioni e cronologia della chat andranno persi."))
-          { STATE.guild=null; persist(); render(); toast("Gilda sciolta"); }
+        confirmModal("Conferma","Sciogliere la gilda? Staff, bacheca missioni e cronologia della chat andranno persi.",()=>{ STATE.guild=null; persist(); render(); toast("Gilda sciolta"); });
       }},"🗑 Sciogli la gilda"))));
   head.append(el("div",{class:"muted",style:"font-size:12px;margin-top:2px"},
     "Livello medio del party: "+g.avgLevel+" · Fondata: "+new Date(g.founded).toLocaleDateString("it-IT")+
@@ -45745,7 +45758,7 @@ function campaignInfoModal(c){
     el("div",{class:"section-title",style:"font-size:13px"},"Incontri",el("span",{class:"ln"})), list(s.encounters,x=>el("span",{},el("b",{},x.name),x.note?": "+x.note:"")));
   const del=el("button",{class:"btn ghost sm",style:"color:#b04a4a",onclick:()=>{ confirmModal("Conferma","Eliminare questa campagna?",()=>{deleteCampaign(c.id);closeModal();}); }},"Elimina campagna");
   const conclude=el("button",{class:"btn ghost sm",onclick:async()=>{
-    if(!confirm("Concludere «"+c.name+"»? Un riassunto resterà nella storia del mondo: le prossime campagne (anche diverse) potranno farvi riferimento."))return;
+    if(!(await new Promise(res=>confirmModal("Conferma","Concludere «"+c.name+"»? Un riassunto resterà nella storia del mondo: le prossime campagne (anche diverse) potranno farvi riferimento.",()=>res(true),"Concludi",()=>res(false)))))return;
     conclude.disabled=true; conclude.textContent="Archivio…";
     let finalSummary=c.memory.summary||"";
     if(aiReady()){
@@ -47985,7 +47998,8 @@ function removeDarkGift(character, giftName) {
 (function(){
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.110.0"; // 2/12/2026: candidata notturna, bestiario a pagine (piu veloce), conferme con finestre a tema, testi piu leggibili, escape immagini, rifinitura grafica.
+var ROLLONE_CONTENT_VERSION = "1.110.1"; // 2/12/2026: candidata notturna, bestiario a pagine (piu veloce), conferme con finestre a tema, testi piu leggibili, escape immagini, rifinitura grafica.
+// var ROLLONE_CONTENT_VERSION = "1.110.0";
 // var ROLLONE_CONTENT_VERSION = "1.109.14"; // 2/12/2026: fix Bestiario, la scheda di un mostro non si riapre piu dopo la chiusura (tocco fantasma + niente ridisegno inutile).
 // var ROLLONE_CONTENT_VERSION = "1.109.13"; // v1.109.13 (1/12): +26 mostri con illustrazione dedicata, bestiario completo (960 su 960): Yawgmoth, Ugin (due versioni), Tanazir Quandrix, Velomachus Lorehold, Kaltheris, Brisela, Thassa e i signori dei draghi
 // ROLLONE_CONTENT_VERSION = "1.109.12"; // v1.109.12 (28/11): +176 mostri con illustrazione dedicata (934 su 960), tra cui Aclazotz, Purphoros, Rakdos, Sheoldred, Sorin, Teferi, Ugin, Valgavoth, Vraska, Xenagos
