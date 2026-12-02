@@ -48321,9 +48321,32 @@ function removeDarkGift(character, giftName) {
 // transito) e lo applica sostituendo il documento corrente — nessun nuovo APK da
 // installare, nessuna richiesta di reinstallazione.
 (function(){
+  // v1.111.2: quando questo documento gira dentro l'iframe creato da un aggiornamento, il documento
+  // vecchio che sta sotto continua a chiedere "Aggiornamento disponibile" per la stessa versione.
+  // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
+  // trovi un manifest "senza novita" e non mostri piu nulla.
+  try{
+    var __me="1.111.2";
+    if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
+      window.parent.__ruPatched=true;
+      var __pf=window.parent.fetch.bind(window.parent);
+      var __gt=function(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<3;i++){var x=+a[i]||0,y=+b[i]||0;if(x!==y)return x>y;}return false;};
+      window.parent.fetch=function(u,o){
+        var url=String(u&&u.url||u);
+        if(url.indexOf("rollone-desktop/main/version.json")<0) return __pf(u,o);
+        return __pf(u,o).then(function(r){
+          return r.clone().json().then(function(m){
+            if(m&&m.version&&!__gt(m.version,__me)){ m.version="0.0.0"; return new Response(JSON.stringify(m),{status:200,headers:{"Content-Type":"application/json"}}); }
+            return r;
+          }).catch(function(){return r;});
+        });
+      };
+    }
+  }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile Instagram, schermata di accesso al social
+var ROLLONE_CONTENT_VERSION = "1.111.2"; // 2/12/2026: aggiornamento con tre barre (download, verifica, riavvio) e fine del ciclo di richieste ripetute
+// var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile Instagram, schermata di accesso al social
 // var ROLLONE_CONTENT_VERSION = "1.110.0";
 // var ROLLONE_CONTENT_VERSION = "1.109.14"; // 2/12/2026: fix Bestiario, la scheda di un mostro non si riapre piu dopo la chiusura (tocco fantasma + niente ridisegno inutile).
 // var ROLLONE_CONTENT_VERSION = "1.109.13"; // v1.109.13 (1/12): +26 mostri con illustrazione dedicata, bestiario completo (960 su 960): Yawgmoth, Ugin (due versioni), Tanazir Quandrix, Velomachus Lorehold, Kaltheris, Brisela, Thassa e i signori dei draghi
@@ -48512,7 +48535,7 @@ var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile In
     // non diventare un altro punto in cui qualcosa di pesante può incepparsi).
     var overlay = document.createElement("div");
     overlay.id = "ru-progress-overlay";
-    overlay.style.cssText = "position:fixed;inset:0;background:rgba(7,5,4,.88);z-index:99999;display:flex;align-items:center;justify-content:center;font-family:inherit";
+    overlay.style.cssText = "position:fixed;inset:0;background:rgba(7,5,4,.88);z-index:1000000;display:flex;align-items:center;justify-content:center;font-family:inherit";
     overlay.innerHTML =
       '<div style="background:#0c0807;border:1px solid #5c1c1c;border-radius:14px;padding:22px 24px;max-width:320px;width:80%;color:#e9dcc2;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.6)">' +
       '<div style="font-size:28px;margin-bottom:10px;display:inline-block;animation:ruSpin 1.8s linear infinite">🔶</div>' +
@@ -48625,7 +48648,7 @@ var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile In
       iframe.remove();
       console.log("Applicazione aggiornamento contenuti: timeout, si resta sulla versione precedente.");
       onDone(false);
-    }, 8000);
+    }, 30000);
     iframe.onload = function(){ if (settled) return; settled = true; clearTimeout(safety); onDone(true); };
     iframe.onerror = function(){ if (settled) return; settled = true; clearTimeout(safety); iframe.remove(); onDone(false); };
     document.body.appendChild(iframe);
@@ -48796,6 +48819,7 @@ var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile In
         await selfCheckIntegrity(manifest);
         return;
       }
+      try{ var __c = await idbGet("latest"); if (__c && __c.version && cmpVersions(__c.version, manifest.version) >= 0) return; }catch(e){}
       var ok = await askConfirm(manifest.version);
       if (!ok) return;
       var progress = showProgressOverlay();
@@ -48809,40 +48833,54 @@ var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile In
         (typeof toast==="function"?toast:alert)("Download dell'aggiornamento fallito. Riprova più tardi.");
         return;
       }
-      progress.setProgress(100, "Verifica dell'integrità…");
+      // FASE 2: verifica dei dati, con barra propria da 0 a 100%. Ogni passo e un controllo reale.
+      var wait = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
+      var fail = function(msg){ progress.remove(); (typeof toast==="function"?toast:alert)(msg); };
+      progress.setProgress(0, "Verifica dei dati 0%…");
+      await wait(250);
+      // 1/4 dimensione plausibile
+      if (!buf || buf.byteLength < 1000000){ fail("Il file scaricato è incompleto. Aggiornamento annullato, riprova più tardi."); return; }
+      progress.setProgress(25, "Verifica dei dati: dimensione…");
+      await wait(350);
+      // 2/4 firma sha256
       var hex = await sha256Hex(buf);
       if (manifest.sha256 && hex.toLowerCase() !== String(manifest.sha256).toLowerCase()){
-        progress.remove();
-        (typeof toast==="function"?toast:alert)("Il file scaricato non corrisponde alla firma attesa. Aggiornamento annullato per sicurezza.");
-        return;
+        fail("Il file scaricato non corrisponde alla firma attesa. Aggiornamento annullato per sicurezza."); return;
       }
+      progress.setProgress(50, "Verifica dei dati: firma digitale…");
+      await wait(350);
+      // 3/4 contenuto leggibile e versione corretta
       var html = new TextDecoder("utf-8").decode(buf);
+      if (html.indexOf('ROLLONE_CONTENT_VERSION = "' + manifest.version + '"') < 0){
+        fail("La versione contenuta nel file non coincide con quella annunciata. Aggiornamento annullato."); return;
+      }
+      progress.setProgress(75, "Verifica dei dati: versione…");
+      await wait(350);
+      // 4/4 documento completo (chiusura presente)
+      if (html.lastIndexOf("</html>") < html.length - 20){
+        fail("Il file scaricato risulta troncato. Aggiornamento annullato, riprova più tardi."); return;
+      }
+      progress.setProgress(100, "Verifica completata 100%");
+      await wait(600);
+      // salvataggio
       await idbSet("latest", { version: manifest.version, html: html }); // resta come rete di sicurezza, vedi sotto
-      // rete di sicurezza per il PROSSIMO avvio vero (vedi commento su persistUpdateToDisk più sopra
-      // nel file): scritto su disco vero, non nella cache IndexedDB del motore WebView, e collegato
-      // al ponte nativo così un riavvio reale (non solo lo scambio a video qui sotto) mostra già
-      // questi contenuti senza dover aspettare un altro giro di controllo/conferma.
       persistUpdateToDisk(html, manifest.version);
-      // BUG CORRETTO (2026-08-28): prima si diceva solo "verrà applicato al prossimo avvio", ma su
-      // Android "avvio" per l'utente comune vuol dire toccare di nuovo l'icona — se l'app resta
-      // semplicemente in background (senza essere chiusa a forza dal task switcher) il processo e
-      // la pagina non ripartono mai davvero, quindi l'aggiornamento sembrava "non funzionare"
-      // finché non si chiudeva l'app a mano. Dato che qui l'utente ha appena scelto esplicitamente
-      // "Aggiorna ora", ora si applica SUBITO con lo stesso scambio sicuro via iframe già usato
-      // all'avvio (mai una navigazione diretta della pagina): nessuna chiusura manuale richiesta.
-      // Se per qualche motivo lo scambio immediato fallisse, resta comunque in cache (idbSet sopra)
-      // e si applicherà al prossimo avvio vero e proprio, come rete di sicurezza.
-      progress.setProgress(100, "Applicazione dell'aggiornamento…");
+      // FASE 3: riavvio dell'app, con barra propria. Il cambio di documento e lo stesso scambio sicuro
+      // via iframe usato all'avvio (mai una navigazione diretta della pagina).
+      var rs = 0;
+      progress.setProgress(0, "Riavvio dell'app 0%…");
+      var rt = setInterval(function(){ rs = Math.min(90, rs + 6); progress.setProgress(rs, "Riavvio dell'app…"); }, 300);
       await new Promise(function(resolve){
         applyViaIframe(html, function(ok){
-          progress.remove();
+          clearInterval(rt);
           if (ok) {
             setAppliedVersion(manifest.version);
+            progress.setProgress(100, "Riavvio completato 100%");
+            setTimeout(function(){ progress.remove(); resolve(); }, 700);
           } else {
+            progress.remove();
             showDismissable("Aggiornamento scaricato", "I nuovi contenuti sono stati scaricati e verificati, ma non è stato possibile applicarli subito. Verranno applicati automaticamente al prossimo avvio di Mythrender.", "Ok").then(resolve);
-            return;
           }
-          resolve();
         });
       });
     } catch(e){
@@ -48888,7 +48926,7 @@ var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile In
   }catch(e){}
 
   applyCachedUpdateIfAny().then(function(swapped){
-    setTimeout(checkForUpdate, 4000);
+    if(!swapped) setTimeout(checkForUpdate, 4000);
     // Se c'è stato uno scambio, il documento nuovo dentro l'iframe avvia già da sé
     // authGate()/render(): non bisogna avviarli anche qui, nel documento vecchio ormai
     // coperto e invisibile (eviterebbe solo lavoro e chiamate di rete sprecate).
