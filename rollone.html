@@ -12507,7 +12507,19 @@ function socInbox(){
   });
   return card;
 }
+function socLanding(){
+  const w=el("div",{class:"view"}); w.append(el("h2",{},"🌐 Community"));
+  const c=el("div",{class:"card soc-land",style:"text-align:center;max-width:520px;margin:0 auto"});
+  c.append(el("div",{style:"font-size:42px"},"📸"),el("h3",{style:"margin:6px 0"},"Il social di Mythrender"),
+    el("p",{class:"muted",style:"font-size:14px"},"Pubblica foto delle tue partite, segui altri giocatori, guarda le storie, metti «mi piace», commenta e scrivi in privato. Tutto gratis."));
+  const f=el("div",{style:"display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;font-size:13px;text-align:left"});
+  ["🏠 Feed dei seguiti","🔍 Esplora e #hashtag","⭕ Storie da 24 ore","♥ Mi piace e commenti","🔖 Post salvati","✉️ Messaggi privati"].forEach(t=>f.append(el("div",{class:"soc-person",style:"cursor:default;border:0;padding:4px"},t)));
+  c.append(f,el("button",{class:"btn",style:"width:100%",onclick:async()=>{ try{ await mpEnsureIdentity(); }catch(e){} render(); }},"Accedi o registrati per entrare"),
+    el("p",{class:"muted",style:"font-size:12px;margin-top:8px"},"L'account è facoltativo: il resto dell'app funziona anche senza. Versione contenuti "+(typeof ROLLONE_CONTENT_VERSION!=="undefined"?ROLLONE_CONTENT_VERSION:"1.111.1")+"."));
+  w.append(c); return w;
+}
 function viewCommunity(){
+  if(!MP_USER_ID) return socLanding();
   if(MP_USER_ID && SOC.tab!=="amici"){ const w=el("div",{class:"view"}); w.append(el("h2",{},"🌐 Community")); w.append(socView()); return w; }
   if(MP_USER_ID){ const w=viewCommunityClassic(); if(!COMMUNITY_ACTIVE_FRIEND){ w.insertBefore(socInbox(),w.children[1]||null); } const back=el("button",{class:"btn ghost sm",style:"margin-bottom:10px",onclick:()=>{ SOC.tab="feed"; COMMUNITY_ACTIVE_FRIEND=null; render(); }},"← Torna al social"); w.insertBefore(back,w.children[1]||null); return w; }
   return viewCommunityClassic();
@@ -48311,7 +48323,7 @@ function removeDarkGift(character, giftName) {
 (function(){
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.111.0"; // 2/12/2026: community social stile Instagram, solo D&D visibile
+var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile Instagram, schermata di accesso al social
 // var ROLLONE_CONTENT_VERSION = "1.110.0";
 // var ROLLONE_CONTENT_VERSION = "1.109.14"; // 2/12/2026: fix Bestiario, la scheda di un mostro non si riapre piu dopo la chiusura (tocco fantasma + niente ridisegno inutile).
 // var ROLLONE_CONTENT_VERSION = "1.109.13"; // v1.109.13 (1/12): +26 mostri con illustrazione dedicata, bestiario completo (960 su 960): Yawgmoth, Ugin (due versioni), Tanazir Quandrix, Velomachus Lorehold, Kaltheris, Brisela, Thassa e i signori dei draghi
