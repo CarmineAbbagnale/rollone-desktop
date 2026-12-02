@@ -1,10 +1,10 @@
 {
-  "version": "1.111.2",
+  "version": "1.112.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "f825570186442c392708a233ed72ea06a4d5f98f6927db2f59305c8c32870136",
+  "sha256": "1e6355e68f8f66691f9604aee754a9f1921287066d5dc8acee2d697f11ca0221",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Aggiornamento più chiaro: tre barre di avanzamento (download, verifica dei dati, riavvio) e niente più richieste ripetute. Dentro Community trovi il social con accesso o registrazione."
+    "notice": "Il social di Mythrender è più completo: feed globale, richieste di follow e profili privati, chat con file fino a 25 MB, inviti a giocare e «Cerco giocatori». Condividi i post anche fuori dall'app con un link."
   }
 }
