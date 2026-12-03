@@ -41682,7 +41682,38 @@ function aiMonsterTurn(cb,bm){
 let BM_TOOL=null; // null = sposta pedine, altrimenti chiave di TERRAIN_TYPES, "area" o "erasearea"
 let AREA_CFG={shape:"cerchio",size:3,color:"#8a3bc7",label:"Incantesimo"}; // forma/area corrente da piazzare
 let BM_VIEW={zoom:1}; // stato zoom griglia, persiste tra i render come BM_TOOL
+/* Normalizza i combattenti salvati (v1.115.1): nome sempre testo, numeri sempre finiti, condizioni
+   sempre array. Dati incompleti (es. PG aggiunto da una scheda senza PF, salvataggi vecchi) non
+   devono poter far fallire il disegno di griglia e iniziativa. */
+function sanitizeCombatants(cb){
+  if(!cb||!Array.isArray(cb.combatants)) { if(cb) cb.combatants=[]; return; }
+  const num=(v,d)=>{ const n=Number(v); return Number.isFinite(n)?n:d; };
+  cb.combatants=cb.combatants.filter(c=>c&&typeof c==="object");
+  cb.combatants.forEach(c=>{
+    if(!c.id) c.id=uid();
+    c.name=(c.name===undefined||c.name===null||c.name==="")?"Senza nome":String(c.name);
+    c.init=num(c.init,0); c.hpMax=Math.max(1,num(c.hpMax,num(c.hp,1))); c.hp=num(c.hp,c.hpMax);
+    c.ac=num(c.ac,10); if(!Array.isArray(c.conditions)) c.conditions=[];
+  });
+  cb.round=num(cb.round,1)||1; cb.turn=num(cb.turn,0);
+  if(cb.turn<0||cb.turn>=cb.combatants.length) cb.turn=0;
+  if(!Array.isArray(cb.log)) cb.log=[];
+}
 function dmCombat(){
+  try{ sanitizeCombatants(STATE.combat); return dmCombatInner(); }
+  catch(err){
+    console.error("[Mythrender] Schermata scontro non disegnata:",err);
+    const box=el("div",{class:"card"});
+    box.append(el("div",{class:"section-title"},"⚔ Scontro",el("span",{class:"ln"})));
+    box.append(el("p",{class:"muted",style:"font-size:13px;line-height:1.6"},"Il tracker dello scontro non è riuscito a disegnarsi. Dettaglio tecnico: "+String(err&&err.message||err)+". I combattenti non sono stati toccati."));
+    const row=el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"});
+    row.append(el("button",{class:"btn sm",onclick:()=>{ try{ STATE.combat.battlemap=null; save(); }catch(e){} render(); }},"↺ Riprova con una griglia nuova"),
+      el("button",{class:"btn red sm",onclick:()=>{ STATE.combat={combatants:[],round:1,turn:0,active:false,log:[]}; save(); render(); }},"Svuota scontro"));
+    box.append(row);
+    return box;
+  }
+}
+function dmCombatInner(){
   const cb=STATE.combat;
   const bm=battlemapOf(cb);
   const wrap=el("div",{class:"grid"});
@@ -49135,7 +49166,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.115.0";
+    var __me="1.115.1";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -49154,7 +49185,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.115.0"; // 3/12/2026: 100 illustrazioni (classi, sottoclassi, specie, background, oggetti). 1.113.0 2/12/2026: nuova intro di avvio (d20 3D, critico, scritta oro, fuoco), completa una volta al giorno
+var ROLLONE_CONTENT_VERSION = "1.115.1"; // 3/12/2026: 100 illustrazioni (classi, sottoclassi, specie, background, oggetti). 1.113.0 2/12/2026: nuova intro di avvio (d20 3D, critico, scritta oro, fuoco), completa una volta al giorno
 // var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile Instagram, schermata di accesso al social
 // var ROLLONE_CONTENT_VERSION = "1.110.0";
 // var ROLLONE_CONTENT_VERSION = "1.109.14"; // 2/12/2026: fix Bestiario, la scheda di un mostro non si riapre piu dopo la chiusura (tocco fantasma + niente ridisegno inutile).
