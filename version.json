@@ -1,10 +1,10 @@
 {
-  "version": "1.115.0",
+  "version": "1.115.1",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "3fc606b379e08721d9207f847a9f86789e2acfbc402f93d40db855cfbcbe6331",
+  "sha256": "0a1ca6774db11e7ebb804503251674ea16d8215cbc58d46ba3712b8b742e0778",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Crediti e note legali: nuova sezione in Impostazioni, etichette di fonte uniformate («Ispirato a D&D 5e, riscritto da Mythrender») e quattro incantesimi con nome proprio ribattezzati. Regole invariate, i tuoi personaggi si aggiornano da soli."
+    "notice": "Schermo del DM: lo scontro è ora più robusto con i dati incompleti dei combattenti e, se qualcosa non si disegna, mostra il motivo invece di far sparire la griglia."
   }
 }
