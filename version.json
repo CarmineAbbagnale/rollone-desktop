@@ -1,10 +1,10 @@
 {
-  "version": "1.114.0",
+  "version": "1.115.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "20b39270e058e848cce58d2d07fb2825388727d3c47b05da2e9abd90ae4f5f83",
+  "sha256": "3fc606b379e08721d9207f847a9f86789e2acfbc402f93d40db855cfbcbe6331",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Nuove illustrazioni: classi, sottoclassi, specie, background e oggetti magici hanno ora la loro immagine, nelle schede e nella creazione del personaggio."
+    "notice": "Crediti e note legali: nuova sezione in Impostazioni, etichette di fonte uniformate («Ispirato a D&D 5e, riscritto da Mythrender») e quattro incantesimi con nome proprio ribattezzati. Regole invariate, i tuoi personaggi si aggiornano da soli."
   }
 }
