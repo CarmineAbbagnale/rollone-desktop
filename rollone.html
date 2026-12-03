@@ -7210,6 +7210,19 @@ const SPECIES_CLASS_ART=new Set([
   // del nome inglese equivalente, vedi monsterSplashSlug) per le combinazioni generate ex novo, al
   // di fuori delle 72 già recuperate dal mini-gioco (quelle risolvono sempre tramite gli alias sopra)
 ]);
+/* ARTE NUOVA (v1.114): splash 640x640 per classi, sottoclassi, specie, background, oggetti.
+   ART_SET elenca solo gli slug realmente pubblicati in assets/art/ del repo: nessuna immagine = nessun riquadro. */
+const ART_BASE="https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/art/";
+const ART_SET=new Set(["classe_artificiere","classe_barbaro","classe_bardo","classe_biomanzista","classe_cacciatore_di_taglie","classe_chierico","classe_cultista_di_sangue","classe_druido","classe_egida","classe_eretico_sacro","classe_guerriero","classe_ibrido_arcano","classe_ingannatore_antico","classe_inquisitore","classe_ipnotista","classe_ladro","classe_lama_runica","classe_mago","classe_mago_della_morte","classe_maledetto","classe_monaco","classe_paladino","classe_plasmatore","classe_portatore_della_lama_viva","classe_pugile","classe_ranger","classe_sciamano","classe_semidio","classe_sfinge","classe_spadamante_del_prisma","classe_spettro_guerriero","classe_strega","classe_stregone","classe_tessitore_d_inverno","classe_vagabondo","classe_vincolato_dai_desideri","classe_warlock","ogg_amuleto_della_salute","ogg_anello_di_protezione","ogg_armatura_1","ogg_bacchetta_delle_palle_di_fuoco","ogg_borsa_conservante","ogg_mantello_elfico","ogg_pozione_di_guarigione","ogg_pozione_di_guarigione_superiore","ogg_scudo_1","ogg_spada_1","ogg_stivali_della_velocita","sfondo_accolito","sfondo_artigiano","sfondo_ciarlatano","sfondo_contadino","sfondo_criminale","sfondo_guardia","specie_aasimar","specie_dragonide","specie_elfo","specie_gnomo","specie_goliath","specie_halfling","specie_nano","specie_orco","specie_ridestato","specie_tabaxi","specie_tiefling","specie_umano","sub_barbaro_cammino_del_berserker","sub_barbaro_cammino_del_cuore_selvaggio","sub_barbaro_cammino_del_guardiano_ancestrale","sub_barbaro_cammino_del_guerriero_totemico","sub_barbaro_cammino_del_vaso_fulminante","sub_barbaro_cammino_dell_albero_del_mondo","sub_barbaro_cammino_dell_araldo_della_tempesta","sub_barbaro_cammino_della_bestia","sub_barbaro_cammino_della_furia_sepolta","sub_barbaro_cammino_della_magia_selvaggia","sub_barbaro_cammino_dello_zelota","sub_bardo_collegio_dei_cantori","sub_bardo_collegio_dei_racconti_proibiti","sub_bardo_collegio_dei_sussurri","sub_bardo_collegio_del_fascino","sub_bardo_collegio_del_valore","sub_bardo_collegio_dell_eloquenza","sub_bardo_collegio_della_creazione","sub_bardo_collegio_della_danza","sub_bardo_collegio_della_follia","sub_bardo_collegio_della_lama_incantata","sub_bardo_collegio_della_sapienza","sub_bardo_collegio_delle_carte","sub_bardo_collegio_delle_marionette","sub_bardo_collegio_delle_spade","sub_chierico_dominio_del_debito","sub_chierico_dominio_del_terrore","sub_chierico_dominio_dell_eschaton","sub_chierico_dominio_dell_inganno","sub_chierico_dominio_della_folgore","sub_chierico_dominio_della_guerra","sub_chierico_dominio_della_liberta","sub_chierico_dominio_della_luce","sub_chierico_dominio_della_vita"]);
+function artSlug(prefix,...parts){
+  return prefix+parts.map(x=>"_"+String(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\([^)]*\)/g,"").replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"")).join("");
+}
+function artImg(slug,size,extra){
+  if(!ART_SET.has(slug)) return null;
+  const im=el("img",{src:ART_BASE+slug+".jpg",alt:"",loading:"lazy",style:"width:"+size+"px;height:"+size+"px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block;"+(extra||"")});
+  im.onerror=()=>{im.remove();};
+  return im;
+}
 function speciesClassArtUrl(specieIt,classeIt,gender){
   const suffix=(gender==="F")?"|F":"";
   // 1) riuso diretto dei 72 ritratti del mini-gioco quando specie E classe hanno un equivalente
@@ -38318,6 +38331,7 @@ const WIZ_STEP=[
     if(w.c.race){
       const r=SPECIES[w.c.race];
       const detail=el("div",{class:"card",style:"margin-top:14px;padding:16px"});
+      { const _pi=artImg(artSlug("specie",w.c.race),200,"margin:0 auto 12px;max-width:100%"); if(_pi) detail.append(_pi); }
       detail.append(el("div",{style:"display:flex;align-items:center;gap:10px;margin-bottom:8px"},
         el("span",{style:"font-size:22px"},r.icon||""),
         el("h3",{style:"margin:0;color:var(--gold2)"},w.c.race)));
@@ -38377,6 +38391,7 @@ const WIZ_STEP=[
         el("button",{class:"btn sm"+(w.c.gender==="F"?"":" ghost"),onclick:()=>{w.c.gender="F";render();}},"Femmina"),
         el("span",{class:"muted",style:"font-size:12px"},"Solo per il ritratto, nessun effetto di regole."));
       box.append(genderRow);
+      { const _wi=artImg(artSlug("classe",w.c.cls),140,"margin-top:10px"); if(_wi) box.append(_wi); }
       if(artUrl){
         box.append(el("div",{style:"margin-top:10px"},
           el("img",{src:artUrl,alt:w.c.race+" "+w.c.cls,style:"width:140px;height:140px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block"})));
@@ -38403,6 +38418,7 @@ const WIZ_STEP=[
     box.append(grid);
     if(w.c.background){
       const b=BACKGROUNDS[w.c.background];
+      { const _bi=artImg(artSlug("sfondo",w.c.background),140,"margin-top:10px"); if(_bi) box.append(_bi); }
       box.append(el("p",{class:"muted",style:"font-size:12px;margin-top:8px"},
         BACKGROUNDS_SRD.includes(w.c.background)?"Fonte: SRD 5.2.1 (Creative Commons).":"Fonte: D&D ufficiale (PHB 2024), non incluso nella licenza open SRD 5.2.1."));
       box.append(el("div",{class:"section-title",style:"margin-top:14px;font-size:14px"},"Bonus di caratteristica",el("span",{class:"ln"})));
@@ -41052,6 +41068,7 @@ function showItemDetail(i){
     : isNotSrdItem ? "Fonte: D&D ufficiale, non incluso nella licenza open SRD 5.2.1."
     : (MAGIC_ITEMS.some(m=>m.name===i.name) ? "Fonte: SRD 5.2.1 (Creative Commons)." : null);
   const priceTxt = i.cost&&i.cost!=="·" ? i.cost : (ci&&ci.magic ? `${ci.cost.toLocaleString("it-IT")} mo (valore stimato, vedi fabbricazione)` : null);
+  const _oi=artImg(artSlug("ogg",i.name),200,"margin:0 auto 12px;max-width:100%");
   const body=el("div",{},
     el("p",{},el("span",{class:"pill"},i.cat),i.rarity?el("span",{class:"pill",style:"margin-left:6px"},i.rarity):"",
       i.attune?el("span",{class:"pill",style:"margin-left:6px"},"Sintonia"):"",
@@ -41065,6 +41082,7 @@ function showItemDetail(i){
     i.ac?el("p",{style:"font-size:15px;margin:4px 0"},el("b",{style:"color:var(--gold2)"},"🛡 CA base: "),String(i.ac)):"",
     i.effects?el("p",{style:"font-size:15px;margin:4px 0"},el("b",{style:"color:var(--gold2)"},"✨ Effetti: "),i.effects):"",
     el("p",{style:"margin-top:10px;font-size:15px;line-height:1.6"},i.d||""));
+  if(_oi) body.prepend(_oi);
   if(ci){
     const box=el("div",{style:"margin-top:14px;padding:12px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:10px"});
     box.append(el("div",{class:"section-title",style:"margin-bottom:8px;padding-bottom:6px;font-size:14px"},"🔨 Fabbricazione",el("span",{class:"ln"})));
@@ -44749,6 +44767,7 @@ function classProgressionNode(cn){
   card.append(el("div",{class:"section-title"},el("span",{},cls.icon+" "+cn),el("span",{class:"ln"}),
     isHb?el("span",{class:"pill",style:"margin-right:6px;opacity:.85"},"🌿 Homebrew"):"",
     el("span",{class:"pill"},"Dado Vita d"+cls.hd)));
+  { const _ci=artImg(artSlug("classe",cn),240,"margin:0 auto 12px;max-width:100%"); if(_ci) card.append(_ci); }
   card.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"},
     el("span",{class:"pill"},"Caratt. "+cls.primary.map(p=>p.toUpperCase()).join("/")),
     el("span",{class:"pill"},"TS "+cls.saves.map(s=>ABIL.find(a=>a.k===s).name).join(", ")),
@@ -44785,7 +44804,8 @@ function classProgressionNode(cn){
     if(!sf.length)return;
     const srcLbl=SUBCLASS_SRC[subName]?" ("+SUBCLASS_SRC[subName]+")":"";
     const subIsHb=!SUBCLASS_SRC[subName];
-    card.append(el("h4",{style:"color:var(--gold2);margin-top:14px"},"Sottoclasse: "+subName+srcLbl,
+    { const _si=artImg(artSlug("sub",cn,subName),160,"margin:14px 0 4px"); if(_si) card.append(_si); }
+    card.append(el("h4",{style:"color:var(--gold2);margin-top:6px"},"Sottoclasse: "+subName+srcLbl,
       subIsHb?el("span",{class:"pill",style:"margin-left:8px;font-size:12px;opacity:.85"},"🌿 Homebrew"):""));
     const byLvlS={}; sf.forEach(f=>{(byLvlS[f.lvl]=byLvlS[f.lvl]||[]).push(f);});
     Object.keys(byLvlS).map(Number).sort((a,b)=>a-b).forEach(lv=>{
@@ -49105,7 +49125,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.113.0";
+    var __me="1.114.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -49124,7 +49144,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.113.0"; // 2/12/2026: nuova intro di avvio (d20 3D, critico, scritta oro, fuoco), completa una volta al giorno
+var ROLLONE_CONTENT_VERSION = "1.114.0"; // 3/12/2026: 100 illustrazioni (classi, sottoclassi, specie, background, oggetti). 1.113.0 2/12/2026: nuova intro di avvio (d20 3D, critico, scritta oro, fuoco), completa una volta al giorno
 // var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile Instagram, schermata di accesso al social
 // var ROLLONE_CONTENT_VERSION = "1.110.0";
 // var ROLLONE_CONTENT_VERSION = "1.109.14"; // 2/12/2026: fix Bestiario, la scheda di un mostro non si riapre piu dopo la chiusura (tocco fantasma + niente ridisegno inutile).
