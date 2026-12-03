@@ -1,10 +1,10 @@
 {
-  "version": "1.113.0",
+  "version": "1.114.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "e8451464df802191c4c1dcfb03dd60158057d3dfb2ac26444dfa5c70294c41b3",
+  "sha256": "20b39270e058e848cce58d2d07fb2825388727d3c47b05da2e9abd90ae4f5f83",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Nuova schermata iniziale: un d20 3D, il critico e la scritta Mythrender tra le fiamme. La versione completa compare una volta al giorno, poi diventa più breve. Si tocca per saltarla e si disattiva dalle Impostazioni."
+    "notice": "Nuove illustrazioni: classi, sottoclassi, specie, background e oggetti magici hanno ora la loro immagine, nelle schede e nella creazione del personaggio."
   }
 }
