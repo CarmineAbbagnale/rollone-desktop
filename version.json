@@ -1,10 +1,10 @@
 {
-  "version": "1.115.1",
+  "version": "1.116.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "0a1ca6774db11e7ebb804503251674ea16d8215cbc58d46ba3712b8b742e0778",
+  "sha256": "c1fa017b8666c1ecf70be1e9f75c2cb6d79b18125f9e973e0df4300b3334daf2",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Schermo del DM: lo scontro è ora più robusto con i dati incompleti dei combattenti e, se qualcosa non si disegna, mostra il motivo invece di far sparire la griglia."
+    "notice": "Nuove illustrazioni: 49 immagini in più per sottoclassi di Chierico, Druido e Guerriero, specie, background e oggetti magici."
   }
 }
