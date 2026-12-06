@@ -1,10 +1,10 @@
 {
-  "version": "1.116.0",
+  "version": "1.117.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "c1fa017b8666c1ecf70be1e9f75c2cb6d79b18125f9e973e0df4300b3334daf2",
+  "sha256": "48788c6f8e887bb61297894a23942e3489e1d27ab4b875bcd82da1151fa65cf0",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Nuove illustrazioni: 49 immagini in più per sottoclassi di Chierico, Druido e Guerriero, specie, background e oggetti magici."
+    "notice": "Altre 50 illustrazioni: sottoclassi di Guerriero e Ladro, nuove specie, background e oggetti magici."
   }
 }
