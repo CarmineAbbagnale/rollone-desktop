@@ -1,10 +1,10 @@
 {
-  "version": "1.118.0",
+  "version": "1.119.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "1941f62270bb707244c69173f3c16f08d18ad36b991a26f97f62046e38e7fc1c",
+  "sha256": "1457969bed4e742b24838eb953ee9b74a69cd53ad4c42537e0879af507ea91b9",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Altre 120 illustrazioni: sottoclassi di Mago, Monaco, Paladino, Ranger, Stregone e Warlock, nuove specie e oggetti magici."
+    "notice": "Community: tocca una foto per vederla a schermo intero con zoom, modifica i tuoi post (testo e foto), a capo conservati nei testi e nuovo «Importa nel compendio» da ogni post."
   }
 }
