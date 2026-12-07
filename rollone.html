@@ -369,7 +369,10 @@ body.game-gate .app-shell{display:none}
 .soc-heart{position:absolute;left:50%;top:50%;font-size:90px;color:#fff;transform:translate(-50%,-50%) scale(0);opacity:0;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,.5)}
 .soc-heart.go{animation:socpop .7s ease}@keyframes socpop{0%{transform:translate(-50%,-50%) scale(0);opacity:1}40%{transform:translate(-50%,-50%) scale(1.15);opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
 .soc-act{display:flex;gap:6px;padding:6px 8px 0}.soc-ab{background:none;border:0;font-size:24px;cursor:pointer;color:var(--ink);padding:2px 6px}.soc-ab.on{color:#e0245e}
-.soc-lk{font-weight:600;font-size:13px;padding:2px 12px}.soc-capwrap{padding:2px 12px;font-size:14px;line-height:1.45;word-break:break-word}.soc-cap{display:inline}
+.soc-lk{font-weight:600;font-size:13px;padding:2px 12px}.soc-capwrap{padding:2px 12px;font-size:14px;line-height:1.45;word-break:break-word;white-space:pre-wrap;tab-size:4}.soc-cap{display:inline;white-space:pre-wrap}.soc-ci{white-space:pre-wrap}.soc-ci .muted{white-space:normal}
+.soc-media img{cursor:zoom-in}.soc-ed{color:var(--muted);font-size:11px}
+.soc-lb{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center}.soc-lbs{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;user-select:none}.soc-lbs img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center center;will-change:transform;-webkit-user-drag:none}
+.soc-lbx{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:50%;width:40px;height:40px;font-size:20px;cursor:pointer}.soc-lbc{position:absolute;top:max(18px,env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff;font-size:13px;pointer-events:none}.soc-lbo{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#fff;background:rgba(255,255,255,.14);padding:7px 14px;border-radius:20px;font-size:13px;text-decoration:none}.soc-lbn{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.14);color:#fff;border:0;width:40px;height:56px;font-size:30px;cursor:pointer;border-radius:8px}.soc-lbn.l{left:8px}.soc-lbn.r{right:8px}
 .soc-tag{color:var(--amber);text-decoration:none}.soc-more{background:none;border:0;color:var(--muted);padding:4px 12px 10px;cursor:pointer;font-size:13px}
 .soc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:8px}
 .soc-gt{position:relative;aspect-ratio:1/1;cursor:pointer;background:#000}.soc-gt img{width:100%;height:100%;object-fit:cover;display:block}.soc-multi{position:absolute;top:4px;right:6px;color:#fff;font-size:14px;text-shadow:0 1px 3px #000}
@@ -5896,7 +5899,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customHorrorDomains:[],
+let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
   // "Impara a giocare" (pfHowtoSection). Tenuto deliberatamente isolato da STATE.characters/
@@ -10380,7 +10383,7 @@ function persist(){
   try{ localStorage.setItem(SAVEKEY, JSON.stringify({
     characters:STATE.characters, customItems:STATE.customItems,
     customMonsters:STATE.customMonsters, customSpells:STATE.customSpells,
-    customSubclasses:STATE.customSubclasses, customClasses:STATE.customClasses, customFeats:STATE.customFeats, combat:STATE.combat, dmNotes:STATE.dmNotes,
+    customSubclasses:STATE.customSubclasses, customClasses:STATE.customClasses, customFeats:STATE.customFeats, customSpecies:STATE.customSpecies, combat:STATE.combat, dmNotes:STATE.dmNotes,
     ai:STATE.ai, campaigns:STATE.campaigns, activeCampaign:STATE.activeCampaign, completedCampaigns:STATE.completedCampaigns, aiPrefs:STATE.aiPrefs,
     wizard:STATE.wizard, dungeon:STATE.dungeon, dungeonPrefs:STATE.dungeonPrefs, savedGens:STATE.savedGens,
     theme:STATE.theme, mode:STATE.mode, divineUnlocked:STATE.divineUnlocked, battleMaps:STATE.battleMaps, shops:STATE.shops,
@@ -10397,7 +10400,7 @@ function loadState(){
   try{ let raw=localStorage.getItem(SAVEKEY); if(raw){ raw=migrateRenamedSpells(raw); const d=JSON.parse(raw);
     Object.assign(STATE,{characters:normalizeCharactersToCurrentVersion(d.characters),customItems:d.customItems||[],
       customMonsters:d.customMonsters||[],customSpells:d.customSpells||[],
-      customSubclasses:d.customSubclasses||[],customClasses:d.customClasses||[],customFeats:d.customFeats||[],combat:d.combat||STATE.combat,dmNotes:d.dmNotes||"",
+      customSubclasses:d.customSubclasses||[],customClasses:d.customClasses||[],customFeats:d.customFeats||[],customSpecies:d.customSpecies||[],combat:d.combat||STATE.combat,dmNotes:d.dmNotes||"",
       // Se il salvataggio non ha ancora una chiave propria (prima installazione, o proveniva dalla
       // versione "libera scelta senza preimpostazioni" con campo lasciato vuoto) si riparte dalla
       // nuova preimpostazione incorporata; se l'utente ha già scelto un proprio provider/chiave,
@@ -10449,7 +10452,7 @@ function loadState(){
       if(!STATE.ai.baseUrl) STATE.ai.baseUrl=DEFAULT_AI_BASE_URL;
       // Ricostruisce le classi homebrew salvate (CLASSES/CLASS_DETAIL/ecc. sono costanti globali in
       // memoria, non fanno parte di STATE: vanno rigenerate ad ogni avvio dai record salvati).
-      (STATE.customClasses||[]).forEach(rec=>{ try{ applyCustomClassRecord(rec); }catch(e){} });
+      (STATE.customClasses||[]).forEach(rec=>{ try{ applyCustomClassRecord(rec); }catch(e){} }); (STATE.customSpecies||[]).forEach(impApplySpecies);
       // Migrazione una tantum: personaggi salvati prima del fix delle icone (vedi
       // decodeNumericHtmlEntities) potrebbero avere c.icon ancora come entità HTML
       // letterale ("&#127763;"). Innocuo se già decodificata (il regex non trova nulla).
@@ -10925,7 +10928,7 @@ function mpSanitizeAccountStateForCloud(){
   return {
     characters:STATE.characters, customItems:STATE.customItems,
     customMonsters:STATE.customMonsters, customSpells:STATE.customSpells,
-    customSubclasses:STATE.customSubclasses, customClasses:STATE.customClasses, customFeats:STATE.customFeats, combat:STATE.combat, dmNotes:STATE.dmNotes,
+    customSubclasses:STATE.customSubclasses, customClasses:STATE.customClasses, customFeats:STATE.customFeats, customSpecies:STATE.customSpecies, combat:STATE.combat, dmNotes:STATE.dmNotes,
     campaigns:STATE.campaigns, activeCampaign:STATE.activeCampaign, completedCampaigns:STATE.completedCampaigns, aiPrefs:STATE.aiPrefs,
     wizard:STATE.wizard, dungeon:STATE.dungeon, dungeonPrefs:STATE.dungeonPrefs, savedGens:STATE.savedGens,
     theme:STATE.theme, mode:STATE.mode, divineUnlocked:STATE.divineUnlocked, battleMaps:STATE.battleMaps, shops:STATE.shops,
@@ -10944,7 +10947,7 @@ function mpApplyCloudAccountState(row){
   Object.assign(STATE,{
     characters:normalizeCharactersToCurrentVersion(d.characters), customItems:d.customItems||[],
     customMonsters:d.customMonsters||[], customSpells:d.customSpells||[],
-    customSubclasses:d.customSubclasses||[], customClasses:d.customClasses||[], customFeats:d.customFeats||[],
+    customSubclasses:d.customSubclasses||[], customClasses:d.customClasses||[], customFeats:d.customFeats||[], customSpecies:d.customSpecies||[],
     combat:d.combat||STATE.combat, dmNotes:d.dmNotes||"",
     campaigns:d.campaigns||[], activeCampaign:d.activeCampaign||null, completedCampaigns:d.completedCampaigns||[],
     aiPrefs:Object.assign({style:"",homebrewNotes:"",proofread:true,variety:true},d.aiPrefs||{}),
@@ -10961,7 +10964,7 @@ function mpApplyCloudAccountState(row){
     rpg:d.rpg||STATE.rpg||rpgDefaultState(), diceMacros:d.diceMacros||STATE.diceMacros||[]
   });
   STATE.mp.playerName=(d.mp&&d.mp.playerName)||STATE.mp.playerName;
-  (STATE.customClasses||[]).forEach(rec=>{ try{ applyCustomClassRecord(rec); }catch(e){} });
+  (STATE.customClasses||[]).forEach(rec=>{ try{ applyCustomClassRecord(rec); }catch(e){} }); (STATE.customSpecies||[]).forEach(impApplySpecies);
   STATE.mp.lastAccountSyncAt=Date.now();
   ACCOUNT_SYNC_LAST_PUSHED_JSON=JSON.stringify(mpSanitizeAccountStateForCloud());
   STATE.mp.lastSyncedHash=mpHashStr(ACCOUNT_SYNC_LAST_PUSHED_JSON);
@@ -12361,6 +12364,8 @@ async function socToggleSave(p,btn){
 }
 function socPostMenu(p){
   const mine=p.author_id===MP_USER_ID; const body=el("div",{style:"display:flex;flex-direction:column;gap:8px"});
+  if(mine) body.append(el("button",{class:"btn ghost",onclick:()=>{ closeModal(); socEditPost(p); }},"✏️ Modifica post"));
+  body.append(el("button",{class:"btn ghost",onclick:()=>{ closeModal(); socImportToCompendium(p); }},"📥 Importa nel compendio"));
   if(mine) body.append(el("button",{class:"btn danger",onclick:()=>{ closeModal(); confirmModal("Elimina post","Il post sparirà per sempre, con i suoi commenti.",async()=>{ const sb=mpClient(); const r=await sb.from("social_posts").delete().eq("id",p.id); if(r.error){ toast("Non riuscito"); return; } SOC.feed=SOC.feed.filter(x=>x.id!==p.id); SOC.explore=SOC.explore.filter(x=>x.id!==p.id); SOC.profilePosts=SOC.profilePosts.filter(x=>x.id!==p.id); toast("Post eliminato"); render(); },"Elimina"); }},"🗑 Elimina post"));
   else{
     body.append(el("button",{class:"btn ghost",onclick:()=>{ closeModal(); socReport({post_id:p.id}); }},"🚩 Segnala post"));
@@ -12378,7 +12383,7 @@ function socReport(target){
 function socPostCard(p,opts){
   opts=opts||{}; const card=el("article",{class:"soc-post"});
   const head=el("div",{class:"soc-ph"},el("div",{style:"cursor:pointer",onclick:()=>socOpenProfile(p.author_id)},socAvatar(p,34)),
-    el("div",{style:"flex:1;min-width:0;cursor:pointer",onclick:()=>socOpenProfile(p.author_id)},el("div",{class:"soc-nm"},socName(p)),el("div",{class:"muted",style:"font-size:11px"},socAgo(p.created_at))),
+    el("div",{style:"flex:1;min-width:0;cursor:pointer",onclick:()=>socOpenProfile(p.author_id)},el("div",{class:"soc-nm"},socName(p)),el("div",{class:"muted",style:"font-size:11px"},socAgo(p.created_at)+(p.edited_at?" · modificato":""))),
     el("button",{class:"iconbtn",title:"Opzioni",onclick:()=>socPostMenu(p)},"⋯"));
   card.append(head);
   const imgs=p.images||[]; const media=el("div",{class:"soc-media"}); const strip=el("div",{class:"soc-strip"});
@@ -12388,7 +12393,7 @@ function socPostCard(p,opts){
   if(imgs.length>1){ const dots=el("div",{class:"soc-dots"}); imgs.forEach((_,i)=>dots.append(el("i",{class:i===0?"on":""}))); media.append(dots); strip.addEventListener("scroll",()=>{ const i=Math.round(strip.scrollLeft/strip.clientWidth); Array.from(dots.children).forEach((d,k)=>d.classList.toggle("on",k===i)); }); }
   const actions=el("div",{class:"soc-act"}); const like=el("button",{class:"soc-ab"+(p.liked?" on":""),title:"Mi piace"},p.liked?"♥":"♡"); const cnt=el("div",{class:"soc-lk"},socLikesText(p));
   like.onclick=()=>socToggleLike(p,like,cnt);
-  let lastTap=0; media.addEventListener("click",()=>{ const n=Date.now(); if(n-lastTap<320){ if(!p.liked) socToggleLike(p,like,cnt); heart.classList.remove("go"); void heart.offsetWidth; heart.classList.add("go"); } lastTap=n; });
+  let lastTap=0, tapT=null; media.addEventListener("click",()=>{ const n=Date.now(); if(n-lastTap<320){ clearTimeout(tapT); lastTap=0; if(!p.liked) socToggleLike(p,like,cnt); heart.classList.remove("go"); void heart.offsetWidth; heart.classList.add("go"); return; } lastTap=n; const k=imgs.length>1?Math.max(0,Math.min(imgs.length-1,Math.round(strip.scrollLeft/(strip.clientWidth||1)))):0; tapT=setTimeout(()=>{ socLightbox(imgs.map(socUrl),k); },320); });
   const com=el("button",{class:"soc-ab",title:"Commenti",onclick:()=>socComments(p)},"💬");
   const share=el("button",{class:"soc-ab",title:"Condividi",onclick:()=>socShare(p)},"➤");
   const save=el("button",{class:"soc-ab"+(p.saved?" on":""),style:"margin-left:auto",title:"Salva"},p.saved?"🔖":"🏷"); save.onclick=()=>socToggleSave(p,save);
@@ -12400,7 +12405,7 @@ function socPostCard(p,opts){
 }
 async function socComments(p){
   const sb=mpClient(); const list=el("div",{class:"soc-cl"}); let replyTo=null;
-  const inp=el("input",{type:"text",maxlength:500,placeholder:"Aggiungi un commento…",style:"flex:1"}); const hint=el("div",{class:"muted",style:"font-size:12px;display:none"});
+  const inp=el("textarea",{rows:1,maxlength:500,placeholder:"Aggiungi un commento…",style:"flex:1;resize:vertical;min-height:38px;white-space:pre-wrap"}); const hint=el("div",{class:"muted",style:"font-size:12px;display:none"});
   async function load(){
     list.textContent="…"; const {data}=await sb.rpc("social_comment_list",{p_post:p.id}); list.textContent=""; const rows=data||[];
     if(p.caption){ list.append(el("div",{class:"soc-ci"},socAvatar(p,30),el("div",{style:"flex:1"},el("b",{},socName(p)+" "),socCaption(p.caption)))); }
@@ -12414,7 +12419,7 @@ async function socComments(p){
   }
   hint.onclick=()=>{ replyTo=null; hint.style.display="none"; };
   async function send(){ const t=inp.value.trim(); if(!t) return; inp.disabled=true; const r=await sb.from("social_comments").insert({post_id:p.id,body:t,parent_id:replyTo}); inp.disabled=false; if(r.error){ toast(r.error.message||"Non riuscito"); return; } inp.value=""; replyTo=null; hint.style.display="none"; p.comment_count=Number(p.comment_count)+1; load(); }
-  inp.addEventListener("keydown",e=>{ if(e.key==="Enter") send(); });
+  inp.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); send(); } });
   modal("Commenti",el("div",{},list,hint,el("div",{style:"display:flex;gap:8px;margin-top:10px"},inp,el("button",{class:"btn",onclick:send},"Invia"))),null,{needsRender:true});
   load();
 }
@@ -12424,13 +12429,213 @@ function socComposer(){
   const pick=el("button",{class:"btn ghost",onclick:async()=>{ const f=await socPickImages(true); files=files.concat(f).slice(0,10); draw(); }},"📷 Scegli foto (max 10)");
   const pub=el("button",{class:"btn",onclick:async()=>{
     if(!files.length){ toast("Scegli almeno una foto"); return; } pub.disabled=true; pub.textContent="Pubblico…";
-    try{ const sb=mpClient(); const paths=[]; for(const f of files){ paths.push(await socUpload(await socResize(f,1080,0.85),"p")); }
+    try{ const sb=mpClient(); const paths=[]; for(const f of files){ paths.push(await socUpload(await socResize(f,2048,0.9),"p")); }
       const r=await sb.from("social_posts").insert({caption:cap.value.trim()||null,images:paths}); if(r.error) throw r.error;
       closeModal(); toast("Pubblicato"); SOC.tab="feed"; SOC.feed=[]; socLoadFeed(); render();
     }catch(e){ pub.disabled=false; pub.textContent="Pubblica"; toast("Non riuscito: "+(e.message||e)); }
   }},"Pubblica");
   modal("Nuovo post",el("div",{style:"display:flex;flex-direction:column;gap:10px"},pick,prev,cap,el("p",{class:"muted",style:"font-size:12px"},"Pubblica solo foto tue o che puoi condividere. Niente contenuti offensivi: i post segnalati vengono rimossi.")),pub);
 }
+/* =========================================================================
+   COMMUNITY v1.119.0 (richiesta di Carmine): 1) tocco sulla foto = visione a schermo intero con
+   zoom, 2) modifica del proprio post (testo e foto), 3) a capo e spazi dei testi conservati,
+   4) «Importa nel compendio»: legge testo e foto di un post e ricrea oggetto, incantesimo, mostro,
+   specie, talento o sottoclasse nel proprio archivio (Forgia). Tutto il testo utente passa da
+   el()/textContent, mai innerHTML.
+   ========================================================================= */
+function socLightbox(urls,start){
+  let i=start||0, sc=1, tx=0, ty=0, pinch0=0, sc0=1, lastTap=0, down=null; const pts=new Map();
+  const back=el("div",{class:"soc-lb"}); const img=el("img",{alt:"",draggable:"false"});
+  const cnt=el("div",{class:"soc-lbc"}); const orig=el("a",{class:"soc-lbo",target:"_blank",rel:"noopener"},"Apri originale");
+  const apply=()=>{ img.style.transform="translate("+tx+"px,"+ty+"px) scale("+sc+")"; };
+  const show=n=>{ i=(n+urls.length)%urls.length; sc=1; tx=0; ty=0; apply(); img.src=urls[i]; orig.href=urls[i]; cnt.textContent=urls.length>1?(i+1)+" / "+urls.length:""; };
+  const close=()=>{ document.removeEventListener("keydown",key); back.remove(); };
+  function key(e){ if(e.key==="Escape") close(); else if(urls.length>1&&e.key==="ArrowRight") show(i+1); else if(urls.length>1&&e.key==="ArrowLeft") show(i-1); }
+  const dist=()=>{ const a=Array.from(pts.values()); return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y); };
+  const zoomAt=(k)=>{ sc=Math.min(6,Math.max(1,k)); if(sc===1){ tx=0; ty=0; } apply(); };
+  const stage=el("div",{class:"soc-lbs"},img);
+  stage.addEventListener("pointerdown",e=>{ stage.setPointerCapture&&stage.setPointerCapture(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pts.size===2){ pinch0=dist(); sc0=sc; down=null; } else down={x:e.clientX,y:e.clientY,t:Date.now(),tx,ty}; });
+  stage.addEventListener("pointermove",e=>{ if(!pts.has(e.pointerId)) return; const o=pts.get(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===2&&pinch0){ zoomAt(sc0*dist()/pinch0); }
+    else if(pts.size===1&&sc>1){ tx+=e.clientX-o.x; ty+=e.clientY-o.y; apply(); } });
+  const up=e=>{ const had=pts.has(e.pointerId); pts.delete(e.pointerId); if(!had) return; if(pts.size<2) pinch0=0;
+    if(down&&pts.size===0){ const dx=e.clientX-down.x, dy=e.clientY-down.y, dt=Date.now()-down.t;
+      if(sc===1&&urls.length>1&&Math.abs(dx)>60&&Math.abs(dy)<60&&dt<600){ show(i+(dx<0?1:-1)); }
+      else if(Math.abs(dx)<8&&Math.abs(dy)<8&&dt<350){ const n=Date.now(); if(n-lastTap<320){ zoomAt(sc>1?1:2.5); lastTap=0; } else lastTap=n; } down=null; } };
+  stage.addEventListener("pointerup",up); stage.addEventListener("pointercancel",up);
+  stage.addEventListener("wheel",e=>{ e.preventDefault(); zoomAt(sc*(e.deltaY<0?1.2:1/1.2)); },{passive:false});
+  const x=el("button",{class:"soc-lbx",title:"Chiudi",onclick:close},"✕");
+  back.append(stage,x,cnt,orig);
+  if(urls.length>1){ back.append(el("button",{class:"soc-lbn l",onclick:()=>show(i-1)},"‹"),el("button",{class:"soc-lbn r",onclick:()=>show(i+1)},"›")); }
+  document.addEventListener("keydown",key); document.body.append(back); show(i);
+}
+/* ---- modifica del proprio post (testo e foto) ---- */
+function socEditPost(p){
+  const items=(p.images||[]).map(path=>({path})); const removed=[];
+  const cap=el("textarea",{rows:8,maxlength:2200,style:"width:100%;white-space:pre-wrap",placeholder:"Didascalia…"}); cap.value=p.caption||"";
+  const prev=el("div",{class:"soc-prev"});
+  const draw=()=>{ prev.textContent="";
+    items.forEach((it,k)=>{ if(!it.url) it.url=it.path?socUrl(it.path):URL.createObjectURL(it.file);
+      const tile=el("div",{class:"soc-pt"},el("img",{src:it.url,alt:""}),
+        el("button",{class:"soc-x",title:"Togli",onclick:()=>{ if(items.length<2){ toast("Serve almeno una foto"); return; } const r=items.splice(k,1)[0]; if(r.path) removed.push(r.path); draw(); }},"✕"));
+      const mv=el("div",{style:"display:flex;justify-content:center;gap:4px;margin-top:2px"},
+        el("button",{class:"iconbtn",style:"min-width:30px;padding:2px 8px",title:"Sposta prima",onclick:()=>{ if(k>0){ items.splice(k-1,0,items.splice(k,1)[0]); draw(); } }},"◀"),
+        el("button",{class:"iconbtn",style:"min-width:30px;padding:2px 8px",title:"Sposta dopo",onclick:()=>{ if(k<items.length-1){ items.splice(k+1,0,items.splice(k,1)[0]); draw(); } }},"▶"));
+      prev.append(el("div",{},tile,mv)); }); };
+  draw();
+  const add=el("button",{class:"btn ghost",onclick:async()=>{ const f=await socPickImages(true); f.forEach(file=>{ if(items.length<10) items.push({file}); }); draw(); }},"📷 Aggiungi foto");
+  const save=el("button",{class:"btn",onclick:async()=>{
+    if(!items.length){ toast("Serve almeno una foto"); return; } save.disabled=true; save.textContent="Salvo…";
+    try{ const sb=mpClient(); const paths=[];
+      for(const it of items){ paths.push(it.path||await socUpload(await socResize(it.file,2048,0.9),"p")); }
+      const upd={caption:cap.value.replace(/\s+$/,"")||null,images:paths,edited_at:new Date().toISOString()};
+      let r=await sb.from("social_posts").update(upd).eq("id",p.id).select("id");
+      if(r.error&&/edited_at/i.test(r.error.message||"")){ delete upd.edited_at; r=await sb.from("social_posts").update(upd).eq("id",p.id).select("id"); }
+      if(r.error) throw r.error; if(!r.data||!r.data.length) throw new Error("modifica non consentita");
+      if(removed.length){ try{ await sb.storage.from("social").remove(removed); }catch(e){} }
+      p.caption=upd.caption; p.images=paths; if(upd.edited_at) p.edited_at=upd.edited_at; else p.edited_at=new Date().toISOString();
+      closeModal(); toast("Post modificato"); render();
+    }catch(e){ save.disabled=false; save.textContent="Salva modifiche"; toast("Non riuscito: "+socErr(e)); }
+  }},"Salva modifiche");
+  modal("Modifica post",el("div",{style:"display:flex;flex-direction:column;gap:10px"},prev,add,cap,
+    el("p",{class:"muted",style:"font-size:12px"},"Le foto restano con la qualità originale. Gli a capo e gli spazi del testo vengono conservati.")),save);
+}
+/* ---- importazione nel compendio ---- */
+const IMP_TYPES={item:"Oggetto magico",spell:"Incantesimo",monster:"Mostro",species:"Specie",feat:"Talento",subclass:"Sottoclasse"};
+const IMP_FIELDS={
+  item:[["name","Nome"],["cat","Categoria","sel",["Oggetto","Arma","Armatura","Artefatto"]],["rarity","Rarità","sel",["Comune","Non comune","Raro","Molto raro","Leggendario","Artefatto"]],["attune","Richiede sintonia","chk"],["effects","Effetti e descrizione","area",6]],
+  spell:[["name","Nome"],["lv","Livello (0 = trucchetto)","num"],["school","Scuola"],["cast","Tempo di lancio"],["range","Gittata"],["comp","Componenti"],["dur","Durata"],["classes","Classi (separate da virgola)"],["effects","Descrizione","area",6]],
+  monster:[["name","Nome"],["mtype","Tipo"],["size","Taglia"],["cr","Grado Sfida"],["ac","CA","num"],["hp","PF","num"],["hd","Dadi Vita"],["speed","Velocità"],["abil","Caratteristiche (FOR 10 DES 10 COS 10 INT 10 SAG 10 CAR 10)"],["skills","Abilità"],["senses","Sensi"],["traits","Tratti (uno per riga, «Nome: descrizione»)","area",4],["actions","Azioni (uno per riga, «Nome: descrizione»)","area",5],["legendary","Azioni leggendarie (opz.)","area",3]],
+  species:[["name","Nome"],["size","Taglia"],["speed","Velocità (metri)"],["traits","Tratti (uno per riga, «Nome: descrizione»)","area",8]],
+  feat:[["name","Nome"],["prereq","Prerequisito (opz.)"],["effects","Descrizione","area",6]],
+  subclass:[["name","Nome"],["cls","Classe"],["feats","Privilegi (una riga ciascuno: «livello | Nome: descrizione»)","area",8]]
+};
+function impLines(t,withName){ return String(t||"").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{ const i=l.indexOf(":"); const j=l.indexOf("."); const k=i>0&&(j<0||i<j||j>40)?i:(j>0&&j<40?j:-1);
+  if(withName&&k>0) return {n:l.slice(0,k).trim(),d:l.slice(k+1).trim()}; return {n:withName?l.slice(0,40):"",d:l}; }); }
+function impOnlyClass(name){ const keys=Object.keys(CLASSES||{}); const n=String(name||"").toLowerCase().trim(); return keys.find(k=>k.toLowerCase()===n)||keys.find(k=>n&&(k.toLowerCase().includes(n)||n.includes(k.toLowerCase())))||keys[0]; }
+function impBuild(e,imgData,post){
+  const src="Community"+(post?" (post di "+socName(post)+")":"");
+  const base={_forge:true,imported:true,fromPost:post?post.id:undefined}; if(imgData) base.img=imgData;
+  const name=String(e.name||"").trim()||"Senza nome";
+  if(e.type==="item"){ const eff=String(e.effects||"").trim(); return {k:"customItems",rec:Object.assign({name,kind:e.cat||"Oggetto",cat:e.cat||"Oggetto",rarity:e.rarity||"Comune",attune:!!e.attune,charges:"",effects:eff,d:eff,homebrew:true,src},base)}; }
+  if(e.type==="spell"){ const cls=String(e.classes||"").split(",").map(s=>s.trim()).filter(Boolean); return {k:"customSpells",rec:Object.assign({n:name,lv:Math.max(0,Math.min(9,parseInt(e.lv)||0)),sc:e.school||"Evocazione",cast:e.cast||"1 azione",range:e.range||"Personale",comp:e.comp||"V, S",dur:e.dur||"Istantanea",d:String(e.effects||"").trim(),cls:cls.length?cls:undefined,src},base)}; }
+  if(e.type==="monster"){ const ab={}; const txt=String(e.abil||""); [["for","FOR"],["des","DES"],["cos","COS"],["int","INT"],["sag","SAG"],["car","CAR"]].forEach(([k,a])=>{ const m=txt.match(new RegExp(a+"\\D{0,3}(\\d{1,2})","i")); ab[k]=m?parseInt(m[1]):10; });
+    const leg=String(e.legendary||"").trim(); return {k:"customMonsters",rec:Object.assign({n:name,type:e.mtype||"Mostruosità",size:e.size||"Media",cr:String(e.cr||"1"),ac:parseInt(e.ac)||10,hp:parseInt(e.hp)||1,hd:e.hd||"",speed:e.speed||"9m",abil:ab,skills:e.skills||"",senses:e.senses||"",traits:impLines(e.traits,true),actions:impLines(e.actions,true),legendary:leg?impLines(leg,true):null,src},base)}; }
+  if(e.type==="species"){ return {k:"customSpecies",rec:Object.assign({name,icon:"✦",size:e.size||"Media",speed:parseFloat(String(e.speed||"9").replace(",","."))||9,traits:impLines(e.traits,true).map(t=>({n:t.n,d:t.d})),src},base)}; }
+  if(e.type==="feat"){ return {k:"customFeats",rec:Object.assign({name,cat:"Homebrew",prereq:e.prereq||"",desc:String(e.effects||"").trim(),asi:null,save:null,skills:null,src},base)}; }
+  const feats=String(e.feats||"").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{ const m=l.match(/^(?:liv(?:ello)?\.?\s*)?(\d{1,2})\s*[|:\-.)°]*\s*(.*)$/i); const lvl=m?parseInt(m[1]):3; const rest=m?m[2]:l; const i=rest.indexOf(":"); return {lvl,name:(i>0?rest.slice(0,i):rest.slice(0,50)).trim(),desc:(i>0?rest.slice(i+1):"").trim()}; }).filter(f=>f.name);
+  return {k:"customSubclasses",rec:Object.assign({name,cls:impOnlyClass(e.cls),feats,src},base)};
+}
+function impApplySpecies(rec){ try{ SPECIES[rec.name]={icon:rec.icon||"✦",size:rec.size||"Media",speed:Number(rec.speed)||9,traits:rec.traits||[]}; }catch(e){} }
+function impThumb(rec){ return rec&&rec.img?el("img",{src:rec.img,alt:"",style:"width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:6px"}):""; }
+function impBigImg(src){ return el("img",{src,alt:"",style:"display:block;width:100%;max-width:320px;border-radius:10px;margin:8px auto;border:1px solid #7a5a1a"}); }
+/* Lettura locale senza IA: riconosce il tipo da parole chiave e ricava i campi con espressioni regolari. */
+function impHeuristic(text,force){
+  const raw=String(text||"").replace(/\r/g,"").trim(); if(!raw) return [];
+  const lines=raw.split("\n"); let name=(lines.find(l=>l.trim())||"").replace(/^[#*>\s_-]+|[*_\s:.]+$/g,"").slice(0,70);
+  const rest=lines.slice(lines.findIndex(l=>l.trim())+1).join("\n").trim(); const g=(re)=>{ const m=raw.match(re); return m?m[1].trim():""; };
+  let type=force&&force!=="auto"?force:null;
+  if(!type){ if(/(?:\bCA\b|Classe Armatura)\s*:?\s*\d+/i.test(raw)&&/(?:\bPF\b|Punti Ferita)/i.test(raw)) type="monster";
+    else if(/Tempo di lancio|Gittata|Componenti/i.test(raw)&&/Durata/i.test(raw)) type="spell";
+    else if(/(?:^|\n)\s*(?:liv(?:ello)?\.?\s*)?\d{1,2}\s*[|:°-]/i.test(raw)&&Object.keys(CLASSES||{}).some(c=>raw.toLowerCase().includes(c.toLowerCase()))&&/sottoclasse|giuramento|circolo|collegio|dominio|cammino|via\b|patrono|tradizione|archetipo/i.test(raw)) type="subclass";
+    else if(/Taglia/i.test(raw)&&/Velocit/i.test(raw)&&/tratti|specie|stirpe|razza/i.test(raw)) type="species";
+    else if(/prerequisit/i.test(raw)||/\btalento\b/i.test(raw)) type="feat";
+    else type="item"; }
+  const e={type,name};
+  if(type==="item"){ const rm=(raw.match(/\b(molto rar[oa]|non comune|comune|rar[oa]|leggendari[oa]|artefatto)\b/i)||[""])[0].toLowerCase(); e.rarity=rm?(/molto/.test(rm)?"Molto raro":/non/.test(rm)?"Non comune":/^comune/.test(rm)?"Comune":/^rar/.test(rm)?"Raro":/leggend/.test(rm)?"Leggendario":"Artefatto"):"Comune"; e.attune=/sintonia/i.test(raw); e.cat=/\barma\b/i.test(raw.split("\n").slice(0,3).join(" "))?"Arma":/armatura|scudo/i.test(raw.split("\n").slice(0,3).join(" "))?"Armatura":"Oggetto"; e.effects=rest; }
+  else if(type==="spell"){ const lv=g(/(?:livello|lv\.?)\s*(\d)/i); e.lv=/trucchetto|cantrip/i.test(raw)&&!lv?0:parseInt(lv)||1; e.school=(raw.match(/Abiurazione|Ammaliamento|Divinazione|Evocazione|Illusione|Invocazione|Necromanzia|Trasmutazione/i)||["Evocazione"])[0].replace(/^./,c=>c.toUpperCase()); e.cast=g(/Tempo di lancio:?\s*([^\n]+)/i); e.range=g(/Gittata:?\s*([^\n]+)/i); e.comp=g(/Componenti:?\s*([^\n]+)/i); e.dur=g(/Durata:?\s*([^\n]+)/i); e.classes=g(/Classi:?\s*([^\n]+)/i);
+    const di=raw.search(/Durata:?[^\n]*\n?/i); e.effects=(di>=0?raw.slice(di).replace(/^Durata:?[^\n]*\n?/i,""):rest).trim(); }
+  else if(type==="monster"){ e.ac=g(/(?:\bCA\b|Classe Armatura)\s*:?\s*(\d+)/i); e.hp=g(/(?:\bPF\b|Punti Ferita)\s*:?\s*(\d+)/i); e.hd=g(/(?:\bPF\b|Punti Ferita)\s*:?\s*\d+\s*\(([^)]+)\)/i); e.cr=g(/(?:\bGS\b|Grado Sfida|Sfida)\s*:?\s*([\d\/]+)/i)||"1"; e.speed=g(/Velocit[àa]\s*:?\s*([^\n]+)/i); e.skills=g(/Abilit[àa]\s*:?\s*([^\n]+)/i); e.senses=g(/Sensi\s*:?\s*([^\n]+)/i);
+    e.abil=["FOR","DES","COS","INT","SAG","CAR"].map(a=>{ const m=raw.match(new RegExp(a+"\\D{0,3}(\\d{1,2})","i")); return a+" "+(m?m[1]:"10"); }).join(" ");
+    const ty=(lines[1]||"").match(/^(Minuscol|Piccol|Medi|Grand|Enorm|Mastodontic)\w*\s+([A-Za-zàèéìòù ]+)/i); if(ty){ e.size={minuscol:"Minuscola",piccol:"Piccola",medi:"Media",grand:"Grande",enorm:"Enorme",mastodontic:"Mastodontica"}[ty[1].toLowerCase()]||"Media"; const mt=ty[2].split(",")[0].trim(); e.mtype=mt.charAt(0).toUpperCase()+mt.slice(1); }
+    const ai=raw.search(/\n\s*Azioni\b/i); const ti=raw.search(/\n\s*Tratti\b/i); const li=raw.search(/\n\s*Azioni leggendarie\b/i);
+    const cut=(a,b)=>a<0?"":raw.slice(a,b>a?b:undefined).trim().split("\n").slice(1).join("\n").trim();
+    e.actions=cut(ai,li>ai?li:-1); e.traits=ti>=0?cut(ti,ai>ti?ai:-1):""; e.legendary=cut(li,-1); }
+  else if(type==="species"){ e.size=g(/Taglia:?\s*([^\n.]+)/i)||"Media"; e.speed=(g(/Velocit[àa]:?\s*([\d.,]+)/i)||"9"); e.traits=rest.split("\n").filter(l=>!/^(Taglia|Velocit)/i.test(l)).join("\n"); }
+  else if(type==="feat"){ e.prereq=g(/Prerequisit[oi]:?\s*([^\n]+)/i); e.effects=rest.replace(/^Prerequisit[oi]:?[^\n]*\n?/i,"").trim(); }
+  else { e.cls=Object.keys(CLASSES||{}).find(c=>raw.toLowerCase().includes(c.toLowerCase()))||""; e.feats=rest.split("\n").filter(l=>/^\s*(?:liv(?:ello)?\.?\s*)?\d{1,2}\s*[|:°.)-]/i.test(l)).join("\n"); }
+  return [e];
+}
+async function impAiStructure(text,force){
+  const prompt="Il testo seguente viene da un post di una community di D&D 5e (didascalia e/o testo letto da una foto con OCR, che può contenere errori di lettura da correggere con buon senso). Ricrea FEDELMENTE ogni elemento di gioco presente, senza inventare nulla che non sia nel testo. Tipi ammessi: item (oggetto magico), spell (incantesimo), monster (mostro), species (specie), feat (talento), subclass (sottoclasse)."+(force&&force!=="auto"?" Il tipo richiesto è «"+force+"».":"")+
+   "\nRispondi SOLO con JSON valido: {\"entries\":[{\"type\":\"item|spell|monster|species|feat|subclass\",\"name\":\"\", ...campi}]}. Campi per tipo (tutti stringhe, salvo dove indicato):\n"+
+   "item: cat (Oggetto|Arma|Armatura|Artefatto), rarity (Comune|Non comune|Raro|Molto raro|Leggendario|Artefatto), attune (true|false), effects.\n"+
+   "spell: lv (numero 0-9), school, cast, range, comp, dur, classes (separate da virgola), effects.\n"+
+   "monster: mtype, size, cr, ac (numero), hp (numero), hd, speed, abil (formato «FOR 10 DES 10 COS 10 INT 10 SAG 10 CAR 10»), skills, senses, traits, actions, legendary (traits/actions/legendary: una voce per riga nel formato «Nome: descrizione»).\n"+
+   "species: size, speed (metri, numero), traits (una voce per riga «Nome: descrizione»).\n"+
+   "feat: prereq, effects.\n"+
+   "subclass: cls (nome della classe in italiano), feats (una riga per privilegio: «livello | Nome: descrizione»).\n"+
+   "Mantieni a capo ed elenchi di statistiche e effetti così come sono nel testo. Se non c'è nulla di riconoscibile rispondi {\"entries\":[]}.\n\nTESTO:\n"+String(text||"").slice(0,24000);
+  const raw=await geminiCall([{role:"user",parts:[{text:prompt}]}],null,true,6144);
+  let d; try{ d=JSON.parse(extractJsonText(raw)); }catch(e){ throw new Error("risposta IA non valida"); }
+  return (d&&Array.isArray(d.entries)?d.entries:[]).filter(x=>x&&IMP_TYPES[x.type]);
+}
+async function impOcr(url,onProgress){
+  await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
+  const blob=await (await fetch(url)).blob();
+  const r=await window.Tesseract.recognize(blob,"ita+eng",{logger:m=>{ if(onProgress&&m.status==="recognizing text") onProgress(Math.round((m.progress||0)*100)); }});
+  return (r&&r.data&&r.data.text)||"";
+}
+async function impImageData(url){
+  const blob=await (await fetch(url)).blob(); const out=await socResize(blob,512,0.8);
+  return await new Promise(res=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.readAsDataURL(out); });
+}
+function socImportToCompendium(p){
+  const imgs=p.images||[]; const sel=new Set(imgs.slice(0,3).map((_,i)=>i));
+  const txt=el("textarea",{rows:7,style:"width:100%;white-space:pre-wrap;font-size:13px"}); txt.value=p.caption||"";
+  const typeSel=styleSelect(el("select",{},el("option",{value:"auto"},"Riconosci da solo"),...Object.keys(IMP_TYPES).map(k=>el("option",{value:k},IMP_TYPES[k]))));
+  const thumbs=el("div",{class:"soc-prev"}); imgs.forEach((path,i)=>{ const im=el("img",{src:socUrl(path),alt:"",style:"width:64px;height:64px;object-fit:cover;border-radius:8px;cursor:pointer;opacity:"+(sel.has(i)?1:.35)}); im.onclick=()=>{ if(sel.has(i)){ sel.delete(i); im.style.opacity=.35; } else { sel.add(i); im.style.opacity=1; } }; thumbs.append(im); });
+  const ocr=el("input",{type:"checkbox",checked:imgs.length?"checked":null}); const attach=el("input",{type:"checkbox",checked:imgs.length?"checked":null});
+  const status=el("div",{class:"muted",style:"font-size:12px;min-height:16px"}); const out=el("div",{style:"display:flex;flex-direction:column;gap:12px;margin-top:8px"});
+  const go=el("button",{class:"btn",onclick:async()=>{
+    go.disabled=true; out.textContent=""; let text=txt.value.trim();
+    try{
+      if(ocr.checked&&sel.size){ const idx=Array.from(sel).sort(); for(let n=0;n<idx.length;n++){ status.textContent="Leggo la foto "+(n+1)+" di "+idx.length+"…"; try{ const t=await impOcr(socUrl(imgs[idx[n]]),pc=>{ status.textContent="Leggo la foto "+(n+1)+" di "+idx.length+"… "+pc+"%"; }); if(t.trim()) text+=(text?"\n\n":"")+t.trim(); }catch(e){ status.textContent="Lettura foto non riuscita: "+socErr(e); } } txt.value=text; }
+      if(!text){ status.textContent="Non ho trovato testo da leggere. Scrivilo o incollalo nella casella qui sopra."; go.disabled=false; return; }
+      let entries=[]; const force=typeSel.value;
+      if(aiReady()){ status.textContent="Riconosco gli elementi…"; try{ entries=await impAiStructure(text,force); }catch(e){ status.textContent="IA non disponibile, uso la lettura locale. "; } }
+      if(!entries.length) entries=impHeuristic(text,force);
+      let imgData=null; if(attach.checked&&sel.size){ try{ imgData=await impImageData(socUrl(imgs[Array.from(sel).sort()[0]])); }catch(e){} }
+      status.textContent=entries.length?"Controlla i campi, correggi quello che serve e salva nel compendio.":"Non ho riconosciuto nessun elemento.";
+      entries.forEach(e=>out.append(impEntryCard(e,imgData,p)));
+    }catch(e){ status.textContent="Non riuscito: "+socErr(e); }
+    go.disabled=false;
+  }},"🔍 Leggi il post");
+  modal("Importa nel compendio",el("div",{style:"display:flex;flex-direction:column;gap:8px"},
+    el("p",{class:"muted",style:"font-size:13px"},"Legge il testo sotto il post e, se vuoi, anche quello scritto nella foto. Poi crei l'elemento nel tuo archivio con gli stessi effetti."),
+    imgs.length?el("div",{},el("div",{class:"muted",style:"font-size:12px"},"Foto da leggere (tocca per includere o togliere)"),thumbs):"",
+    el("label",{class:"fld"},el("span",{},"Testo del post (modificabile)"),txt),
+    el("div",{class:"twocol"},el("label",{class:"fld"},el("span",{},"Tipo"),typeSel),el("div",{},el("label",{style:"display:flex;gap:6px;align-items:center;font-size:13px"},ocr,"Leggi anche il testo nella foto (OCR)"),el("label",{style:"display:flex;gap:6px;align-items:center;font-size:13px;margin-top:6px"},attach,"Copia anche l'immagine del post"))),
+    go,status,out));
+}
+function impEntryCard(e,imgData,post){
+  const card=el("div",{class:"card",style:"padding:10px"}); const inputs={};
+  const head=el("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"});
+  const typeSel=styleSelect(el("select",{},...Object.keys(IMP_TYPES).map(k=>el("option",{value:k,selected:e.type===k?"selected":null},IMP_TYPES[k]))));
+  const body=el("div",{style:"display:flex;flex-direction:column;gap:6px;margin-top:8px"});
+  if(imgData) head.append(el("img",{src:imgData,alt:"",style:"width:44px;height:44px;object-fit:cover;border-radius:8px"}));
+  head.append(typeSel);
+  const draw=()=>{ body.textContent=""; Object.keys(inputs).forEach(k=>delete inputs[k]);
+    (IMP_FIELDS[e.type]||[]).forEach(([k,label,kind,x])=>{ let inp;
+      if(kind==="area"){ inp=el("textarea",{rows:x||4,style:"width:100%;white-space:pre-wrap"}); inp.value=e[k]==null?"":String(e[k]); }
+      else if(kind==="sel"){ const vals=x.slice(); if(e[k]&&!vals.includes(e[k])) vals.unshift(e[k]); inp=styleSelect(el("select",{},...vals.map(v=>el("option",{selected:v===e[k]?"selected":null},v)))); }
+      else if(kind==="chk"){ inp=el("input",{type:"checkbox"}); inp.checked=!!e[k]; }
+      else { inp=el("input",{type:kind==="num"?"number":"text",style:"width:100%"}); inp.value=e[k]==null?"":String(e[k]); }
+      inputs[k]=inp; body.append(el("label",{class:"fld"},el("span",{},label),inp)); }); };
+  typeSel.onchange=()=>{ read(); e.type=typeSel.value; draw(); };
+  function read(){ Object.keys(inputs).forEach(k=>{ const i=inputs[k]; e[k]=i.type==="checkbox"?i.checked:i.value; }); }
+  draw();
+  const save=el("button",{class:"btn",onclick:()=>{
+    read(); if(!String(e.name||"").trim()){ toast("Inserisci un nome"); return; }
+    const {k,rec}=impBuild(e,attach_img(),post); STATE[k]=STATE[k]||[]; const key=k==="customMonsters"||k==="customSpells"?"n":"name";
+    let nm=rec[key],i=2; while(STATE[k].some(x=>x[key]===nm)||(k==="customSpecies"&&SPECIES[nm])){ nm=rec[key]+" ("+i+")"; i++; } rec[key]=nm; if(k==="customSpecies") rec.name=nm;
+    STATE[k].push(rec); if(k==="customSpecies") impApplySpecies(rec);
+    save_(); toast("Aggiunto al compendio: "+nm); save.disabled=true; save.textContent="✔ Salvato"; }},"💾 Salva nel compendio");
+  const imgBox={on:true}; function attach_img(){ return imgBox.on?imgData:null; }
+  if(imgData){ const cb=el("input",{type:"checkbox",checked:"checked"}); cb.onchange=()=>{ imgBox.on=cb.checked; }; head.append(el("label",{style:"display:flex;gap:4px;align-items:center;font-size:12px"},cb,"con immagine")); }
+  card.append(head,body,el("div",{style:"margin-top:8px"},save)); return card;
+}
+function save_(){ save(); }
 async function socAddStory(){
   const f=await socPickImages(false); if(!f.length) return;
   try{ toast("Carico la storia…"); const path=await socUpload(await socResize(f[0],1080,0.85),"s"); const r=await mpClient().from("social_stories").insert({image_path:path}); if(r.error) throw r.error; toast("Storia pubblicata (24 ore)"); socLoadStories(); }
@@ -14095,7 +14300,7 @@ function exportJSON(){
   const data={_app:"Mythrender",_v:2,exported:new Date().toISOString(),
     characters:STATE.characters,customItems:STATE.customItems,
     customMonsters:STATE.customMonsters,customSpells:STATE.customSpells,
-    customSubclasses:STATE.customSubclasses, customClasses:STATE.customClasses, customFeats:STATE.customFeats, combat:STATE.combat, dmNotes:STATE.dmNotes,
+    customSubclasses:STATE.customSubclasses, customClasses:STATE.customClasses, customFeats:STATE.customFeats, customSpecies:STATE.customSpecies, combat:STATE.combat, dmNotes:STATE.dmNotes,
     ai:STATE.ai, campaigns:STATE.campaigns, activeCampaign:STATE.activeCampaign, completedCampaigns:STATE.completedCampaigns, aiPrefs:STATE.aiPrefs,
     wizard:STATE.wizard, dungeon:STATE.dungeon, dungeonPrefs:STATE.dungeonPrefs, savedGens:STATE.savedGens,
     theme:STATE.theme, mode:STATE.mode, divineUnlocked:STATE.divineUnlocked, battleMaps:STATE.battleMaps, shops:STATE.shops,
@@ -14119,6 +14324,7 @@ function importJSON(file){
     if(d.customSubclasses)STATE.customSubclasses=d.customSubclasses;
     if(d.customClasses){ STATE.customClasses=d.customClasses; d.customClasses.forEach(rec=>{ try{ applyCustomClassRecord(rec); }catch(e){} }); }
     if(d.customFeats)STATE.customFeats=d.customFeats;
+    if(d.customSpecies){ STATE.customSpecies=d.customSpecies; d.customSpecies.forEach(impApplySpecies); }
     // Campi aggiunti nel backup completo (v2): opzionali per restare compatibile con i vecchi backup
     // (v1, solo personaggi/archivio) senza cancellare nulla se mancano.
     if(d.combat)STATE.combat=d.combat;
@@ -14197,7 +14403,8 @@ const DATA_KEYS=[
   {k:"customItems", id:"name", label:"oggetti"},
   {k:"customSubclasses", id:"name", label:"sottoclassi"},
   {k:"customClasses", id:"name", label:"classi"},
-  {k:"customFeats", id:"name", label:"talenti"}
+  {k:"customFeats", id:"name", label:"talenti"},
+  {k:"customSpecies", id:"name", label:"specie"}
 ];
 function collectData(){
   const d={_app:"Mythrender",_v:1,exported:new Date().toISOString()};
@@ -14216,7 +14423,7 @@ function applyData(obj,mode){
       incoming.forEach(e=>{ if(e&&typeof e==="object"&&!have.has(e[x.id])){ STATE[x.k].push(e); have.add(e[x.id]); added++; } });
     }
   });
-  (STATE.customClasses||[]).forEach(rec=>{ try{ applyCustomClassRecord(rec); }catch(err){} });
+  (STATE.customClasses||[]).forEach(rec=>{ try{ applyCustomClassRecord(rec); }catch(err){} }); (STATE.customSpecies||[]).forEach(impApplySpecies);
   persist(); render();
   return added;
 }
@@ -15184,7 +15391,7 @@ function viewSettings(){
           }
           try{ await mpSignOut(); }catch(e){}
         }
-        STATE.characters=[];STATE.customItems=[];STATE.customMonsters=[];STATE.customSpells=[];STATE.customSubclasses=[];STATE.customFeats=[];
+        STATE.characters=[];STATE.customItems=[];STATE.customMonsters=[];STATE.customSpells=[];STATE.customSubclasses=[];STATE.customFeats=[];STATE.customSpecies=[];
         STATE.pfCharacters=[];STATE.pfCustomMonsters=[];STATE.pfCustomItems=[];STATE.pfCustomSpells=[];
         STATE.combat={combatants:[],round:1,turn:0,active:false,log:[]};
         STATE.mp.playerName="";
@@ -15469,7 +15676,7 @@ function viewSettings(){
   c3.append(el("p",{class:"muted",style:"font-size:13px"},"Azzera tutti i tuoi dati (personaggi e creazioni). Operazione irreversibile: esporta un backup prima."));
   c3.append(el("div",{style:row},
     el("button",{class:"btn red",onclick:()=>confirmModal("Azzerare tutti i dati?","Verranno eliminati personaggi e creazioni della Forgia. Irreversibile.",()=>{
-      STATE.characters=[];STATE.customItems=[];STATE.customMonsters=[];STATE.customSpells=[];STATE.customSubclasses=[];STATE.customFeats=[];
+      STATE.characters=[];STATE.customItems=[];STATE.customMonsters=[];STATE.customSpells=[];STATE.customSubclasses=[];STATE.customFeats=[];STATE.customSpecies=[];
       STATE.pfCharacters=[];STATE.pfCustomMonsters=[];STATE.pfCustomItems=[];STATE.pfCustomSpells=[];
       STATE.combat={combatants:[],round:1,turn:0,active:false,log:[]};persist();go("settings");toast("Dati azzerati");
     })},"↺ Azzera tutti i dati")));
@@ -37334,6 +37541,7 @@ function showSpell(sp,clsName,c){
   const spellSrcLbl = SPELLS_HOMEBREW_ONLY.has(sp.n) ? "🌿 Contenuto homebrew originale di Mythrender (esclusivo del Mago della Morte)."
     : NEUTRAL_SRC;
   const body=el("div",{},
+    sp.img?impBigImg(sp.img):"",
     el("p",{},el("span",{class:"pill"},sp.lv===0?"Trucchetto":"Livello "+sp.lv)," ",el("span",{class:"pill"},sp.sc)),
     el("p",{},el("b",{},"Tempo di lancio: "),sp.cast),
     el("p",{},el("b",{},"Gittata: "),sp.range),
@@ -40128,7 +40336,7 @@ function forgeLibrary(){
   // sottoclassi) — restavano comunque funzionanti altrove (motore CLASSES/CLASS_DETAIL), ma
   // invisibili qui e quindi non cancellabili/esportabili da questa schermata. Aggiunta ora insieme
   // a export/import.
-  const total=STATE.customItems.length+STATE.customMonsters.length+STATE.customSpells.length+STATE.customSubclasses.length+(STATE.customClasses||[]).length+(STATE.customFeats||[]).length;
+  const total=STATE.customItems.length+STATE.customMonsters.length+STATE.customSpells.length+STATE.customSubclasses.length+(STATE.customClasses||[]).length+(STATE.customFeats||[]).length+(STATE.customSpecies||[]).length;
   if(!total){card.append(el("p",{class:"muted"},"Ancora nessuna creazione. Ciò che forgi qui appare nell'archivio oggetti, nel bestiario, tra gli incantesimi, tra i talenti e tra le sottoclassi. Puoi anche importare una creazione ricevuta da un file (pulsante «Importa creazione» qui sopra)."));return card;}
   const editBtn=(onclick)=>el("button",{class:"btn ghost sm",title:"Modifica",onclick},"✎");
   if(STATE.customItems.length){
@@ -40137,7 +40345,7 @@ function forgeLibrary(){
       runBackgroundAdvisor(i, "oggetto forgiato «"+i.name+"»",
         `Nome: ${i.name}. Categoria: ${i.cat}. Rarità: ${i.rarity||"n/d"}. Richiede sintonia: ${i.attune?"sì":"no"}. Effetti: ${i.effects||i.d||""}. Prezzo: ${i.cost||"n/d"}.`);
       card.append(el("div",{class:"list-line",style:"align-items:flex-start"},
-      el("span",{style:"cursor:pointer"},el("span",{class:"pill",style:"font-size:12px;margin-right:6px"},i.cat),i.name,
+      el("span",{style:"cursor:pointer"},impThumb(i),el("span",{class:"pill",style:"font-size:12px;margin-right:6px"},i.cat),i.name,
         i.dmg?el("span",{class:"muted",style:"font-size:12px"},` ${i.dmg}`):"",
         i.mods?el("span",{class:"pill",style:"margin-left:6px;font-size:12px;opacity:.85"},"⚙ mod."):"", aiNoteBox(i)),
       el("div",{style:"display:flex;gap:6px"},
@@ -40149,7 +40357,7 @@ function forgeLibrary(){
   if(STATE.customMonsters.length){
     card.append(el("h4",{style:"color:var(--gold2);margin-top:12px"},"Mostri"));
     STATE.customMonsters.forEach((m,idx)=>card.append(el("div",{class:"list-line"},
-      el("span",{style:"cursor:pointer",onclick:()=>showStatblock(m)},"👹 "+m.n+" (GS "+m.cr+")"),
+      el("span",{style:"cursor:pointer",onclick:()=>showStatblock(m)},impThumb(m),"👹 "+m.n+" (GS "+m.cr+")"),
       el("div",{style:"display:flex;gap:6px"},
         editBtn(()=>forgeStartEdit("monster","Mostro/Boss",idx)),
         el("button",{class:"btn ghost sm",title:"Esporta in un file",onclick:()=>exportForgeCreation("monster",m)},"⬇"),
@@ -40158,7 +40366,7 @@ function forgeLibrary(){
   if(STATE.customSpells.length){
     card.append(el("h4",{style:"color:var(--gold2);margin-top:12px"},"Incantesimi"));
     STATE.customSpells.forEach((s,idx)=>card.append(el("div",{class:"list-line"},
-      el("span",{style:"cursor:pointer",onclick:()=>showSpell(s)},"✨ "+s.n+" (L"+s.lv+")"),
+      el("span",{style:"cursor:pointer",onclick:()=>showSpell(s)},impThumb(s),"✨ "+s.n+" (L"+s.lv+")"),
       el("div",{style:"display:flex;gap:6px"},
         editBtn(()=>forgeStartEdit("spell","Incantesimo",idx)),
         el("button",{class:"btn ghost sm",title:"Esporta in un file",onclick:()=>exportForgeCreation("spell",s)},"⬇"),
@@ -40167,7 +40375,7 @@ function forgeLibrary(){
   if((STATE.customFeats||[]).length){
     card.append(el("h4",{style:"color:var(--gold2);margin-top:12px"},"Talenti"));
     STATE.customFeats.forEach((f,idx)=>card.append(el("div",{class:"list-line"},
-      el("span",{},"🎖 "+f.name+(f.prereq?" ("+f.prereq+")":"")),
+      el("span",{},impThumb(f),"🎖 "+f.name+(f.prereq?" ("+f.prereq+")":"")),
       el("div",{style:"display:flex;gap:6px"},
         editBtn(()=>forgeStartEdit("feat","Talento",idx)),
         el("button",{class:"btn ghost sm",title:"Esporta in un file",onclick:()=>exportForgeCreation("feat",f)},"⬇"),
@@ -40176,11 +40384,18 @@ function forgeLibrary(){
   if(STATE.customSubclasses.length){
     card.append(el("h4",{style:"color:var(--gold2);margin-top:12px"},"Sottoclassi"));
     STATE.customSubclasses.forEach((s,idx)=>card.append(el("div",{class:"list-line"},
-      el("span",{},"⚔ "+s.name+" ("+s.cls+", "+(s.feats||[]).length+" privilegi)"),
+      el("span",{},impThumb(s),"⚔ "+s.name+" ("+s.cls+", "+(s.feats||[]).length+" privilegi)"),
       el("div",{style:"display:flex;gap:6px"},
         editBtn(()=>{FORGE_SUB_FEATS=(s.feats||[]).map(f=>({...f}));forgeStartEdit("subclass","Sottoclasse",idx);}),
         el("button",{class:"btn ghost sm",title:"Esporta in un file",onclick:()=>exportForgeCreation("subclass",s)},"⬇"),
         el("button",{class:"btn red sm",onclick:()=>{STATE.customSubclasses=STATE.customSubclasses.filter(x=>x!==s);save();render();}},"✕")))));
+  }
+  if((STATE.customSpecies||[]).length){
+    card.append(el("h4",{style:"color:var(--gold2);margin-top:12px"},"Specie"));
+    STATE.customSpecies.forEach(sp=>card.append(el("div",{class:"list-line"},
+      el("span",{},impThumb(sp),"🧬 "+sp.name+" ("+(sp.traits||[]).length+" tratti)"),
+      el("div",{style:"display:flex;gap:6px"},
+        el("button",{class:"btn red sm",onclick:()=>{STATE.customSpecies=STATE.customSpecies.filter(x=>x!==sp);delete SPECIES[sp.name];save();render();}},"✕")))));
   }
   if((STATE.customClasses||[]).length){
     card.append(el("h4",{style:"color:var(--gold2);margin-top:12px"},"Classi"));
@@ -40437,6 +40652,7 @@ function showStatblock(m){
   let _sbDirty=false;
   const sb=el("div",{class:"statblock"});
   sb.append(el("h3",{},m.n));
+  if(m.img) sb.append(impBigImg(m.img));
   // v1.109.7: illustrazione dedicata nella scheda del mostro (se presente), nascosta se non carica.
   const _spUrl=monsterSplashUrl(m.n);
   if(_spUrl){
@@ -44323,7 +44539,7 @@ function dataMenu(){
       el("p",{style:"margin-top:4px"},el("b",{},"Pathfinder: "),`${(STATE.pfCharacters||[]).length} personaggi · ${(STATE.pfCustomItems||[]).length} oggetti forgiati · ${(STATE.pfCustomMonsters||[]).length} mostri forgiati · ${(STATE.pfCustomSpells||[]).length} incantesimi forgiati`)),
     el("div",{style:"margin-top:12px"},
       el("button",{class:"btn red sm",onclick:()=>confirmModal("Cancellare TUTTI i dati?","Personaggi, creazioni e scontri verranno eliminati. Operazione irreversibile.",()=>{
-        STATE.characters=[];STATE.customItems=[];STATE.customMonsters=[];STATE.customSpells=[];STATE.customSubclasses=[];STATE.customFeats=[];
+        STATE.characters=[];STATE.customItems=[];STATE.customMonsters=[];STATE.customSpells=[];STATE.customSubclasses=[];STATE.customFeats=[];STATE.customSpecies=[];
         STATE.pfCharacters=[];STATE.pfCustomMonsters=[];STATE.pfCustomItems=[];STATE.pfCustomSpells=[];
         STATE.combat={combatants:[],round:1,turn:0,active:false,log:[]};save();go("home");toast("Dati cancellati");})},"Cancella tutti i dati")),
     fileIn);
@@ -49166,7 +49382,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.118.0";
+    var __me="1.119.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -49185,7 +49401,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.118.0"; // 2026-12-06: 120 nuove illustrazioni (sottoclassi Mago, Monaco, Paladino, Ranger, Stregone, Warlock, specie e oggetti)
+var ROLLONE_CONTENT_VERSION = "1.119.0"; // 2026-12-07: community: foto a schermo intero con zoom, modifica post (testo e foto), a capo conservati, importazione nel compendio
 // var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile Instagram, schermata di accesso al social
 // var ROLLONE_CONTENT_VERSION = "1.110.0";
 // var ROLLONE_CONTENT_VERSION = "1.109.14"; // 2/12/2026: fix Bestiario, la scheda di un mostro non si riapre piu dopo la chiusura (tocco fantasma + niente ridisegno inutile).
