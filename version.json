@@ -1,10 +1,10 @@
 {
-  "version": "1.119.0",
+  "version": "1.120.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "1457969bed4e742b24838eb953ee9b74a69cd53ad4c42537e0879af507ea91b9",
+  "sha256": "3116487b6725662759276454a689919c77fc66049ca735099c5b7e5adbccf4cd",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Community: tocca una foto per vederla a schermo intero con zoom, modifica i tuoi post (testo e foto), a capo conservati nei testi e nuovo «Importa nel compendio» da ogni post."
+    "notice": "Community: foto dei post sempre intere e centrate nelle anteprime, importazione nel compendio molto più precisa (legge le foto con l'IA, OCR migliorato, niente caratteri strani)."
   }
 }
