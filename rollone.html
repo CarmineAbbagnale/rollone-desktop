@@ -363,7 +363,7 @@ body.game-gate .app-shell{display:none}
 .soc-ph{display:flex;align-items:center;gap:10px;padding:8px 10px}.soc-nm{font-weight:600;font-size:14px}
 .soc-media{position:relative;background:#000}
 .soc-strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.soc-strip::-webkit-scrollbar{display:none}
-.soc-strip img{flex:none;width:100%;aspect-ratio:1/1;object-fit:cover;scroll-snap-align:center;display:block}
+.soc-strip img{flex:none;width:100%;aspect-ratio:var(--ar,1/1);object-fit:contain;object-position:center;background:#000;scroll-snap-align:center;display:block}
 .soc-dots{position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:5px}
 .soc-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.5)}.soc-dots i.on{background:#fff}
 .soc-heart{position:absolute;left:50%;top:50%;font-size:90px;color:#fff;transform:translate(-50%,-50%) scale(0);opacity:0;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,.5)}
@@ -375,7 +375,7 @@ body.game-gate .app-shell{display:none}
 .soc-lbx{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:50%;width:40px;height:40px;font-size:20px;cursor:pointer}.soc-lbc{position:absolute;top:max(18px,env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff;font-size:13px;pointer-events:none}.soc-lbo{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#fff;background:rgba(255,255,255,.14);padding:7px 14px;border-radius:20px;font-size:13px;text-decoration:none}.soc-lbn{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.14);color:#fff;border:0;width:40px;height:56px;font-size:30px;cursor:pointer;border-radius:8px}.soc-lbn.l{left:8px}.soc-lbn.r{right:8px}
 .soc-tag{color:var(--amber);text-decoration:none}.soc-more{background:none;border:0;color:var(--muted);padding:4px 12px 10px;cursor:pointer;font-size:13px}
 .soc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:8px}
-.soc-gt{position:relative;aspect-ratio:1/1;cursor:pointer;background:#000}.soc-gt img{width:100%;height:100%;object-fit:cover;display:block}.soc-multi{position:absolute;top:4px;right:6px;color:#fff;font-size:14px;text-shadow:0 1px 3px #000}
+.soc-gt{position:relative;aspect-ratio:1/1;cursor:pointer;background:#000}.soc-gt img{width:100%;height:100%;object-fit:contain;object-position:center;background:#000;display:block}.soc-multi{position:absolute;top:4px;right:6px;color:#fff;font-size:14px;text-shadow:0 1px 3px #000}
 .soc-th{display:flex;flex-direction:column;height:calc(100vh - 400px);min-height:300px}
 @supports(height:100dvh){.soc-th{height:calc(100dvh - 400px)}}
 .soc-thh .iconbtn,.soc-comp .iconbtn{flex:none;width:42px;min-width:0;padding:8px 0;text-align:center}
@@ -12387,7 +12387,7 @@ function socPostCard(p,opts){
     el("button",{class:"iconbtn",title:"Opzioni",onclick:()=>socPostMenu(p)},"⋯"));
   card.append(head);
   const imgs=p.images||[]; const media=el("div",{class:"soc-media"}); const strip=el("div",{class:"soc-strip"});
-  imgs.forEach(path=>{ const im=el("img",{src:socUrl(path),alt:"Foto di "+socName(p),loading:"lazy"}); strip.append(im); });
+  imgs.forEach((path,ix)=>{ const im=el("img",{src:socUrl(path),alt:"Foto di "+socName(p),loading:"lazy"}); if(ix===0) im.addEventListener("load",()=>{ if(im.naturalWidth&&im.naturalHeight){ const r=Math.min(1.6,Math.max(0.8,im.naturalWidth/im.naturalHeight)); media.style.setProperty("--ar",r.toFixed(3)); } }); strip.append(im); });
   media.append(strip);
   const heart=el("div",{class:"soc-heart"},"♥"); media.append(heart);
   if(imgs.length>1){ const dots=el("div",{class:"soc-dots"}); imgs.forEach((_,i)=>dots.append(el("i",{class:i===0?"on":""}))); media.append(dots); strip.addEventListener("scroll",()=>{ const i=Math.round(strip.scrollLeft/strip.clientWidth); Array.from(dots.children).forEach((d,k)=>d.classList.toggle("on",k===i)); }); }
@@ -12531,7 +12531,7 @@ function impThumb(rec){ return rec&&rec.img?el("img",{src:rec.img,alt:"",style:"
 function impBigImg(src){ return el("img",{src,alt:"",style:"display:block;width:100%;max-width:320px;border-radius:10px;margin:8px auto;border:1px solid #7a5a1a"}); }
 /* Lettura locale senza IA: riconosce il tipo da parole chiave e ricava i campi con espressioni regolari. */
 function impHeuristic(text,force){
-  const raw=String(text||"").replace(/\r/g,"").trim(); if(!raw) return [];
+  const raw=impClean(String(text||"").replace(/\r/g,"")); if(!raw) return [];
   const lines=raw.split("\n"); let name=(lines.find(l=>l.trim())||"").replace(/^[#*>\s_-]+|[*_\s:.]+$/g,"").slice(0,70);
   const rest=lines.slice(lines.findIndex(l=>l.trim())+1).join("\n").trim(); const g=(re)=>{ const m=raw.match(re); return m?m[1].trim():""; };
   let type=force&&force!=="auto"?force:null;
@@ -12556,8 +12556,44 @@ function impHeuristic(text,force){
   else { e.cls=Object.keys(CLASSES||{}).find(c=>raw.toLowerCase().includes(c.toLowerCase()))||""; e.feats=rest.split("\n").filter(l=>/^\s*(?:liv(?:ello)?\.?\s*)?\d{1,2}\s*[|:°.)-]/i.test(l)).join("\n"); }
   return [e];
 }
-async function impAiStructure(text,force){
-  const prompt="Il testo seguente viene da un post di una community di D&D 5e (didascalia e/o testo letto da una foto con OCR, che può contenere errori di lettura da correggere con buon senso). Ricrea FEDELMENTE ogni elemento di gioco presente, senza inventare nulla che non sia nel testo. Tipi ammessi: item (oggetto magico), spell (incantesimo), monster (mostro), species (specie), feat (talento), subclass (sottoclasse)."+(force&&force!=="auto"?" Il tipo richiesto è «"+force+"».":"")+
+function impClean(t){
+  let s=String(t||"").normalize("NFKC").replace(/[\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060\uFEFF\u00AD]/g,"").replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g," ")
+    .replace(/[\u2018\u2019\u201B]/g,"'").replace(/[\u201C\u201D\u201E\u00AB\u00BB]/g,'"').replace(/[\u2010-\u2015\u2212]/g,"-").replace(/\u2026/g,"...")
+    .replace(/[\u25A0-\u25FF\u2022\u2023\u25E6\u2043\u2219\u00B7]/g,"-").replace(/[\uFE0E\uFE0F]/g,"")
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,"").replace(/\uFFFD/g,"");
+  return s.split("\n").map(l=>l.replace(/[ \t]+$/,"")).join("\n").replace(/\n{3,}/g,"\n\n").trim();
+}
+/* Toglie dal testo dell'OCR le righe che sono quasi solo simboli (rumore di lettura). */
+function impCleanOcr(t){
+  const lines=impClean(t).split("\n"); const keep=[];
+  lines.forEach(l=>{ const raw=l.trim(); if(!raw){ if(keep.length&&keep[keep.length-1]!=="") keep.push(""); return; }
+    const nonsp=raw.replace(/\s/g,"").length; const good=(raw.match(/[A-Za-zÀ-ÿ0-9]/g)||[]).length;
+    if(nonsp<2) return; if(good/nonsp<0.6) return;
+    const words=raw.split(/\s+/); const junkWords=words.filter(w=>w.length>=2&&!/[aeiouyàèéìòù0-9]/i.test(w)&&!/^[A-Z0-9+\-\/().,:]{2,6}$/.test(w)).length;
+    if(words.length>=4&&junkWords/words.length>0.5) return;
+    keep.push(raw.replace(/[|_~^`\\]{1,}/g," ").replace(/\s{2,}/g," ").trim()); });
+  return keep.join("\n").replace(/\n{3,}/g,"\n\n").trim();
+}
+async function impPrepImage(url){
+  const blob=await (await fetch(url)).blob(); const bmp=await createImageBitmap(blob);
+  const k=Math.min(3,Math.max(1,2400/Math.max(1,bmp.width))); const c=document.createElement("canvas"); c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k);
+  const x=c.getContext("2d"); x.imageSmoothingQuality="high"; x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(bmp,0,0,c.width,c.height);
+  const d=x.getImageData(0,0,c.width,c.height), a=d.data, n=a.length/4, hist=new Uint32Array(256); let sum=0;
+  for(let i=0;i<a.length;i+=4){ const g=Math.round(0.299*a[i]+0.587*a[i+1]+0.114*a[i+2]); a[i]=a[i+1]=a[i+2]=g; hist[g]++; sum+=g; }
+  const inv=(sum/n)<125; let lo=0,hi=255,acc=0; for(let v=0;v<256;v++){ acc+=hist[v]; if(acc>n*0.02){ lo=v; break; } } acc=0; for(let v=255;v>=0;v--){ acc+=hist[v]; if(acc>n*0.02){ hi=v; break; } }
+  const span=Math.max(40,hi-lo);
+  for(let i=0;i<a.length;i+=4){ let g=(a[i]-lo)*255/span; g=g<0?0:g>255?255:g; if(inv) g=255-g; a[i]=a[i+1]=a[i+2]=g; }
+  x.putImageData(d,0,0); return await new Promise(res=>c.toBlob(res,"image/png"));
+}
+async function impOcr(url,onProgress){
+  await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
+  const img=await impPrepImage(url);
+  const worker=await window.Tesseract.createWorker("ita",1,{logger:m=>{ if(onProgress&&m.status==="recognizing text") onProgress(Math.round((m.progress||0)*100)); }});
+  try{ await worker.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300"}); const r=await worker.recognize(img); return impCleanOcr((r&&r.data&&r.data.text)||""); }
+  finally{ try{ await worker.terminate(); }catch(e){} }
+}
+function impPrompt(text,force,hasImages){
+  return "Il testo seguente viene da un post di una community di D&D 5e (didascalia"+(hasImages?", più le immagini allegate che contengono testo o statistiche da leggere":" e/o testo letto da una foto con OCR, che può contenere errori di lettura da correggere con buon senso")+"). Ricrea FEDELMENTE ogni elemento di gioco presente, senza inventare nulla che non sia nel testo o nelle immagini. Scrivi tutto in italiano corretto, con caratteri normali (niente simboli decorativi). Tipi ammessi: item (oggetto magico), spell (incantesimo), monster (mostro), species (specie), feat (talento), subclass (sottoclasse)."+(force&&force!=="auto"?" Il tipo richiesto è «"+force+"».":"")+
    "\nRispondi SOLO con JSON valido: {\"entries\":[{\"type\":\"item|spell|monster|species|feat|subclass\",\"name\":\"\", ...campi}]}. Campi per tipo (tutti stringhe, salvo dove indicato):\n"+
    "item: cat (Oggetto|Arma|Armatura|Artefatto), rarity (Comune|Non comune|Raro|Molto raro|Leggendario|Artefatto), attune (true|false), effects.\n"+
    "spell: lv (numero 0-9), school, cast, range, comp, dur, classes (separate da virgola), effects.\n"+
@@ -12565,48 +12601,63 @@ async function impAiStructure(text,force){
    "species: size, speed (metri, numero), traits (una voce per riga «Nome: descrizione»).\n"+
    "feat: prereq, effects.\n"+
    "subclass: cls (nome della classe in italiano), feats (una riga per privilegio: «livello | Nome: descrizione»).\n"+
-   "Mantieni a capo ed elenchi di statistiche e effetti così come sono nel testo. Se non c'è nulla di riconoscibile rispondi {\"entries\":[]}.\n\nTESTO:\n"+String(text||"").slice(0,24000);
-  const raw=await geminiCall([{role:"user",parts:[{text:prompt}]}],null,true,6144);
-  let d; try{ d=JSON.parse(extractJsonText(raw)); }catch(e){ throw new Error("risposta IA non valida"); }
-  return (d&&Array.isArray(d.entries)?d.entries:[]).filter(x=>x&&IMP_TYPES[x.type]);
+   "Mantieni a capo ed elenchi di statistiche ed effetti come nell'originale. Se non c'è nulla di riconoscibile rispondi {\"entries\":[]}.\n\nTESTO DEL POST:\n"+String(text||"").slice(0,24000);
 }
-async function impOcr(url,onProgress){
-  await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
-  const blob=await (await fetch(url)).blob();
-  const r=await window.Tesseract.recognize(blob,"ita+eng",{logger:m=>{ if(onProgress&&m.status==="recognizing text") onProgress(Math.round((m.progress||0)*100)); }});
-  return (r&&r.data&&r.data.text)||"";
+function impParseEntries(raw){ let d; try{ d=JSON.parse(extractJsonText(raw)); }catch(e){ throw new Error("risposta IA non valida"); }
+  return (d&&Array.isArray(d.entries)?d.entries:[]).filter(x=>x&&IMP_TYPES[x.type]).map(x=>{ Object.keys(x).forEach(k=>{ if(typeof x[k]==="string") x[k]=impClean(x[k]); }); return x; }); }
+async function impAiStructure(text,force){
+  const raw=await geminiCall([{role:"user",parts:[{text:impPrompt(text,force,false)}]}],null,true,6144);
+  return impParseEntries(raw);
 }
-async function impImageData(url){
-  const blob=await (await fetch(url)).blob(); const out=await socResize(blob,512,0.8);
-  return await new Promise(res=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.readAsDataURL(out); });
+/* Lettura diretta delle foto con un modello IA che vede le immagini (prova in fila quelli disponibili). */
+async function impDataUrls(urls){
+  const out=[]; for(const u of urls){ const blob=await (await fetch(u)).blob(); const b=await socResize(blob,1600,0.85);
+    out.push(await new Promise(res=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.readAsDataURL(b); })); }
+  return out;
+}
+async function impVisionStructure(text,dataUrls,force){
+  const isOR=usesFreeProxy(STATE.ai.baseUrl)||/openrouter\.ai/i.test(STATE.ai.baseUrl||"");
+  const models=(isOR?[STATE.ai.model,...AI_FREE_FALLBACK_MODELS]:[STATE.ai.model]).filter((m,i,a)=>m&&a.indexOf(m)===i);
+  const messages=[{role:"user",content:[{type:"text",text:impPrompt(text,force,true)},...dataUrls.map(u=>({type:"image_url",image_url:{url:u}}))]}];
+  let last=null; for(const m of models){ try{ const raw=await geminiCallOnce(m,messages,true,6144,50000); const e=impParseEntries(raw); return e; }catch(err){ last=err; } }
+  throw last||new Error("nessun modello con lettura immagini disponibile");
 }
 function socImportToCompendium(p){
   const imgs=p.images||[]; const sel=new Set(imgs.slice(0,3).map((_,i)=>i));
-  const txt=el("textarea",{rows:7,style:"width:100%;white-space:pre-wrap;font-size:13px"}); txt.value=p.caption||"";
+  const cap=impClean(p.caption||""); const longCap=cap.length>=200;
+  const txt=el("textarea",{rows:7,style:"width:100%;white-space:pre-wrap;font-size:13px"}); txt.value=cap;
   const typeSel=styleSelect(el("select",{},el("option",{value:"auto"},"Riconosci da solo"),...Object.keys(IMP_TYPES).map(k=>el("option",{value:k},IMP_TYPES[k]))));
-  const thumbs=el("div",{class:"soc-prev"}); imgs.forEach((path,i)=>{ const im=el("img",{src:socUrl(path),alt:"",style:"width:64px;height:64px;object-fit:cover;border-radius:8px;cursor:pointer;opacity:"+(sel.has(i)?1:.35)}); im.onclick=()=>{ if(sel.has(i)){ sel.delete(i); im.style.opacity=.35; } else { sel.add(i); im.style.opacity=1; } }; thumbs.append(im); });
-  const ocr=el("input",{type:"checkbox",checked:imgs.length?"checked":null}); const attach=el("input",{type:"checkbox",checked:imgs.length?"checked":null});
+  const thumbs=el("div",{class:"soc-prev"}); imgs.forEach((path,i)=>{ const im=el("img",{src:socUrl(path),alt:"",style:"width:64px;height:64px;object-fit:contain;background:#000;border-radius:8px;cursor:pointer;opacity:"+(sel.has(i)?1:.35)}); im.onclick=()=>{ if(sel.has(i)){ sel.delete(i); im.style.opacity=.35; } else { sel.add(i); im.style.opacity=1; } }; thumbs.append(im); });
+  const ocr=el("input",{type:"checkbox",checked:imgs.length&&!longCap?"checked":null}); const attach=el("input",{type:"checkbox",checked:imgs.length?"checked":null});
   const status=el("div",{class:"muted",style:"font-size:12px;min-height:16px"}); const out=el("div",{style:"display:flex;flex-direction:column;gap:12px;margin-top:8px"});
   const go=el("button",{class:"btn",onclick:async()=>{
-    go.disabled=true; out.textContent=""; let text=txt.value.trim();
+    go.disabled=true; out.textContent=""; let text=impClean(txt.value); const force=typeSel.value; const idx=Array.from(sel).sort(); const readImg=ocr.checked&&idx.length;
     try{
-      if(ocr.checked&&sel.size){ const idx=Array.from(sel).sort(); for(let n=0;n<idx.length;n++){ status.textContent="Leggo la foto "+(n+1)+" di "+idx.length+"…"; try{ const t=await impOcr(socUrl(imgs[idx[n]]),pc=>{ status.textContent="Leggo la foto "+(n+1)+" di "+idx.length+"… "+pc+"%"; }); if(t.trim()) text+=(text?"\n\n":"")+t.trim(); }catch(e){ status.textContent="Lettura foto non riuscita: "+socErr(e); } } txt.value=text; }
-      if(!text){ status.textContent="Non ho trovato testo da leggere. Scrivilo o incollalo nella casella qui sopra."; go.disabled=false; return; }
-      let entries=[]; const force=typeSel.value;
-      if(aiReady()){ status.textContent="Riconosco gli elementi…"; try{ entries=await impAiStructure(text,force); }catch(e){ status.textContent="IA non disponibile, uso la lettura locale. "; } }
-      if(!entries.length) entries=impHeuristic(text,force);
-      let imgData=null; if(attach.checked&&sel.size){ try{ imgData=await impImageData(socUrl(imgs[Array.from(sel).sort()[0]])); }catch(e){} }
-      status.textContent=entries.length?"Controlla i campi, correggi quello che serve e salva nel compendio.":"Non ho riconosciuto nessun elemento.";
+      let entries=[], method="";
+      if(readImg&&aiReady()){ status.textContent="Leggo le foto con l'IA…"; try{ const du=await impDataUrls(idx.map(i=>socUrl(imgs[i]))); entries=await impVisionStructure(text,du,force); if(entries.length) method="foto lette dall'IA"; }catch(e){ entries=[]; } }
+      if(!entries.length){
+        if(readImg){ for(let n=0;n<idx.length;n++){ status.textContent="Leggo la foto "+(n+1)+" di "+idx.length+" (OCR)…"; try{ const t=await impOcr(socUrl(imgs[idx[n]]),pc=>{ status.textContent="Leggo la foto "+(n+1)+" di "+idx.length+" (OCR)… "+pc+"%"; }); if(t.trim()) text+=(text?"\n\n":"")+t.trim(); }catch(e){ status.textContent="Lettura foto non riuscita: "+socErr(e); } } txt.value=text; method="foto lette con OCR"; }
+        if(!text){ status.textContent="Non ho trovato testo da leggere. Scrivilo o incollalo nella casella qui sopra."; go.disabled=false; return; }
+        if(aiReady()){ status.textContent="Riconosco gli elementi…"; try{ entries=await impAiStructure(text,force); }catch(e){ entries=[]; } }
+        if(!entries.length){ entries=impHeuristic(text,force); if(method) method+=", lettura locale"; else method="lettura locale"; }
+      }
+      let imgData=null; if(attach.checked&&idx.length){ try{ imgData=await impImageData(socUrl(imgs[idx[0]])); }catch(e){} }
+      status.textContent=entries.length?("Fatto ("+(method||"testo del post")+"). Controlla i campi, correggi quello che serve e salva nel compendio."):"Non ho riconosciuto nessun elemento.";
       entries.forEach(e=>out.append(impEntryCard(e,imgData,p)));
     }catch(e){ status.textContent="Non riuscito: "+socErr(e); }
     go.disabled=false;
   }},"🔍 Leggi il post");
   modal("Importa nel compendio",el("div",{style:"display:flex;flex-direction:column;gap:8px"},
-    el("p",{class:"muted",style:"font-size:13px"},"Legge il testo sotto il post e, se vuoi, anche quello scritto nella foto. Poi crei l'elemento nel tuo archivio con gli stessi effetti."),
+    el("p",{class:"muted",style:"font-size:13px"},"Legge il testo sotto il post e, se serve, anche quello scritto nella foto. Poi crei l'elemento nel tuo archivio con gli stessi effetti."),
     imgs.length?el("div",{},el("div",{class:"muted",style:"font-size:12px"},"Foto da leggere (tocca per includere o togliere)"),thumbs):"",
     el("label",{class:"fld"},el("span",{},"Testo del post (modificabile)"),txt),
-    el("div",{class:"twocol"},el("label",{class:"fld"},el("span",{},"Tipo"),typeSel),el("div",{},el("label",{style:"display:flex;gap:6px;align-items:center;font-size:13px"},ocr,"Leggi anche il testo nella foto (OCR)"),el("label",{style:"display:flex;gap:6px;align-items:center;font-size:13px;margin-top:6px"},attach,"Copia anche l'immagine del post"))),
+    el("div",{class:"twocol"},el("label",{class:"fld"},el("span",{},"Tipo"),typeSel),el("div",{},el("label",{style:"display:flex;gap:6px;align-items:center;font-size:13px"},ocr,"Leggi il testo scritto nella foto"),el("label",{style:"display:flex;gap:6px;align-items:center;font-size:13px;margin-top:6px"},attach,"Copia anche l'immagine del post"))),
+    longCap?el("p",{class:"muted",style:"font-size:12px"},"Il post ha già una descrizione completa: la lettura della foto è disattivata per non mescolare testi diversi."):"",
     go,status,out));
+}
+async function impImageData(url){
+  const blob=await (await fetch(url)).blob(); const out=await socResize(blob,512,0.8);
+  return await new Promise(res=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.readAsDataURL(out); });
 }
 function impEntryCard(e,imgData,post){
   const card=el("div",{class:"card",style:"padding:10px"}); const inputs={};
@@ -49382,7 +49433,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.119.0";
+    var __me="1.120.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -49401,7 +49452,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.119.0"; // 2026-12-07: community: foto a schermo intero con zoom, modifica post (testo e foto), a capo conservati, importazione nel compendio
+var ROLLONE_CONTENT_VERSION = "1.120.0"; // 2026-12-07: community: anteprime con foto intera e centrata, lettura foto con IA e OCR migliorato, pulizia caratteri strani
 // var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile Instagram, schermata di accesso al social
 // var ROLLONE_CONTENT_VERSION = "1.110.0";
 // var ROLLONE_CONTENT_VERSION = "1.109.14"; // 2/12/2026: fix Bestiario, la scheda di un mostro non si riapre piu dopo la chiusura (tocco fantasma + niente ridisegno inutile).
