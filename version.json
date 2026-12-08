@@ -1,10 +1,10 @@
 {
-  "version": "1.124.0",
+  "version": "1.125.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "795d727d7ee138662a958a40d9929307fb31ae942e9b3190df6f2e35ac6ae0f8",
+  "sha256": "ab20f795e549f6fdc04cb92cce7d40805f09c41690b01e7d7b6538e15568b6db",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.124.0: negozi con inventario interattivo e vendita ai personaggi, gilda con grado e reputazione, PNG e fazioni nella Cronaca."
+    "notice": "Novità 1.125.0: «Entra nel dominio» nei Domini Horror, zoom e collegamenti ai PNG sulle Mappe."
   }
 }

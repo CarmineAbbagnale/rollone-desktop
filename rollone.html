@@ -5568,8 +5568,35 @@ function horrorDomainCard(d) {
       card.append(el("div", { style: "margin-top:10px" }, el("b", { style: "color:var(--gold2)" }, "Fazioni")),
         ...d.factions.map(f => el("div", { style: "font-size:12px;margin:2px 0" }, "• " + f.n + " — " + f.d)));
     }
+    // 1.123.x: «Entra nel dominio» porta PNG, fazioni, una missione e un capitolo del Diario nella campagna.
+    card.append(el("div", { style: "margin-top:12px" },
+      el("button", { class: "btn sm", onclick: () => { const k = horrorEnterDomain(d); toast(k ? "Dominio importato: " + k + " voci tra Cronaca e Diario" : "Dominio già importato"); render(); } }, "🕯 Entra nel dominio")));
   }
   return card;
+}
+function horrorEnterDomain(d) {
+  const L = STATE.lore || (STATE.lore = defaultLore());
+  L.quests = L.quests || [];
+  let n = 0;
+  (d.npcs || []).forEach(x => { if (loreAddNpc(x.n, x.role, x.d, d.name)) n++; });
+  (d.factions || []).forEach(f => { if (loreAddFaction(f.n, "", "Sconosciuta", f.d + " (" + d.name + ")")) n++; });
+  const title = "Il dominio di " + d.name;
+  if (!L.quests.some(q => q.title === title)) {
+    L.quests.push({ id: uid(), title, type: "Principale", status: "Disponibile", parentId: "",
+      desc: (d.description || "") + (d.darklord_ref ? "\nSignore Oscuro: " + d.darklord_ref + "." : "") + (d.mist_talent ? "\nTalento delle Nebbie: " + d.mist_talent + "." : ""), reward: "" });
+    n++;
+  }
+  const J = diaryState();
+  const ctitle = "Dominio: " + d.name;
+  if (!J.chapters.some(c => c.title === ctitle)) {
+    const txt = (d.description || "") + "\n\nLuoghi:\n" + (d.locations || []).map(l => "- " + l.n + ": " + l.d).join("\n");
+    const first = J.chapters.length === 1 && !(J.chapters[0].text || "").trim() && !(J.chapters[0].marks || []).length;
+    if (first) { J.chapters[0].title = ctitle; J.chapters[0].text = txt; }
+    else { const id = uid(); J.chapters.push({ id, title: ctitle, text: txt, marks: [], accepted: [], sugg: [], ts: Date.now() }); J.cur = id; }
+    n++;
+  }
+  save();
+  return n;
 }
 
 function horrorDivinationWidget() {
@@ -43707,20 +43734,25 @@ function wmViewerCard(m){
     el("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"}, nameIn,
       !m.isWorld?el("button",{class:"btn ghost sm",onclick:()=>wmSetWorld(m)},"🌍 Imposta come mappa del mondo"):el("span",{class:"pill",style:"font-size:12px"},"🌍 Mappa del mondo")),
     el("div",{style:"display:flex;gap:6px"},
+      el("button",{class:"btn ghost sm",title:"Rimpicciolisci",onclick:()=>{WM_ZOOM=Math.max(1,Math.round((WM_ZOOM-0.5)*10)/10);render();}},"－"),
+      el("span",{class:"muted",style:"font-size:12px;align-self:center"},Math.round(WM_ZOOM*100)+"%"),
+      el("button",{class:"btn ghost sm",title:"Ingrandisci",onclick:()=>{WM_ZOOM=Math.min(4,Math.round((WM_ZOOM+0.5)*10)/10);render();}},"＋"),
       el("button",{class:"btn ghost sm",onclick:()=>{WM_ADD_MODE=!WM_ADD_MODE;render();}},WM_ADD_MODE?"✕ Annulla":"＋ Aggiungi punto"),
       el("button",{class:"btn red sm",onclick:()=>wmDeleteMap(m)},"✕ Elimina mappa"))));
   if(WM_ADD_MODE) card.append(el("p",{class:"muted",style:"font-size:12px"},"Tocca la mappa nel punto in cui vuoi creare il collegamento."));
   card.append(wmViewer(m));
   return card;
 }
+let WM_ZOOM=1;
 function wmViewer(m){
-  const box=el("div",{class:"wm-viewer"});
-  const img=el("img",{src:m.image,alt:m.name,draggable:"false"});
-  box.append(img);
+  const box=el("div",{class:"wm-viewer",style:"max-height:78vh"});
+  const inner=el("div",{style:"position:relative;width:"+Math.round(WM_ZOOM*100)+"%"});
+  const img=el("img",{src:m.image,alt:m.name,draggable:"false",style:"width:100%;max-width:none"});
+  inner.append(img); box.append(inner);
   (m.hotspots||[]).forEach(h=>{
     const target=h.targetId?wmById(h.targetId):null;
-    box.append(el("div",{class:"wm-hotspot",style:"left:"+h.x+"%;top:"+h.y+"%",title:h.label||"Punto senza nome",
-      onclick:(ev)=>{ ev.stopPropagation(); if(WM_ADD_MODE)return; if(target){STATE.worldMaps.currentId=target.id;render();} else wmHotspotModal(m,h,false); }},
+    inner.append(el("div",{class:"wm-hotspot",style:"left:"+h.x+"%;top:"+h.y+"%",title:h.label||"Punto senza nome",
+      onclick:(ev)=>{ ev.stopPropagation(); if(WM_ADD_MODE)return; if(target){STATE.worldMaps.currentId=target.id;render();} else if(h.npcId&&loreById((STATE.lore||{}).npcs,h.npcId)){ loreOpenNpc(h.npcId); } else wmHotspotModal(m,h,false); }},
       el("span",{class:"wm-hotspot-dot"}), el("span",{class:"wm-hotspot-label"},h.label||"?")));
   });
   box.onclick=(ev)=>{
@@ -43740,11 +43772,13 @@ function wmHotspotModal(m,h,isNew){
     ...wmMaps().filter(x=>x.id!==m.id).map(x=>el("option",{value:x.id,selected:x.id===h.targetId},x.name))));
   const note=el("textarea",{style:"width:100%;min-height:70px",placeholder:"Nota facoltativa (visibile solo a te)"});
   note.value=h.note||"";
-  const body=el("div",{},fld("Nome",label),fld("Collega a",targetSel),fld("Nota",note));
+  const npcSel=styleSelect(el("select",{},el("option",{value:""},"— nessun PNG —"),
+    ...((STATE.lore&&STATE.lore.npcs)||[]).map(n=>el("option",{value:n.id,selected:n.id===h.npcId},n.name+(n.role?" ("+n.role+")":"")))));
+  const body=el("div",{},fld("Nome",label),fld("Collega a un'altra mappa",targetSel),fld("Collega a un PNG della Cronaca (il tocco apre la sua scheda)",npcSel),fld("Nota",note));
   const footer=el("div",{style:"display:flex;gap:8px"},
     !isNew?el("button",{class:"btn ghost",onclick:()=>{closeModal();m.hotspots=(m.hotspots||[]).filter(x=>x.id!==h.id);save();render();}},"Elimina"):"",
     el("button",{class:"btn",onclick:()=>{
-      const rec={id:h.id,x:h.x,y:h.y,label:label.value.trim(),targetId:targetSel.value,note:note.value};
+      const rec={id:h.id,x:h.x,y:h.y,label:label.value.trim(),targetId:targetSel.value,npcId:npcSel.value,note:note.value};
       m.hotspots=m.hotspots||[];
       const idx=m.hotspots.findIndex(x=>x.id===h.id);
       if(idx>=0) m.hotspots[idx]=rec; else m.hotspots.push(rec);
@@ -49823,7 +49857,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.124.0";
+    var __me="1.125.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -49842,7 +49876,8 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.124.0"; // 2026-12-08: Negozi con inventario interattivo (prezzi, scorte, vendita a un PG), Gilda con grado/reputazione e missioni fallite, PNG e fazioni di Negozi/Villaggio inviabili alla Cronaca.
+var ROLLONE_CONTENT_VERSION = "1.125.0"; // 2026-12-08: Domini Horror con «Entra nel dominio» (importa PNG, fazioni, missione e capitolo del Diario), Mappe con zoom e punti collegati ai PNG della Cronaca.
+// var ROLLONE_CONTENT_VERSION = "1.124.0"; // 2026-12-08: Negozi con inventario interattivo (prezzi, scorte, vendita a un PG), Gilda con grado/reputazione e missioni fallite, PNG e fazioni di Negozi/Villaggio inviabili alla Cronaca.
 // var ROLLONE_CONTENT_VERSION = "1.123.0"; // 2026-12-08: note per sessione con sezioni e ricerca, vista Sessione/Preparazione nello Schermo del DM, link di invito alla campagna, Mondo vivo con schermata guida.
 // var ROLLONE_CONTENT_VERSION = "1.122.0"; // 2026-12-08: nuovo Diario di campagna (editor a capitoli, fatti segnati, suggerimenti AI Accetta/Modifica/Rifiuta, dashboard), Tavolo con turno attivo evidenziato, barra PF e nomi sulle pedine.
 // var ROLLONE_CONTENT_VERSION = "1.121.0"; // 2026-12-08: 33 nuove illustrazioni (sottoclassi, Manuali); predisposta arte per incantesimi e talenti
