@@ -10807,6 +10807,17 @@ function mpJoinCampaignModal(){
   modal("Unisciti a una campagna", body, okB);
 }
 
+/* Link di invito (1.122.0): https://mythrender.it/app/?join=CODICE apre l'app e propone di unirsi. */
+function mpHandleJoinLink(){
+  try{
+    const code=(new URLSearchParams(location.search).get("join")||"").trim().toUpperCase();
+    if(!/^[A-Z0-9]{6}$/.test(code)) return;
+    history.replaceState(null,"",location.pathname+location.hash);
+    confirmModal("Invito a una campagna","Hai ricevuto un invito (codice "+code+"). Vuoi unirti alla campagna?",async()=>{ await mpJoinCampaignByCode(code); },"Unisciti");
+  }catch(e){}
+}
+window.addEventListener("load",()=>setTimeout(mpHandleJoinLink,3000));
+
 /* ---- Push (locale → cloud), con debounce e coda offline ---- */
 function mpPushCampaign(c){
   if(!c || !c.cloudId) return; // campagna non condivisa: nessuna sincronizzazione da fare
@@ -11483,7 +11494,8 @@ function mpInviteModal(c){
   codeBox.append(el("p",{class:"muted",style:"font-size:12px"},"Funziona sempre, anche la primissima volta: manda questo codice a chi vuoi invitare (WhatsApp, voce…). Lui lo inserisce in «🔗 Unisciti con codice» nella sua scheda Campagna AI."));
   codeBox.append(el("div",{style:"display:flex;gap:8px;align-items:center"},
     el("code",{style:"font-size:18px;letter-spacing:2px;color:var(--gold2);font-weight:700"},c.joinCode||"—"),
-    el("button",{class:"btn ghost sm",onclick:()=>{ if(c.joinCode){ navigator.clipboard&&navigator.clipboard.writeText(c.joinCode); toast("Codice copiato."); } }},"📋 Copia")));
+    el("button",{class:"btn ghost sm",onclick:()=>{ if(c.joinCode){ navigator.clipboard&&navigator.clipboard.writeText(c.joinCode); toast("Codice copiato."); } }},"📋 Copia"),
+    el("button",{class:"btn ghost sm",onclick:()=>{ if(c.joinCode){ const u="https://mythrender.it/app/?join="+c.joinCode; navigator.clipboard&&navigator.clipboard.writeText(u); toast("Link copiato: chi lo apre entra con un tocco."); } }},"🔗 Copia link")));
   body.append(codeBox);
   // Metodo 2: invito diretto per email, anche al primissimo invito (non serve aver già giocato
   // insieme), a patto che il destinatario abbia già un account Mythrender.
@@ -42551,6 +42563,7 @@ function aiFeatureGate(settingKey,label,buildFn){
   return box;
 }
 let DM_TAB="Scontro";
+let DM_MODE="tutto"; // tutto | sessione | preparazione (1.122.0)
 function viewDMScreen(){
   // Schermo del DM condiviso fra D&D e Pathfinder (v1.37.0, prima funzionalità di piattaforma
   // Pathfinder completata su richiesta esplicita dell'utente: "completa le funzionalità della
@@ -42577,7 +42590,8 @@ function viewDMScreen(){
   const DM_TAB_ICON={ "Scontro":"⚔","Dadi":"🎲","Riferimenti":"📖","Note":"📝",
     "Generatori":"🧰","Negozi":"🏪","Vita del Villaggio":"🏘","Gilda":"🛡","Mondo":"🌍",
     "Diario":"📖","Cronaca":"📜","Mappe":"🗺","Campagna AI":"✨","Dungeon AI":"🕯","Domini Horror":"👹" };
-  const DM_TAB_GROUPS = isPf
+  const DM_SESSION_TABS=["Scontro","Dadi","Riferimenti","Note","Diario","Cronaca","Mappe"];
+  const DM_TAB_GROUPS_ALL = isPf
     ? [{label:null, tabs:["Scontro","Dadi","Riferimenti","Note"]}]
     : [
         {label:"Al tavolo", tabs:["Scontro","Dadi","Riferimenti","Note"]},
@@ -42585,8 +42599,15 @@ function viewDMScreen(){
         {label:"Narrazione", tabs:["Diario","Generatori","Cronaca","Mappe"]},
         {label:"Intelligenza Artificiale", tabs:["Campagna AI","Dungeon AI","Domini Horror"]},
       ];
+  const DM_TAB_GROUPS = (isPf||DM_MODE==="tutto") ? DM_TAB_GROUPS_ALL
+    : DM_TAB_GROUPS_ALL.map(g=>({label:g.label,tabs:g.tabs.filter(t=>(DM_MODE==="sessione")===DM_SESSION_TABS.includes(t))})).filter(g=>g.tabs.length);
   const tabList = DM_TAB_GROUPS.flatMap(g=>g.tabs);
-  if(!tabList.includes(DM_TAB)) DM_TAB="Scontro";
+  if(!tabList.includes(DM_TAB)) DM_TAB=tabList[0]||"Scontro";
+  if(!isPf){
+    const modeRow=el("div",{style:"display:flex;gap:6px;flex-wrap:wrap;align-items:center"},el("span",{class:"muted",style:"font-size:12px"},"Vista:"),
+      ...[["tutto","Tutto"],["sessione","🎲 Sessione"],["preparazione","🛠 Preparazione"]].map(([k,l])=>el("button",{class:"tabbtn"+(DM_MODE===k?" active":""),onclick:()=>{DM_MODE=k;render();}},l)));
+    wrap.append(modeRow);
+  }
   const tabsWrap=el("div",{class:"dm-tabs-grouped",style:"display:flex;flex-direction:column;gap:10px"});
   DM_TAB_GROUPS.forEach(g=>{
     if(g.label) tabsWrap.append(el("div",{class:"section-title",style:"font-size:12px;margin:0"},g.label,el("span",{class:"ln"})));
@@ -43092,15 +43113,47 @@ function editSavedGen(g){
     el("div",{style:"display:flex;gap:8px;align-items:center"},busy,aiBtn,el("button",{class:"btn",onclick:()=>{ g.text=ta.value; persist(); closeModal(); render(); toast("Modifiche salvate"); }},"Salva")));
   modal("✏ "+g.title, el("div",{},ta), foot);
 }
+const NOTE_SECTIONS=[["notes","📝 Appunti","Cosa succede al tavolo, PNG, dettagli da ricordare…"],["events","⏰ Eventi da ricordare","Cose da far accadere, scadenze, promemoria."],["secrets","🔒 Segreti del DM","Ciò che i giocatori non sanno ancora."],["next","➡ Prossimi sviluppi","Idee per la prossima sessione."]];
+let NOTE_SAVE_T=null, NOTE_Q="";
+function notesState(){
+  const L=STATE.lore||(STATE.lore=defaultLore());
+  if(!Array.isArray(L.sessions)) L.sessions=[];
+  if(!L.sessions.length){
+    L.sessions.push({id:uid(),n:1,title:"Sessione 1",date:new Date().toISOString().slice(0,10),notes:STATE.dmNotes||"",events:"",secrets:"",next:""});
+    L.curSession=L.sessions[0].id;
+  }
+  if(!L.sessions.find(x=>x.id===L.curSession)) L.curSession=L.sessions[L.sessions.length-1].id;
+  return L;
+}
 function dmNotes(){
-  const c=el("div",{class:"card"});
-  c.append(el("div",{class:"section-title"},"📝 Note di sessione",el("span",{class:"ln"})));
-  const ta=el("textarea",{style:"width:100%;min-height:340px;padding:12px;font-size:14px;line-height:1.6;resize:vertical",
-    placeholder:"Appunti, PNG, ganci di trama, segreti… Vengono salvati automaticamente."});
-  ta.value=STATE.dmNotes||"";
-  ta.oninput=()=>{STATE.dmNotes=ta.value;persist();};
-  c.append(ta);
-  return c;
+  const L=notesState();
+  const cur=L.sessions.find(x=>x.id===L.curSession);
+  const wrap=el("div",{class:"card"});
+  wrap.append(el("div",{class:"section-title"},"📝 Note di sessione",el("span",{class:"ln"})));
+  const sel=styleSelect(el("select",{},...L.sessions.map(x=>el("option",{value:x.id,selected:x.id===cur.id?"selected":null},"Sessione "+x.n+" · "+(x.date||"")+(x.title&&x.title!=="Sessione "+x.n?" · "+x.title:"")))));
+  sel.onchange=()=>{ L.curSession=sel.value; save(); render(); };
+  const search=el("input",{placeholder:"Cerca in tutte le sessioni…",value:NOTE_Q,style:"flex:1 1 160px"});
+  search.oninput=()=>{ NOTE_Q=search.value; clearTimeout(NOTE_SAVE_T); NOTE_SAVE_T=setTimeout(()=>{ render(); const i=document.querySelector("input[placeholder^='Cerca in tutte']"); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length);} },350); };
+  wrap.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"},sel,
+    el("button",{class:"btn sm",onclick:()=>{ const n=Math.max(...L.sessions.map(x=>x.n))+1; const id=uid(); L.sessions.push({id,n,title:"Sessione "+n,date:new Date().toISOString().slice(0,10),notes:"",events:"",secrets:"",next:""}); L.curSession=id; save(); render(); }},"✚ Nuova sessione"),
+    el("button",{class:"btn ghost sm",onclick:()=>{ const t=el("input",{value:cur.title}); const d=el("input",{type:"date",value:cur.date||""});
+      modal("Dettagli sessione",el("div",{},fld("Titolo",t),fld("Data",d)),el("button",{class:"btn",onclick:()=>{ cur.title=t.value.trim()||cur.title; cur.date=d.value||cur.date; save(); closeModal(); render(); }},"Salva")); }},"✎"),
+    search));
+  const q=NOTE_Q.trim().toLowerCase();
+  if(q){
+    const hits=[];
+    L.sessions.forEach(x=>NOTE_SECTIONS.forEach(([k,lab])=>{ const t=x[k]||""; const i=t.toLowerCase().indexOf(q); if(i>=0) hits.push({x,k,lab,snip:t.slice(Math.max(0,i-40),i+90).replace(/\n/g," ")}); }));
+    wrap.append(el("div",{class:"muted",style:"font-size:12px;margin-bottom:6px"},hits.length+" risultati"));
+    hits.slice(0,20).forEach(h=>wrap.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>{ L.curSession=h.x.id; NOTE_Q=""; save(); render(); }},
+      el("span",{style:"font-size:12px"},"S"+h.x.n+" · "+h.lab+": …"+h.snip+"…"))));
+  }
+  NOTE_SECTIONS.forEach(([k,lab,ph])=>{
+    const ta=el("textarea",{style:"width:100%;min-height:"+(k==="notes"?"180px":"90px")+";padding:10px;font-size:14px;line-height:1.55;resize:vertical",placeholder:ph});
+    ta.value=cur[k]||"";
+    ta.oninput=()=>{ cur[k]=ta.value; if(k==="notes") STATE.dmNotes=ta.value; clearTimeout(NOTE_SAVE_T); NOTE_SAVE_T=setTimeout(save,500); };
+    wrap.append(fld(lab,ta));
+  });
+  return wrap;
 }
 
 /* =========================================================================
@@ -44572,8 +44625,17 @@ function viewWorldSim(){
   const wrap=el("div",{class:"grid"});
   const c=activeCampaign();
   if(!c){
-    wrap.append(el("div",{class:"card"},el("div",{class:"section-title"},"🌍 Mondo vivo",el("span",{class:"ln"})),
-      el("p",{class:"muted",style:"font-size:13px;line-height:1.6"},"Apri o crea prima una campagna in «Campagna AI»: il mondo vivo è collegato a una campagna specifica, così ogni campagna può avere il proprio.")));
+    const empty=el("div",{class:"card"},el("div",{class:"section-title"},"🌍 Mondo vivo",el("span",{class:"ln"})),
+      el("p",{class:"muted",style:"font-size:13px;line-height:1.6"},"Il mondo vivo genera città, regioni, regni, guerre e culti per una campagna e li fa evolvere nel tempo. Serve una campagna aperta: ogni campagna ha il suo mondo."));
+    const camps=(STATE.campaigns||[]);
+    if(camps.length){
+      empty.append(el("div",{class:"muted",style:"font-size:12px;margin:6px 0"},"Apri una delle tue campagne:"));
+      empty.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},...camps.slice().reverse().slice(0,6).map(cc=>el("button",{class:"btn sm",onclick:()=>{STATE.activeCampaign=cc.id;save();render();}},"📖 "+cc.name))));
+    }
+    empty.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"},
+      el("button",{class:"btn ghost",onclick:()=>{DM_TAB="Campagna AI";render();}},"✨ Crea una campagna con l'IA"),
+      el("button",{class:"btn ghost",onclick:()=>{DM_TAB="Diario";render();}},"📖 Scrivi la storia nel Diario")));
+    wrap.append(empty);
     return wrap;
   }
   return c.worldgen ? worldOverviewView(c,c.worldgen) : worldGenSetupView(c);
@@ -49657,7 +49719,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.122.0";
+    var __me="1.123.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -49676,7 +49738,8 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.122.0"; // 2026-12-08: nuovo Diario di campagna (editor a capitoli, fatti segnati, suggerimenti AI Accetta/Modifica/Rifiuta, dashboard), Tavolo con turno attivo evidenziato, barra PF e nomi sulle pedine.
+var ROLLONE_CONTENT_VERSION = "1.123.0"; // 2026-12-08: note per sessione con sezioni e ricerca, vista Sessione/Preparazione nello Schermo del DM, link di invito alla campagna, Mondo vivo con schermata guida.
+// var ROLLONE_CONTENT_VERSION = "1.122.0"; // 2026-12-08: nuovo Diario di campagna (editor a capitoli, fatti segnati, suggerimenti AI Accetta/Modifica/Rifiuta, dashboard), Tavolo con turno attivo evidenziato, barra PF e nomi sulle pedine.
 // var ROLLONE_CONTENT_VERSION = "1.121.0"; // 2026-12-08: 33 nuove illustrazioni (sottoclassi, Manuali); predisposta arte per incantesimi e talenti
 // var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile Instagram, schermata di accesso al social
 // var ROLLONE_CONTENT_VERSION = "1.110.0";

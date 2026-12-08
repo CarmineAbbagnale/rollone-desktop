@@ -1,10 +1,10 @@
 {
-  "version": "1.122.0",
+  "version": "1.123.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "6ac19d57d7861afd69377b9a13ca5d90e1d3b89a8b66940433e4b7ecc656ef30",
+  "sha256": "7d934789dc0dd24d2d9f4ef9a91e1b0c80b32e784330457ef0a5ea77c30975a0",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.122.0: nuovo Diario di campagna per scrivere la storia a mano con suggerimenti AI, turno attivo e barra PF sulle pedine del Tavolo."
+    "notice": "Novità 1.123.0: note per sessione, vista Sessione/Preparazione nello Schermo del DM e link di invito alla campagna."
   }
 }
