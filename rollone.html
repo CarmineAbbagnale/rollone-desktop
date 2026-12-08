@@ -1539,6 +1539,7 @@ label.fld > span{display:block;font-size:12px;color:var(--muted);margin-bottom:6
 .vtt-btn.primary{background:var(--vtt-accent);color:#211705;border-color:var(--vtt-accent);font-weight:600}
 .vtt-btn.primary:hover{background:#d8b158}
 .vtt-btn:disabled{opacity:.45;cursor:not-allowed}
+@media (pointer:coarse){.vtt-tool,.vtt-btn{min-height:42px;min-width:42px}.vtt-btn.sm{min-height:38px;padding-left:10px;padding-right:10px}.vtt-sidebar{max-height:52vh}.vtt-stage{touch-action:none}}
 .vtt-roster-row{padding:7px 9px;border-radius:7px;background:var(--vtt-panel2);border:1px solid var(--vtt-line);margin-bottom:6px;font-size:12px}
 .vtt-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
 .vtt-inspire{
@@ -11523,6 +11524,19 @@ function mpInviteModal(c){
     el("code",{style:"font-size:18px;letter-spacing:2px;color:var(--gold2);font-weight:700"},c.joinCode||"—"),
     el("button",{class:"btn ghost sm",onclick:()=>{ if(c.joinCode){ navigator.clipboard&&navigator.clipboard.writeText(c.joinCode); toast("Codice copiato."); } }},"📋 Copia"),
     el("button",{class:"btn ghost sm",onclick:()=>{ if(c.joinCode){ const u="https://mythrender.it/app/?join="+c.joinCode; navigator.clipboard&&navigator.clipboard.writeText(u); toast("Link copiato: chi lo apre entra con un tocco."); } }},"🔗 Copia link")));
+  // 1.126.0: scadenza e revoca del codice. Rigenerare invalida subito il vecchio codice e il vecchio link.
+  const expBox=el("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"});
+  const expSel=styleSelect(el("select",{style:"padding:4px"},el("option",{value:"0"},"Non scade"),el("option",{value:"24"},"Valido 24 ore"),el("option",{value:"168"},"Valido 7 giorni")));
+  expBox.append(el("span",{class:"muted",style:"font-size:12px"},"Nuovo codice:"),expSel,
+    el("button",{class:"btn ghost sm",title:"Il codice attuale smette di funzionare subito",onclick:()=>confirmModal("Rigenerare il codice?","Il codice e il link attuali smetteranno di funzionare. Chi è già nella campagna resta dentro.",async()=>{
+      const {data,error}=await mpClient().rpc("regenerate_join_code",{p_campaign_id:c.cloudId,p_valid_hours:parseInt(expSel.value)||0});
+      if(error){ toast("Errore: "+error.message); return; }
+      c.joinCode=data; save(); toast("Nuovo codice: "+data); mpInviteModal(c);
+    })},"🔄 Rigenera codice"));
+  codeBox.append(expBox);
+  mpClient().from("campaigns").select("join_code_expires_at").eq("id",c.cloudId).maybeSingle().then(({data})=>{
+    if(data&&data.join_code_expires_at) expBox.append(el("span",{class:"muted",style:"font-size:12px"},"⏳ Scade il "+new Date(data.join_code_expires_at).toLocaleString("it-IT")));
+  });
   body.append(codeBox);
   // Metodo 2: invito diretto per email, anche al primissimo invito (non serve aver già giocato
   // insieme), a patto che il destinatario abbia già un account Mythrender.
@@ -13367,6 +13381,15 @@ function mpCombatPanel(c){
       // dalle pedine sulla mappa non hanno una scheda completa, quindi restano senza pulsante.
       if(cb.ref&&cb.ref.cr!==undefined) rowBtns.append(el("button",{class:"vtt-btn sm",onclick:()=>showStatblock(cb.ref)},"📖"));
       else if(cb.ref&&cb.ref.level!==undefined) rowBtns.append(el("button",{class:"vtt-btn sm",onclick:()=>showPfStatblock(cb.ref)},"📖"));
+      // 1.127.0: PF dei mostri visibili solo al DM, anche come barra sulla pedina.
+      if(isDm&&!cb.is_pc){
+        const setHp=(patch)=>mpUpdateCombatants(c,ordered.map(x=>x.id===cb.id?Object.assign({},x,patch):x));
+        if(cb.hpMax>0){
+          rowBtns.append(el("button",{class:"vtt-btn sm",title:"Danni o cure (numero negativo = cure)",onclick:()=>textPromptModal("Danni a "+cb.name,"0",(v)=>{const n=parseInt(v);if(isNaN(n))return;setHp({hp:Math.max(0,Math.min(cb.hpMax,(cb.hp==null?cb.hpMax:cb.hp)-n))});})},"❤ "+(cb.hp==null?cb.hpMax:cb.hp)+"/"+cb.hpMax));
+        } else {
+          rowBtns.append(el("button",{class:"vtt-btn sm",title:"Imposta i PF massimi",onclick:()=>textPromptModal("PF massimi di "+cb.name,"10",(v)=>{const n=parseInt(v);if(n>0)setHp({hpMax:n,hp:n});})},"❤ PF"));
+        }
+      }
       if(isDm) rowBtns.append(el("button",{class:"vtt-btn sm",onclick:()=>{ mpUpdateCombatants(c,ordered.filter(x=>x.id!==cb.id)); }},"✕"));
       row.append(rowBtns);
       body.append(row);
@@ -14052,6 +14075,15 @@ function mapCanvasWidget(c,map,tokens,opts){
           const chd=rr&&rr.character;
           if(chd&&chd.hpMax>0){
             const pct=Math.max(0,Math.min(1,(chd.hpCur||0)/chd.hpMax));
+            const bw=r*2, bh=Math.max(4,cell*0.1), bx=cx-r, by=cy+r+Math.max(2,cell*0.05);
+            ctx.fillStyle="rgba(10,8,5,.85)"; ctx.fillRect(bx-1,by-1,bw+2,bh+2);
+            ctx.fillStyle=pct>0.6?"#5a8f4a":pct>0.3?"#d0a43a":"#c0392b"; ctx.fillRect(bx,by,bw*pct,bh);
+          }
+        }
+        if(isDm&&!opts.simulatePlayerView&&!t.controlled_by&&cmb&&Array.isArray(cmb.combatants)){
+          const mc=cmb.combatants.find(x=>!x.is_pc&&x.hpMax>0&&((x.token_id&&x.token_id===t.id)||(!x.token_id&&x.name===t.label)));
+          if(mc){
+            const pct=Math.max(0,Math.min(1,(mc.hp==null?mc.hpMax:mc.hp)/mc.hpMax));
             const bw=r*2, bh=Math.max(4,cell*0.1), bx=cx-r, by=cy+r+Math.max(2,cell*0.05);
             ctx.fillStyle="rgba(10,8,5,.85)"; ctx.fillRect(bx-1,by-1,bw+2,bh+2);
             ctx.fillStyle=pct>0.6?"#5a8f4a":pct>0.3?"#d0a43a":"#c0392b"; ctx.fillRect(bx,by,bw*pct,bh);
@@ -47230,10 +47262,15 @@ function mpTablePanel(c){
       const chInfo=ch? (ch.name||"?")+" · liv."+(ch.level||1)+" · "+(ch.gold||0)+" mo"+(ch.ac?" · CA "+ch.ac:"") : "non ha ancora scelto un personaggio";
       const row=el("div",{style:"padding:8px;border-radius:8px;background:rgba(0,0,0,.12);margin-bottom:6px"});
       row.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"},
-        el("span",{style:"font-size:13px"},dot,el("b",{},r.displayName),r.canAct?"":el("span",{style:"color:#e0a34c;font-size:12px;margin-left:6px"},"⏸ sospeso")),
+        el("span",{style:"font-size:13px"},dot,el("b",{},r.displayName),r.canAct?"":el("span",{style:"color:#e0a34c;font-size:12px;margin-left:6px"},"👁 osservatore")),
         isDm?el("label",{style:"display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"},
-          (()=>{const cb=el("input",{type:"checkbox"}); cb.checked=r.canAct; cb.onchange=async()=>{ cb.disabled=true; await mpSetCanAct(c.cloudId,r.playerId,cb.checked); cb.disabled=false; toast(cb.checked?"Può agire":"Sospeso dal tavolo"); }; return cb;})(),
-          "può agire"):null));
+          (()=>{const cb=el("input",{type:"checkbox"}); cb.checked=r.canAct; cb.onchange=async()=>{ cb.disabled=true; await mpSetCanAct(c.cloudId,r.playerId,cb.checked); cb.disabled=false; toast(cb.checked?"Può agire":"Ora è osservatore: vede ma non agisce"); }; return cb;})(),
+          "può agire (altrimenti osservatore)"):null,
+        isDm?el("button",{class:"btn ghost sm",style:"padding:2px 8px;color:#e07060",title:"Rimuove il giocatore dalla campagna",onclick:()=>confirmModal("Espellere "+r.displayName+"?","Viene rimosso dalla campagna e non la vedrà più. Può rientrare solo con un codice valido o un nuovo invito.",async()=>{
+          const {error}=await mpClient().from("campaign_members").delete().eq("campaign_id",c.cloudId).eq("player_id",r.playerId);
+          if(error){ toast("Errore: "+error.message); return; }
+          toast(r.displayName+" espulso."); render();
+        })},"🚪 Espelli"):null));
       row.append(el("div",{class:"muted",style:"font-size:12px;margin-top:2px"},chInfo));
       if(ch&&ch.hpMax){
         const pct=Math.max(0,Math.min(100,Math.round((ch.hpCur||0)/ch.hpMax*100)));
@@ -49881,7 +49918,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.126.0";
+    var __me="1.127.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -49900,7 +49937,8 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.126.0"; // 2026-12-08: Proiezione pulita del Tavolo, condizione Concentrazione con promemoria CD, testo secondario piu leggibile
+var ROLLONE_CONTENT_VERSION = "1.127.0"; // 2026-12-08: codici invito con scadenza e rigenerazione, espulsione giocatori, ruolo osservatore
+// var ROLLONE_CONTENT_VERSION = "1.126.0"; // 2026-12-08: Proiezione pulita del Tavolo, condizione Concentrazione con promemoria CD, testo secondario piu leggibile
 // var ROLLONE_CONTENT_VERSION = "1.125.0"; // 2026-12-08: Domini Horror con «Entra nel dominio» (importa PNG, fazioni, missione e capitolo del Diario), Mappe con zoom e punti collegati ai PNG della Cronaca.
 // var ROLLONE_CONTENT_VERSION = "1.124.0"; // 2026-12-08: Negozi con inventario interattivo (prezzi, scorte, vendita a un PG), Gilda con grado/reputazione e missioni fallite, PNG e fazioni di Negozi/Villaggio inviabili alla Cronaca.
 // var ROLLONE_CONTENT_VERSION = "1.123.0"; // 2026-12-08: note per sessione con sezioni e ricerca, vista Sessione/Preparazione nello Schermo del DM, link di invito alla campagna, Mondo vivo con schermata guida.

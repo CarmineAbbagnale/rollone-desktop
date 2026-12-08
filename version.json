@@ -1,10 +1,10 @@
 {
-  "version": "1.126.0",
+  "version": "1.127.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "518b7d36833ce34d7ad7e68421a84d2a049132f9f5705b1f7542843e8631b0cb",
+  "sha256": "4710435f52b928c3ee88fabad4368140e5e00ec3b00cb0c671d231725eff9296",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.126.0: Proiezione pulita del Tavolo per TV o secondo schermo, condizione Concentrazione con promemoria CD, testo più leggibile."
+    "notice": "Novità 1.127.0: codici invito con scadenza e rigenerazione, espulsione giocatori, ruolo osservatore, PF dei mostri sul Tavolo."
   }
 }
