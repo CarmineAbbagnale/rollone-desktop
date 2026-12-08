@@ -1,10 +1,10 @@
 {
-  "version": "1.125.0",
+  "version": "1.126.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "ab20f795e549f6fdc04cb92cce7d40805f09c41690b01e7d7b6538e15568b6db",
+  "sha256": "518b7d36833ce34d7ad7e68421a84d2a049132f9f5705b1f7542843e8631b0cb",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.125.0: «Entra nel dominio» nei Domini Horror, zoom e collegamenti ai PNG sulle Mappe."
+    "notice": "Novità 1.126.0: Proiezione pulita del Tavolo per TV o secondo schermo, condizione Concentrazione con promemoria CD, testo più leggibile."
   }
 }

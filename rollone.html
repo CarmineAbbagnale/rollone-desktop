@@ -41,7 +41,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
    ======================================================================= */
 :root{
   --bg:#f3e8d6; --bg2:#efe2cd; --parch:#fcf8f2; --panel:#fbf5ea; --panel2:#f6ecdb;
-  --line:#e4d2ac; --line2:#d8bf8f; --ink:#2e2211; --ink2:#4f3d24; --muted:#6b5636;
+  --line:#e4d2ac; --line2:#d8bf8f; --ink:#2e2211; --ink2:#4f3d24; --muted:#5a4528;
   --amber:#a05f0e; --amber-d:#7d4a0d; --amber-l:#d98a2b; --gold:#986d1f; --gold2:#7a5411;
   --red:#8f2517; --red2:#b03a26; --blood:#7a1a12; --magic:#345fa8; --arcane:#6b45a0; --emerald:#2f7a4a;
   --green:#2f7a4a; --purple:#6b45a0;
@@ -68,7 +68,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
      precedente). Questo è ora il tema DI FABBRICA dell'app (vedi STATE.theme
      più sotto), non più un'opzione da attivare manualmente. */
   --bg:#070504; --bg2:#030202; --parch:#0a0706; --panel:#0c0807; --panel2:#080504;
-  --line:#3a1414; --line2:#5c1c1c; --ink:#e9dcc2; --ink2:#c7b595; --muted:#8f7a62;
+  --line:#3a1414; --line2:#5c1c1c; --ink:#e9dcc2; --ink2:#c7b595; --muted:#a8927a;
   --amber:#c23b2a; --amber-d:#ecdcc0; --amber-l:#ff5a3c; --gold:#9c6b3a; --gold2:#d98a52;
   --red:#ff3b30; --red2:#ff6a52; --blood:#8a0f0f; --magic:#8fb4f2; --arcane:#c4a0f2; --emerald:#7fdba3;
   --green:#7fdba3; --purple:#c4a0f2;
@@ -3381,7 +3381,7 @@ const SKILLS = {
 };
 const COND = ["Accecato","Affascinato","Assordato","Avvelenato","Prono","Afferrato",
   "Incapacitato","Invisibile","Paralizzato","Pietrificato","Spaventato","Trattenuto",
-  "Stordito","Privo di sensi","Sfinimento",
+  "Stordito","Privo di sensi","Sfinimento","Concentrazione",
   "Sanguinamento","In fiamme","Malato","Rallentato","Marchiato"];
 /* Glossario condizioni: testo ufficiale SRD 5.1 (CC BY 4.0, vedi nota legale a inizio file) per le condizioni
    ufficiali, testo originale per quelle homebrew (chiaramente etichettate come tali, mai spacciate per regole
@@ -14265,7 +14265,8 @@ function mapPanel(c,opts){
     const simView=!!VTT_PLAYER_VIEW_SIM[c.cloudId];
     body.append(mapCanvasWidget(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView}));
     body.append(el("div",{style:"margin-top:6px"},
-      el("button",{class:"btn ghost sm",onclick:()=>openTable3DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"👁 Vista 3D del Tavolo")));
+      el("button",{class:"btn ghost sm",onclick:()=>openTable3DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"👁 Vista 3D del Tavolo"),
+      isDm?el("button",{class:"btn ghost sm",style:"margin-left:6px",title:"Schermo pieno senza controlli né segreti: da trascinare su TV o secondo monitor",onclick:()=>openProjectionView(c,map)},"📺 Proiezione"):""));
     if(isDm&&!opts.readOnly){
       const fileIn=el("input",{type:"file",accept:"image/png,image/jpeg,image/webp,image/gif"});
       const colsIn=el("input",{type:"number",value:String(map.cols),min:"5",max:"60",style:"width:64px"});
@@ -42552,7 +42553,7 @@ function dmCombatInner(){
         el("div",{style:"display:flex;flex-direction:column;gap:4px"},
           el("div",{style:"display:flex;gap:4px"},
             el("input",{type:"number",value:"0",style:"width:56px;padding:4px",id:"dmg-"+c.id}),
-            el("button",{class:"btn red sm",style:"padding:4px 8px",onclick:()=>{const v=parseInt($("#dmg-"+c.id).value)||0;c.hp=Math.max(0,c.hp-v);save();render();}},"−"),
+            el("button",{class:"btn red sm",style:"padding:4px 8px",onclick:()=>{const v=parseInt($("#dmg-"+c.id).value)||0;c.hp=Math.max(0,c.hp-v);if(v>0&&(c.conditions||[]).includes("Concentrazione")){if(c.hp<=0){c.conditions=c.conditions.filter(x=>x!=="Concentrazione");toast("⚠ "+c.name+" a 0 PF: concentrazione persa");}else toast("🎯 "+c.name+" mantiene la concentrazione? TS Costituzione CD "+Math.max(10,Math.floor(v/2)));}save();render();}},"−"),
             el("button",{class:"btn green sm",style:"padding:4px 8px",onclick:()=>{const v=parseInt($("#dmg-"+c.id).value)||0;c.hp=Math.min(c.hpMax,c.hp+v);save();render();}},"＋")),
           el("div",{style:"display:flex;gap:4px"},
             (()=>{const s=styleSelect(el("select",{style:"width:110px;padding:4px;font-size:12px"},el("option",{value:""},"+ cond."),...COND.map(cn=>el("option",{},cn))));
@@ -43725,6 +43726,29 @@ function wmThumbGrid(){
       el("div",{class:"wm-thumb-name"},m.isWorld?"🌍 ":"",m.name||"Senza nome")));
   });
   return grid;
+}
+
+/* Proiezione pulita (1.126.0): vista giocatore a schermo intero, senza controlli del DM, per TV/secondo monitor. */
+function openProjectionView(c,map){
+  const ov=el("div",{style:"position:fixed;inset:0;z-index:99999;background:#0a0805;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:auto"});
+  const box=el("div",{style:"max-width:100%;max-height:100%"});
+  let alive=true;
+  const close=()=>{alive=false;ov.remove();document.removeEventListener("keydown",onKey);};
+  const onKey=e=>{if(e.key==="Escape")close();};
+  document.addEventListener("keydown",onKey);
+  ov.append(box,el("button",{class:"btn ghost sm",style:"position:fixed;top:10px;right:10px;opacity:.35",onclick:close},"✕ Esci (Esc)"));
+  document.body.append(ov);
+  const draw=async()=>{
+    if(!alive)return;
+    try{
+      const tk=await mpFetchTokens(c,map.id);
+      const w=mapCanvasWidget(c,map,tk.filter(t=>!t.hidden),{readOnly:true,simulatePlayerView:true});
+      box.innerHTML="";box.append(w);
+    }catch(e){}
+    if(alive)setTimeout(draw,4000);
+  };
+  draw();
+  if(ov.requestFullscreen)ov.requestFullscreen().catch(()=>{});
 }
 function wmViewerCard(m){
   const card=el("div",{class:"card"});
@@ -49857,7 +49881,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.125.0";
+    var __me="1.126.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -49876,7 +49900,8 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.125.0"; // 2026-12-08: Domini Horror con «Entra nel dominio» (importa PNG, fazioni, missione e capitolo del Diario), Mappe con zoom e punti collegati ai PNG della Cronaca.
+var ROLLONE_CONTENT_VERSION = "1.126.0"; // 2026-12-08: Proiezione pulita del Tavolo, condizione Concentrazione con promemoria CD, testo secondario piu leggibile
+// var ROLLONE_CONTENT_VERSION = "1.125.0"; // 2026-12-08: Domini Horror con «Entra nel dominio» (importa PNG, fazioni, missione e capitolo del Diario), Mappe con zoom e punti collegati ai PNG della Cronaca.
 // var ROLLONE_CONTENT_VERSION = "1.124.0"; // 2026-12-08: Negozi con inventario interattivo (prezzi, scorte, vendita a un PG), Gilda con grado/reputazione e missioni fallite, PNG e fazioni di Negozi/Villaggio inviabili alla Cronaca.
 // var ROLLONE_CONTENT_VERSION = "1.123.0"; // 2026-12-08: note per sessione con sezioni e ricerca, vista Sessione/Preparazione nello Schermo del DM, link di invito alla campagna, Mondo vivo con schermata guida.
 // var ROLLONE_CONTENT_VERSION = "1.122.0"; // 2026-12-08: nuovo Diario di campagna (editor a capitoli, fatti segnati, suggerimenti AI Accetta/Modifica/Rifiuta, dashboard), Tavolo con turno attivo evidenziato, barra PF e nomi sulle pedine.
