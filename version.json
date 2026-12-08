@@ -1,10 +1,10 @@
 {
-  "version": "1.131.0",
+  "version": "1.132.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "f414cd680671d57484d6b9716c5f7844132c51c8f96672d58170502a8fcb2d4d",
+  "sha256": "b036090b1d1cd9f1ab5b8be17982fb2b4ccf1c4568569f4ada2c43e6754b29ad",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.131.0: mappe e foto social hanno una copia di riserva su un secondo server, così restano visibili anche se il principale non risponde."
+    "notice": "Novità 1.132.0: 21 nuove illustrazioni per sottoclassi e Manuali di abilità."
   }
 }
