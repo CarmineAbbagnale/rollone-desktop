@@ -1,10 +1,10 @@
 {
-  "version": "1.128.0",
+  "version": "1.129.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "df611e18aba4bb672fb20eb425e165bf781a9ebbd541c6d5cca7e96560716ba4",
+  "sha256": "0a5bd4f5ef7376d799acb5e9c2b74d5c31e90402046083a6d188083fbce5f99b",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.128.0: Mondo Vivo con riassunto «Cosa è cambiato dall'ultima volta», codici invito con scadenza, espulsione giocatori."
+    "notice": "Novità 1.129.0: 21 nuove illustrazioni per sottoclassi e Manuali di abilità."
   }
 }
