@@ -1,10 +1,10 @@
 {
-  "version": "1.121.0",
+  "version": "1.122.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "26b0642cad68c04cf7cd8bb0b96b0b103b70bcbc38c6f54c7feef4b5a3a936d3",
+  "sha256": "6ac19d57d7861afd69377b9a13ca5d90e1d3b89a8b66940433e4b7ecc656ef30",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Nuove illustrazioni per 33 sottoclassi e Manuali di abilità; in arrivo incantesimi e talenti."
+    "notice": "Novità 1.122.0: nuovo Diario di campagna per scrivere la storia a mano con suggerimenti AI, turno attivo e barra PF sulle pedine del Tavolo."
   }
 }

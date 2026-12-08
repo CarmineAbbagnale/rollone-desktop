@@ -13997,6 +13997,34 @@ function mapCanvasWidget(c,map,tokens,opts){
           ctx.fillText((cn||"?").slice(0,1).toUpperCase(),bx,by);
         });
       }
+      // 1.122.0 (consulenza UX 8/12): turno attivo evidenziato con anello dorato + barra PF sulle
+      // pedine dei giocatori (PF dalla scheda condivisa del roster) e nome sotto la pedina.
+      try{
+        const cmb=c.cloudId?MP_COMBAT_CACHE[c.cloudId]:null;
+        if(cmb&&cmb.active&&Array.isArray(cmb.combatants)){
+          const cur=cmb.combatants[cmb.turn_index||0];
+          if(cur&&((cur.token_id&&cur.token_id===t.id)||(!cur.token_id&&cur.name&&cur.name===t.label))){
+            ctx.beginPath(); ctx.arc(cx,cy,r+Math.max(4,cell*0.1),0,Math.PI*2);
+            ctx.lineWidth=Math.max(3,cell*0.07); ctx.strokeStyle="#f3d16a"; ctx.shadowColor="#f3d16a"; ctx.shadowBlur=14; ctx.stroke(); ctx.shadowBlur=0;
+          }
+        }
+        if(t.controlled_by){
+          const rr=mpRosterCached(c).find(x=>x.playerId===t.controlled_by);
+          const chd=rr&&rr.character;
+          if(chd&&chd.hpMax>0){
+            const pct=Math.max(0,Math.min(1,(chd.hpCur||0)/chd.hpMax));
+            const bw=r*2, bh=Math.max(4,cell*0.1), bx=cx-r, by=cy+r+Math.max(2,cell*0.05);
+            ctx.fillStyle="rgba(10,8,5,.85)"; ctx.fillRect(bx-1,by-1,bw+2,bh+2);
+            ctx.fillStyle=pct>0.6?"#5a8f4a":pct>0.3?"#d0a43a":"#c0392b"; ctx.fillRect(bx,by,bw*pct,bh);
+          }
+        }
+        if(t.label&&cell>=36){
+          ctx.font="bold "+Math.max(9,Math.round(cell*0.2))+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="top";
+          ctx.lineWidth=3; ctx.strokeStyle="rgba(10,8,5,.9)"; ctx.fillStyle="#f3e8d6";
+          const ny=cy+r+(t.controlled_by?Math.max(8,cell*0.18):Math.max(2,cell*0.04));
+          const nm=String(t.label).slice(0,14); ctx.strokeText(nm,cx,ny); ctx.fillText(nm,cx,ny);
+        }
+      }catch(e){}
       ctx.restore();
     });
     // Disegno libero del DM: sopra pedine e mappa, ma SOTTO la nebbia (disegnato prima del blocco
@@ -42548,13 +42576,13 @@ function viewDMScreen(){
   // suo stile può avere effetti su altre schermate che la usano.
   const DM_TAB_ICON={ "Scontro":"⚔","Dadi":"🎲","Riferimenti":"📖","Note":"📝",
     "Generatori":"🧰","Negozi":"🏪","Vita del Villaggio":"🏘","Gilda":"🛡","Mondo":"🌍",
-    "Cronaca":"📜","Mappe":"🗺","Campagna AI":"✨","Dungeon AI":"🕯","Domini Horror":"👹" };
+    "Diario":"📖","Cronaca":"📜","Mappe":"🗺","Campagna AI":"✨","Dungeon AI":"🕯","Domini Horror":"👹" };
   const DM_TAB_GROUPS = isPf
     ? [{label:null, tabs:["Scontro","Dadi","Riferimenti","Note"]}]
     : [
         {label:"Al tavolo", tabs:["Scontro","Dadi","Riferimenti","Note"]},
         {label:"Mondo vivo", tabs:["Negozi","Vita del Villaggio","Gilda","Mondo"]},
-        {label:"Narrazione", tabs:["Generatori","Cronaca","Mappe"]},
+        {label:"Narrazione", tabs:["Diario","Generatori","Cronaca","Mappe"]},
         {label:"Intelligenza Artificiale", tabs:["Campagna AI","Dungeon AI","Domini Horror"]},
       ];
   const tabList = DM_TAB_GROUPS.flatMap(g=>g.tabs);
@@ -42585,6 +42613,7 @@ function viewDMScreen(){
   else if(DM_TAB==="Vita del Villaggio"){ wrap.append(viewSettlements()); wrap.append(el("div",{class:"card"},diceWidget())); }
   else if(DM_TAB==="Gilda"){ wrap.append(viewGuild()); wrap.append(el("div",{class:"card"},diceWidget())); }
   else if(DM_TAB==="Mondo"){ wrap.append(viewWorldSim()); wrap.append(el("div",{class:"card"},diceWidget())); }
+  else if(DM_TAB==="Diario") wrap.append(dmDiary());
   else if(DM_TAB==="Cronaca") wrap.append(dmLore());
   else if(DM_TAB==="Mappe") wrap.append(dmWorldMaps());
   else if(DM_TAB==="Campagna AI") wrap.append(aiFeatureGate("campaignAiEnabled","Campagna AI",dmCampaignAI));
@@ -43072,6 +43101,200 @@ function dmNotes(){
   ta.oninput=()=>{STATE.dmNotes=ta.value;persist();};
   c.append(ta);
   return c;
+}
+
+/* =========================================================================
+   DIARIO DI CAMPAGNA (1.122.0, dalla consulenza UX del 8/12 e dalla segnalazione di Carmine:
+   «manca la campagna che si può scrivere manualmente con suggerimenti IA per eventi in base a
+   quello che viene segnato»). Il DM scrive a mano capitoli/sessioni, segna cosa è successo
+   (PNG incontrati, scelte dei giocatori, luoghi, segreti) e l'IA propone eventi, complicazioni,
+   PNG, ganci e conseguenze. Ogni proposta si può Accettare, Modificare o Rifiutare. L'IA non
+   riscrive MAI il testo del DM. Dati in STATE.lore.journal (viaggia con Cronaca: locale, cloud, backup).
+   ========================================================================= */
+const DIARY_MARK_TYPES=["PNG incontrato","Scelta dei giocatori","Luogo visitato","Segreto scoperto","Conseguenza"];
+const DIARY_SUGG_ICON={"Evento":"⚡","Complicazione":"⚠","PNG":"👤","Gancio":"🪝","Conseguenza":"🔗"};
+let DIARY_BUSY=false;
+let DIARY_SAVE_T=null;
+function diaryState(){
+  const L=STATE.lore||(STATE.lore=defaultLore());
+  if(!L.journal||!Array.isArray(L.journal.chapters)) L.journal={chapters:[],cur:null};
+  const J=L.journal;
+  if(!J.chapters.length){
+    const id=uid();
+    J.chapters.push({id,title:"Capitolo I",text:"",marks:[],accepted:[],sugg:[],ts:Date.now()});
+    J.cur=id;
+  }
+  if(!J.chapters.find(x=>x.id===J.cur)) J.cur=J.chapters[0].id;
+  return J;
+}
+function diaryCur(J){ return J.chapters.find(x=>x.id===J.cur)||J.chapters[0]; }
+function diarySaveSoon(){
+  clearTimeout(DIARY_SAVE_T);
+  DIARY_SAVE_T=setTimeout(()=>{ save(); },500);
+}
+function diaryContext(J,ch){
+  const L=STATE.lore||{};
+  const camp=activeCampaign();
+  const parts=[];
+  if(camp) parts.push("Campagna: "+camp.name+(camp.premise?" - "+String(camp.premise).slice(0,400):""));
+  const npcs=(L.npcs||[]).map(n=>n.name).filter(Boolean).slice(0,40);
+  if(npcs.length) parts.push("PNG già in Cronaca: "+npcs.join(", "));
+  const facs=(L.factions||[]).map(f=>f.name).filter(Boolean).slice(0,20);
+  if(facs.length) parts.push("Fazioni: "+facs.join(", "));
+  const qs=(L.quests||[]).filter(q=>q.status!=="Completata"&&q.status!=="Fallita").map(q=>q.title).filter(Boolean).slice(0,20);
+  if(qs.length) parts.push("Missioni aperte: "+qs.join("; "));
+  const idx=J.chapters.findIndex(x=>x.id===ch.id);
+  J.chapters.slice(Math.max(0,idx-3),idx).forEach(p=>{
+    if(p.text&&p.text.trim()) parts.push("Riassunto «"+p.title+"»: "+p.text.trim().slice(-900));
+  });
+  const done=(ch.accepted||[]).map(a=>a.type+": "+a.title).slice(0,15);
+  if(done.length) parts.push("Idee già accettate dal DM in questo capitolo (non ripeterle): "+done.join("; "));
+  return parts.join("\n");
+}
+async function diarySuggest(J,ch,rerender){
+  if(!aiReady()){ openAISettings(); return; }
+  const txt=(ch.text||"").trim();
+  const marks=(ch.marks||[]);
+  if(txt.length<30&&!marks.length){ toast("Scrivi qualche riga o segna almeno un fatto, poi chiedi i suggerimenti"); return; }
+  DIARY_BUSY=true; rerender();
+  try{
+    const prompt="Sei l'assistente di un Dungeon Master di D&D 5e. Il DM sta scrivendo a mano la propria campagna. NON riscrivere il suo testo: proponi soltanto sviluppi nuovi, coerenti con quanto accaduto, senza contraddire i fatti.\n\n"
+      +"CONTESTO:\n"+diaryContext(J,ch)+"\n\n"
+      +"CAPITOLO CORRENTE «"+ch.title+"», scritto dal DM:\n"+(txt||"(ancora vuoto)")+"\n\n"
+      +"FATTI SEGNATI DAL DM:\n"+(marks.length?marks.map(m=>"- "+m.type+": "+m.text).join("\n"):"(nessuno)")+"\n\n"
+      +"Proponi esattamente 5 suggerimenti, uno per tipo: Evento, Complicazione, PNG, Gancio, Conseguenza. Ognuno deve partire dai fatti segnati o dal testo, in italiano, concreto e giocabile al tavolo (2-3 frasi). "
+      +"Rispondi SOLO con JSON: {\"suggestions\":[{\"type\":\"Evento|Complicazione|PNG|Gancio|Conseguenza\",\"title\":\"titolo breve\",\"text\":\"descrizione\"}]}";
+    const raw=await geminiCall([{role:"user",parts:[{text:prompt}]}],null,true,2048);
+    let data; try{ data=JSON.parse(extractJsonText(raw)); }catch(e){ throw new Error("La risposta dell'AI non era JSON valido. Riprova."); }
+    const list=(Array.isArray(data)?data:data.suggestions||[]).filter(s=>s&&s.text).slice(0,6);
+    if(!list.length) throw new Error("Nessun suggerimento ricevuto. Riprova.");
+    ch.sugg=list.map(s=>({id:uid(),type:DIARY_SUGG_ICON[s.type]?s.type:"Evento",title:String(s.title||"").slice(0,80),text:String(s.text||"")}));
+    save();
+  }catch(e){ toast("Suggerimenti non disponibili: "+(e&&e.message?e.message:e)); }
+  DIARY_BUSY=false; rerender();
+}
+function diaryAccept(ch,s,edited){
+  ch.accepted=ch.accepted||[];
+  ch.accepted.push({id:uid(),type:s.type,title:s.title,text:edited!=null?edited:s.text});
+  ch.sugg=(ch.sugg||[]).filter(x=>x.id!==s.id);
+  save();
+}
+function diaryEditModal(ch,s,rerender){
+  const t=el("input",{value:s.title,placeholder:"Titolo"});
+  const ta=el("textarea",{style:"width:100%;min-height:130px"}); ta.value=s.text;
+  modal("Modifica e accetta",el("div",{},fld("Titolo",t),fld("Testo",ta)),
+    el("button",{class:"btn",onclick:()=>{ s.title=t.value.trim()||s.title; diaryAccept(ch,s,ta.value); closeModal(); rerender(); }},"Accetta"));
+}
+function diaryToQuest(a){
+  const L=STATE.lore; L.quests=L.quests||[];
+  L.quests.push({id:uid(),title:a.title||a.type,type:"Secondaria",status:"Disponibile",parentId:"",desc:a.text,reward:""});
+  save(); toast("Aggiunta alle Missioni della Cronaca");
+}
+function diaryDashboard(J,ch){
+  const L=STATE.lore||{};
+  const open=(L.quests||[]).filter(q=>q.status==="In corso"||q.status==="Disponibile").length;
+  const marks=J.chapters.reduce((n,c)=>n+(c.marks||[]).length,0);
+  const secrets=J.chapters.reduce((n,c)=>n+(c.marks||[]).filter(m=>m.type==="Segreto scoperto").length,0);
+  const places=J.chapters.reduce((n,c)=>n+(c.marks||[]).filter(m=>m.type==="Luogo visitato").length,0);
+  const acc=J.chapters.reduce((n,c)=>n+(c.accepted||[]).length,0);
+  const camp=activeCampaign();
+  const tile=(v,l)=>el("div",{style:"flex:1 1 110px;min-width:110px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.25)"},
+    el("div",{style:"font-family:Cinzel,serif;font-size:20px;color:var(--gold2)"},String(v)),el("div",{class:"muted",style:"font-size:11px;margin-top:2px"},l));
+  const box=el("div",{class:"card"});
+  box.append(el("div",{class:"section-title"},"📖 Diario della campagna"+(camp?" · "+camp.name:""),el("span",{class:"ln"})));
+  box.append(el("div",{class:"muted",style:"font-size:12px;margin:-2px 0 10px"},"Capitolo attuale: "+ch.title+" · scrivi tu la storia, segna i fatti, l'IA ti suggerisce gli sviluppi. Il tuo testo non viene mai modificato dall'IA."));
+  box.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},
+    tile(J.chapters.length,"capitoli"),tile(open,"missioni aperte"),tile(places,"luoghi visitati"),tile(secrets,"segreti scoperti"),tile(marks,"fatti segnati"),tile(acc,"idee accettate")));
+  return box;
+}
+function dmDiary(){
+  const J=diaryState();
+  const ch=diaryCur(J);
+  const wrap=el("div",{class:"grid"});
+  const rerender=()=>render();
+  wrap.append(diaryDashboard(J,ch));
+
+  const cols=el("div",{style:"display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start"});
+  // Colonna capitoli
+  const left=el("div",{class:"card",style:"flex:1 1 190px;max-width:260px;min-width:170px"});
+  left.append(el("div",{class:"section-title",style:"font-size:13px"},"Capitoli",el("span",{class:"ln"})));
+  J.chapters.forEach((c,i)=>{
+    left.append(el("div",{class:"list-line",style:"cursor:pointer;"+(c.id===J.cur?"background:rgba(224,168,60,.13);border-radius:8px;":"")
+      ,onclick:()=>{J.cur=c.id;save();rerender();}},
+      el("span",{style:"font-size:13px"},(i+1)+". "+c.title),
+      el("span",{class:"muted",style:"font-size:11px"},(c.text||"").trim()?Math.max(1,Math.round(c.text.trim().split(/\s+/).length))+" parole":"vuoto")));
+  });
+  left.append(el("div",{style:"display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"},
+    el("button",{class:"btn sm",onclick:()=>{
+      const id=uid(); const n=J.chapters.length+1;
+      J.chapters.push({id,title:"Capitolo "+n,text:"",marks:[],accepted:[],sugg:[],ts:Date.now()});
+      J.cur=id; save(); rerender();
+    }},"✚ Nuovo capitolo"),
+    el("button",{class:"btn ghost sm",onclick:()=>{
+      const t=el("input",{value:ch.title});
+      modal("Rinomina capitolo",el("div",{},fld("Titolo",t)),
+        el("button",{class:"btn",onclick:()=>{ ch.title=t.value.trim()||ch.title; save(); closeModal(); rerender(); }},"Salva"));
+    }},"✎"),
+    el("button",{class:"btn ghost sm",onclick:()=>{
+      if(J.chapters.length<2){ toast("Serve almeno un capitolo"); return; }
+      confirmModal("Elimina capitolo","Eliminare «"+ch.title+"» con testo, fatti e idee? Non si può annullare.",()=>{
+        J.chapters=J.chapters.filter(x=>x.id!==ch.id); J.cur=J.chapters[0].id; save(); rerender();
+      });
+    }},"🗑")));
+  cols.append(left);
+
+  // Colonna editor
+  const mid=el("div",{class:"card",style:"flex:3 1 340px;min-width:280px"});
+  mid.append(el("div",{class:"section-title",style:"font-size:13px"},"✍ "+ch.title,el("span",{class:"ln"})));
+  const ta=el("textarea",{style:"width:100%;min-height:300px;padding:12px;font-size:14px;line-height:1.65;resize:vertical",
+    placeholder:"Scrivi qui cosa è successo e cosa accadrà. Usa @Nome per i PNG e #Nome per le fazioni della Cronaca. Salvataggio automatico."});
+  ta.value=ch.text||"";
+  ta.oninput=()=>{ ch.text=ta.value; ch.ts=Date.now(); diarySaveSoon(); };
+  mid.append(ta);
+  // Segna fatti
+  mid.append(el("div",{class:"section-title",style:"font-size:13px;margin-top:14px"},"📌 Segna cosa è successo",el("span",{class:"ln"})));
+  const mt=styleSelect(el("select",{},...DIARY_MARK_TYPES.map(t=>el("option",{value:t},t))));
+  const mi=el("input",{placeholder:"es. Hanno scelto di indagare sulla miniera",style:"flex:1 1 200px"});
+  const addMark=()=>{
+    const v=mi.value.trim(); if(!v) return;
+    ch.marks=ch.marks||[]; ch.marks.push({id:uid(),type:mt.value,text:v}); save(); rerender();
+  };
+  mi.onkeydown=(e)=>{ if(e.key==="Enter"){ e.preventDefault(); addMark(); } };
+  mid.append(el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"},mt,mi,el("button",{class:"btn sm",onclick:addMark},"Segna")));
+  const mk=el("div",{style:"display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"});
+  (ch.marks||[]).forEach(m=>mk.append(el("span",{style:"display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:12px"},
+    el("b",{style:"color:var(--gold2)"},m.type+":"),renderLinkedText(m.text),
+    el("span",{style:"cursor:pointer;color:#b04a4a",onclick:()=>{ ch.marks=ch.marks.filter(x=>x.id!==m.id); save(); rerender(); }},"✕"))));
+  mid.append(mk);
+  cols.append(mid);
+
+  // Colonna assistente
+  const right=el("div",{class:"card",style:"flex:2 1 260px;min-width:240px"});
+  right.append(el("div",{class:"section-title",style:"font-size:13px"},"✨ Assistente AI",el("span",{class:"ln"})));
+  right.append(el("button",{class:"btn",disabled:DIARY_BUSY?"disabled":null,onclick:()=>diarySuggest(J,ch,rerender)},DIARY_BUSY?"Sto pensando…":"Suggerisci sviluppi"));
+  right.append(el("div",{class:"muted",style:"font-size:11px;margin-top:6px;line-height:1.5"},"Parte dal testo e dai fatti segnati, dalla Cronaca e dai capitoli precedenti. Accetta, modifica o rifiuta ogni idea."));
+  (ch.sugg||[]).forEach(s=>{
+    right.append(el("div",{style:"margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.22)"},
+      el("div",{style:"font-size:12px;color:var(--gold2);font-family:Cinzel,serif"},(DIARY_SUGG_ICON[s.type]||"")+" "+s.type+(s.title?" · "+s.title:"")),
+      el("div",{style:"font-size:13px;line-height:1.55;margin:6px 0"},s.text),
+      el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"},
+        el("button",{class:"btn sm",onclick:()=>{ diaryAccept(ch,s); rerender(); }},"Accetta"),
+        el("button",{class:"btn ghost sm",onclick:()=>diaryEditModal(ch,s,rerender)},"Modifica"),
+        el("button",{class:"btn ghost sm",onclick:()=>{ ch.sugg=ch.sugg.filter(x=>x.id!==s.id); save(); rerender(); }},"Rifiuta"))));
+  });
+  if((ch.accepted||[]).length){
+    right.append(el("div",{class:"section-title",style:"font-size:13px;margin-top:16px"},"✔ Idee accettate",el("span",{class:"ln"})));
+    ch.accepted.forEach(a=>{
+      right.append(el("div",{style:"margin-top:8px;padding:8px 10px;border-left:3px solid var(--gold2);background:rgba(224,168,60,.06);font-size:13px;line-height:1.5"},
+        el("b",{},(DIARY_SUGG_ICON[a.type]||"")+" "+a.type+(a.title?" · "+a.title:"")),el("div",{},renderLinkedText(a.text)),
+        el("div",{style:"display:flex;gap:10px;margin-top:4px;font-size:12px"},
+          (a.type==="Gancio"||a.type==="Evento"||a.type==="Complicazione")?el("span",{style:"cursor:pointer;color:var(--gold2)",onclick:()=>diaryToQuest(a)},"→ Missione in Cronaca"):"",
+          el("span",{style:"cursor:pointer;color:#b04a4a",onclick:()=>{ ch.accepted=ch.accepted.filter(x=>x.id!==a.id); save(); rerender(); }},"Rimuovi"))));
+    });
+  }
+  cols.append(right);
+  wrap.append(cols);
+  return wrap;
 }
 
 /* =========================================================================
@@ -49434,7 +49657,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.121.0";
+    var __me="1.122.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -49453,7 +49676,8 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.121.0"; // 2026-12-08: 33 nuove illustrazioni (sottoclassi, Manuali); predisposta arte per incantesimi e talenti
+var ROLLONE_CONTENT_VERSION = "1.122.0"; // 2026-12-08: nuovo Diario di campagna (editor a capitoli, fatti segnati, suggerimenti AI Accetta/Modifica/Rifiuta, dashboard), Tavolo con turno attivo evidenziato, barra PF e nomi sulle pedine.
+// var ROLLONE_CONTENT_VERSION = "1.121.0"; // 2026-12-08: 33 nuove illustrazioni (sottoclassi, Manuali); predisposta arte per incantesimi e talenti
 // var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile Instagram, schermata di accesso al social
 // var ROLLONE_CONTENT_VERSION = "1.110.0";
 // var ROLLONE_CONTENT_VERSION = "1.109.14"; // 2/12/2026: fix Bestiario, la scheda di un mostro non si riapre piu dopo la chiusura (tocco fantasma + niente ridisegno inutile).
