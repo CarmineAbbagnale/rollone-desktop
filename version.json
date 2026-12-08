@@ -1,10 +1,10 @@
 {
-  "version": "1.123.0",
+  "version": "1.124.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "7d934789dc0dd24d2d9f4ef9a91e1b0c80b32e784330457ef0a5ea77c30975a0",
+  "sha256": "795d727d7ee138662a958a40d9929307fb31ae942e9b3190df6f2e35ac6ae0f8",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.123.0: note per sessione, vista Sessione/Preparazione nello Schermo del DM e link di invito alla campagna."
+    "notice": "Novità 1.124.0: negozi con inventario interattivo e vendita ai personaggi, gilda con grado e reputazione, PNG e fazioni nella Cronaca."
   }
 }

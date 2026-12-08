@@ -43929,6 +43929,91 @@ function viewShops(){
   wrap.append(list);
   return wrap;
 }
+/* Inventario interattivo del negozio (1.123.0): prezzo e quantità modificabili, aggiunta/rimozione
+   oggetti, vendita diretta a un personaggio (scala l'oro e aggiunge l'oggetto allo zaino). */
+const SHOP_RARITY_COLOR={"comune":"#9aa0a6","non comune":"#4a9d5f","raro":"#4a7fd0","molto raro":"#9b59b6","leggendario":"#e0a83c"};
+function shopCostToGold(txt){
+  const m=String(txt||"").replace(/\./g,"").match(/(\d+(?:,\d+)?)\s*(mr|ma|me|mo|mp)/i);
+  if(!m) return null;
+  const n=parseFloat(m[1].replace(",","."));
+  const mult={mr:0.01,ma:0.1,me:0.5,mo:1,mp:10}[m[2].toLowerCase()]||1;
+  return Math.round(n*mult*100)/100;
+}
+function shopSellModal(shop,list,it){
+  const chars=(STATE.characters||[]);
+  if(!chars.length){ toast("Crea prima un personaggio a cui vendere"); return; }
+  const sel=styleSelect(el("select",{},...chars.map(c=>el("option",{value:c.id},(c.name||"?")+" · "+(c.gold||0)+" mo"))));
+  const g=shopCostToGold(it.cost);
+  const price=el("input",{type:"number",min:"0",step:"0.01",value:g==null?"":String(g),placeholder:"Prezzo in mo"});
+  const qty=el("input",{type:"number",min:"1",value:"1"});
+  const ok=el("button",{class:"btn",onclick:()=>{
+    const ch=chars.find(x=>x.id===sel.value); if(!ch) return;
+    const q=Math.max(1,parseInt(qty.value,10)||1); const pr=parseFloat(price.value);
+    if(isNaN(pr)||pr<0){ toast("Inserisci il prezzo in mo"); return; }
+    const tot=Math.round(pr*q*100)/100;
+    if((ch.gold||0)<tot){ toast(ch.name+" ha solo "+(ch.gold||0)+" mo"); return; }
+    if(it.qty!=null&&q>it.qty){ toast("Nel negozio ce ne sono solo "+it.qty); return; }
+    ch.gold=Math.round(((ch.gold||0)-tot)*100)/100;
+    ch.inventory=ch.inventory||[];
+    const ex=ch.inventory.find(x=>x.name===it.name);
+    if(ex) ex.qty=(ex.qty||1)+q; else ch.inventory.push({name:it.name,cat:it.cat||"Oggetto",qty:q,equipped:false});
+    if(it.qty!=null){ it.qty-=q; if(it.qty<=0){ const i=list.indexOf(it); if(i>=0) list.splice(i,1); } }
+    persist(); save(); closeModal(); render(); toast(ch.name+" acquista "+it.name+" per "+tot+" mo");
+  }},"Conferma vendita");
+  modal("Vendi «"+it.name+"»",el("div",{},fld("Personaggio",sel),el("div",{class:"twocol"},fld("Prezzo cad. (mo)",price),fld("Quantità",qty)),
+    el("p",{class:"muted",style:"font-size:12px"},"Scala l'oro dal personaggio e aggiunge l'oggetto al suo zaino.")),ok);
+}
+function shopItemRow(shop,list,it,rare){
+  const rc=SHOP_RARITY_COLOR[String(it.rarity||"").toLowerCase()];
+  const price=el("input",{value:it.cost||"",style:"width:96px;font-size:12px;padding:3px 6px",title:"Prezzo (modificabile)"});
+  price.oninput=()=>{ it.cost=price.value; persist(); };
+  const qty=el("input",{type:"number",min:"0",value:it.qty==null?"":String(it.qty),placeholder:"∞",style:"width:56px;font-size:12px;padding:3px 6px",title:"Scorte (vuoto = illimitato)"});
+  qty.oninput=()=>{ it.qty=qty.value===""?null:Math.max(0,parseInt(qty.value,10)||0); persist(); };
+  return el("div",{class:"list-line",style:"gap:8px;flex-wrap:wrap"+(rc?";border-left:3px solid "+rc+";padding-left:8px":"")},
+    el("span",{style:"flex:1 1 140px;min-width:120px"},it.name,(it.rarity?el("span",{style:"font-size:11px;margin-left:6px;color:"+(rc||"var(--gold2)")},it.rarity):"")),
+    el("span",{style:"display:flex;gap:6px;align-items:center"},price,qty,
+      el("button",{class:"btn sm",title:"Vendi a un personaggio",onclick:()=>shopSellModal(shop,list,it)},"💰"),
+      el("span",{style:"cursor:pointer;color:#b04a4a;font-size:13px",title:"Rimuovi",onclick:()=>{ const i=list.indexOf(it); if(i>=0) list.splice(i,1); persist(); render(); }},"✕")));
+}
+function shopAddItemModal(shop){
+  const n=el("input",{placeholder:"Nome oggetto"}); const c=el("input",{placeholder:"es. 25 mo"}); const q=el("input",{type:"number",min:"1",placeholder:"Scorte (vuoto = illimitato)"});
+  modal("Aggiungi oggetto",el("div",{},fld("Nome",n),el("div",{class:"twocol"},fld("Prezzo",c),fld("Scorte",q))),
+    el("button",{class:"btn",onclick:()=>{ if(!n.value.trim()){toast("Inserisci un nome");return;} shop.inventory.push({name:n.value.trim(),cat:"Oggetto",cost:c.value.trim()||"da contrattare",d:"",qty:q.value?Math.max(1,parseInt(q.value,10)||1):null}); persist(); closeModal(); render(); }},"Aggiungi"));
+}
+/* Collegamento al database della Cronaca (1.123.0): PNG e fazioni nati in Negozi/Villaggio entrano
+   nella Cronaca con un clic, senza ricopiarli a mano (dalla consulenza UX: «database unico»). */
+function loreAddNpc(name,role,desc,place){
+  if(!name) return false;
+  const L=STATE.lore||(STATE.lore=defaultLore()); L.npcs=L.npcs||[];
+  if(L.npcs.some(n=>(n.name||"").toLowerCase()===name.toLowerCase())) return false;
+  L.npcs.push({id:uid(),name,role:role||"",faction:"",ac:"",hp:"",atk:"",spells:"",equip:"",desc:(desc||"")+(place?"\nLuogo: "+place:"")});
+  return true;
+}
+function loreAddFaction(name,goal,disp,desc){
+  if(!name) return false;
+  const L=STATE.lore||(STATE.lore=defaultLore()); L.factions=L.factions||[];
+  if(L.factions.some(f=>(f.name||"").toLowerCase()===name.toLowerCase())) return false;
+  L.factions.push({id:uid(),name,goal:goal||"",disposition:disp||"Sconosciuta",desc:desc||""});
+  return true;
+}
+function npcDesc(n){ return n?[n.race,n.trait,n.aspect?("Aspetto: "+n.aspect):"",n.secret?("Segreto: "+n.secret):""].filter(Boolean).join(". "):""; }
+function settlementToLore(s){
+  let n=0;
+  if(s.church&&s.church.priest&&loreAddNpc(s.church.priest.name,"Sacerdote di "+s.church.name,npcDesc(s.church.priest)+". Tensione: "+s.church.tension,s.name)) n++;
+  if(s.cult){
+    if(s.cult.leader&&loreAddNpc(s.cult.leader.name,"Guida del "+s.cult.name,npcDesc(s.cult.leader),s.name)) n++;
+    if(loreAddFaction(s.cult.name,s.cult.goal,"Sconosciuta","Segni: "+s.cult.signs+" ("+s.name+")")) n++;
+  }
+  (s.houses||[]).forEach(h=>{
+    if(loreAddFaction(h.name,"Motto: "+h.motto,"Neutrale","Stato: "+h.status+" ("+s.name+")")) n++;
+    if(h.head&&loreAddNpc(h.head.name,"Capo di "+h.name,npcDesc(h.head),s.name)) n++;
+  });
+  save(); return n;
+}
+function shopToLore(sh){
+  const ok=loreAddNpc(sh.owner.name,"Proprietario/a di "+sh.name+" ("+sh.typeName+")",npcDesc(sh.owner),sh.name);
+  save(); return ok?1:0;
+}
 function shopDetailView(s){
   const wrap=el("div",{class:"grid"});
   const head=el("div",{class:"card"});
@@ -43936,6 +44021,7 @@ function shopDetailView(s){
     el("div",{class:"section-title",style:"margin:0"},s.icon+" "+s.name,el("span",{class:"ln"})),
     el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"},
       el("button",{class:"btn ghost sm",onclick:()=>{SHOP_VIEW={mode:"list",id:null,typeKey:SHOP_VIEW.typeKey};render();}},"‹ Elenco"),
+      el("button",{class:"btn ghost sm",title:"Aggiunge il proprietario ai PNG della Cronaca",onclick:()=>{ toast(shopToLore(s)?"Proprietario aggiunto ai PNG della Cronaca":"Già presente nella Cronaca"); }},"📜 Nella Cronaca"),
       el("button",{class:"btn ghost sm",style:"color:#b04a4a",onclick:()=>{
         confirmModal("Conferma","Eliminare questo negozio?",()=>{ STATE.shops=(STATE.shops||[]).filter(x=>x.id!==s.id); persist(); SHOP_VIEW={mode:"list",id:null,typeKey:SHOP_VIEW.typeKey}; render(); toast("Negozio eliminato"); })
       }},"🗑 Elimina"))));
@@ -43965,12 +44051,15 @@ function shopDetailView(s){
       },"Genera");
     }},"🎲 Genera nuovi oggetti")));
   if(!s.inventory.length) invCard.append(el("div",{class:"muted",style:"font-size:13px"},"Nessun oggetto."));
-  s.inventory.forEach(it=>invCard.append(el("div",{class:"list-line"},el("span",{},it.name),el("span",{class:"muted",style:"font-size:12px"},it.cost))));
+  s.inventory.forEach(it=>invCard.append(shopItemRow(s,s.inventory,it,false)));
+  invCard.append(el("div",{style:"display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"},
+    el("button",{class:"btn ghost sm",onclick:()=>shopAddItemModal(s)},"✚ Aggiungi oggetto"),
+    el("span",{class:"muted",style:"font-size:11px"},"Prezzo e scorte si modificano qui; 💰 vende a un personaggio e scala l'oro.")));
   wrap.append(invCard);
   if(s.rareItems&&s.rareItems.length){
     const rareCard=el("div",{class:"card"});
     rareCard.append(el("div",{class:"section-title"},"✨ Oggetti rari",el("span",{class:"ln"})));
-    s.rareItems.forEach(it=>rareCard.append(el("div",{class:"list-line"},el("span",{},it.name+(it.rarity?" ("+it.rarity+")":"")),el("span",{class:"muted",style:"font-size:12px"},it.cost))));
+    s.rareItems.forEach(it=>rareCard.append(shopItemRow(s,s.rareItems,it,true)));
     wrap.append(rareCard);
   }
   const qCard=el("div",{class:"card"});
@@ -44207,6 +44296,7 @@ function settlementDetailView(s){
     el("div",{class:"section-title",style:"margin:0"},"🏘 "+s.name,el("span",{class:"ln"})),
     el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"},
       el("button",{class:"btn ghost sm",onclick:()=>{SETTLEMENT_VIEW={mode:"list",id:null};render();}},"‹ Elenco"),
+      el("button",{class:"btn ghost sm",title:"Aggiunge sacerdote, culto, casate e capi alla Cronaca",onclick:()=>{ const k=settlementToLore(s); toast(k?k+" voci aggiunte alla Cronaca (PNG e fazioni)":"Tutto già presente nella Cronaca"); }},"📜 Nella Cronaca"),
       el("button",{class:"btn ghost sm",style:"color:#b04a4a",onclick:()=>{
         confirmModal("Conferma","Eliminare questo insediamento?",()=>{ STATE.settlements=(STATE.settlements||[]).filter(x=>x.id!==s.id); persist(); SETTLEMENT_VIEW={mode:"list",id:null}; render(); toast("Insediamento eliminato"); })
       }},"🗑 Elimina"))));
@@ -44453,6 +44543,16 @@ function viewGuild(){
   head.append(el("div",{class:"muted",style:"font-size:12px;margin-top:2px"},
     "Livello medio del party: "+g.avgLevel+" · Fondata: "+new Date(g.founded).toLocaleDateString("it-IT")+
     " · Ultimo aggiornamento: "+new Date(g.lastUpdate).toLocaleDateString("it-IT")+(updated?" (appena rinnovata)":"")));
+  // Reputazione e grado della gilda (1.123.0): +1 per missione completata, -1 per ogni fallita.
+  const GUILD_RANKS=[[0,"Novizio"],[5,"Avventuriero"],[15,"Veterano"],[30,"Campione"],[60,"Leggenda"]];
+  const rep=g.rep||0;
+  let rank=GUILD_RANKS[0], nextR=null;
+  GUILD_RANKS.forEach((r,i)=>{ if(rep>=r[0]){ rank=r; nextR=GUILD_RANKS[i+1]||null; } });
+  const cnt=st=>(g.missions||[]).filter(m=>m.status===st).length;
+  const gt=(v,l)=>el("div",{style:"flex:1 1 100px;min-width:96px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.25)"},
+    el("div",{style:"font-family:Cinzel,serif;font-size:18px;color:var(--gold2)"},String(v)),el("div",{class:"muted",style:"font-size:11px"},l));
+  head.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"},
+    gt(rank[1],"grado ("+rep+" rep"+(nextR?", prossimo a "+nextR[0]:"")+")"),gt(cnt("disponibile"),"disponibili"),gt(cnt("in corso"),"in corso"),gt(cnt("completata"),"completate"),gt(cnt("fallita"),"fallite")));
   wrap.append(head);
   const staffCard=el("div",{class:"card"});
   staffCard.append(el("div",{class:"section-title"},"👥 Staff della gilda",el("span",{class:"ln"})));
@@ -44463,8 +44563,8 @@ function viewGuild(){
   const missCard=el("div",{class:"card"});
   missCard.append(el("div",{class:"section-title"},"📜 Bacheca missioni",el("span",{class:"ln"})));
   if(!g.missions.length){ missCard.append(el("div",{class:"muted",style:"font-size:13px"},"Nessuna missione in bacheca al momento.")); }
-  else g.missions.forEach(m=>{
-    const row=el("div",{style:"padding:10px 0;border-bottom:1px solid var(--line2)"});
+  else (()=>{ const ord={"in corso":0,"disponibile":1,"completata":2,"fallita":3}; return g.missions.slice().sort((a,b)=>(ord[a.status]??9)-(ord[b.status]??9)); })().forEach(m=>{
+    const row=el("div",{style:"padding:10px 0;border-bottom:1px solid var(--line2);"+(m.status==="completata"?"opacity:.7;border-left:3px solid #4a9d5f;padding-left:8px":m.status==="fallita"?"opacity:.7;border-left:3px solid #c0392b;padding-left:8px":m.status==="in corso"?"border-left:3px solid var(--gold2);padding-left:8px":"")});
     row.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"},
       el("b",{style:"color:var(--gold2)"},m.title),
       el("span",{class:"muted",style:"font-size:12px"},m.difficulty+" · "+m.status)));
@@ -44472,7 +44572,11 @@ function viewGuild(){
       "Committente: "+m.giver+"\nObiettivo: "+m.goal+"\nOstacolo: "+m.obstacle+"\nRicompensa: "+m.reward));
     const btns=el("div",{style:"display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"});
     if(m.status==="disponibile") btns.append(el("button",{class:"btn ghost sm",onclick:()=>{ m.status="in corso"; persist(); render(); }},"▶ Assegna al party"));
-    if(m.status==="in corso") btns.append(el("button",{class:"btn ghost sm",onclick:()=>{ m.status="completata"; persist(); render(); }},"✓ Segna completata"));
+    if(m.status==="in corso"){
+      btns.append(el("button",{class:"btn ghost sm",onclick:()=>{ m.status="completata"; g.rep=(g.rep||0)+1; persist(); render(); toast("Missione completata: +1 reputazione"); }},"✓ Segna completata"));
+      btns.append(el("button",{class:"btn ghost sm",onclick:()=>{ m.status="fallita"; g.rep=Math.max(0,(g.rep||0)-1); persist(); render(); toast("Missione fallita: -1 reputazione"); }},"✗ Segna fallita"));
+    }
+    if(m.status==="completata"||m.status==="fallita") btns.append(el("button",{class:"btn ghost sm",onclick:()=>{ if(m.reward){ STATE.lore=STATE.lore||defaultLore(); STATE.lore.quests=STATE.lore.quests||[]; STATE.lore.quests.push({id:uid(),title:m.title,type:"Secondaria",status:m.status==="completata"?"Completata":"Fallita",parentId:"",desc:"Committente: "+m.giver+". Obiettivo: "+m.goal+". Ricompensa: "+m.reward,reward:m.reward}); save(); toast("Registrata nella Cronaca"); } }},"→ Cronaca"));
     btns.append(el("button",{class:"btn ghost sm",style:"color:#b04a4a",onclick:()=>{ g.missions=g.missions.filter(x=>x.id!==m.id); persist(); render(); }},"🗑 Rimuovi"));
     row.append(btns);
     missCard.append(row);
@@ -49719,7 +49823,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.123.0";
+    var __me="1.124.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -49738,7 +49842,8 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.123.0"; // 2026-12-08: note per sessione con sezioni e ricerca, vista Sessione/Preparazione nello Schermo del DM, link di invito alla campagna, Mondo vivo con schermata guida.
+var ROLLONE_CONTENT_VERSION = "1.124.0"; // 2026-12-08: Negozi con inventario interattivo (prezzi, scorte, vendita a un PG), Gilda con grado/reputazione e missioni fallite, PNG e fazioni di Negozi/Villaggio inviabili alla Cronaca.
+// var ROLLONE_CONTENT_VERSION = "1.123.0"; // 2026-12-08: note per sessione con sezioni e ricerca, vista Sessione/Preparazione nello Schermo del DM, link di invito alla campagna, Mondo vivo con schermata guida.
 // var ROLLONE_CONTENT_VERSION = "1.122.0"; // 2026-12-08: nuovo Diario di campagna (editor a capitoli, fatti segnati, suggerimenti AI Accetta/Modifica/Rifiuta, dashboard), Tavolo con turno attivo evidenziato, barra PF e nomi sulle pedine.
 // var ROLLONE_CONTENT_VERSION = "1.121.0"; // 2026-12-08: 33 nuove illustrazioni (sottoclassi, Manuali); predisposta arte per incantesimi e talenti
 // var ROLLONE_CONTENT_VERSION = "1.111.1"; // 2/12/2026: community social stile Instagram, schermata di accesso al social
