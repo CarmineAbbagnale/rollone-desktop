@@ -1,10 +1,10 @@
 {
-  "version": "1.120.0",
+  "version": "1.121.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "3116487b6725662759276454a689919c77fc66049ca735099c5b7e5adbccf4cd",
+  "sha256": "26b0642cad68c04cf7cd8bb0b96b0b103b70bcbc38c6f54c7feef4b5a3a936d3",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Community: foto dei post sempre intere e centrate nelle anteprime, importazione nel compendio molto più precisa (legge le foto con l'IA, OCR migliorato, niente caratteri strani)."
+    "notice": "Nuove illustrazioni per 33 sottoclassi e Manuali di abilità; in arrivo incantesimi e talenti."
   }
 }
