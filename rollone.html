@@ -44872,6 +44872,24 @@ function worldOverviewView(c,w){
     dIn, el("span",{style:"font-size:12px"},"giorni"),
     el("button",{class:"btn ghost sm",onclick:async()=>{ await advanceWorldTime(w,Math.max(1,+dIn.value||1)*24); render(); }},"▶ Avanza giorni")));
   wrap.append(head);
+  // 1.128.0: «Cosa è cambiato dall'ultima sessione?»: eventi del mondo successivi all'ultimo «letto».
+  {
+    const seen=w.seenTs||0;
+    const fresh=(w.eventLog||[]).filter(e=>(e.ts||0)>seen&&String(e.category||"").indexOf("tranquillo")<0);
+    if(fresh.length){
+      const chg=el("div",{class:"card",style:"border-color:var(--gold)"});
+      chg.append(el("div",{class:"section-title"},"🆕 Cosa è cambiato dall'ultima volta ("+fresh.length+")",el("span",{class:"ln"})));
+      fresh.slice(0,8).forEach(ev=>chg.append(el("div",{style:"font-size:13px;line-height:1.5;margin-bottom:6px"},el("b",{},"Giorno "+ev.day+" · "+ev.zone+": "),ev.text)));
+      if(fresh.length>8) chg.append(el("div",{class:"muted",style:"font-size:12px"},"…e altri "+(fresh.length-8)+" nel registro eventi qui sotto."));
+      chg.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"},
+        el("button",{class:"btn ghost sm",onclick:()=>{w.seenTs=Date.now();saveCampaign(c);persist();render();}},"✓ Segna come letto"),
+        el("button",{class:"btn ghost sm",title:"Aggiunge questi eventi come capitolo del Diario",onclick:()=>{
+          const J=diaryState(); const ch={id:uid(),title:"Il mondo intanto…",text:fresh.map(e=>"Giorno "+e.day+" ("+e.zone+"): "+e.text).join("\n\n"),marks:[],accepted:[],sugg:[],ts:Date.now()};
+          J.chapters.push(ch); J.cur=ch.id; w.seenTs=Date.now(); saveCampaign(c); persist(); toast("Capitolo aggiunto al Diario"); render();
+        }},"📖 Nel Diario")));
+      wrap.append(chg);
+    }
+  }
   const actCard=el("div",{class:"card"});
   actCard.append(el("div",{class:"section-title"},"📝 Registra un'azione dei giocatori",el("span",{class:"ln"})));
   actCard.append(el("p",{class:"muted",style:"font-size:12px;margin-top:-4px"},"Resta in memoria per l'IA sia quando narra i prossimi eventi del mondo, sia durante la campagna in «Campagna AI»."));
@@ -49918,7 +49936,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.127.0";
+    var __me="1.128.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -49937,7 +49955,8 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.127.0"; // 2026-12-08: codici invito con scadenza e rigenerazione, espulsione giocatori, ruolo osservatore
+var ROLLONE_CONTENT_VERSION = "1.128.0"; // 2026-12-08: Mondo Vivo con riassunto «Cosa è cambiato dall'ultima volta»
+// var ROLLONE_CONTENT_VERSION = "1.127.0"; // 2026-12-08: codici invito con scadenza e rigenerazione, espulsione giocatori, ruolo osservatore
 // var ROLLONE_CONTENT_VERSION = "1.126.0"; // 2026-12-08: Proiezione pulita del Tavolo, condizione Concentrazione con promemoria CD, testo secondario piu leggibile
 // var ROLLONE_CONTENT_VERSION = "1.125.0"; // 2026-12-08: Domini Horror con «Entra nel dominio» (importa PNG, fazioni, missione e capitolo del Diario), Mappe con zoom e punti collegati ai PNG della Cronaca.
 // var ROLLONE_CONTENT_VERSION = "1.124.0"; // 2026-12-08: Negozi con inventario interattivo (prezzi, scorte, vendita a un PG), Gilda con grado/reputazione e missioni fallite, PNG e fazioni di Negozi/Villaggio inviabili alla Cronaca.

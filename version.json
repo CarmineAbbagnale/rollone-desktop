@@ -1,10 +1,10 @@
 {
-  "version": "1.127.0",
+  "version": "1.128.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "4710435f52b928c3ee88fabad4368140e5e00ec3b00cb0c671d231725eff9296",
+  "sha256": "df611e18aba4bb672fb20eb425e165bf781a9ebbd541c6d5cca7e96560716ba4",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.127.0: codici invito con scadenza e rigenerazione, espulsione giocatori, ruolo osservatore, PF dei mostri sul Tavolo."
+    "notice": "Novità 1.128.0: Mondo Vivo con riassunto «Cosa è cambiato dall'ultima volta», codici invito con scadenza, espulsione giocatori."
   }
 }
