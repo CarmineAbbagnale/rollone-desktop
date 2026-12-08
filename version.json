@@ -1,10 +1,10 @@
 {
-  "version": "1.130.0",
+  "version": "1.131.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "b71250e81950cd475869f5de012e9669730908634f947a511c8ada9842948e7a",
+  "sha256": "f414cd680671d57484d6b9716c5f7844132c51c8f96672d58170502a8fcb2d4d",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.130.0: testo dell'Aasimar ripulito e protezione del codice invito lato server."
+    "notice": "Novità 1.131.0: mappe e foto social hanno una copia di riserva su un secondo server, così restano visibili anche se il principale non risponde."
   }
 }

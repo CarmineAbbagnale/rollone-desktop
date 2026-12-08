@@ -12332,6 +12332,28 @@ function communityFriendsPanel(){
    ========================================================================= */
 const SOC={tab:"feed",feed:[],feedEnd:false,loading:false,explore:[],exploreQ:"",people:[],tag:"",profile:null,profilePosts:[],profileTab:"posts",saved:[],notifs:[],unseen:0,stories:[],bar:false};
 function socUrl(p){ return p?(MP_SUPABASE_URL+"/storage/v1/object/public/social/"+p):""; }
+/* RISERVA FILE (1.131.0): le immagini pubbliche (mappe e foto social) sono copiate anche su Appwrite.
+   Se Supabase non risponde o il file manca, l'immagine ripiega sulla copia Appwrite. L'ID del file è
+   lo SHA-256 (primi 32 caratteri) di "bucket/percorso", lo stesso calcolo della funzione di copia. */
+const AW_MIRROR={ base:"https://cloud.appwrite.io/v1/storage/buckets/mythrender-files/files/", project:"6b0d864c002ec2025240" };
+async function awMirrorUrl(url){
+  try{
+    const m=/\/storage\/v1\/object\/(?:public|sign)\/(battle-maps|social)\/([^?#]+)/.exec(String(url||""));
+    if(!m||!(window.crypto&&crypto.subtle)) return null;
+    const path=decodeURIComponent(m[2]);
+    const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(m[1]+"/"+path));
+    const id=Array.from(new Uint8Array(d)).map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,32);
+    return AW_MIRROR.base+id+"/view?project="+AW_MIRROR.project;
+  }catch(e){ return null; }
+}
+document.addEventListener("error",function(ev){
+  const im=ev.target;
+  if(!im||im.tagName!=="IMG"||im.dataset.awTried) return;
+  const src=im.currentSrc||im.src||"";
+  if(src.indexOf("/storage/v1/object/")<0) return;
+  im.dataset.awTried="1";
+  awMirrorUrl(src).then(u=>{ if(u) im.src=u; });
+},true);
 function socName(r){ return r&&(r.nickname?("@"+r.nickname):(r.display_name||"giocatore")); }
 function socAgo(t){ const s=Math.max(1,Math.floor((Date.now()-new Date(t).getTime())/1000)); if(s<60) return "ora"; if(s<3600) return Math.floor(s/60)+" min"; if(s<86400) return Math.floor(s/3600)+" h"; if(s<604800) return Math.floor(s/86400)+" g"; return new Date(t).toLocaleDateString("it-IT",{day:"numeric",month:"short"}); }
 function socAvatar(r,size,ring){
@@ -13978,7 +14000,9 @@ function mapCanvasWidget(c,map,tokens,opts){
   const ctx=cv.getContext("2d");
   const img=map.image_path?new Image():null;
   let imgReady=false;
-  if(img){ img.crossOrigin="anonymous"; img.onload=()=>{imgReady=true;draw();}; img.src=mpMapImageUrl(map); }
+  if(img){ img.crossOrigin="anonymous"; img.onload=()=>{imgReady=true;draw();};
+    img.onerror=()=>{ const u0=mpMapImageUrl(map); awMirrorUrl(u0).then(u=>{ if(!u) return; img.onerror=null; img.removeAttribute("crossorigin"); img.crossOrigin=null; img.src=u; }); };
+    img.src=mpMapImageUrl(map); }
   function draw(){
     ctx.clearRect(0,0,w,h);
     if(img&&imgReady){ ctx.drawImage(img,0,0,w,h); }
@@ -49936,7 +49960,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.130.0";
+    var __me="1.131.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -49956,7 +49980,8 @@ function removeDarkGift(character, giftName) {
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
 //var ROLLONE_CONTENT_VERSION = "1.129.0"; // 2026-12-08: +21 illustrazioni (sottoclassi e Manuali di abilità)
-var ROLLONE_CONTENT_VERSION = "1.130.0"; // testo Aasimar ripulito
+//var ROLLONE_CONTENT_VERSION = "1.130.0"; // testo Aasimar ripulito
+var ROLLONE_CONTENT_VERSION = "1.131.0"; // riserva file su Appwrite
 // var ROLLONE_CONTENT_VERSION = "1.128.0"; // 2026-12-08: Mondo Vivo con riassunto «Cosa è cambiato dall'ultima volta»
 // var ROLLONE_CONTENT_VERSION = "1.127.0"; // 2026-12-08: codici invito con scadenza e rigenerazione, espulsione giocatori, ruolo osservatore
 // var ROLLONE_CONTENT_VERSION = "1.126.0"; // 2026-12-08: Proiezione pulita del Tavolo, condizione Concentrazione con promemoria CD, testo secondario piu leggibile
