@@ -5983,7 +5983,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.140.0"; // versione scritta nei backup (la var __me non e' globale)
+const MR_APP_VERSION="1.140.1"; // versione scritta nei backup (la var __me non e' globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -14646,7 +14646,7 @@ function exportJSON(){
 }
 function importJSON(file){
   const r=new FileReader();
-  r.onload=()=>{ try{ const d=JSON.parse(r.result);
+  r.onload=()=>{ let _bk=null; try{ const d=JSON.parse(r.result);
     // 1.140.0: validazione prima di toccare i dati. File non Mythrender, senza nessuna sezione
     // riconoscibile, o creato da una versione piu' recente: si rifiuta senza modificare nulla.
     if(!d||typeof d!=="object"||Array.isArray(d)){ toast("File non valido: non è un backup di Mythrender."); return; }
@@ -14656,7 +14656,16 @@ function importJSON(file){
     const _arrKeys=["characters","customItems","customMonsters","customSpells","customSubclasses","customClasses","customFeats","customSpecies","customHorrorDomains","campaigns","completedCampaigns","savedGens","battleMaps","shops","settlements","pfCharacters","pfCustomMonsters","pfCustomItems","pfCustomSpells","diceMacros"];
     const _bad=_arrKeys.filter(k=>d[k]!==undefined&&d[k]!==null&&!Array.isArray(d[k]));
     if(_bad.length){ toast("File non valido: sezioni corrotte ("+_bad.join(", ")+")."); return; }
+    // 1.140.1: elementi delle sezioni principali devono essere oggetti (si scartano i valori nulli o
+    // primitivi, che farebbero fallire il render dopo l'import) e se ne avvisa l'utente.
+    let _drop=0;
+    ["characters","customItems","customMonsters","customSpells","campaigns","pfCharacters","battleMaps","shops","settlements"].forEach(k=>{
+      if(Array.isArray(d[k])){ const n0=d[k].length; d[k]=d[k].filter(x=>x&&typeof x==="object"&&!Array.isArray(x)); _drop+=n0-d[k].length; }
+    });
     try{ mrSnapshot(); }catch(_e){} // copia di sicurezza dello stato attuale prima di sovrascrivere
+    // 1.140.1: ripristino atomico. Se qualcosa fallisce a meta' importazione si torna esattamente allo
+    // stato di prima, invece di lasciare un misto di dati vecchi e nuovi.
+    try{ _bk=(typeof structuredClone==="function")?structuredClone(STATE):JSON.parse(JSON.stringify(STATE)); }catch(_e){ _bk=null; }
     if(d.customHorrorDomains)STATE.customHorrorDomains=d.customHorrorDomains;
     if(d.rpg&&typeof d.rpg==="object")STATE.rpg=d.rpg;
     if(d.diceMacros)STATE.diceMacros=d.diceMacros;
@@ -14675,6 +14684,10 @@ function importJSON(file){
     // La chiave/URL/modello AI importati dal backup si mantengono se presenti (libera scelta
     // dell'utente rispettata); se il backup non ne aveva, si usa la preimpostazione incorporata.
     if(d.ai){
+      // 1.140.1: chiave e indirizzo importati vengono controllati (tipo, lunghezza, solo https)
+      const _k=(typeof d.ai.key==="string"&&d.ai.key.length<=400)?d.ai.key:"";
+      const _u=(typeof d.ai.baseUrl==="string"&&/^https:\/\/[^\s]{3,300}$/.test(d.ai.baseUrl))?d.ai.baseUrl:"";
+      d.ai={key:_k,baseUrl:_u,model:(typeof d.ai.model==="string"&&d.ai.model.length<=200)?d.ai.model:""};
       STATE.ai={
         key:d.ai.key||(STATE.ai&&STATE.ai.key)||"",
         baseUrl:d.ai.baseUrl||DEFAULT_AI_BASE_URL,
@@ -14711,8 +14724,11 @@ function importJSON(file){
     if(d.pfCustomMonsters)STATE.pfCustomMonsters=d.pfCustomMonsters;
     if(d.pfCustomItems)STATE.pfCustomItems=d.pfCustomItems;
     if(d.pfCustomSpells)STATE.pfCustomSpells=d.pfCustomSpells;
-    persist();render();toast("Dati importati");
-  }catch(e){toast("File non valido");}};
+    persist();render();toast("Dati importati"+(_drop?(" ("+_drop+" voci non valide scartate)"):""));
+  }catch(e){
+    if(_bk){ try{ Object.keys(STATE).forEach(k=>{ if(!(k in _bk)) delete STATE[k]; }); Object.keys(_bk).forEach(k=>{ STATE[k]=_bk[k]; }); persist(); render(); toast("Importazione annullata: i tuoi dati sono rimasti com'erano."); return; }catch(_e2){} }
+    toast("File non valido");
+  }};
   r.readAsText(file);
 }
 /* FIX (2026-10-20, segnalato da Carmine: "il backup esportato non ha nulla di quello che c'era
@@ -50207,7 +50223,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.140.0";
+    var __me="1.140.1";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -50233,7 +50249,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.133.0"; // 23 illustrazioni nuove per sottoclassi
 //var ROLLONE_CONTENT_VERSION = "1.134.0"; // dati sicuri, rete, carico, annulla turno, accessibilita
 // var ROLLONE_CONTENT_VERSION = "1.139.0"; // salvataggio tavolo con controllo di revisione, errori ambigui senza ripiego
-var ROLLONE_CONTENT_VERSION = "1.140.0"; // livello iniziale nel wizard, export/import documentato, vista combattimento mobile
+var ROLLONE_CONTENT_VERSION = "1.140.1"; // ripristino backup atomico, controllo voci e chiave AI importata
+//var ROLLONE_CONTENT_VERSION = "1.140.0"; // livello iniziale nel wizard, export/import documentato, vista combattimento mobile
 // var ROLLONE_CONTENT_VERSION = "1.138.0"; // Furia, Esaurimento 2024, effetti a durata, Incantatore da guerra
 // var ROLLONE_CONTENT_VERSION = "1.137.0"; // danni di combattimento condiviso come eventi idempotenti
 // var ROLLONE_CONTENT_VERSION = "1.136.1"; // morte, fallimenti e Concentrazione 2024
