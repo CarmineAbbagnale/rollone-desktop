@@ -10418,14 +10418,16 @@ function persist(){
     settlements:STATE.settlements, guild:STATE.guild, settings:STATE.settings, mp:STATE.mp, dmSecrets:STATE.dmSecrets, lore:STATE.lore,
     worldMaps:STATE.worldMaps, pfCharacters:STATE.pfCharacters, pfWizard:STATE.pfWizard, pfCurrent:STATE.pfCurrent, rpgGame:STATE.rpgGame,
     pfCustomMonsters:STATE.pfCustomMonsters, pfCustomItems:STATE.pfCustomItems, pfCustomSpells:STATE.pfCustomSpells, rpg:STATE.rpg,
-    diceMacros:STATE.diceMacros }));
+    diceMacros:STATE.diceMacros, schemaV:3, savedAt:Date.now(), appV:(typeof __me!=="undefined"?__me:"") }));
     window.__mrSaveOk=true;
-  }catch(e){/* modalità solo-memoria: usa Esporta per salvare */ window.__mrSaveOk=false; window.__mrSaveErr=e; }
+  }catch(e){/* modalità solo-memoria: usa Esporta per salvare */ window.__mrSaveOk=false; window.__mrSaveErr=e;
+    try{ var _n=Date.now(); if(!window.__mrSaveWarnT||_n-window.__mrSaveWarnT>60000){ window.__mrSaveWarnT=_n; toast("Salvataggio non riuscito: spazio pieno o storage bloccato. Esporta un backup da Impostazioni."); } }catch(_){} }
 }
 const SPELL_RENAMES={"Abito ultraterreno di Tasha":"Abito ultraterreno","Miscela caustica di Tasha":"Miscela caustica","Scudiscio mentale di Tasha":"Scudiscio mentale","Minuscole meteore di Melf":"Minuscole meteore"};
 function migrateRenamedSpells(raw){ try{ Object.keys(SPELL_RENAMES).forEach(a=>{ if(raw.indexOf(a)!==-1) raw=raw.split('"'+a+'"').join('"'+SPELL_RENAMES[a]+'"'); }); }catch(e){} return raw; }
 function loadState(){
-  try{ let raw=localStorage.getItem(SAVEKEY); if(raw){ raw=migrateRenamedSpells(raw); const d=JSON.parse(raw);
+  try{ let raw=localStorage.getItem(SAVEKEY); if(raw){ const _raw0=raw; raw=migrateRenamedSpells(raw); const d=JSON.parse(raw);
+    try{ if((d.schemaV||0)<3 && !localStorage.getItem(SAVEKEY+"_premig")) localStorage.setItem(SAVEKEY+"_premig",_raw0); }catch(_e){}
     Object.assign(STATE,{characters:normalizeCharactersToCurrentVersion(d.characters),customItems:d.customItems||[],
       customMonsters:d.customMonsters||[],customSpells:d.customSpells||[],
       customSubclasses:d.customSubclasses||[],customClasses:d.customClasses||[],customFeats:d.customFeats||[],customSpecies:d.customSpecies||[],combat:d.combat||STATE.combat,dmNotes:d.dmNotes||"",
@@ -14582,7 +14584,7 @@ const DATA_KEYS=[
   {k:"customSpecies", id:"name", label:"specie"}
 ];
 function collectData(){
-  const d={_app:"Mythrender",_v:1,exported:new Date().toISOString()};
+  const d={_app:"Mythrender",_v:1,schemaV:3,appV:(typeof __me!=="undefined"?__me:""),exported:new Date().toISOString()};
   DATA_KEYS.forEach(x=>d[x.k]=STATE[x.k]||[]);
   return d;
 }
@@ -14591,7 +14593,7 @@ function applyData(obj,mode){
   DATA_KEYS.forEach(x=>{
     const incoming=Array.isArray(obj[x.k])?obj[x.k]:null;
     if(!incoming)return;
-    if(mode==="replace"){ STATE[x.k]=incoming.slice(); added+=incoming.length; }
+    if(mode==="replace"){ const ok=incoming.filter(e=>e&&typeof e==="object"); STATE[x.k]=ok; added+=ok.length; }
     else{
       if(!Array.isArray(STATE[x.k]))STATE[x.k]=[];
       const have=new Set(STATE[x.k].map(e=>e&&e[x.id]));
@@ -14645,9 +14647,10 @@ function importDataFile(){
   // stati rimossi dall'interfaccia; extractPayload() sa comunque leggere anche un vecchio backup
   // HTML esportato in precedenza, per non rompere i backup già fatti dagli utenti.
   pickFile(".json",(obj,filename)=>{
-    if(!obj){toast("File non valido: serve un backup .json esportato da Mythrender.");return;}
+    if(!obj||typeof obj!=="object"||!DATA_KEYS.some(x=>Array.isArray(obj[x.k]))){toast("File non valido: serve un backup .json esportato da Mythrender.");return;}
+    if(obj.schemaV&&obj.schemaV>3){toast("Backup creato da una versione piu recente di Mythrender: aggiorna l'app prima di ripristinare.");return;}
     confirmModal("Ripristinare i dati?","Sostituirai personaggi e creazioni attuali con quelli del file. Se non sei sicuro, esporta prima un backup.",()=>{
-      const n=applyData(obj,"replace"); go("settings"); toast("Dati ripristinati ("+n+" voci)");
+      try{ mrSnapshot(); }catch(_e){} const n=applyData(obj,"replace"); go("settings"); toast("Dati ripristinati ("+n+" voci). Copia di sicurezza precedente conservata.");
     });
   });
 }
@@ -39589,6 +39592,21 @@ function findItem(name){ return getArchive().find(i=>i.name===name); }
 /* =========================================================================
    SCHEDA INVENTARIO / EQUIPAGGIAMENTO (nella scheda personaggio)
    ========================================================================= */
+/* 1.134.0: peso e carico (valori in kg, da SRD: 1 lb = 0,5 kg). Il peso e indicativo: gli oggetti non riconosciuti non contano. */
+const MR_WEIGHTS=[["pugnale",0.5],["ascia da lancio",1],["ascia bipenne",3.5],["ascia da battaglia",2],["spadone",3],["spada lunga",1.5],["spada corta",1],["stocco",1],["scimitarra",1.5],["clava",1],["randello",5],["mazza",2],["bastone ferrato",2],["lancia",1.5],["giavellotto",1],["arco corto",1],["arco lungo",1],["balestra leggera",2.5],["balestra pesante",9],["martello da guerra",1],["maglio",5],["alabarda",3],["glaive",3],["picca",9],["frusta",1.5],["tridente",2],["scudo",3],["imbottita",4],["cuoio borchiato",6.5],["cuoio",5],["pelle",6],["giaco di maglia",10],["mezza armatura",20],["corazza di scaglie",22.5],["corazza ad anelli",20],["cotta di maglia",27.5],["corazza a strisce",30],["armatura completa",32.5],["piastre",32.5],["zaino",2.5],["sacco a pelo",3.5],["corda",5],["torcia",0.5],["razioni",1],["otre",2.5],["acciarino",0.5],["piede di porco",2.5],["martello",1.5],["piccone",5],["lanterna",0.5],["pozione",0.25]];
+function mrItemWeight(it){
+  if(!it) return null; if(typeof it.weight==="number") return it.weight;
+  const a=(typeof findItem==="function")?findItem(it.name):null; if(a&&typeof a.weight==="number") return a.weight;
+  const n=String(it.name||"").toLowerCase();
+  for(let i=0;i<MR_WEIGHTS.length;i++){ if(n.indexOf(MR_WEIGHTS[i][0])!==-1) return MR_WEIGHTS[i][1]; }
+  return null;
+}
+function mrCarryInfo(c){
+  let tot=0, unk=0; (c.inventory||[]).forEach(function(it){ const w=mrItemWeight(it); const q=Math.max(0,Number(it.qty)||1); if(w==null) unk+=1; else tot+=w*q; });
+  const coins=((c.coinsPlat||0)+(c.gold||0)+(c.coinsSilver||0)+(c.coinsCopper||0))*0.01; tot+=coins; 
+  const str=(c.scores&&c.scores.for)||10; const cap=Math.max(0,Number(str)||10)*7.5;
+  return {tot:Math.round(tot*10)/10, cap:cap, unk:unk, str:Number(str)||10};
+}
 function inventorySection(c){
   const card=el("div",{class:"card"});
   card.append(el("div",{class:"section-title"},"🎒 Inventario & Equipaggiamento",el("span",{class:"ln"}),
@@ -39611,6 +39629,9 @@ function inventorySection(c){
     coinField("Argento (ma)","coinsSilver"),
     coinField("Rame (mr)","coinsCopper"));
   card.append(coinRow);
+  try{ const ci=mrCarryInfo(c); const over=ci.tot>ci.cap;
+    card.append(el("div",{role:"status",style:"margin:0 0 10px;font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid "+(over?"#c9722d":"var(--line)")},
+      "Carico: ",el("b",{},String(ci.tot).replace(".",",")+" kg")," su "+String(ci.cap).replace(".",",")+" kg (Forza "+ci.str+" x 7,5)"+(over?" · oltre la capacita di carico: valuta le regole di ingombro del tavolo":"")+(ci.unk?" · "+ci.unk+" oggetti senza peso noto non contati":"")+" · monete incluse (100 = 1 kg circa)")); }catch(_e){}
 
   if(!(c.inventory||[]).length){
     card.append(el("div",{class:"emptybox",style:"padding:24px"},"Inventario vuoto. Aggiungi armi, armature, artefatti e oggetti dall'archivio."));
@@ -42113,9 +42134,12 @@ function dmCombatInner(){
   /* ---- Controlli scontro (round/turno, aggiungi/rimuovi combattenti) ---- */
   const ctrl=el("div",{class:"card"});
   ctrl.append(el("div",{class:"section-title"},`⚔ Scontro · Round ${cb.round}`,el("span",{class:"ln"})));
+  try{ const _a=cb.combatants[cb.turn], _n=cb.combatants[(cb.turn+1)%cb.combatants.length];
+    if(_a&&cb.active) ctrl.append(el("div",{role:"status",style:"margin:0 0 10px;padding:8px 12px;border:1px solid var(--amber-l);border-radius:10px;background:var(--navhover)"},"Turno di ",el("b",{},_a.name),(_n&&_n!==_a)?el("span",{class:"muted"}," · poi "+_n.name):"")); }catch(_e){}
   const btns=el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"});
   btns.append(
     el("button",{class:"btn sm",onclick:()=>{nextTurn();}},"▶ Prossimo turno"),
+    el("button",{class:"btn ghost sm",title:"Annulla l'ultimo passaggio di turno (ripristina turno, round e PF)",onclick:()=>mrCombatUndo()},"↶ Annulla turno"),
     el("button",{class:"btn ghost sm",onclick:()=>{cb.round=1;cb.turn=0;cb.active=false;save();render();}},"↺ Reset round"),
     el("button",{class:"btn ghost sm",onclick:()=>addMonsterModal()},"＋ Aggiungi avversario"),
     el("button",{class:"btn ghost sm",onclick:()=>addCombatantModal()},"＋ Manuale"),
@@ -44961,9 +44985,19 @@ function worldOverviewView(c,w){
 
 function nextTurn(){
   const cb=STATE.combat; if(!cb.combatants.length)return;
-  cb.active=true; cb.turn++;
-  if(cb.turn>=cb.combatants.length){cb.turn=0;cb.round++;}
+  /* 1.134.0: istantanea per «Annulla turno» + i mostri a 0 PF vengono saltati (i PG a 0 PF no: tirano i tiri salvezza contro morte) */
+  try{ (window.__mrCombatUndo=window.__mrCombatUndo||[]).push(JSON.stringify({turn:cb.turn,round:cb.round,active:cb.active,hp:cb.combatants.map(c=>[c.id,c.hp])})); if(window.__mrCombatUndo.length>30) window.__mrCombatUndo.shift(); }catch(e){}
+  cb.active=true;
+  let guard=cb.combatants.length;
+  do{ cb.turn++; if(cb.turn>=cb.combatants.length){cb.turn=0;cb.round++;} guard--; }
+  while(guard>0 && cb.combatants[cb.turn] && cb.combatants[cb.turn].isMonster && (Number(cb.combatants[cb.turn].hp)||0)<=0);
   save();render();
+}
+function mrCombatUndo(){
+  const st=window.__mrCombatUndo&&window.__mrCombatUndo.pop(); if(!st){ toast("Niente da annullare"); return; }
+  const o=JSON.parse(st), cb=STATE.combat; cb.turn=o.turn; cb.round=o.round; cb.active=o.active;
+  o.hp.forEach(function(x){ const c=cb.combatants.find(function(y){ return y.id===x[0]; }); if(c) c.hp=x[1]; });
+  save(); render(); toast("Passaggio di turno annullato");
 }
 function addMonsterModal(){
   if(STATE.rpgGame==="pathfinder") return addMonsterModalPF();
@@ -49960,7 +49994,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.133.0";
+    var __me="1.134.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -49983,7 +50017,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.130.0"; // testo Aasimar ripulito
 //var ROLLONE_CONTENT_VERSION = "1.131.0"; // riserva file su Appwrite
 //var ROLLONE_CONTENT_VERSION = "1.132.0"; // 21 illustrazioni nuove
-var ROLLONE_CONTENT_VERSION = "1.133.0"; // 23 illustrazioni nuove per sottoclassi
+//var ROLLONE_CONTENT_VERSION = "1.133.0"; // 23 illustrazioni nuove per sottoclassi
+var ROLLONE_CONTENT_VERSION = "1.134.0"; // dati sicuri, rete, carico, annulla turno, accessibilita
 // var ROLLONE_CONTENT_VERSION = "1.128.0"; // 2026-12-08: Mondo Vivo con riassunto «Cosa è cambiato dall'ultima volta»
 // var ROLLONE_CONTENT_VERSION = "1.127.0"; // 2026-12-08: codici invito con scadenza e rigenerazione, espulsione giocatori, ruolo osservatore
 // var ROLLONE_CONTENT_VERSION = "1.126.0"; // 2026-12-08: Proiezione pulita del Tavolo, condizione Concentrazione con promemoria CD, testo secondario piu leggibile
@@ -50663,5 +50698,82 @@ var ROLLONE_CONTENT_VERSION = "1.133.0"; // 23 illustrazioni nuove per sottoclas
 })();
 </script>
 
+<script>
+/* ==== Mythrender 1.134.0 · lotto A: dati, rete, regole pure ==== */
+(function(){
+  try{
+    var chip=document.createElement("div"); chip.id="mrNet"; chip.setAttribute("role","status"); chip.setAttribute("aria-live","polite");
+    chip.style.cssText="position:fixed;left:10px;bottom:68px;z-index:99990;max-width:min(92vw,420px);padding:7px 12px;border-radius:10px;background:#2a1410;color:#f1e7d4;border:1px solid #c9722d;font:600 12px/1.35 'Work Sans',system-ui,sans-serif;display:none;box-shadow:0 4px 18px #0008";
+    chip.textContent="Offline: le modifiche restano su questo dispositivo e si sincronizzano al ritorno della rete.";
+    document.body.appendChild(chip);
+    var upd=function(){ chip.style.display=(navigator.onLine===false)?"block":"none"; };
+    window.addEventListener("online",function(){ upd(); try{ toast("Di nuovo online"); }catch(e){} });
+    window.addEventListener("offline",function(){ upd(); try{ toast("Sei offline: continua pure, salvo qui"); }catch(e){} });
+    upd();
+  }catch(e){}
+  /* Regole 5e come funzioni pure e verificabili (lo stesso calcolo per scheda e combattimento). */
+  var R={
+    mod:function(s){ return Math.floor((s-10)/2); },
+    prof:function(lv){ lv=Math.max(1,Math.min(20,lv|0)); return 2+Math.floor((lv-1)/4); },
+    spellDC:function(lv,abil){ return 8+R.prof(lv)+R.mod(abil); },
+    spellAtk:function(lv,abil){ return R.prof(lv)+R.mod(abil); },
+    carry:function(str){ return Math.max(0,str|0)*15; },
+    push:function(str){ return Math.max(0,str|0)*30; },
+    damage:function(hp,temp,dmg){ dmg=Math.max(0,dmg|0); temp=Math.max(0,temp|0); var a=Math.min(temp,dmg); var rest=dmg-a; return {hp:Math.max(0,hp-rest),temp:temp-a,down:hp-rest<=0,massive:(rest-hp)>=0 && false}; },
+    heal:function(hp,max,n){ return Math.min(max,hp+Math.max(0,n|0)); },
+    d20:function(adv,dis,a,b){ if(adv&&!dis) return Math.max(a,b); if(dis&&!adv) return Math.min(a,b); return a; },
+    selfTest:function(){ var f=[]; function t(n,c){ if(!c) f.push(n); }
+      t("mod10",R.mod(10)===0); t("mod8",R.mod(8)===-1); t("mod20",R.mod(20)===5); t("mod1",R.mod(1)===-5);
+      t("prof1",R.prof(1)===2); t("prof5",R.prof(5)===3); t("prof9",R.prof(9)===4); t("prof17",R.prof(17)===6); t("prof20",R.prof(20)===6);
+      t("dc",R.spellDC(5,16)===14); t("atk",R.spellAtk(1,14)===4); t("carry",R.carry(10)===150);
+      var d=R.damage(10,5,8); t("temp",d.temp===0&&d.hp===7); t("dead",R.damage(3,0,9).hp===0&&R.damage(3,0,9).down);
+      t("heal",R.heal(5,10,20)===10); t("adv",R.d20(1,0,3,15)===15); t("dis",R.d20(0,1,3,15)===3); t("both",R.d20(1,1,3,15)===3);
+      return f; }
+  };
+  window.MR_RULES=R;
+  try{ var bad=R.selfTest(); if(bad.length) console.warn("MR_RULES self-test falliti:",bad); }catch(e){}
+})();
+/* ==== Mythrender 1.135.0 · lotto C: accessibilita, responsive, scorciatoie ==== */
+(function(){
+  try{
+    var css=document.createElement("style"); css.id="mrA11y";
+    css.textContent=[
+      ":focus-visible{outline:2px solid #e0a83c!important;outline-offset:2px!important;border-radius:6px}",
+      ".mr-skip{position:fixed;left:8px;top:-60px;z-index:100001;background:#e0a83c;color:#14100b;padding:8px 14px;border-radius:8px;font:700 14px 'Work Sans',system-ui,sans-serif;text-decoration:none}.mr-skip:focus{top:8px}",
+      "@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}",
+      "@media (pointer:coarse){.btn.sm,button.sm,.pill,.cond{min-height:40px}input[type=checkbox],input[type=radio]{min-width:22px;min-height:22px}}",
+      "img,svg,video,canvas{max-width:100%}",
+      "#toastRoot{pointer-events:none}",
+      "@media (max-width:360px){body{font-size:16px}.card{padding-left:10px;padding-right:10px}table{display:block;overflow-x:auto}}"
+    ].join("\n");
+    document.head.appendChild(css);
+    var tr=document.getElementById("toastRoot"); if(tr){ tr.setAttribute("role","status"); tr.setAttribute("aria-live","polite"); }
+    var app=document.getElementById("app"); if(app&&!app.hasAttribute("tabindex")){ app.setAttribute("tabindex","-1"); if(!app.getAttribute("role")) app.setAttribute("role","main"); }
+    var sk=document.createElement("a"); sk.className="mr-skip"; sk.href="#app"; sk.textContent="Vai al contenuto"; sk.addEventListener("click",function(e){ e.preventDefault(); var a=document.getElementById("app"); if(a) a.focus(); });
+    document.body.insertBefore(sk,document.body.firstChild);
+  }catch(e){}
+  /* nomi accessibili: ogni bottone senza testo leggibile eredita title o data-label */
+  function label(root){
+    try{ (root||document).querySelectorAll("button:not([aria-label]),[role=button]:not([aria-label]),a[href]:not([aria-label])").forEach(function(b){
+      var t=(b.textContent||"").replace(/[\s​]+/g,"");
+      if(t.length<2||/^[^\p{L}\p{N}]+$/u.test(t)){ var l=b.getAttribute("title")||b.getAttribute("data-label"); if(l) b.setAttribute("aria-label",l); }
+    }); }catch(e){}
+  }
+  var pend=false; function sched(){ if(pend) return; pend=true; setTimeout(function(){ pend=false; label(); dlg(); },250); }
+  /* finestre: role=dialog, aria-modal, Esc chiude, focus dentro */
+  function dlg(){
+    try{ var ms=document.querySelectorAll(".modal-back"); ms.forEach(function(m){ if(m.getAttribute("data-mra")) return; m.setAttribute("data-mra","1");
+      var box=m.firstElementChild; if(box){ box.setAttribute("role","dialog"); box.setAttribute("aria-modal","true"); var h=box.querySelector("h1,h2,h3"); if(h){ if(!h.id) h.id="mrd"+Math.random().toString(36).slice(2,7); box.setAttribute("aria-labelledby",h.id); } if(!box.hasAttribute("tabindex")) box.setAttribute("tabindex","-1"); try{ box.focus({preventScroll:true}); }catch(_){} } }); }catch(e){}
+  }
+  try{ new MutationObserver(sched).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+  document.addEventListener("keydown",function(e){
+    var tag=(e.target&&e.target.tagName||"").toLowerCase(); var typing=(tag==="input"||tag==="textarea"||tag==="select"||(e.target&&e.target.isContentEditable));
+    if(e.key==="Escape"){ var ms=document.querySelectorAll(".modal-back"); if(ms.length){ var last=ms[ms.length-1]; var x=last.querySelector("[data-close],.modal-x,.close"); if(typeof closeModal==="function"&&ms.length===1){ closeModal(); } else if(x){ x.click(); } else { last.remove(); } } }
+    if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==="k"){ e.preventDefault(); try{ openGlobalSearch(); }catch(_){} }
+    else if(e.key==="/"&&!typing&&!e.ctrlKey&&!e.metaKey){ e.preventDefault(); try{ openGlobalSearch(); }catch(_){} }
+  });
+  sched();
+})();
+</script>
 </body>
 </html>
