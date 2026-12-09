@@ -1,10 +1,1 @@
-{
-  "version": "1.132.0",
-  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "b036090b1d1cd9f1ab5b8be17982fb2b4ccf1c4568569f4ada2c43e6754b29ad",
-  "apk": {
-    "minVersionName": "1.12.3",
-    "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.132.0: 21 nuove illustrazioni per sottoclassi e Manuali di abilità."
-  }
-}
+{"version": "1.133.0", "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html", "sha256": "9e71c541fd2b24ee57c87e458236ac1f86d603b8e99ea48a6304f942a197b413", "apk": {"minVersionName": "1.12.3", "downloadUrl": "https://mythrender.it/la-mia-app/#download", "notice": "Novità 1.133.0: 23 nuove illustrazioni per le sottoclassi."}}
