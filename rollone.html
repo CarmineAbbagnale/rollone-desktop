@@ -36749,8 +36749,11 @@ function viewSheet(){
     if(delta<0){ // danno: prima i PF temporanei, poi regole 2024 (0 PF, morte istantanea, Concentrazione)
       const ev=window.MR_STORE?MR_STORE.dispatch({type:"damage",target:c,amount:v,max:d.hpMax}):null;
       if(ev){
-        if(ev.result.instantDeath) toast("☠ Morte istantanea: il danno residuo supera i PF massimi.");
+        if(ev.result.instantDeath) toast("☠ Morte istantanea: il danno supera i PF massimi.");
+        else if(ev.deathFails===3) toast("☠ Terzo fallimento ai tiri salvezza contro la morte.");
+        else if(ev.deathFails) toast("Danno a 0 PF: fallimenti morte "+ev.deathFails+"/3.");
         else if(ev.result.down) toast("0 PF: il personaggio è a terra, tiri salvezza contro la morte.");
+        if(ev.concentration&&ev.concentration.ended) toast("Concentrazione su «"+ev.concentration.spell+"» terminata: a 0 PF sei Incapacitato.");
         if(ev.concentration&&ev.concentration.needed) toast("Concentrazione su «"+ev.concentration.spell+"»: TS Costituzione CD "+ev.concentration.dc+".");
       }else{ if(c.hpTemp>0){ const absorb=Math.min(c.hpTemp,v); c.hpTemp-=absorb; v-=absorb; } c.hpCur=Math.max(0,c.hpCur-v); }
     }else{ if(window.MR_STORE) MR_STORE.dispatch({type:"heal",target:c,amount:v,max:d.hpMax}); else c.hpCur=Math.min(d.hpMax,c.hpCur+v); }
@@ -50007,7 +50010,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.136.0";
+    var __me="1.136.1";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -50032,7 +50035,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.132.0"; // 21 illustrazioni nuove
 //var ROLLONE_CONTENT_VERSION = "1.133.0"; // 23 illustrazioni nuove per sottoclassi
 //var ROLLONE_CONTENT_VERSION = "1.134.0"; // dati sicuri, rete, carico, annulla turno, accessibilita
-var ROLLONE_CONTENT_VERSION = "1.136.0"; // regole danno 2024, MR_STORE
+var ROLLONE_CONTENT_VERSION = "1.136.1"; // morte, fallimenti e Concentrazione 2024
+// var ROLLONE_CONTENT_VERSION = "1.136.0"; // regole danno 2024, MR_STORE
 // var ROLLONE_CONTENT_VERSION = "1.135.0"; // dungeon con seme
 // var ROLLONE_CONTENT_VERSION = "1.128.0"; // 2026-12-08: Mondo Vivo con riassunto «Cosa è cambiato dall'ultima volta»
 // var ROLLONE_CONTENT_VERSION = "1.127.0"; // 2026-12-08: codici invito con scadenza e rigenerazione, espulsione giocatori, ruolo osservatore
@@ -50760,11 +50764,20 @@ var ROLLONE_CONTENT_VERSION = "1.136.0"; // regole danno 2024, MR_STORE
       if(action.type==="damage"){
         c=action.target; if(!c) throw new Error("bersaglio mancante");
         var max=action.max||c.hpMax||0;
+        var wasZero=(c.hpCur|0)<=0;
         r=R.damage(c.hpCur,c.hpTemp,action.amount,max);
         c.hpCur=r.hp; c.hpTemp=r.temp;
-        ev={type:"damage",result:r,concentration:c.concentration?{spell:c.concentration,dc:R.concDC(r.hpDamage||0),needed:r.hpDamage>0}:null};
+        var fails=null;
+        if(wasZero&&(action.amount|0)>0&&!r.instantDeath){ c.deathFails=Math.min(3,(c.deathFails|0)+(action.crit?2:1)); fails=c.deathFails; }
+        /* Concentrazione 2024: a 0 PF il personaggio e Incapacitato, l'effetto termina senza tiro; altrimenti TS Cos per ogni istanza di danno */
+        var conc=null;
+        if(c.concentration&&(r.hpDamage||0)>0){
+          if(r.hp===0||r.instantDeath){ conc={spell:c.concentration,ended:true,needed:false}; c.concentration=null; }
+          else conc={spell:c.concentration,dc:R.concDC(r.hpDamage),needed:true,advantage:!!action.advConc};
+        }
+        ev={type:"damage",result:r,concentration:conc,deathFails:fails,dead:r.instantDeath||fails===3};
       }else if(action.type==="heal"){
-        c=action.target; c.hpCur=R.heal(c.hpCur,action.max||c.hpMax||0,action.amount); ev={type:"heal",hp:c.hpCur};
+        c=action.target; c.hpCur=R.heal(c.hpCur,action.max||c.hpMax||0,action.amount); if(c.hpCur>0&&(action.amount|0)>0) c.deathFails=0; ev={type:"heal",hp:c.hpCur};
       }else if(action.type==="tempHp"){
         c=action.target; c.hpTemp=Math.max(c.hpTemp||0,Math.max(0,action.amount|0)); ev={type:"tempHp",temp:c.hpTemp};
       }else throw new Error("azione sconosciuta: "+action.type);
