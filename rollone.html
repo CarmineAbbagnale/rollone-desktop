@@ -42909,7 +42909,7 @@ const GEN={
    non è vuoto, poi rimescolato da capo: copertura completa della tabella prima di ogni ripetizione. */
 const _pickBags = new WeakMap();
 function pick(a){
-  if(!Array.isArray(a) || a.length<=1) return a[Math.floor(Math.random()*a.length)];
+  if(window.__mrSeeded || !Array.isArray(a) || a.length<=1) return a[Math.floor(Math.random()*a.length)];
   let bag = _pickBags.get(a);
   if(!bag || !bag.length){
     bag = a.map((_,i)=>i);
@@ -48396,10 +48396,18 @@ function dungeonAddToCombat(names){
 }
 
 /* ---- Avvio ---- */
+/* 1.135.0: seme riproducibile. Lo stesso seme con gli stessi parametri ricrea la stessa pianta. */
+function mrSeedFrom(v){ const t=String(v==null?"":v).trim(); if(!t) return Math.floor(Math.random()*1e9); if(/^\d+$/.test(t)) return parseInt(t,10)%1000000000; let h=2166136261; for(let i=0;i<t.length;i++){ h^=t.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0)%1000000000; }
+function mrWithSeed(seed,fn){ const orig=Math.random; let a=seed>>>0; Math.random=function(){ a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; window.__mrSeeded=true; try{ return fn(); } finally{ Math.random=orig; window.__mrSeeded=false; } }
 function startDungeon(p){
-  const archetype=pickLayoutArchetype();
-  const narrationStyle=pickNarrationStyle();
-  const L=dungeonLayout(p.rooms,p.floors,archetype.key);
+  const seed=mrSeedFrom(p.seed);
+  let archetype,narrationStyle,L,hook;
+  mrWithSeed(seed,function(){
+    archetype=pickLayoutArchetype();
+    narrationStyle=pickNarrationStyle();
+    L=dungeonLayout(p.rooms,p.floors,archetype.key);
+    hook=p.known?pickArrivalHook():null;
+  });
   // etichette leggibili
   let i=1; Object.values(L.rooms).sort((a,b)=>a.floor-b.floor).forEach(r=>{ r.label=""+(i++); });
   const gsMin=p.gsMin, gsMax=Math.max(p.gsMin,p.gsMax), gsBoss=p.gsBoss;
@@ -48407,7 +48415,7 @@ function startDungeon(p){
     gsMin:gsMin, gsMax:gsMax, gsBoss:gsBoss, gs:gsMin+"-"+gsMax, floors:p.floors,
     partyLevel:p.partyLevel, partySize:p.partySize, rooms:L.rooms, current:null, floor:0, alert:0, log:[], memory:"",
     known:p.known||null, layoutArchetype:archetype.key, layoutArchetypeName:archetype.name, layoutFlavor:archetype.flavor,
-    narrationStyle:narrationStyle, arrivalHook:p.known?pickArrivalHook():null };
+    narrationStyle:narrationStyle, arrivalHook:hook, seed:seed };
   STATE.dungeon=D; save();
   enterRoom(D,L.entrance);
 }
@@ -48479,6 +48487,7 @@ function dungeonSetup(){
   const floors=el("input",{type:"number",value:"1",min:"1",max:"4"});
   const plevel=el("input",{type:"number",value:"3",min:"1",max:"20"});
   const psize=el("input",{type:"number",value:"4",min:"1",max:"8"});
+  const seedIn=el("input",{placeholder:"Seme (facoltativo): stesso seme, stessa mappa"});
   const loreBox=el("div",{class:"muted",style:"font-size:12px;line-height:1.5;margin:6px 0;display:none;border-left:2px solid var(--gold);padding-left:8px"});
   known.addEventListener("change",()=>{
     const k=KNOWN_DUNGEONS.find(x=>x.key===known.value);
@@ -48495,7 +48504,7 @@ function dungeonSetup(){
     el("div",{class:"twocol"},fld("Tipo di dungeon",type),fld("Motivo/tema (mostri)",motif)),
     el("div",{class:"threecol"},fld("GS mostri min",gsMin),fld("GS mostri max",gsMax),fld("GS boss finale",gsBoss)),
     el("div",{class:"threecol"},fld("Stanze per piano",rooms),fld("Piani",floors),fld("Livello party",plevel)),
-    el("div",{class:"twocol"},fld("Numero PG",psize)),
+    el("div",{class:"twocol"},fld("Numero PG",psize),fld("Seme",seedIn)),
     el("p",{class:"muted",style:"font-size:12px;line-height:1.5"},"Il dungeon si genera stanza per stanza mentre esplori, con mappa visiva che si scopre. I mostri delle stanze normali sono scalati sul range di GS scelto, il boss finale sul suo GS dedicato; trappole, enigmi ed eventi con tiro di dado e drop sono automatici. Scegliendo un dungeon conosciuto, l'IA narra restando fedele a tema e antagonista di quell'avventura ufficiale (sempre citata), senza copiarne il testo. Con il narratore AI attivo (Campagna AI, Impostazioni) le descrizioni sono narrate dall'AI in prosa, senza markdown; senza AI attiva usa descrizioni locali."),
     el("button",{class:"btn",onclick:()=>{
       const gMin=parseInt(gsMin.value); const gMax=parseInt(gsMax.value); const gBoss=parseInt(gsBoss.value);
@@ -48503,7 +48512,7 @@ function dungeonSetup(){
       if(isNaN(gMax)||gMax<gMin){toast("Il GS massimo deve essere maggiore o uguale al minimo");return;}
       if(isNaN(gBoss)||gBoss<0){toast("Inserisci il GS del boss finale");return;}
       const k=KNOWN_DUNGEONS.find(x=>x.key===known.value)||null;
-      startDungeon({name:name.value.trim(),type:type.value,motif:motif.value,gsMin:gMin,gsMax:gMax,gsBoss:gBoss,rooms:parseInt(rooms.value)||8,floors:parseInt(floors.value)||1,partyLevel:parseInt(plevel.value)||3,partySize:parseInt(psize.value)||4,known:k});
+      startDungeon({name:name.value.trim(),type:type.value,motif:motif.value,gsMin:gMin,gsMax:gMax,gsBoss:gBoss,rooms:parseInt(rooms.value)||8,floors:parseInt(floors.value)||1,partyLevel:parseInt(plevel.value)||3,partySize:parseInt(psize.value)||4,known:k,seed:seedIn.value});
     }},"⚔ Genera ed entra"));
   return box;
 }
@@ -48516,7 +48525,7 @@ function dmDungeon(){
   const head=el("div",{class:"card"});
   const t=DUNGEON_TYPES.find(x=>x.key===D.type)||DUNGEON_TYPES[0];
   head.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"},
-    el("div",{class:"section-title",style:"margin:0;font-size:15px"},"🗺 "+D.name),
+    el("div",{class:"section-title",style:"margin:0;font-size:15px"},"🗺 "+D.name+(D.seed!=null?" · seme "+D.seed:"")),
     el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"},
       el("button",{class:"btn ghost sm",onclick:()=>openDungeon3D(D)},"🧊 Vista 3D"),
       el("button",{class:"btn ghost sm",onclick:()=>dungeonLearnStyle(D)},"🧠 Impara stile"),
@@ -49994,7 +50003,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.134.0";
+    var __me="1.135.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -50018,7 +50027,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.131.0"; // riserva file su Appwrite
 //var ROLLONE_CONTENT_VERSION = "1.132.0"; // 21 illustrazioni nuove
 //var ROLLONE_CONTENT_VERSION = "1.133.0"; // 23 illustrazioni nuove per sottoclassi
-var ROLLONE_CONTENT_VERSION = "1.134.0"; // dati sicuri, rete, carico, annulla turno, accessibilita
+//var ROLLONE_CONTENT_VERSION = "1.134.0"; // dati sicuri, rete, carico, annulla turno, accessibilita
+var ROLLONE_CONTENT_VERSION = "1.135.0"; // dungeon con seme
 // var ROLLONE_CONTENT_VERSION = "1.128.0"; // 2026-12-08: Mondo Vivo con riassunto «Cosa è cambiato dall'ultima volta»
 // var ROLLONE_CONTENT_VERSION = "1.127.0"; // 2026-12-08: codici invito con scadenza e rigenerazione, espulsione giocatori, ruolo osservatore
 // var ROLLONE_CONTENT_VERSION = "1.126.0"; // 2026-12-08: Proiezione pulita del Tavolo, condizione Concentrazione con promemoria CD, testo secondario piu leggibile
