@@ -5983,7 +5983,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.140.1"; // versione scritta nei backup (la var __me non e' globale)
+const MR_APP_VERSION="1.140.2"; // versione scritta nei backup (la var __me non e' globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -50223,7 +50223,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.140.1";
+    var __me="1.140.2";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -50249,7 +50249,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.133.0"; // 23 illustrazioni nuove per sottoclassi
 //var ROLLONE_CONTENT_VERSION = "1.134.0"; // dati sicuri, rete, carico, annulla turno, accessibilita
 // var ROLLONE_CONTENT_VERSION = "1.139.0"; // salvataggio tavolo con controllo di revisione, errori ambigui senza ripiego
-var ROLLONE_CONTENT_VERSION = "1.140.1"; // ripristino backup atomico, controllo voci e chiave AI importata
+var ROLLONE_CONTENT_VERSION = "1.140.2"; // app web installabile e offline (service worker limitato al dominio)
+//var ROLLONE_CONTENT_VERSION = "1.140.1"; // ripristino backup atomico, controllo voci e chiave AI importata
 //var ROLLONE_CONTENT_VERSION = "1.140.0"; // livello iniziale nel wizard, export/import documentato, vista combattimento mobile
 // var ROLLONE_CONTENT_VERSION = "1.138.0"; // Furia, Esaurimento 2024, effetti a durata, Incantatore da guerra
 // var ROLLONE_CONTENT_VERSION = "1.137.0"; // danni di combattimento condiviso come eventi idempotenti
@@ -51113,6 +51114,18 @@ var ROLLONE_CONTENT_VERSION = "1.140.1"; // ripristino backup atomico, controllo
     else if(e.key==="/"&&!typing&&!e.ctrlKey&&!e.metaKey){ e.preventDefault(); try{ openGlobalSearch(); }catch(_){} }
   });
   sched();
+})();
+</script>
+<script>
+/* 1.140.2: PWA installabile e utilizzabile offline, SOLO sulla versione web (https, dominio mythrender.it
+   o prova locale, percorso /app/). Nell'app Android/desktop e in file:// non fa nulla. */
+(function(){
+  try{
+    var h=location.hostname, okHost=(h==="mythrender.it"||h==="www.mythrender.it"||h==="localhost"||h==="127.0.0.1");
+    if(!okHost||!/^\/app\//.test(location.pathname)||window.Capacitor||!("serviceWorker" in navigator)) return;
+    if(!document.querySelector('link[rel="manifest"]')){ var l=document.createElement("link"); l.rel="manifest"; l.href="/app/manifest.json"; document.head.appendChild(l); }
+    window.addEventListener("load",function(){ navigator.serviceWorker.register("/app/sw.js",{scope:"/app/"}).catch(function(){}); });
+  }catch(e){}
 })();
 </script>
 </body>
