@@ -2629,6 +2629,14 @@ button:focus-visible,.btn:focus-visible,.iconbtn:focus-visible{border-radius:8px
 @keyframes mrDieLand{0%{transform:rotate(-14deg) scale(.6);opacity:0}60%{transform:rotate(4deg) scale(1.12);opacity:1}100%{transform:none}}
 .roll-result,.dice-result,.rollrow b,.big-roll{display:inline-block;animation:mrDieLand .34s var(--mr-ease) both}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* 1.140.0: vista combattimento su telefono: bersagli tattili >=44px, banner del turno sempre visibile, niente scroll orizzontale */
+@media (max-width:640px){
+  .mr-combat .btn.sm,.mr-combat .btn.ghost.sm{min-height:44px;min-width:44px;padding:8px 12px}
+  .mr-combat [role="status"]{position:sticky;top:0;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+  .mr-combat .card{overflow-x:auto;max-width:100%}
+  .mr-combat input,.mr-combat select{font-size:16px;min-height:40px}
+}
 </style>
 
 <!-- Multiplayer opzionale (Supabase): salvataggio cloud e sincronizzazione in tempo reale delle
@@ -3409,6 +3417,54 @@ const COND_INFO = {
   "Rallentato":{d:"(Homebrew) La sua velocità è dimezzata e non può usare la reazione Contrattacco d'opportunità (Attacco di Opportunità) con vantaggio se già ne avrebbe diritto. Utile per terreno melmoso, incantesimi di rallentamento minore o trappole.",hb:true},
   "Marchiato":{d:"(Homebrew) Chi le infligge questa condizione (di solito un cacciatore, un ranger o un effetto simile) ha vantaggio alle prove di Saggezza (Percezione) e Saggezza (Sopravvivenza) per rintracciarla, e i suoi attacchi contro la creatura marchiata infliggono 1d4 danni extra dello stesso tipo dell'arma usata.",hb:true}
 };
+
+/* 1.140.0: ricerca rapida delle regole, usabile a meta' combattimento (condizioni, azioni, copertura,
+   tiri salvezza contro morte, Concentrazione, incantesimi). Testi di sintesi in parole proprie sulle
+   regole 2024 (SRD 5.2.1, CC BY 4.0); le condizioni e gli incantesimi usano i testi gia' presenti nell'app. */
+const MR_QUICK_RULES=[
+ {t:"Azioni in combattimento",k:"azione attacco scatto disimpegno schivata aiuto nascondersi prepararsi cercare usare oggetto influenzare studiare magia",d:"Nel tuo turno hai 1 azione: Attacco, Magia, Scatto (movimento extra pari alla velocità), Disimpegno (il movimento non provoca attacchi di opportunità), Schivata (gli attacchi contro di te hanno svantaggio, vantaggio ai TS su Destrezza), Aiuto, Nascondersi, Prepararsi (azione pronta con un innesco, usa la reazione), Cercare, Influenzare, Studiare, Utilizzare un oggetto."},
+ {t:"Attacco di opportunità",k:"reazione portata fuga disimpegno",d:"Usi la reazione per fare un attacco in mischia contro una creatura visibile che esce dalla tua portata. Non scatta se la creatura usa Disimpegno, si teletrasporta o si muove senza usare movimento, azione o reazione."},
+ {t:"Vantaggio e svantaggio",k:"d20 tiro doppio annulla",d:"Si tirano 2d20 e si prende il più alto (vantaggio) o il più basso (svantaggio). Più fonti dello stesso tipo non si sommano. Se hai sia vantaggio sia svantaggio, si annullano e tiri un solo d20."},
+ {t:"Copertura",k:"riparo mezza tre quarti totale",d:"Mezza copertura: +2 a CA e ai tiri salvezza su Destrezza. Tre quarti: +5. Copertura totale: non puoi essere bersagliato direttamente da attacchi o incantesimi che richiedono un bersaglio."},
+ {t:"Tiri salvezza contro morte",k:"0 pf morte morire stabilizzare fallimenti successi",d:"A 0 PF, a inizio turno tira d20 senza modificatori: 10 o più è un successo, 9 o meno un fallimento. Un 1 naturale conta 2 fallimenti, un 20 naturale ti riporta a 1 PF. Tre successi: stabile. Tre fallimenti: morto. Subire danni a 0 PF è 1 fallimento (2 se critico). Ogni cura sopra 0 ti rialza e azzera i conteggi."},
+ {t:"Morte istantanea",k:"danni massimi pf morto subito",d:"Se i danni residui dopo essere scesi a 0 PF eguagliano o superano il tuo massimo di PF, muori sul colpo."},
+ {t:"PF temporanei",k:"temporanei assorbono",d:"Assorbono i danni prima dei PF normali, non si sommano tra loro (si tiene il valore più alto) e non si curano. Durano fino a un riposo lungo salvo diversa indicazione."},
+ {t:"Concentrazione",k:"incantesimo danno tiro salvezza costituzione interrompe",d:"Quando subisci danni, tiri un TS su Costituzione con CD 10 o metà dei danni (il valore più alto, massimo 30). Fallendo, l'incantesimo termina. Termina anche se sei incapacitato o muori, o se lanci un altro incantesimo a concentrazione."},
+ {t:"Colpo critico",k:"20 naturale doppio danni",d:"Un 20 naturale sul tiro per colpire è sempre un successo e raddoppia i dadi di danno (si tirano due volte e si sommano, più i bonus una sola volta)."},
+ {t:"Iniziativa",k:"ordine turno destrezza",d:"Prova di Destrezza all'inizio dello scontro: l'ordine va dal risultato più alto al più basso. Sorpresi: svantaggio all'iniziativa."},
+ {t:"Lottare",k:"afferrare grapple colpo senz'armi",d:"Colpo senz'armi: il bersaglio (al massimo una taglia più grande) fa un TS su Forza o Destrezza contro CD 8 + modificatore di Forza + competenza. Se fallisce è Afferrato: velocità 0 finché chi lo tiene resta in presa."},
+ {t:"Riposi",k:"breve lungo recupero dadi vita",d:"Riposo breve: almeno 1 ora, puoi spendere Dadi Vita per recuperare PF. Riposo lungo: almeno 8 ore, recuperi tutti i PF, metà dei Dadi Vita spesi e le risorse a riposo lungo; riduce di 1 livello l'Esaurimento. Un solo riposo lungo ogni 24 ore."},
+ {t:"Esaurimento (2024)",k:"livelli sfinimento penalità velocità",d:"Ogni livello dà -2 ai tiri d20 (prove, tiri per colpire, tiri salvezza) e -1,5 m (5 ft) di velocità per livello. Al 6° livello si muore. Un riposo lungo toglie 1 livello."},
+ {t:"Rialzarsi da prono",k:"prono caduto movimento",d:"Alzarsi costa metà della tua velocità. Finché sei prono puoi solo strisciare. Gli attacchi in mischia contro di te hanno vantaggio, quelli a distanza svantaggio."},
+ {t:"Maestria con le armi",k:"mastery 2024 sfregiare indebolire",d:"Con una maestria che conosci puoi usare l'effetto speciale dell'arma (es. Sfregiare, Indebolire, Spingere) quando colpisci. Si scelgono le armi al livello di classe, e si cambiano dopo un riposo lungo."}
+];
+function mrRulesSearch(initial){
+  const idx=[];
+  MR_QUICK_RULES.forEach(r=>idx.push({g:"Regola (2024)",t:r.t,k:(r.t+" "+r.k).toLowerCase(),d:r.d}));
+  try{ COND.forEach(cn=>{ const i=COND_INFO[cn]; if(i) idx.push({g:"Condizione"+(i.hb?" (homebrew)":""),t:cn,k:cn.toLowerCase(),d:i.d}); }); }catch(e){}
+  try{ (Array.isArray(SPELLS)?SPELLS:[]).forEach(sp=>idx.push({g:"Incantesimo "+(sp.lv===0?"(trucchetto)":"(liv. "+sp.lv+")"),t:sp.n,k:(sp.n+" "+(sp.sc||"")).toLowerCase(),
+      d:[sp.cast,sp.range,sp.comp,sp.dur].filter(Boolean).join(" · ")+"\n"+(sp.d||"")})); }catch(e){}
+  const inp=el("input",{type:"search",placeholder:"Cerca: condizione, azione, incantesimo…",value:initial||"","aria-label":"Cerca regole",style:"width:100%;font-size:16px;padding:10px"});
+  const out=el("div",{style:"margin-top:10px;max-height:55vh;overflow:auto"});
+  const norm=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const draw=()=>{
+    out.innerHTML=""; const q=norm(inp.value).trim();
+    let hits=q?idx.map(e=>{ const t=norm(e.t), k=norm(e.k); let sc=0;
+        q.split(/\s+/).forEach(w=>{ if(t===w)sc+=10; else if(t.startsWith(w))sc+=6; else if(t.includes(w))sc+=4; else if(k.includes(w))sc+=2; else sc-=100; });
+        return {e,sc}; }).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc||a.e.t.localeCompare(b.e.t,"it")).slice(0,25).map(x=>x.e)
+      : idx.filter(e=>e.g==="Regola (2024)");
+    if(!hits.length){ out.append(el("p",{class:"muted"},"Nessun risultato.")); return; }
+    hits.forEach(e=>{
+      const d=el("details",{class:"card",style:"padding:8px 10px;margin-bottom:6px"},
+        el("summary",{style:"cursor:pointer;min-height:32px;display:flex;align-items:center;gap:8px"},el("b",{},e.t),el("span",{class:"muted",style:"font-size:12px"},e.g)),
+        el("p",{style:"font-size:13px;margin:6px 0 0;white-space:pre-wrap"},e.d));
+      if(hits.length<=3) d.open=true;
+      out.append(d); });
+  };
+  inp.oninput=draw; draw();
+  modal("🔎 Regole rapide",el("div",{},inp,out));
+  setTimeout(()=>{ try{inp.focus();}catch(e){} },50);
+}
 function showConditionGlossary(){
   const wrap=el("div",{});
   wrap.append(el("p",{class:"muted",style:"font-size:12px;margin-top:0"},"Condizioni ufficiali (SRD 5.1) e condizioni homebrew opzionali di Mythrender, chiaramente etichettate. Tocca una condizione nella scheda o nello scontro per rimuoverla quando termina."));
@@ -5927,6 +5983,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
+const MR_APP_VERSION="1.140.0"; // versione scritta nei backup (la var __me non e' globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -10418,7 +10475,7 @@ function persist(){
     settlements:STATE.settlements, guild:STATE.guild, settings:STATE.settings, mp:STATE.mp, dmSecrets:STATE.dmSecrets, lore:STATE.lore,
     worldMaps:STATE.worldMaps, pfCharacters:STATE.pfCharacters, pfWizard:STATE.pfWizard, pfCurrent:STATE.pfCurrent, rpgGame:STATE.rpgGame,
     pfCustomMonsters:STATE.pfCustomMonsters, pfCustomItems:STATE.pfCustomItems, pfCustomSpells:STATE.pfCustomSpells, rpg:STATE.rpg,
-    diceMacros:STATE.diceMacros, schemaV:3, savedAt:Date.now(), appV:(typeof __me!=="undefined"?__me:"") }));
+    diceMacros:STATE.diceMacros, customHorrorDomains:STATE.customHorrorDomains, schemaV:3, savedAt:Date.now(), appV:MR_APP_VERSION }));
     window.__mrSaveOk=true;
   }catch(e){/* modalità solo-memoria: usa Esporta per salvare */ window.__mrSaveOk=false; window.__mrSaveErr=e;
     try{ var _n=Date.now(); if(!window.__mrSaveWarnT||_n-window.__mrSaveWarnT>60000){ window.__mrSaveWarnT=_n; toast("Salvataggio non riuscito: spazio pieno o storage bloccato. Esporta un backup da Impostazioni."); } }catch(_){} }
@@ -10471,7 +10528,7 @@ function loadState(){
       // sta per entrare invece di ritrovarsi nell'ultimo usato.
       mode:null, rpgGame:null, pfCharacters:d.pfCharacters||[], pfWizard:d.pfWizard||null, pfCurrent:d.pfCurrent||null,
       pfCustomMonsters:d.pfCustomMonsters||[], pfCustomItems:d.pfCustomItems||[], pfCustomSpells:d.pfCustomSpells||[],
-      rpg:d.rpg||rpgDefaultState(), diceMacros:d.diceMacros||[]});
+      rpg:d.rpg||rpgDefaultState(), diceMacros:d.diceMacros||[], customHorrorDomains:Array.isArray(d.customHorrorDomains)?d.customHorrorDomains:[]});
       if(!STATE.mp.deviceId) STATE.mp.deviceId=uid()+uid();
       // Una delle vecchie chiavi OpenRouter incorporate (versioni precedenti) viene sostituita con
       // la nuova preimpostazione gratis se trovata in un salvataggio più vecchio (vedi
@@ -13308,6 +13365,45 @@ async function mpCombatEvent(c,cb,n,fallback){
     else if(r.down) toast(cb.name+" è a 0 PF.");
   }catch(e){ toast("Errore PF: "+(e.message||e)); }
 }
+/* 1.140.0: comandi del giocatore sul proprio personaggio (funzione SQL player_combat_action): reazione usata e,
+   se il DM l'ha abilitata per la campagna, auto-cura. Il server verifica che il combattente sia del giocatore. */
+async function mpPlayerAction(c,cb,action,value){
+  const sb=mpClient(); if(!sb||!c.cloudId) return;
+  const evId=(crypto&&crypto.randomUUID)?crypto.randomUUID():null; if(!evId){ toast("Browser non supportato per questa azione."); return; }
+  const refresh=async()=>{ const {data}=await sb.from("campaign_combat").select("*").eq("campaign_id",c.cloudId).maybeSingle(); if(data) MP_COMBAT_CACHE[c.cloudId]=data; };
+  const call=()=>sb.rpc("player_combat_action",{p_event_id:evId,p_campaign_id:c.cloudId,p_combatant_id:cb.id,p_action:action,p_value:value});
+  try{
+    let res; try{ res=await call(); }catch(e){ res={error:e}; }
+    if(res.error){
+      /* esito ambiguo: si verifica per event_id, mai si ripete alla cieca */
+      let applied=null; try{ const q=await sb.from("combat_events").select("event_id").eq("event_id",evId).maybeSingle(); applied=!!(q&&q.data); }catch(e2){}
+      if(applied){ await refresh(); render(); return; }
+      toast(applied===null?"Connessione instabile: controlla lo stato prima di ripetere.":"Non applicato: "+(res.error.message||res.error)); return;
+    }
+    const r=res.data&&res.data[0];
+    if(!r){ toast("Risposta vuota dal server."); return; }
+    if(r.outcome==="non_autorizzato"){ toast(action==="self_heal"?"Il DM non ha abilitato l'auto-cura (o non è il tuo personaggio).":"Non puoi modificare questo personaggio."); return; }
+    await refresh(); render();
+    if(action==="self_heal") toast("Curato: ora "+r.hp+" PF.");
+  }catch(e){ toast("Errore: "+(e.message||e)); }
+}
+/* Il DM assegna un combattente a un giocatore del tavolo (owner_id), cosi' quel giocatore puo' usare i comandi. */
+async function mpAssignOwnerModal(c,cb,ordered){
+  const roster=await mpFetchRoster(c);
+  const body=el("div",{},el("p",{class:"muted",style:"font-size:13px"},"Chi controlla "+cb.name+"? Il giocatore potrà segnare la propria reazione"+" e, se abiliti l'auto-cura, curarsi."));
+  const set=(pid)=>{ closeModal(); mpUpdateCombatants(c,ordered.map(x=>{ if(x.id!==cb.id) return x; const y=Object.assign({},x); if(pid) y.owner_id=pid; else delete y.owner_id; return y; })); };
+  roster.forEach(m=>body.append(el("button",{class:"btn ghost sm",style:"display:block;width:100%;text-align:left;margin-bottom:6px;min-height:44px",onclick:()=>set(m.playerId)},(cb.owner_id===m.playerId?"✓ ":"")+m.displayName)));
+  if(!roster.length) body.append(el("p",{class:"muted"},"Nessun giocatore ha ancora fatto accesso al tavolo."));
+  body.append(el("button",{class:"btn red sm",style:"margin-top:6px",onclick:()=>set(null)},"Nessuno"));
+  modal("Assegna "+cb.name,body);
+}
+async function mpToggleSelfHeal(c){
+  /* il flag vive in campaign_combat.player_self_heal (scrivibile solo dal DM): campaigns.data e' modificabile da ogni membro */
+  const cur=MP_COMBAT_CACHE[c.cloudId]; if(!cur){ toast("Nessun combattimento attivo."); return; }
+  const next=!cur.player_self_heal;
+  const ok=await mpSaveCombat(c,{player_self_heal:next});
+  if(ok!==false) toast(next?"Auto-cura dei giocatori abilitata.":"Auto-cura dei giocatori disabilitata.");
+}
 async function mpStartCombat(c,combatants){
   await mpSaveCombat(c,{active:true,round:1,turn_index:0,combatants:combatSort(combatants||[])});
 }
@@ -13318,7 +13414,11 @@ async function mpCombatTurn(c,dir){
   const n=(cur.combatants||[]).length; if(!n) return;
   let idx=cur.turn_index+dir, round=cur.round;
   if(idx>=n){ idx=0; round++; } else if(idx<0){ idx=n-1; round=Math.max(1,round-1); }
-  await mpSaveCombat(c,{turn_index:idx,round});
+  /* 1.140.0: la reazione si recupera all'inizio del proprio turno */
+  const ordered=combatSort(cur.combatants||[]); const next=ordered[idx];
+  const patch={turn_index:idx,round};
+  if(next&&next.reactionUsed) patch.combatants=ordered.map(x=>x.id===next.id?Object.assign({},x,{reactionUsed:false}):x);
+  await mpSaveCombat(c,patch);
 }
 /* ---- Aggiunta al tracker di iniziativa del Tavolo di un mostro/PNG preso dal bestiario
    (v1.39.x): STESSA fonte dati di addMonsterModal()/addMonsterModalPF() (Schermo del DM, vedi più
@@ -13435,11 +13535,11 @@ function mpCombatPanel(c){
     const activeId=ordered[cur.turn_index]&&ordered[cur.turn_index].id;
     body.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"},
       el("b",{style:"font-size:13px"},"⚔ Round "+cur.round),
-      isDm?el("button",{class:"vtt-btn sm",onclick:()=>mpEndCombat(c)},"Termina"):null));
+      isDm?el("span",{style:"display:flex;gap:4px"},el("button",{class:"vtt-btn sm",title:"Consenti ai giocatori di curare il proprio personaggio",onclick:()=>mpToggleSelfHeal(c)},(cur.player_self_heal?"✚ Auto-cura: sì":"✚ Auto-cura: no")),el("button",{class:"vtt-btn sm",onclick:()=>mpEndCombat(c)},"Termina")):null));
     visible.forEach(cb=>{
       const isTurn=cb.id===activeId;
       const row=el("div",{class:"vtt-roster-row",style:"display:flex;justify-content:space-between;align-items:center;gap:6px"+(isTurn?";border-color:var(--accent, #e0a83c);box-shadow:0 0 0 1px var(--accent, #e0a83c) inset":"")});
-      row.append(el("span",{},(isTurn?"▶ ":"")+cb.name+" ("+cb.initiative+")"+(cb.hidden&&isDm?" 🙈":"")));
+      row.append(el("span",{},(isTurn?"▶ ":"")+cb.name+" ("+cb.initiative+")"+(cb.hidden&&isDm?" 🙈":"")+(cb.reactionUsed?" ⚡✗":"")+(cb.owner_id&&cb.owner_id===MP_USER_ID?" 👤":"")));
       const rowBtns=el("span",{style:"display:flex;gap:4px;align-items:center"});
       // Scheda statistiche (v1.39.x): stessa distinzione già usata nel tracker dello Schermo del DM
       // (ref.cr presente solo sui mostri D&D, ref.level solo sulle creature PF_BESTIARY/homebrew
@@ -13457,6 +13557,11 @@ function mpCombatPanel(c){
           rowBtns.append(el("button",{class:"vtt-btn sm",title:"Imposta i PF massimi",onclick:()=>textPromptModal("PF massimi di "+cb.name,"10",(v)=>{const n=parseInt(v);if(n>0)setHp({hpMax:n,hp:n});})},"❤ PF"));
         }
       }
+      if(!isDm&&cb.owner_id&&cb.owner_id===MP_USER_ID&&!cb.dead){
+        rowBtns.append(el("button",{class:"vtt-btn sm",style:"min-height:36px",title:cb.reactionUsed?"Reazione già usata: tocca per ripristinarla":"Segna la reazione come usata",onclick:()=>mpPlayerAction(c,cb,"reaction",cb.reactionUsed?0:1)},cb.reactionUsed?"⚡ Usata":"⚡ Reazione"));
+        rowBtns.append(el("button",{class:"vtt-btn sm",style:"min-height:36px",title:"Auto-cura (se il DM l'ha abilitata)",onclick:()=>textPromptModal("Cura per "+cb.name,"5",(v)=>{const n=parseInt(v); if(n>0&&n<=1000) mpPlayerAction(c,cb,"self_heal",n);})},"✚ Cura"));
+      }
+      if(isDm&&(cb.is_pc||!cb.ref)) rowBtns.append(el("button",{class:"vtt-btn sm",title:"Assegna a un giocatore",onclick:()=>mpAssignOwnerModal(c,cb,ordered)},cb.owner_id?"👤✓":"👤"));
       if(isDm) rowBtns.append(el("button",{class:"vtt-btn sm",onclick:()=>{ mpUpdateCombatants(c,ordered.filter(x=>x.id!==cb.id)); }},"✕"));
       row.append(rowBtns);
       body.append(row);
@@ -14517,7 +14622,11 @@ function mapPanel(c,opts){
    combattimento o impostazioni (bug corretto: prima esportava solo personaggi/archivio, un utente
    che avesse ripristinato un backup su un altro dispositivo avrebbe perso tutto il resto). */
 function exportJSON(){
-  const data={_app:"Mythrender",_v:2,exported:new Date().toISOString(),
+  // Formato del backup completo (documentato in docs/formato_backup.md del progetto):
+  // _app, _v:2, schemaV:3, appV, exported + le chiavi sotto. La chiave AI personale resta nel file
+  // (scelta di Carmine, 1.140.0): chi condivide o carica il backup altrove deve ricordarsi che la contiene.
+  const data={_app:"Mythrender",_v:2,schemaV:3,appV:MR_APP_VERSION,exported:new Date().toISOString(),
+    customHorrorDomains:STATE.customHorrorDomains, rpg:STATE.rpg, diceMacros:STATE.diceMacros,
     characters:STATE.characters,customItems:STATE.customItems,
     customMonsters:STATE.customMonsters,customSpells:STATE.customSpells,
     customSubclasses:STATE.customSubclasses, customClasses:STATE.customClasses, customFeats:STATE.customFeats, customSpecies:STATE.customSpecies, combat:STATE.combat, dmNotes:STATE.dmNotes,
@@ -14533,10 +14642,24 @@ function exportJSON(){
     pfCharacters:STATE.pfCharacters, pfCustomMonsters:STATE.pfCustomMonsters, pfCustomItems:STATE.pfCustomItems, pfCustomSpells:STATE.pfCustomSpells};
   const bytes=new TextEncoder().encode(JSON.stringify(data,null,2));
   saveBytesChoosingLocation(bytes,"grimorio-backup.json","application/json","Backup completo");
+  try{ if(STATE.ai&&STATE.ai.key) setTimeout(()=>toast("Attenzione: il backup contiene la tua chiave AI. Non condividerlo."),600); }catch(_e){}
 }
 function importJSON(file){
   const r=new FileReader();
   r.onload=()=>{ try{ const d=JSON.parse(r.result);
+    // 1.140.0: validazione prima di toccare i dati. File non Mythrender, senza nessuna sezione
+    // riconoscibile, o creato da una versione piu' recente: si rifiuta senza modificare nulla.
+    if(!d||typeof d!=="object"||Array.isArray(d)){ toast("File non valido: non è un backup di Mythrender."); return; }
+    if(d.schemaV&&d.schemaV>3){ toast("Backup creato da una versione più recente di Mythrender: aggiorna l'app prima di ripristinare."); return; }
+    const _known=["characters","customItems","customMonsters","customSpells","campaigns","pfCharacters","combat","battleMaps","shops","lore"];
+    if(!_known.some(k=>d[k]!==undefined)){ toast("File non valido: nessun dato di Mythrender riconosciuto."); return; }
+    const _arrKeys=["characters","customItems","customMonsters","customSpells","customSubclasses","customClasses","customFeats","customSpecies","customHorrorDomains","campaigns","completedCampaigns","savedGens","battleMaps","shops","settlements","pfCharacters","pfCustomMonsters","pfCustomItems","pfCustomSpells","diceMacros"];
+    const _bad=_arrKeys.filter(k=>d[k]!==undefined&&d[k]!==null&&!Array.isArray(d[k]));
+    if(_bad.length){ toast("File non valido: sezioni corrotte ("+_bad.join(", ")+")."); return; }
+    try{ mrSnapshot(); }catch(_e){} // copia di sicurezza dello stato attuale prima di sovrascrivere
+    if(d.customHorrorDomains)STATE.customHorrorDomains=d.customHorrorDomains;
+    if(d.rpg&&typeof d.rpg==="object")STATE.rpg=d.rpg;
+    if(d.diceMacros)STATE.diceMacros=d.diceMacros;
     if(d.characters)STATE.characters=d.characters;
     if(d.customItems)STATE.customItems=d.customItems;
     if(d.customMonsters)STATE.customMonsters=d.customMonsters;
@@ -14553,7 +14676,7 @@ function importJSON(file){
     // dell'utente rispettata); se il backup non ne aveva, si usa la preimpostazione incorporata.
     if(d.ai){
       STATE.ai={
-        key:d.ai.key||"",
+        key:d.ai.key||(STATE.ai&&STATE.ai.key)||"",
         baseUrl:d.ai.baseUrl||DEFAULT_AI_BASE_URL,
         model:d.ai.model||AI_FREE_FALLBACK_MODELS[0],
         enabled:true
@@ -14627,7 +14750,7 @@ const DATA_KEYS=[
   {k:"customSpecies", id:"name", label:"specie"}
 ];
 function collectData(){
-  const d={_app:"Mythrender",_v:1,schemaV:3,appV:(typeof __me!=="undefined"?__me:""),exported:new Date().toISOString()};
+  const d={_app:"Mythrender",_v:1,schemaV:3,appV:MR_APP_VERSION,exported:new Date().toISOString()};
   DATA_KEYS.forEach(x=>d[x.k]=STATE[x.k]||[]);
   return d;
 }
@@ -36989,6 +37112,7 @@ function viewSheet(){
   // Condizioni + note
   const cnCard=el("div",{class:"card"});
   cnCard.append(el("div",{class:"section-title"},"Condizioni & Note",el("span",{class:"ln"}),
+    el("button",{class:"btn ghost sm",onclick:()=>mrRulesSearch()},"🔎 Regole"),
     el("button",{class:"btn ghost sm",onclick:showConditionGlossary},"📋 Glossario")));
   const condWrap=el("div",{style:"margin-bottom:10px"});
   const renderConds=()=>{condWrap.innerHTML="";
@@ -37943,12 +38067,27 @@ function renderAsiFeatChoice(c, newLevel, body){
   };
   return result;
 }
+/* 1.140.0: catena di level-up per il "livello iniziale" scelto nel wizard. Il giocatore conferma
+   comunque ogni livello (ASI/talento, incantesimi, sottoclasse): niente scelte automatiche. */
+function mrLevelChain(c){
+  const q=STATE.levelQueue; if(!q||q.id!==c.id) return;
+  if(Date.now()>q.exp){ STATE.levelQueue=null; return; }
+  if(c.level<q.target){
+    q.armed=true; const lv0=c.level;
+    setTimeout(()=>{ levelUp(c);
+      /* se il giocatore chiude la finestra senza confermare, la catena si ferma e si dichiara */
+      const iv=setInterval(()=>{ if(c.level!==lv0){ clearInterval(iv); return; }
+        if(!document.querySelector("#modalRoot .modal")){ clearInterval(iv); STATE.levelQueue=null; toast("Salita interrotta al livello "+c.level+". Puoi continuare con «Sali di livello»."); } },500);
+    },250);
+  } else STATE.levelQueue=null;
+}
 function levelUp(c){
   if(c.level>=20 && !c.epicLevelsEnabled){
     offerEpicLevels(c);
     return;
   }
   if(c.level>=30){toast("Livello massimo (30, epico) raggiunto");return;}
+  { const _q=STATE.levelQueue; const _armed=!!(_q&&_q.id===c.id&&_q.armed); if(_q&&_q.id===c.id) _q.armed=false; if(!_armed) STATE.levelQueue=null; } // un level-up manuale non eredita mai una catena vecchia
   const cls=CLASSES[c.cls];
   const newLevel=c.level+1;
   const d=derived(c);
@@ -37994,8 +38133,9 @@ function levelUp(c){
     c.hpCur=(c.hpCur||0)+hpGain;
     save(); closeModal(); render(); toast("Salito a livello "+newLevel+"!"); levelUpBurst("Livello "+newLevel);
     const nextStep=()=>{ const addedFeat=asiResult&&asiResult.feat;
-      if(addedFeat&&featChoiceSpec(addedFeat.name)) resolveFeatChoices(c,addedFeat);
-      else if(c.level>=SUBCLASS_LEVEL && !c.subclass) chooseSubclass(c,0); };
+      const afterFeat=()=>{ if(c.level>=SUBCLASS_LEVEL && !c.subclass) chooseSubclass(c,0); else mrLevelChain(c); };
+      if(addedFeat&&featChoiceSpec(addedFeat.name)) resolveFeatChoices(c,addedFeat,afterFeat);
+      else afterFeat(); };
     learnSpells(c, c.cls, newLevel-1, newLevel, nextStep);
   }},"Conferma level-up");
   modal("⬆ Sali di Livello: "+(c.name||c.cls), body, confirmBtn);
@@ -39175,7 +39315,12 @@ const WIZ_STEP=[
     box.append(el("div",{class:"section-title"},"Riepilogo",el("span",{class:"ln"})));
     box.append(el("div",{class:"sheet-head"},el("div",{class:"avatar"},c.icon),
       el("div",{},el("h2",{style:"color:var(--gold2);margin:0"},c.name||"Senza nome"),
-        el("div",{class:"muted"},`${c.race} · ${c.cls} · ${c.background} · Livello 1`))));
+        el("div",{class:"muted"},`${c.race} · ${c.cls} · ${c.background} · Livello 1`+((w.startLevel||1)>1?` (poi sali a ${w.startLevel})`:"")))));
+    { const lvSel=styleSelect(el("select",{id:"wizStartLevel"},...Array.from({length:20},(_,i)=>el("option",{value:String(i+1),selected:(w.startLevel||1)===i+1?"selected":null},"Livello "+(i+1)))));
+      lvSel.onchange=()=>{ w.startLevel=parseInt(lvSel.value)||1; render(); };
+      box.append(el("label",{class:"fld",style:"margin-top:12px"},el("span",{},"Livello iniziale"),lvSel,
+        el("small",{class:"muted"},"Crei il personaggio al 1° livello e sali subito fino a quello scelto, confermando ogni livello (PF medi, talenti o aumenti, incantesimi, sottoclasse).")));
+    }
     const g=el("div",{style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px"});
     g.append(
       el("div",{class:"statbox"},el("div",{class:"big"},d.ac),el("div",{class:"lbl"},"CA")),
@@ -39356,8 +39501,10 @@ function finishWizard(w){
   save();
   go("companion",{current:c.id});
   toast("Personaggio creato!");
+  const _target=Math.max(1,Math.min(20,w.startLevel||1));
+  const _afterSpells=()=>{ if(_target>1){ STATE.levelQueue={id:c.id,target:_target,exp:Date.now()+3600000}; mrLevelChain(c); } };
   // scelta incantesimi iniziali per gli incantatori (stile BG3)
-  if(CLASSES[c.cls]?.caster) learnSpells(c, c.cls, 0, 1);
+  if(CLASSES[c.cls]?.caster) learnSpells(c, c.cls, 0, 1, _afterSpells); else _afterSpells();
 }
 
 /* ---- Importazione personaggio da PDF (lettura fedele + revisione manuale obbligatoria) ---- */
@@ -42181,7 +42328,7 @@ function dmCombat(){
 function dmCombatInner(){
   const cb=STATE.combat;
   const bm=battlemapOf(cb);
-  const wrap=el("div",{class:"grid"});
+  const wrap=el("div",{class:"grid mr-combat"});
   let selectedId=null; // combattente evidenziato in comune tra lista e griglia (solo visuale, non salvato)
 
   /* ---- Controlli scontro (round/turno, aggiungi/rimuovi combattenti) ---- */
@@ -42193,6 +42340,7 @@ function dmCombatInner(){
   btns.append(
     el("button",{class:"btn sm",onclick:()=>{nextTurn();}},"▶ Prossimo turno"),
     el("button",{class:"btn ghost sm",title:"Annulla l'ultimo passaggio di turno (ripristina turno, round e PF)",onclick:()=>mrCombatUndo()},"↶ Annulla turno"),
+    el("button",{class:"btn ghost sm",title:"Cerca una regola, una condizione o un incantesimo",onclick:()=>mrRulesSearch()},"🔎 Regole"),
     el("button",{class:"btn ghost sm",onclick:()=>{cb.round=1;cb.turn=0;cb.active=false;save();render();}},"↺ Reset round"),
     el("button",{class:"btn ghost sm",onclick:()=>addMonsterModal()},"＋ Aggiungi avversario"),
     el("button",{class:"btn ghost sm",onclick:()=>addCombatantModal()},"＋ Manuale"),
@@ -45574,7 +45722,7 @@ function chooseSubclass(c,idx=0){
   [...available.map(o=>({name:o.name,srd:true,nFeat:o.features.length,origin:o.origin})),
    ...custom.map(s=>({name:s.name,srd:false,nFeat:subclassFeatsFor(cls,s.name).length,origin:{homebrew:true,source:"Personalizzata (Forgia)"}}))
   ].forEach(o=>{
-    opts.append(el("div",{class:"opt"+(target.subclass===o.name?" sel":""),onclick:()=>{target.subclass=o.name;save();closeModal();render();toast("Sottoclasse: "+o.name);}},
+    opts.append(el("div",{class:"opt"+(target.subclass===o.name?" sel":""),onclick:()=>{target.subclass=o.name;save();closeModal();render();toast("Sottoclasse: "+o.name); if(idx===0) mrLevelChain(c);}},
       el("h4",{},o.name,o.origin.homebrew?el("span",{class:"pill",style:"margin-left:6px;font-size:12px;opacity:.85"},"🌿"):""),
       el("small",{},o.origin.source+" · "+o.nFeat+" privilegi")));
   });
@@ -50059,7 +50207,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.139.0";
+    var __me="1.140.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -50084,7 +50232,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.132.0"; // 21 illustrazioni nuove
 //var ROLLONE_CONTENT_VERSION = "1.133.0"; // 23 illustrazioni nuove per sottoclassi
 //var ROLLONE_CONTENT_VERSION = "1.134.0"; // dati sicuri, rete, carico, annulla turno, accessibilita
-var ROLLONE_CONTENT_VERSION = "1.139.0"; // salvataggio tavolo con controllo di revisione, errori ambigui senza ripiego
+// var ROLLONE_CONTENT_VERSION = "1.139.0"; // salvataggio tavolo con controllo di revisione, errori ambigui senza ripiego
+var ROLLONE_CONTENT_VERSION = "1.140.0"; // livello iniziale nel wizard, export/import documentato, vista combattimento mobile
 // var ROLLONE_CONTENT_VERSION = "1.138.0"; // Furia, Esaurimento 2024, effetti a durata, Incantatore da guerra
 // var ROLLONE_CONTENT_VERSION = "1.137.0"; // danni di combattimento condiviso come eventi idempotenti
 // var ROLLONE_CONTENT_VERSION = "1.136.1"; // morte, fallimenti e Concentrazione 2024
