@@ -13265,6 +13265,26 @@ async function mpSaveCombat(c,patch){
     MP_COMBAT_CACHE[c.cloudId]=data; render();
   }catch(e){ toast("Errore iniziativa: "+(e.message||e)); }
 }
+/* 1.137.0: danni e cure del tavolo come evento idempotente con revisione (funzione SQL apply_combat_event).
+   n>0 danno, n<0 cura. Ritenta una volta su conflitto di revisione; se la funzione non esiste ripiega sul vecchio salvataggio. */
+async function mpCombatEvent(c,cb,n,fallback){
+  const sb=mpClient(); if(!sb||!c.cloudId){ return fallback&&fallback(); }
+  const evId=(crypto&&crypto.randomUUID)?crypto.randomUUID():null; if(!evId) return fallback&&fallback();
+  const type=n>0?"damage":"heal", payload={target_id:cb.id,amount:Math.abs(n)};
+  const call=async()=>sb.rpc("apply_combat_event",{p_event_id:evId,p_campaign_id:c.cloudId,p_type:type,p_payload:payload,p_expected_rev:(MP_COMBAT_CACHE[c.cloudId]||{}).rev??null});
+  const refresh=async()=>{ const {data}=await sb.from("campaign_combat").select("*").eq("campaign_id",c.cloudId).maybeSingle(); if(data) MP_COMBAT_CACHE[c.cloudId]=data; };
+  try{
+    let {data,error}=await call();
+    if(!error&&data&&data[0]&&data[0].outcome==="conflitto_revisione"){ await refresh(); ({data,error}=await call()); }
+    if(error){ if(/function|does not exist|schema cache/i.test(error.message||"")&&fallback) return fallback(); throw error; }
+    const r=data&&data[0]; if(!r) throw new Error("risposta vuota");
+    if(r.outcome==="non_autorizzato"){ toast("Solo il DM può modificare i PF."); return; }
+    if(r.outcome==="conflitto_revisione"){ toast("Il combattimento è cambiato altrove, riprova."); await refresh(); render(); return; }
+    await refresh(); render();
+    if(r.dead) toast("☠ "+cb.name+" è morto.");
+    else if(r.down) toast(cb.name+" è a 0 PF.");
+  }catch(e){ toast("Errore PF: "+(e.message||e)); }
+}
 async function mpStartCombat(c,combatants){
   await mpSaveCombat(c,{active:true,round:1,turn_index:0,combatants:combatSort(combatants||[])});
 }
@@ -13409,7 +13429,7 @@ function mpCombatPanel(c){
       if(isDm&&!cb.is_pc){
         const setHp=(patch)=>mpUpdateCombatants(c,ordered.map(x=>x.id===cb.id?Object.assign({},x,patch):x));
         if(cb.hpMax>0){
-          rowBtns.append(el("button",{class:"vtt-btn sm",title:"Danni o cure (numero negativo = cure)",onclick:()=>textPromptModal("Danni a "+cb.name,"0",(v)=>{const n=parseInt(v);if(isNaN(n))return;setHp({hp:Math.max(0,Math.min(cb.hpMax,(cb.hp==null?cb.hpMax:cb.hp)-n))});})},"❤ "+(cb.hp==null?cb.hpMax:cb.hp)+"/"+cb.hpMax));
+          rowBtns.append(el("button",{class:"vtt-btn sm",title:"Danni o cure (numero negativo = cure)",onclick:()=>textPromptModal("Danni a "+cb.name,"0",(v)=>{const n=parseInt(v);if(isNaN(n)||n===0)return;mpCombatEvent(c,cb,n,()=>setHp({hp:Math.max(0,Math.min(cb.hpMax,(cb.hp==null?cb.hpMax:cb.hp)-n))}));})},"❤ "+(cb.hp==null?cb.hpMax:cb.hp)+"/"+cb.hpMax));
         } else {
           rowBtns.append(el("button",{class:"vtt-btn sm",title:"Imposta i PF massimi",onclick:()=>textPromptModal("PF massimi di "+cb.name,"10",(v)=>{const n=parseInt(v);if(n>0)setHp({hpMax:n,hp:n});})},"❤ PF"));
         }
@@ -50010,7 +50030,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.136.1";
+    var __me="1.137.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -50035,7 +50055,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.132.0"; // 21 illustrazioni nuove
 //var ROLLONE_CONTENT_VERSION = "1.133.0"; // 23 illustrazioni nuove per sottoclassi
 //var ROLLONE_CONTENT_VERSION = "1.134.0"; // dati sicuri, rete, carico, annulla turno, accessibilita
-var ROLLONE_CONTENT_VERSION = "1.136.1"; // morte, fallimenti e Concentrazione 2024
+var ROLLONE_CONTENT_VERSION = "1.137.0"; // danni di combattimento condiviso come eventi idempotenti
+// var ROLLONE_CONTENT_VERSION = "1.136.1"; // morte, fallimenti e Concentrazione 2024
 // var ROLLONE_CONTENT_VERSION = "1.136.0"; // regole danno 2024, MR_STORE
 // var ROLLONE_CONTENT_VERSION = "1.135.0"; // dungeon con seme
 // var ROLLONE_CONTENT_VERSION = "1.128.0"; // 2026-12-08: Mondo Vivo con riassunto «Cosa è cambiato dall'ultima volta»
