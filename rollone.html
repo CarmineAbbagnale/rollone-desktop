@@ -13258,12 +13258,26 @@ function combatSort(combatants){
 async function mpSaveCombat(c,patch){
   const sb=mpClient(); if(!sb||!c.cloudId) return;
   const prev=MP_COMBAT_CACHE[c.cloudId]||{campaign_id:c.cloudId,active:false,round:1,turn_index:0,combatants:[]};
-  const next=Object.assign({},prev,patch,{campaign_id:c.cloudId,updated_at:new Date().toISOString(),updated_by:MP_USER_ID});
+  const meta={updated_at:new Date().toISOString(),updated_by:MP_USER_ID};
   try{
-    const {data,error}=await sb.from("campaign_combat").upsert(next,{onConflict:"campaign_id"}).select().single();
-    if(error) throw error;
-    MP_COMBAT_CACHE[c.cloudId]=data; render();
-  }catch(e){ toast("Errore iniziativa: "+(e.message||e)); }
+    let data,error;
+    if(prev.rev!==undefined&&prev.rev!==null){
+      /* 1.139.0: compare-and-swap. Scrive solo se la riga e ancora alla revisione letta: niente sovrascritture silenziose. */
+      ({data,error}=await sb.from("campaign_combat").update(Object.assign({},patch,meta)).eq("campaign_id",c.cloudId).eq("rev",prev.rev).select());
+      if(error) throw error;
+      if(!data||!data.length){
+        const cur=await sb.from("campaign_combat").select("*").eq("campaign_id",c.cloudId).maybeSingle();
+        if(cur.data) MP_COMBAT_CACHE[c.cloudId]=cur.data;
+        toast("Il combattimento è stato modificato da un altro dispositivo: ho ricaricato lo stato, ripeti l'azione."); render(); return false;
+      }
+      data=data[0];
+    }else{
+      const next=Object.assign({},prev,patch,meta,{campaign_id:c.cloudId}); delete next.rev;
+      ({data,error}=await sb.from("campaign_combat").upsert(next,{onConflict:"campaign_id"}).select().single());
+      if(error) throw error;
+    }
+    MP_COMBAT_CACHE[c.cloudId]=data; render(); return true;
+  }catch(e){ toast("Errore iniziativa: "+(e.message||e)); return false; }
 }
 /* 1.137.0: danni e cure del tavolo come evento idempotente con revisione (funzione SQL apply_combat_event).
    n>0 danno, n<0 cura. Ritenta una volta su conflitto di revisione; se la funzione non esiste ripiega sul vecchio salvataggio. */
@@ -13273,11 +13287,20 @@ async function mpCombatEvent(c,cb,n,fallback){
   const type=n>0?"damage":"heal", payload={target_id:cb.id,amount:Math.abs(n)};
   const call=async()=>sb.rpc("apply_combat_event",{p_event_id:evId,p_campaign_id:c.cloudId,p_type:type,p_payload:payload,p_expected_rev:(MP_COMBAT_CACHE[c.cloudId]||{}).rev??null});
   const refresh=async()=>{ const {data}=await sb.from("campaign_combat").select("*").eq("campaign_id",c.cloudId).maybeSingle(); if(data) MP_COMBAT_CACHE[c.cloudId]=data; };
+  /* Il ripiego sul vecchio salvataggio e consentito SOLO se il server dice con certezza che la funzione non esiste (PGRST202): mai su timeout o errori di rete. */
+  const missing=(er)=>!!er&&(er.code==="PGRST202"||/Could not find the function/i.test(er.message||""));
   try{
-    let {data,error}=await call();
-    if(!error&&data&&data[0]&&data[0].outcome==="conflitto_revisione"){ await refresh(); ({data,error}=await call()); }
-    if(error){ if(/function|does not exist|schema cache/i.test(error.message||"")&&fallback) return fallback(); throw error; }
-    const r=data&&data[0]; if(!r) throw new Error("risposta vuota");
+    let res; try{ res=await call(); }catch(netErr){ res={error:netErr,thrown:true}; }
+    if(!res.error&&res.data&&res.data[0]&&res.data[0].outcome==="conflitto_revisione"){ await refresh(); try{ res=await call(); }catch(netErr){ res={error:netErr,thrown:true}; } }
+    if(res.error){
+      if(missing(res.error)&&fallback) return fallback();
+      /* Esito ambiguo: la richiesta puo essere stata applicata prima che la risposta andasse persa. Lo si verifica per event_id, mai riscrivendo. */
+      let applied=false; try{ const q=await sb.from("combat_events").select("event_id").eq("event_id",evId).maybeSingle(); applied=!!(q&&q.data); }catch(e2){ applied=null; }
+      if(applied){ await refresh(); render(); toast("Danno registrato (risposta persa, verificato)."); return; }
+      toast(applied===null?"Connessione instabile: non so se il danno è stato applicato. Controlla i PF prima di ripetere.":"Non applicato: "+(res.error.message||res.error)+". Riprova.");
+      return;
+    }
+    const r=res.data&&res.data[0]; if(!r) throw new Error("risposta vuota");
     if(r.outcome==="non_autorizzato"){ toast("Solo il DM può modificare i PF."); return; }
     if(r.outcome==="conflitto_revisione"){ toast("Il combattimento è cambiato altrove, riprova."); await refresh(); render(); return; }
     await refresh(); render();
@@ -50036,7 +50059,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.138.0";
+    var __me="1.139.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -50061,7 +50084,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.132.0"; // 21 illustrazioni nuove
 //var ROLLONE_CONTENT_VERSION = "1.133.0"; // 23 illustrazioni nuove per sottoclassi
 //var ROLLONE_CONTENT_VERSION = "1.134.0"; // dati sicuri, rete, carico, annulla turno, accessibilita
-var ROLLONE_CONTENT_VERSION = "1.138.0"; // Furia, Esaurimento 2024, effetti a durata, Incantatore da guerra
+var ROLLONE_CONTENT_VERSION = "1.139.0"; // salvataggio tavolo con controllo di revisione, errori ambigui senza ripiego
+// var ROLLONE_CONTENT_VERSION = "1.138.0"; // Furia, Esaurimento 2024, effetti a durata, Incantatore da guerra
 // var ROLLONE_CONTENT_VERSION = "1.137.0"; // danni di combattimento condiviso come eventi idempotenti
 // var ROLLONE_CONTENT_VERSION = "1.136.1"; // morte, fallimenti e Concentrazione 2024
 // var ROLLONE_CONTENT_VERSION = "1.136.0"; // regole danno 2024, MR_STORE
@@ -50803,7 +50827,7 @@ var ROLLONE_CONTENT_VERSION = "1.138.0"; // Furia, Esaurimento 2024, effetti a d
         r=R.damage(c.hpCur,c.hpTemp,action.amount,max);
         c.hpCur=r.hp; c.hpTemp=r.temp;
         var fails=null;
-        if(wasZero&&(action.amount|0)>0&&!r.instantDeath){ c.deathSaves=c.deathSaves||{s:0,f:0}; c.deathSaves.f=Math.min(3,(c.deathSaves.f|0)+(action.crit?2:1)); fails=c.deathSaves.f; }
+        if(wasZero&&(r.hpDamage|0)>0&&!r.instantDeath){ c.deathSaves=c.deathSaves||{s:0,f:0}; c.deathSaves.f=Math.min(3,(c.deathSaves.f|0)+(action.crit?2:1)); fails=c.deathSaves.f; }
         /* Concentrazione 2024: a 0 PF il personaggio e Incapacitato, l'effetto termina senza tiro; altrimenti TS Cos per ogni istanza di danno */
         var conc=null;
         if(c.concentration&&(r.hpDamage||0)>0){
