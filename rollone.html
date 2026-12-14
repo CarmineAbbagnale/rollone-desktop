@@ -3433,7 +3433,7 @@ const MR_QUICK_RULES=[
  {t:"Colpo critico",k:"20 naturale doppio danni",d:"Un 20 naturale sul tiro per colpire è sempre un successo e raddoppia i dadi di danno (si tirano due volte e si sommano, più i bonus una sola volta)."},
  {t:"Iniziativa",k:"ordine turno destrezza",d:"Prova di Destrezza all'inizio dello scontro: l'ordine va dal risultato più alto al più basso. Sorpresi: svantaggio all'iniziativa."},
  {t:"Lottare",k:"afferrare grapple colpo senz'armi",d:"Colpo senz'armi: il bersaglio (al massimo una taglia più grande) fa un TS su Forza o Destrezza contro CD 8 + modificatore di Forza + competenza. Se fallisce è Afferrato: velocità 0 finché chi lo tiene resta in presa."},
- {t:"Riposi",k:"breve lungo recupero dadi vita",d:"Riposo breve: almeno 1 ora, puoi spendere Dadi Vita per recuperare PF. Riposo lungo: almeno 8 ore, recuperi tutti i PF, metà dei Dadi Vita spesi e le risorse a riposo lungo; riduce di 1 livello l'Esaurimento. Un solo riposo lungo ogni 24 ore."},
+ {t:"Riposi",k:"breve lungo recupero dadi vita",d:"Riposo breve: almeno 1 ora, puoi spendere Dadi Vita per recuperare PF. Riposo lungo (2024): almeno 8 ore, di cui almeno 6 di sonno, e serve almeno 1 PF per iniziarlo. Recuperi tutti i PF, tutti i Dadi Vita spesi e le risorse a riposo lungo; riduce di 1 livello l'Esaurimento. Un altro riposo lungo si può iniziare solo dopo almeno 16 ore. Un solo riposo lungo ogni 24 ore."},
  {t:"Esaurimento (2024)",k:"livelli sfinimento penalità velocità",d:"Ogni livello dà -2 ai tiri d20 (prove, tiri per colpire, tiri salvezza) e -1,5 m (5 ft) di velocità per livello. Al 6° livello si muore. Un riposo lungo toglie 1 livello."},
  {t:"Rialzarsi da prono",k:"prono caduto movimento",d:"Alzarsi costa metà della tua velocità. Finché sei prono puoi solo strisciare. Gli attacchi in mischia contro di te hanno vantaggio, quelli a distanza svantaggio."},
  {t:"Maestria con le armi",k:"mastery 2024 sfregiare indebolire",d:"Con una maestria che conosci puoi usare l'effetto speciale dell'arma (es. Sfregiare, Indebolire, Spingere) quando colpisci. Si scelgono le armi al livello di classe, e si cambiano dopo un riposo lungo."}
@@ -5983,7 +5983,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.140.2"; // versione scritta nei backup (la var __me non e' globale)
+const MR_APP_VERSION="1.141.0"; // versione scritta nei backup (la var __me non e' globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7304,7 +7304,7 @@ const NEUTRAL_SRC="Ispirato a D&D 5e, riscritto da Mythrender.";
 const SRD_ATTRIBUTION="Quest'opera include materiale tratto dal System Reference Document 5.2.1 (\"SRD 5.2.1\") di Wizards of the Coast LLC, disponibile all'indirizzo https://www.dndbeyond.com/srd. Il SRD 5.2.1 è concesso in licenza ai sensi della licenza Creative Commons Attribution 4.0 International, disponibile all'indirizzo https://creativecommons.org/licenses/by/4.0/legalcode. Il materiale è stato tradotto in italiano, adattato e in parte riscritto da Mythrender.";
 const MYTH_DISCLAIMER="Mythrender è un progetto indipendente, gratuito e non ufficiale, realizzato da un appassionato. Non è affiliato, approvato, sponsorizzato né autorizzato da Wizards of the Coast. Dungeons & Dragons e i relativi marchi appartengono ai rispettivi proprietari. I contenuti sono ispirati a D&D 5e e riscritti da Mythrender; le parti contrassegnate come homebrew sono creazioni originali.";
 const ART_BASE="https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/art/";
-const ART_SET=new Set(["classe_artificiere","classe_barbaro","classe_bardo","classe_biomanzista","classe_cacciatore_di_taglie","classe_chierico","classe_cultista_di_sangue","classe_druido","classe_egida","classe_eretico_sacro","classe_guerriero","classe_ibrido_arcano","classe_ingannatore_antico","classe_inquisitore","classe_ipnotista","classe_ladro","classe_lama_runica","classe_mago","classe_mago_della_morte","classe_maledetto","classe_monaco","classe_paladino","classe_plasmatore","classe_portatore_della_lama_viva","classe_pugile","classe_ranger","classe_sciamano","classe_semidio","classe_sfinge","classe_spadamante_del_prisma","classe_spettro_guerriero","classe_strega","classe_stregone","classe_tessitore_d_inverno","classe_vagabondo","classe_vincolato_dai_desideri","classe_warlock","ogg_amuleto_della_salute","ogg_anello_di_caduta_delle_piume","ogg_anello_di_elusione","ogg_anello_di_protezione","ogg_armatura_1","ogg_bacchetta_delle_palle_di_fuoco","ogg_borsa_conservante","ogg_bracciali_dell_arcieria","ogg_bracciali_della_difesa","ogg_brocca_dell_alchimia","ogg_buco_portatile","ogg_cappello_dei_travestimenti","ogg_cintura_di_forza_da_gigante_delle_colline","ogg_colla_sovrana","ogg_corda_della_scalata","ogg_corno_dell_esplosione","ogg_decanter_d_acqua_infinita","ogg_elmo_della_telepatia","ogg_faretra_di_ehlonna","ogg_fascia_dell_intelletto","ogg_fortezza_istantanea","ogg_globo_vagante","ogg_guanti_acchiappaproiettili","ogg_guanti_del_nuoto_e_della_scalata","ogg_lama_fiammeggiante","ogg_lanterna_della_rivelazione","ogg_manopole_della_forza_da_ogre","ogg_mantello_della_protezione","ogg_mantello_elfico","ogg_manuale_della_fatica_proficua","ogg_manuale_della_rapidita_d_azione","ogg_manuale_della_salute_fisica","ogg_manuale_di_acrobazia","ogg_manuale_di_addestrare_animali","ogg_manuale_di_arcano","ogg_occhiali_dell_aquila","ogg_occhiali_della_notte","ogg_pietre_comunicanti","ogg_polvere_di_scomparsa","ogg_pozione_di_guarigione","ogg_pozione_di_guarigione_superiore","ogg_pugnale_del_veleno","ogg_sacco_dei_trucchi","ogg_sacco_di_prodigi","ogg_scudo_1","ogg_sfera_di_cristallo","ogg_solvente_universale","ogg_spada_1","ogg_stivali_del_balzo_e_della_foga","ogg_stivali_della_velocita","ogg_stivali_elfici","ogg_tomo_del_pensiero_lucido","ogg_tomo_della_comprensione","ogg_tomo_della_leadership_e_dell_influenza","ogg_ventaglio_del_vento","ogg_verga_immobile","ogg_veste_degli_oggetti_utili","ogg_zampogne_dei_lamenti","sfondo_accolito","sfondo_artigiano","sfondo_ciarlatano","sfondo_contadino","sfondo_criminale","sfondo_eremita","sfondo_guardia","sfondo_guida","sfondo_intrattenitore","sfondo_marinaio","sfondo_mercante","sfondo_nobile","sfondo_sapiente","sfondo_scriba","sfondo_soldato","sfondo_sopravvissuto_alla_nebbia","sfondo_viaggiatore","specie_aarakocra","specie_aasimar","specie_bugbear","specie_cantore_di_pietra","specie_centauro","specie_changeling","specie_dhampir","specie_dragonide","specie_drider","specie_duergar","specie_elfo","specie_fata","specie_figli_della_brace","specie_firbolg","specie_forgiato","specie_genasi_del_fuoco","specie_genasi_dell_acqua","specie_genasi_dell_aria","specie_genasi_della_terra","specie_githyanki","specie_githzerai","specie_gnomo","specie_goblin","specie_goliath","specie_halfling","specie_harengon","specie_hobgoblin","specie_kalashtar","specie_kenku","specie_kobold","specie_kuo_toa","specie_leonino","specie_loxodon","specie_lupin","specie_mezzelfo","specie_mezzorco","specie_minotauro","specie_nano","specie_orco","specie_owlin","specie_popolo_della_bruma","specie_radicati","specie_redivivo","specie_ridestato","specie_satiro","specie_segnati_dal_baratro","specie_semidrago","specie_shifter","specie_stirpe_di_corallo","specie_svirfneblin","specie_tabaxi","specie_tiefling","specie_tortle","specie_triton","specie_umano","specie_uomo_lucertola","specie_yuan_ti","sub_barbaro_cammino_del_berserker","sub_barbaro_cammino_del_cuore_selvaggio","sub_barbaro_cammino_del_guardiano_ancestrale","sub_barbaro_cammino_del_guerriero_totemico","sub_barbaro_cammino_del_vaso_fulminante","sub_barbaro_cammino_dell_albero_del_mondo","sub_barbaro_cammino_dell_araldo_della_tempesta","sub_barbaro_cammino_della_bestia","sub_barbaro_cammino_della_furia_sepolta","sub_barbaro_cammino_della_magia_selvaggia","sub_barbaro_cammino_dello_zelota","sub_bardo_collegio_dei_cantori","sub_bardo_collegio_dei_racconti_proibiti","sub_bardo_collegio_dei_sussurri","sub_bardo_collegio_del_fascino","sub_bardo_collegio_del_valore","sub_bardo_collegio_dell_eloquenza","sub_bardo_collegio_della_creazione","sub_bardo_collegio_della_danza","sub_bardo_collegio_della_follia","sub_bardo_collegio_della_lama_incantata","sub_bardo_collegio_della_sapienza","sub_bardo_collegio_delle_carte","sub_bardo_collegio_delle_marionette","sub_bardo_collegio_delle_spade","sub_chierico_dominio_del_crepuscolo","sub_chierico_dominio_del_debito","sub_chierico_dominio_del_terrore","sub_chierico_dominio_dell_eschaton","sub_chierico_dominio_dell_inganno","sub_chierico_dominio_dell_ordine","sub_chierico_dominio_della_conoscenza","sub_chierico_dominio_della_folgore","sub_chierico_dominio_della_forgia","sub_chierico_dominio_della_guerra","sub_chierico_dominio_della_liberta","sub_chierico_dominio_della_luce","sub_chierico_dominio_della_natura","sub_chierico_dominio_della_pace","sub_chierico_dominio_della_tempesta","sub_chierico_dominio_della_tomba","sub_chierico_dominio_della_vita","sub_druido_circolo_dei_sogni","sub_druido_circolo_del_fuoco_selvaggio","sub_druido_circolo_del_mare","sub_druido_circolo_del_pastore","sub_druido_circolo_del_raccolto_amaro","sub_druido_circolo_del_sole","sub_druido_circolo_dell_artiglio","sub_druido_circolo_della_luna","sub_druido_circolo_della_terra","sub_druido_circolo_delle_spine","sub_druido_circolo_delle_spore","sub_druido_circolo_delle_spore_rielaborazione_2024","sub_druido_circolo_delle_stelle","sub_guerriero_arciere_arcano","sub_guerriero_cacciatore_d_incubi","sub_guerriero_campione","sub_guerriero_cavaliere","sub_guerriero_cavaliere_del_cuore_infranto","sub_guerriero_cavaliere_mistico","sub_guerriero_cavaliere_runico","sub_guerriero_duellante","sub_guerriero_guardiano_della_piaga","sub_guerriero_guerriero_psionico","sub_guerriero_maestro_di_battaglia","sub_guerriero_pacificatore","sub_guerriero_samurai","sub_guerriero_spadamante","sub_guerriero_tiratore","sub_ladro_assassino","sub_ladro_corsaro","sub_ladro_danzatore_d_ombra","sub_ladro_devoto_velato","sub_ladro_esploratore","sub_ladro_fantasma","sub_ladro_furfante","sub_ladro_gilda_dei_passi_nella_nebbia","sub_ladro_indagatore","sub_ladro_lama_spirituale","sub_ladro_mistificatore_arcano","sub_ladro_pianificatore","sub_ladro_spadaccino","sub_mago_abiuratore","sub_mago_cantore_della_lama","sub_mago_divinatore","sub_mago_illusionista","sub_mago_invocatore","sub_mago_magia_della_guerra","sub_mago_ordine_degli_scribi","sub_mago_scuola_dell_ammaliamento","sub_mago_scuola_dell_evocazione","sub_mago_scuola_della_necromanzia","sub_mago_scuola_della_trasmutazione","sub_mago_tradizione_della_conoscenza_proibita","sub_monaco_guerriero_d_ombra","sub_monaco_guerriero_degli_elementi","sub_monaco_guerriero_della_mano_aperta","sub_monaco_guerriero_della_misericordia","sub_monaco_via_del_corpo_spezzato","sub_monaco_via_del_flusso_elementale","sub_monaco_via_del_kensei","sub_monaco_via_del_macigno","sub_monaco_via_del_maestro_ubriaco","sub_monaco_via_del_palmo_mortale","sub_monaco_via_del_se_astrale","sub_monaco_via_dell_anima_del_sole","sub_monaco_via_dell_uragano","sub_monaco_via_della_giungla","sub_paladino_giuramento_degli_antichi","sub_paladino_giuramento_dei_vigilanti","sub_paladino_giuramento_del_velo","sub_paladino_giuramento_della_conquista","sub_paladino_giuramento_della_gloria","sub_paladino_giuramento_della_redenzione","sub_paladino_giuramento_della_resistenza","sub_paladino_giuramento_della_tempesta_divina","sub_paladino_giuramento_di_devozione","sub_paladino_giuramento_di_vendetta","sub_ranger_arciere_delle_ombre","sub_ranger_cacciatore","sub_ranger_cacciatore_delle_tenebre","sub_ranger_cacciatore_di_mostri","sub_ranger_conclave_del_sentiero_infestato","sub_ranger_custode_degli_sciami","sub_ranger_signore_delle_bestie","sub_ranger_traghettatore","sub_ranger_viandante_degli_orizzonti","sub_ranger_viandante_fatato","sub_stregone_anima_del_mare","sub_stregone_anima_divina","sub_stregone_anima_verdeggiante","sub_stregone_duellante_arcano","sub_stregone_magia_della_tempesta","sub_stregone_magia_delle_ombre","sub_stregone_origine_del_sangue_corrotto","sub_stregone_progenie_diabolica","sub_stregone_stirpe_cremisi","sub_stregone_stregoneria_aberrante","sub_stregone_stregoneria_del_sigillo_di_lama","sub_stregone_stregoneria_della_faerzress","sub_stregone_stregoneria_della_magia_selvaggia","sub_stregone_stregoneria_draconica","sub_stregone_stregoneria_meccanica","sub_warlock_patrono_cosmico","sub_warlock_patrono_immondo","sub_warlock_patrono_quintessente","sub_warlock_patto_dell_eterea","sub_warlock_patto_dell_ombra_gelida","sub_warlock_patto_della_nebbia","ogg_manuale_di_atletica","sub_warlock_patto_del_sole_morente","sub_warlock_patrono_fatato","sub_warlock_patrono_celeste","sub_warlock_patrono_dei_grandi_antichi","sub_warlock_la_lama_occulta","sub_warlock_l_insondabile","sub_warlock_il_genio","sub_artificiere_alchimista","sub_artificiere_armaiolo","sub_artificiere_artigliere","ogg_manuale_di_furtivita","ogg_manuale_di_indagare","ogg_manuale_di_inganno","ogg_manuale_di_intimidire","sub_artificiere_fabbro_di_battaglia","sub_artificiere_cartografo","sub_mago_della_morte_necromante","sub_mago_della_morte_araldo_del_trapasso","sub_mago_della_morte_mietitore_d_anime","sub_egida_ordine_del_baluardo","sub_egida_ordine_della_rappresaglia","sub_egida_ordine_del_sacrificio","sub_pugile_scuola_del_ferro","sub_pugile_scuola_dell_anguilla","ogg_manuale_di_intrattenere","ogg_manuale_di_intuizione","ogg_manuale_di_medicina","ogg_manuale_di_natura","sub_pugile_scuola_della_furia","sub_sfinge_stirpe_alata","sub_sfinge_stirpe_di_sabbia","sub_sfinge_stirpe_di_pietra","ogg_manuale_di_percezione","ogg_manuale_di_persuasione","ogg_manuale_di_rapidita_di_mano","ogg_manuale_di_religione","ogg_manuale_di_sopravvivenza","sub_eretico_sacro_santuario_del_sangue","sub_eretico_sacro_santuario_del_silenzio","sub_eretico_sacro_santuario_delle_ceneri","sub_ibrido_arcano_retaggio_del_drago","sub_ingannatore_antico_maschera_del_cortigiano","sub_ingannatore_antico_maschera_del_custode","sub_ingannatore_antico_maschera_del_persecutore","sub_tessitore_d_inverno_via_del_disgelo","sub_tessitore_d_inverno_via_del_gelo_eterno","sub_tessitore_d_inverno_via_della_bufera","sub_vagabondo_sentiero_dell_ombra","sub_vagabondo_sentiero_della_lama","sub_vagabondo_sentiero_della_parola","sub_vincolato_dai_desideri_vincolo_del_fuoco","sub_vincolato_dai_desideri_vincolo_dell_aria","sub_vincolato_dai_desideri_vincolo_della_terra","ogg_manuale_di_storia","sub_biomanzista_disciplina_del_decadimento","sub_biomanzista_disciplina_della_mutazione","sub_biomanzista_disciplina_della_rigenerazione","sub_cultista_di_sangue_rito_del_legame","sub_cultista_di_sangue_rito_della_comunione","sub_cultista_di_sangue_rito_della_furia","sub_ibrido_arcano_retaggio_del_vuoto","sub_ibrido_arcano_retaggio_della_bestia","sub_lama_runica_scuola_del_passo","sub_lama_runica_scuola_della_barriera","sub_lama_runica_scuola_della_furia","sub_plasmatore_disciplina_cinetica","sub_plasmatore_disciplina_della_forma","sub_portatore_della_lama_viva_evoluzione_adattiva","sub_portatore_della_lama_viva_evoluzione_predatoria","sub_portatore_della_lama_viva_evoluzione_protettiva","sub_sciamano_sentiero_degli_antenati","sub_sciamano_sentiero_della_tempesta","sub_sciamano_sentiero_delle_ombra","sub_strega_sentiero_del_calderone","sub_cacciatore_di_taglie_specializzazione_nel_pedinamento","sub_cacciatore_di_taglie_specializzazione_nell_abbattimento","sub_cacciatore_di_taglie_specializzazione_nella_cattura","sub_inquisitore_ordine_del_sigillo","sub_inquisitore_ordine_della_confessione","sub_inquisitore_ordine_della_lama","sub_ipnotista_scuola_del_terrore","sub_ipnotista_scuola_dell_illusione","sub_ipnotista_scuola_della_persuasione","sub_maledetto_dominio","sub_maledetto_rifiuto","sub_maledetto_simbiosi","sub_plasmatore_disciplina_mentale","sub_semidio_retaggio_dell_inganno","sub_semidio_retaggio_della_guerra","sub_semidio_retaggio_della_luce","sub_spadamante_del_prisma_cammino_del_prisma_puro","sub_spadamante_del_prisma_cammino_dell_ombra_luminosa","sub_spadamante_del_prisma_cammino_della_rifrazione","sub_spettro_guerriero_sentiero_del_predatore","sub_spettro_guerriero_sentiero_del_riflesso","sub_spettro_guerriero_sentiero_della_nebbia","sub_strega_sentiero_della_soglia"]);
+const ART_SET=new Set(["classe_artificiere","classe_barbaro","classe_bardo","classe_biomanzista","classe_cacciatore_di_taglie","classe_chierico","classe_cultista_di_sangue","classe_druido","classe_egida","classe_eretico_sacro","classe_guerriero","classe_ibrido_arcano","classe_ingannatore_antico","classe_inquisitore","classe_ipnotista","classe_ladro","classe_lama_runica","classe_mago","classe_mago_della_morte","classe_maledetto","classe_monaco","classe_paladino","classe_plasmatore","classe_portatore_della_lama_viva","classe_pugile","classe_ranger","classe_sciamano","classe_semidio","classe_sfinge","classe_spadamante_del_prisma","classe_spettro_guerriero","classe_strega","classe_stregone","classe_tessitore_d_inverno","classe_vagabondo","classe_vincolato_dai_desideri","classe_warlock","ogg_amuleto_della_salute","ogg_anello_di_caduta_delle_piume","ogg_anello_di_elusione","ogg_anello_di_protezione","ogg_armatura_1","ogg_bacchetta_delle_palle_di_fuoco","ogg_borsa_conservante","ogg_bracciali_dell_arcieria","ogg_bracciali_della_difesa","ogg_brocca_dell_alchimia","ogg_buco_portatile","ogg_cappello_dei_travestimenti","ogg_cintura_di_forza_da_gigante_delle_colline","ogg_colla_sovrana","ogg_corda_della_scalata","ogg_corno_dell_esplosione","ogg_decanter_d_acqua_infinita","ogg_elmo_della_telepatia","ogg_faretra_di_ehlonna","ogg_fascia_dell_intelletto","ogg_fortezza_istantanea","ogg_globo_vagante","ogg_guanti_acchiappaproiettili","ogg_guanti_del_nuoto_e_della_scalata","ogg_lama_fiammeggiante","ogg_lanterna_della_rivelazione","ogg_manopole_della_forza_da_ogre","ogg_mantello_della_protezione","ogg_mantello_elfico","ogg_manuale_della_fatica_proficua","ogg_manuale_della_rapidita_d_azione","ogg_manuale_della_salute_fisica","ogg_manuale_di_acrobazia","ogg_manuale_di_addestrare_animali","ogg_manuale_di_arcano","ogg_occhiali_dell_aquila","ogg_occhiali_della_notte","ogg_pietre_comunicanti","ogg_polvere_di_scomparsa","ogg_pozione_di_guarigione","ogg_pozione_di_guarigione_superiore","ogg_pugnale_del_veleno","ogg_sacco_dei_trucchi","ogg_sacco_di_prodigi","ogg_scudo_1","ogg_sfera_di_cristallo","ogg_solvente_universale","ogg_spada_1","ogg_stivali_del_balzo_e_della_foga","ogg_stivali_della_velocita","ogg_stivali_elfici","ogg_tomo_del_pensiero_lucido","ogg_tomo_della_comprensione","ogg_tomo_della_leadership_e_dell_influenza","ogg_ventaglio_del_vento","ogg_verga_immobile","ogg_veste_degli_oggetti_utili","ogg_zampogne_dei_lamenti","sfondo_accolito","sfondo_artigiano","sfondo_ciarlatano","sfondo_contadino","sfondo_criminale","sfondo_eremita","sfondo_guardia","sfondo_guida","sfondo_intrattenitore","sfondo_marinaio","sfondo_mercante","sfondo_nobile","sfondo_sapiente","sfondo_scriba","sfondo_soldato","sfondo_sopravvissuto_alla_nebbia","sfondo_viaggiatore","specie_aarakocra","specie_aasimar","specie_bugbear","specie_cantore_di_pietra","specie_centauro","specie_changeling","specie_dhampir","specie_dragonide","specie_drider","specie_duergar","specie_elfo","specie_fata","specie_figli_della_brace","specie_firbolg","specie_forgiato","specie_genasi_del_fuoco","specie_genasi_dell_acqua","specie_genasi_dell_aria","specie_genasi_della_terra","specie_githyanki","specie_githzerai","specie_gnomo","specie_goblin","specie_goliath","specie_halfling","specie_harengon","specie_hobgoblin","specie_kalashtar","specie_kenku","specie_kobold","specie_kuo_toa","specie_leonino","specie_loxodon","specie_lupin","specie_mezzelfo","specie_mezzorco","specie_minotauro","specie_nano","specie_orco","specie_owlin","specie_popolo_della_bruma","specie_radicati","specie_redivivo","specie_ridestato","specie_satiro","specie_segnati_dal_baratro","specie_semidrago","specie_shifter","specie_stirpe_di_corallo","specie_svirfneblin","specie_tabaxi","specie_tiefling","specie_tortle","specie_triton","specie_umano","specie_uomo_lucertola","specie_yuan_ti","sub_barbaro_cammino_del_berserker","sub_barbaro_cammino_del_cuore_selvaggio","sub_barbaro_cammino_del_guardiano_ancestrale","sub_barbaro_cammino_del_guerriero_totemico","sub_barbaro_cammino_del_vaso_fulminante","sub_barbaro_cammino_dell_albero_del_mondo","sub_barbaro_cammino_dell_araldo_della_tempesta","sub_barbaro_cammino_della_bestia","sub_barbaro_cammino_della_furia_sepolta","sub_barbaro_cammino_della_magia_selvaggia","sub_barbaro_cammino_dello_zelota","sub_bardo_collegio_dei_cantori","sub_bardo_collegio_dei_racconti_proibiti","sub_bardo_collegio_dei_sussurri","sub_bardo_collegio_del_fascino","sub_bardo_collegio_del_valore","sub_bardo_collegio_dell_eloquenza","sub_bardo_collegio_della_creazione","sub_bardo_collegio_della_danza","sub_bardo_collegio_della_follia","sub_bardo_collegio_della_lama_incantata","sub_bardo_collegio_della_sapienza","sub_bardo_collegio_delle_carte","sub_bardo_collegio_delle_marionette","sub_bardo_collegio_delle_spade","sub_chierico_dominio_del_crepuscolo","sub_chierico_dominio_del_debito","sub_chierico_dominio_del_terrore","sub_chierico_dominio_dell_eschaton","sub_chierico_dominio_dell_inganno","sub_chierico_dominio_dell_ordine","sub_chierico_dominio_della_conoscenza","sub_chierico_dominio_della_folgore","sub_chierico_dominio_della_forgia","sub_chierico_dominio_della_guerra","sub_chierico_dominio_della_liberta","sub_chierico_dominio_della_luce","sub_chierico_dominio_della_natura","sub_chierico_dominio_della_pace","sub_chierico_dominio_della_tempesta","sub_chierico_dominio_della_tomba","sub_chierico_dominio_della_vita","sub_druido_circolo_dei_sogni","sub_druido_circolo_del_fuoco_selvaggio","sub_druido_circolo_del_mare","sub_druido_circolo_del_pastore","sub_druido_circolo_del_raccolto_amaro","sub_druido_circolo_del_sole","sub_druido_circolo_dell_artiglio","sub_druido_circolo_della_luna","sub_druido_circolo_della_terra","sub_druido_circolo_delle_spine","sub_druido_circolo_delle_spore","sub_druido_circolo_delle_spore_rielaborazione_2024","sub_druido_circolo_delle_stelle","sub_guerriero_arciere_arcano","sub_guerriero_cacciatore_d_incubi","sub_guerriero_campione","sub_guerriero_cavaliere","sub_guerriero_cavaliere_del_cuore_infranto","sub_guerriero_cavaliere_mistico","sub_guerriero_cavaliere_runico","sub_guerriero_duellante","sub_guerriero_guardiano_della_piaga","sub_guerriero_guerriero_psionico","sub_guerriero_maestro_di_battaglia","sub_guerriero_pacificatore","sub_guerriero_samurai","sub_guerriero_spadamante","sub_guerriero_tiratore","sub_ladro_assassino","sub_ladro_corsaro","sub_ladro_danzatore_d_ombra","sub_ladro_devoto_velato","sub_ladro_esploratore","sub_ladro_fantasma","sub_ladro_furfante","sub_ladro_gilda_dei_passi_nella_nebbia","sub_ladro_indagatore","sub_ladro_lama_spirituale","sub_ladro_mistificatore_arcano","sub_ladro_pianificatore","sub_ladro_spadaccino","sub_mago_abiuratore","sub_mago_cantore_della_lama","sub_mago_divinatore","sub_mago_illusionista","sub_mago_invocatore","sub_mago_magia_della_guerra","sub_mago_ordine_degli_scribi","sub_mago_scuola_dell_ammaliamento","sub_mago_scuola_dell_evocazione","sub_mago_scuola_della_necromanzia","sub_mago_scuola_della_trasmutazione","sub_mago_tradizione_della_conoscenza_proibita","sub_monaco_guerriero_d_ombra","sub_monaco_guerriero_degli_elementi","sub_monaco_guerriero_della_mano_aperta","sub_monaco_guerriero_della_misericordia","sub_monaco_via_del_corpo_spezzato","sub_monaco_via_del_flusso_elementale","sub_monaco_via_del_kensei","sub_monaco_via_del_macigno","sub_monaco_via_del_maestro_ubriaco","sub_monaco_via_del_palmo_mortale","sub_monaco_via_del_se_astrale","sub_monaco_via_dell_anima_del_sole","sub_monaco_via_dell_uragano","sub_monaco_via_della_giungla","sub_paladino_giuramento_degli_antichi","sub_paladino_giuramento_dei_vigilanti","sub_paladino_giuramento_del_velo","sub_paladino_giuramento_della_conquista","sub_paladino_giuramento_della_gloria","sub_paladino_giuramento_della_redenzione","sub_paladino_giuramento_della_resistenza","sub_paladino_giuramento_della_tempesta_divina","sub_paladino_giuramento_di_devozione","sub_paladino_giuramento_di_vendetta","sub_ranger_arciere_delle_ombre","sub_ranger_cacciatore","sub_ranger_cacciatore_delle_tenebre","sub_ranger_cacciatore_di_mostri","sub_ranger_conclave_del_sentiero_infestato","sub_ranger_custode_degli_sciami","sub_ranger_signore_delle_bestie","sub_ranger_traghettatore","sub_ranger_viandante_degli_orizzonti","sub_ranger_viandante_fatato","sub_stregone_anima_del_mare","sub_stregone_anima_divina","sub_stregone_anima_verdeggiante","sub_stregone_duellante_arcano","sub_stregone_magia_della_tempesta","sub_stregone_magia_delle_ombre","sub_stregone_origine_del_sangue_corrotto","sub_stregone_progenie_diabolica","sub_stregone_stirpe_cremisi","sub_stregone_stregoneria_aberrante","sub_stregone_stregoneria_del_sigillo_di_lama","sub_stregone_stregoneria_della_faerzress","sub_stregone_stregoneria_della_magia_selvaggia","sub_stregone_stregoneria_draconica","sub_stregone_stregoneria_meccanica","sub_warlock_patrono_cosmico","sub_warlock_patrono_immondo","sub_warlock_patrono_quintessente","sub_warlock_patto_dell_eterea","sub_warlock_patto_dell_ombra_gelida","sub_warlock_patto_della_nebbia","ogg_manuale_di_atletica","sub_warlock_patto_del_sole_morente","sub_warlock_patrono_fatato","sub_warlock_patrono_celeste","sub_warlock_patrono_dei_grandi_antichi","sub_warlock_la_lama_occulta","sub_warlock_l_insondabile","sub_warlock_il_genio","sub_artificiere_alchimista","sub_artificiere_armaiolo","sub_artificiere_artigliere","ogg_manuale_di_furtivita","ogg_manuale_di_indagare","ogg_manuale_di_inganno","ogg_manuale_di_intimidire","sub_artificiere_fabbro_di_battaglia","sub_artificiere_cartografo","sub_mago_della_morte_necromante","sub_mago_della_morte_araldo_del_trapasso","sub_mago_della_morte_mietitore_d_anime","sub_egida_ordine_del_baluardo","sub_egida_ordine_della_rappresaglia","sub_egida_ordine_del_sacrificio","sub_pugile_scuola_del_ferro","sub_pugile_scuola_dell_anguilla","ogg_manuale_di_intrattenere","ogg_manuale_di_intuizione","ogg_manuale_di_medicina","ogg_manuale_di_natura","sub_pugile_scuola_della_furia","sub_sfinge_stirpe_alata","sub_sfinge_stirpe_di_sabbia","sub_sfinge_stirpe_di_pietra","ogg_manuale_di_percezione","ogg_manuale_di_persuasione","ogg_manuale_di_rapidita_di_mano","ogg_manuale_di_religione","ogg_manuale_di_sopravvivenza","sub_eretico_sacro_santuario_del_sangue","sub_eretico_sacro_santuario_del_silenzio","sub_eretico_sacro_santuario_delle_ceneri","sub_ibrido_arcano_retaggio_del_drago","sub_ingannatore_antico_maschera_del_cortigiano","sub_ingannatore_antico_maschera_del_custode","sub_ingannatore_antico_maschera_del_persecutore","sub_tessitore_d_inverno_via_del_disgelo","sub_tessitore_d_inverno_via_del_gelo_eterno","sub_tessitore_d_inverno_via_della_bufera","sub_vagabondo_sentiero_dell_ombra","sub_vagabondo_sentiero_della_lama","sub_vagabondo_sentiero_della_parola","sub_vincolato_dai_desideri_vincolo_del_fuoco","sub_vincolato_dai_desideri_vincolo_dell_aria","sub_vincolato_dai_desideri_vincolo_della_terra","ogg_manuale_di_storia","sub_biomanzista_disciplina_del_decadimento","sub_biomanzista_disciplina_della_mutazione","sub_biomanzista_disciplina_della_rigenerazione","sub_cultista_di_sangue_rito_del_legame","sub_cultista_di_sangue_rito_della_comunione","sub_cultista_di_sangue_rito_della_furia","sub_ibrido_arcano_retaggio_del_vuoto","sub_ibrido_arcano_retaggio_della_bestia","sub_lama_runica_scuola_del_passo","sub_lama_runica_scuola_della_barriera","sub_lama_runica_scuola_della_furia","sub_plasmatore_disciplina_cinetica","sub_plasmatore_disciplina_della_forma","sub_portatore_della_lama_viva_evoluzione_adattiva","sub_portatore_della_lama_viva_evoluzione_predatoria","sub_portatore_della_lama_viva_evoluzione_protettiva","sub_sciamano_sentiero_degli_antenati","sub_sciamano_sentiero_della_tempesta","sub_sciamano_sentiero_delle_ombra","sub_strega_sentiero_del_calderone","sub_cacciatore_di_taglie_specializzazione_nel_pedinamento","sub_cacciatore_di_taglie_specializzazione_nell_abbattimento","sub_cacciatore_di_taglie_specializzazione_nella_cattura","sub_inquisitore_ordine_del_sigillo","sub_inquisitore_ordine_della_confessione","sub_inquisitore_ordine_della_lama","sub_ipnotista_scuola_del_terrore","sub_ipnotista_scuola_dell_illusione","sub_ipnotista_scuola_della_persuasione","sub_maledetto_dominio","sub_maledetto_rifiuto","sub_maledetto_simbiosi","sub_plasmatore_disciplina_mentale","sub_semidio_retaggio_dell_inganno","sub_semidio_retaggio_della_guerra","sub_semidio_retaggio_della_luce","sub_spadamante_del_prisma_cammino_del_prisma_puro","sub_spadamante_del_prisma_cammino_dell_ombra_luminosa","sub_spadamante_del_prisma_cammino_della_rifrazione","sub_spettro_guerriero_sentiero_del_predatore","sub_spettro_guerriero_sentiero_del_riflesso","sub_spettro_guerriero_sentiero_della_nebbia","sub_strega_sentiero_della_soglia","specie_deep_imaskari","specie_illithidkin","specie_miconide","sub_strega_sentiero_del_bosco_nero","tal_abile","tal_aggressore_selvaggio","tal_allerta","tal_artigiano","tal_aumento_dei_punteggi_di_caratteristica","tal_combattere_con_armi_possenti","tal_combattere_con_due_armi","tal_difesa","tal_dono_del_fato","tal_dono_del_richiamo_degli_incantesimi","tal_dono_del_viaggio_dimensionale","tal_dono_della_vista_pura","tal_iniziato_alla_magia","tal_lottatore","tal_tiro"]);
 function artSlug(prefix,...parts){
   return prefix+parts.map(x=>"_"+String(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\([^)]*\)/g,"").replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"")).join("");
 }
@@ -36952,10 +36952,12 @@ function viewSheet(){
       el("button",{class:"btn green sm",onclick:()=>applyHP(1)},"＋ Cura"),
       el("button",{class:"btn ghost sm",onclick:()=>{c.hpTemp=Math.abs(parseInt(hpInput.value)||0);hpInput.value="0";save();updateHP();}},"PF Temp"))));
   try{ if(window.MR_STATES) stats.append(MR_STATES.panel(c)); }catch(e){}
+  try{ if(window.MR_RES) stats.append(MR_RES.panel(c)); }catch(e){}
   // riposo
   stats.append(el("div",{style:"display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center"},
     el("button",{class:"btn ghost sm",onclick:()=>shortRest(c)},"☾ Riposo Breve"),
-    el("button",{class:"btn ghost sm",onclick:()=>longRest(c)},"☀ Riposo Lungo"),
+    el("button",{class:"btn ghost sm",onclick:()=>(window.MR_REST&&MR_REST.askLong?MR_REST.askLong(c):longRest(c))},"☀ Riposo Lungo"),
+    (window.MR_REST&&MR_REST.label(c))?el("button",{class:"btn ghost sm",title:"Ripristina lo stato di prima dell'ultimo riposo",onclick:()=>MR_REST.undo(c)},MR_REST.label(c)):"",
     el("button",{class:"btn ghost sm",title:"Il DM assegna o revoca un punto Ispirazione",onclick:()=>{c.inspiration=!c.inspiration;save();refreshSheet();}},
       (c.inspiration?"★":"☆")+" Assegna Ispirazione")));
   // Ispirazione Eroica (D&D 2024): pulsante grande e luminoso, attivo solo se il personaggio ha un
@@ -37560,25 +37562,12 @@ function companionResourcesPanel(c,d){
   // ---- Slot incantesimo (stesso stato/meccanismo di spellSection sulla scheda) ----
   if(Array.isArray(d.slots)||(d.slots&&(d.slots.arr||d.slots.pact))){
     card.append(el("div",{style:"font-size:12px;color:var(--gold2);font-family:'Cinzel',serif;margin:12px 0 4px"},"✨ Slot incantesimo"));
-    card.append(el("div",{class:"muted",style:"font-size:12px;margin-bottom:6px"},"Tocca uno slot per scalarlo di uno; si ripristinano da soli con Riposo Breve/Lungo (Scheda completa), secondo le regole della classe."));
-    const slotWrap=el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"});
-    const drawArr=(arr)=>arr.forEach((num,i)=>{ if(!num)return; const used=c.slotsUsed[i]||0;
-      slotWrap.append(el("div",{class:"statbox",style:"cursor:pointer;padding:6px 10px"},
-        el("div",{class:"big",onclick:()=>{ c.slotsUsed[i]=(c.slotsUsed[i]||0)+1>num?0:(c.slotsUsed[i]||0)+1; save(); render(); }},`${num-used}/${num}`),
-        el("div",{class:"lbl"},`Liv. ${i+1}`)));
-    });
-    if(Array.isArray(d.slots)) drawArr(d.slots);
-    else if(d.slots.arr){ drawArr(d.slots.arr);
-      slotWrap.append(el("div",{class:"statbox",style:"padding:6px 10px"},
-        el("div",{class:"big",onclick:()=>{ const i=9; c.slotsUsed[i]=(c.slotsUsed[i]||0)+1>d.slots.pact.num?0:(c.slotsUsed[i]||0)+1; save(); render(); }},
-          `${d.slots.pact.num-(c.slotsUsed[9]||0)}/${d.slots.pact.num}`),el("div",{class:"lbl"},`Patto (liv.${d.slots.pact.lvl})`)));
-    } else if(d.slots.pact){
-      slotWrap.append(el("div",{class:"statbox",style:"padding:6px 10px"},
-        el("div",{class:"big",onclick:()=>{ const i=9; c.slotsUsed[i]=(c.slotsUsed[i]||0)+1>d.slots.num?0:(c.slotsUsed[i]||0)+1; save(); render(); }},
-          `${d.slots.num-(c.slotsUsed[9]||0)}/${d.slots.num}`),el("div",{class:"lbl"},`Slot di Patto (liv.${d.slots.lvl})`)));
-    }
-    card.append(slotWrap);
+    card.append(el("div",{class:"muted",style:"font-size:12px;margin-bottom:6px"},"Tocca una casella piena per spendere uno slot, una vuota per recuperarlo. Si ripristinano da soli con Riposo Breve/Lungo (Scheda completa), secondo le regole della classe."));
+    card.append(MR_SLOTS.widget(c,d));
   }
+
+  // ---- Risorse di classe (1.141.0) ----
+  try{ if(window.MR_RES) card.append(MR_RES.panel(c)); }catch(e){}
 
   // ---- Incantesimi/abilità usabili, raggruppati per livello, con descrizione breve ----
   card.append(el("div",{style:"font-size:12px;color:var(--gold2);font-family:'Cinzel',serif;margin:12px 0 4px"},"📖 Incantesimi e abilità usabili"));
@@ -37814,20 +37803,8 @@ function spellSection(c,d){
         ? "📖 Preparati ("+cap.cls+"): "+leveledKnownCount(c)+"/"+cap.cap+" · cambiabili dopo un riposo lungo"
         : "🔒 Conosciuti ("+cap.cls+"): "+leveledKnownCount(c)+"/"+cap.cap+" · fissi, uno scambio a ogni salita di livello"));
   })();
-  // slot
-  const slotWrap=el("div",{style:"display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px"});
-  const drawArr=(arr)=>arr.forEach((num,i)=>{ if(!num)return; const used=c.slotsUsed[i]||0;
-    slotWrap.append(el("div",{class:"statbox",style:"cursor:pointer",onclick:()=>{
-      c.slotsUsed[i]=(c.slotsUsed[i]||0)+1>num?0:(c.slotsUsed[i]||0)+1; save(); refreshSheet();}},
-      el("div",{class:"big"},`${num-used}/${num}`),el("div",{class:"lbl"},`Liv. ${i+1}`)));
-  });
-  if(Array.isArray(d.slots)) drawArr(d.slots);
-  else if(d.slots&&d.slots.arr){ drawArr(d.slots.arr);
-    slotWrap.append(el("div",{class:"statbox"},el("div",{class:"big"},d.slots.pact.num),el("div",{class:"lbl"},`Patto (liv.${d.slots.pact.lvl})`)));
-  }else if(d.slots&&d.slots.pact){
-    slotWrap.append(el("div",{class:"statbox"},el("div",{class:"big"},d.slots.num),el("div",{class:"lbl"},`Slot di Patto (liv.${d.slots.lvl})`)));
-  }
-  card.append(slotWrap);
+  // slot (1.141.0: caselle con recupero singolo, anche per gli slot di Patto)
+  card.append(el("div",{style:"margin-bottom:14px"},MR_SLOTS.widget(c,d)));
   // lista incantesimi conosciuti
   // BUG FIX (2026-09-01): entrambe le liste sotto (conosciuti e da talento)
   // non erano ordinate (restavano nell'ordine di apprendimento) — ora per
@@ -41498,12 +41475,15 @@ function crToXp(cr){ if(!cr) return 0; const k=String(cr).trim(); if(CR_XP[k]!=n
    VISTA: COMPENDIO
    ========================================================================= */
 let COMP_TAB="Incantesimi";
-const COMPF={spellQ:"",spellLv:"",spellSchool:"",spellClass:"",spellSort:"lv",featQ:"",featCat:"",privQ:"",privCls:"",privType:"",itemQ:"",itemCat:"",itemRarity:""};
+const COMPF={spellQ:"",spellLv:"",spellSchool:"",spellClass:"",spellSort:"lv",spellConc:"",spellRit:"",spellCast:"",spellComp:"",spellMine:"",spellDesc:"",featQ:"",featCat:"",privQ:"",privCls:"",privType:"",itemQ:"",itemCat:"",itemRarity:""};
 function compSelect(label,val,opts,onch,onchange,fmt){
   const s=styleSelect(el("select",{onchange:e=>{onch(e.target.value);onchange();}},
     ...opts.map(o=>el("option",{value:o,selected:val===o?"selected":null},fmt?fmt(o):o))));
   return el("label",{class:"fld",style:"flex:1;min-width:110px;margin:0"},el("span",{},label),s);
 }
+/* 1.141.0: filtri incantesimi combinabili */
+function spSchool(x){ x=String(x||""); return x==="Negromanzia"?"Necromanzia":x; }
+function spCastKind(t){ t=String(t||"").toLowerCase(); if(/^(1 )?azione bonus/.test(t)) return "bonus"; if(/^reazione/.test(t)) return "reazione"; if(/^(1 )?azione/.test(t)) return "azione"; return "lungo"; }
 function viewCompendium(){
   const wrap=el("div",{class:"grid"});
   wrap.append(el("h2",{style:"color:var(--gold2)"},"📜 Compendio"));
@@ -41573,20 +41553,33 @@ function viewCompendium(){
     card.append(list);
   }else if(COMP_TAB==="Incantesimi"){
     const all=[...SPELLS,...STATE.customSpells];
-    const schools=["Tutte",...[...new Set(all.map(s=>s.sc).filter(Boolean))].sort()];
+    const schools=["Tutte",...[...new Set(all.map(s=>spSchool(s.sc)).filter(Boolean))].sort()];
+    const curCh=STATE.characters.find(x=>x.id===STATE.current);
+    const mineSet=curCh?new Set([...(curCh.knownSpells||[]),...(curCh.preparedSpells||[]).map(p=>typeof p==="string"?p:p&&p.name),...((curCh.feats||[]).flatMap(f=>f.spells||[]))].filter(Boolean)):null;
     const classes=["Tutte","Bardo","Chierico","Druido","Mago","Paladino","Ranger","Stregone","Warlock","Mago della Morte","Sfinge","Eretico Sacro","Tessitore d'Inverno","Ingannatore Antico","Vincolato dai Desideri","Ibrido Arcano","Biomanzista","Cultista di Sangue","Sciamano","Lama Runica","Plasmatore","Strega","Spadamante del Prisma","Semidio","Inquisitore","Ipnotista"];
     const search=el("input",{placeholder:"Cerca incantesimo…",value:COMPF.spellQ});
     const list=el("div",{style:"margin-top:12px"});
     const count=el("div",{class:"muted",style:"font-size:13px;margin-top:8px"});
     const draw=()=>{list.innerHTML="";
       const res=all.filter(s=>{
-        if(COMPF.spellQ && !s.n.toLowerCase().includes(COMPF.spellQ.toLowerCase()))return false;
+        const q=COMPF.spellQ.toLowerCase();
+        if(q && !(s.n.toLowerCase().includes(q) || (COMPF.spellDesc==="1" && String(s.d||"").toLowerCase().includes(q))))return false;
         if(COMPF.spellLv!=="" && String(s.lv)!==COMPF.spellLv)return false;
-        if(COMPF.spellSchool && COMPF.spellSchool!=="Tutte" && s.sc!==COMPF.spellSchool)return false;
+        if(COMPF.spellSchool && COMPF.spellSchool!=="Tutte" && spSchool(s.sc)!==spSchool(COMPF.spellSchool))return false;
         if(COMPF.spellClass && COMPF.spellClass!=="Tutte" && !(s.cls&&s.cls.includes(COMPF.spellClass)))return false;
+        const isC=/concentrazione/i.test(s.dur||"");
+        if(COMPF.spellConc==="1" && !isC)return false;
+        if(COMPF.spellConc==="0" && isC)return false;
+        const isR=/rituale/i.test(s.cast||"");
+        if(COMPF.spellRit==="1" && !isR)return false;
+        if(COMPF.spellCast && spCastKind(s.cast)!==COMPF.spellCast)return false;
+        if(COMPF.spellComp==="noM" && /(^|[\s,])M(\s|\(|,|$)/.test(s.comp||""))return false;
+        if(COMPF.spellComp==="noV" && /(^|[\s,])V(\s|\(|,|$)/.test(s.comp||""))return false;
+        if(COMPF.spellMine==="1" && !(mineSet&&mineSet.has(s.n)))return false;
         return true;
       }).sort((a,b)=>COMPF.spellSort==="az"?a.n.localeCompare(b.n):(a.lv-b.lv||a.n.localeCompare(b.n)));
-      count.textContent=res.length+" incantesimi";
+      count.textContent=res.length+" incantesimi"+(res.length!==all.length?" su "+all.length:"");
+      count.setAttribute("role","status"); count.setAttribute("aria-live","polite");
       res.forEach(s=>{
         const icon=el("span",{class:"spell-icon"}); icon.innerHTML=schoolIconFor(s.sc);
         list.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>showSpell(s)},
@@ -41594,11 +41587,22 @@ function viewCompendium(){
           el("span",{class:"muted",style:"font-size:12px"},s.sc+(s.cls?" · "+s.cls.join(", "):""))));
       });};
     search.oninput=()=>{COMPF.spellQ=search.value;draw();};
+    search.setAttribute("aria-label","Cerca incantesimo");
+    const yn=(v)=>v===""?"Tutti":(v==="1"?"Sì":"No");
+    const extra=el("div",{style:"display:flex;gap:10px;margin-top:10px;flex-wrap:wrap"},
+      compSelect("Concentrazione",COMPF.spellConc,["","1","0"],v=>COMPF.spellConc=v,draw,yn),
+      compSelect("Rituale",COMPF.spellRit,["","1"],v=>COMPF.spellRit=v,draw,v=>v===""?"Tutti":"Solo rituali"),
+      compSelect("Tempo di lancio",COMPF.spellCast,["","azione","bonus","reazione","lungo"],v=>COMPF.spellCast=v,draw,v=>({"":"Tutti",azione:"Azione",bonus:"Azione bonus",reazione:"Reazione",lungo:"Minuti od ore"}[v])),
+      compSelect("Componenti",COMPF.spellComp,["","noM","noV"],v=>COMPF.spellComp=v,draw,v=>({"":"Tutte",noM:"Senza materiali",noV:"Senza verbali (silenzioso)"}[v])));
+    if(mineSet) extra.append(compSelect("Solo del personaggio",COMPF.spellMine,["","1"],v=>COMPF.spellMine=v,draw,v=>v===""?"Tutti":"Solo quelli di "+(curCh.name||"questo personaggio")));
+    extra.append(compSelect("La ricerca guarda anche",COMPF.spellDesc,["","1"],v=>COMPF.spellDesc=v,draw,v=>v===""?"Solo il nome":"Nome e descrizione"));
+    const resetBtn=el("button",{type:"button",class:"btn ghost sm",style:"align-self:flex-end",onclick:()=>{ Object.assign(COMPF,{spellQ:"",spellLv:"",spellSchool:"",spellClass:"",spellConc:"",spellRit:"",spellCast:"",spellComp:"",spellMine:"",spellDesc:""}); render(); }},"Azzera i filtri");
+    extra.append(resetBtn);
     card.append(search,el("div",{style:"display:flex;gap:10px;margin-top:10px;flex-wrap:wrap"},
       compSelect("Livello",COMPF.spellLv,["","0","1","2","3","4","5","6","7","8","9"],v=>COMPF.spellLv=v,draw,o=>o===""?"Tutti":(o==="0"?"Trucchetto":"Liv. "+o)),
       compSelect("Scuola",COMPF.spellSchool||"Tutte",schools,v=>COMPF.spellSchool=v,draw),
       compSelect("Classe",COMPF.spellClass||"Tutte",classes,v=>COMPF.spellClass=v,draw),
-      compSelect("Ordina",COMPF.spellSort==="az"?"Nome (A-Z)":"Livello",["Livello","Nome (A-Z)"],v=>COMPF.spellSort=(v==="Nome (A-Z)"?"az":"lv"),draw)),count,list);
+      compSelect("Ordina",COMPF.spellSort==="az"?"Nome (A-Z)":"Livello",["Livello","Nome (A-Z)"],v=>COMPF.spellSort=(v==="Nome (A-Z)"?"az":"lv"),draw)),extra,count,list);
     draw();
   }else if(COMP_TAB==="Oggetti"){
     const arch=getArchive();
@@ -41688,7 +41692,7 @@ function viewCompendium(){
       ["Attacchi di opportunità","Quando un nemico esce dalla tua portata senza Disimpegnarsi, usi la reazione per un attacco in mischia."],
       ["Prove di morte","A 0 PF: tira d20. 10+ = successo, <10 = fallimento. 3 successi = stabile, 3 fallimenti = morte. 20 = 1 PF; 1 = 2 fallimenti."],
       ["Riposo breve","Almeno 1 ora. Spendi Dadi Vita (+mod Cos) per curarti."],
-      ["Riposo lungo","Almeno 8 ore. Recuperi tutti i PF, metà dei Dadi Vita e gli slot incantesimo."],
+      ["Riposo lungo","Almeno 8 ore (6 di sonno). Servono almeno 1 PF per iniziarlo. Recuperi tutti i PF, tutti i Dadi Vita spesi e gli slot incantesimo."],
       ["Trasporto","Capacità = For ×7,5 kg. Oltre metà = velocità ridotta."],
       ["Cadere","1d6 danni contundenti ogni 3m, massimo 20d6; atterri prono."],
       ["Improvvisare danni","Fastidio 1d10, pericoloso 2d10, letale 4d10, molto letale 10d10 (es. lava)."]
@@ -43070,8 +43074,8 @@ function dmReference(){
   ]));
   box.append(refCard("🏕 Riposo",[
     ["Riposo breve","Almeno 1 ora. Puoi spendere Dadi Vita per curarti (tiro + mod. Costituzione)."],
-    ["Riposo lungo","Almeno 8 ore. Recuperi tutti i PF e metà dei Dadi Vita totali."],
-    ["Limite","1 riposo lungo per 24 ore; serve almeno 1 ora di attività leggera max durante."]
+    ["Riposo lungo","Almeno 8 ore (6 di sonno). Servono almeno 1 PF per iniziarlo. Recuperi tutti i PF e tutti i Dadi Vita spesi."],
+    ["Limite","Dopo un riposo lungo aspetta almeno 16 ore prima di iniziarne un altro."]
   ]));
   box.append(refCard("🔦 Luce e visione",[
     ["Luce intensa","Visione normale."],
@@ -50223,7 +50227,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.140.2";
+    var __me="1.141.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -50249,7 +50253,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.133.0"; // 23 illustrazioni nuove per sottoclassi
 //var ROLLONE_CONTENT_VERSION = "1.134.0"; // dati sicuri, rete, carico, annulla turno, accessibilita
 // var ROLLONE_CONTENT_VERSION = "1.139.0"; // salvataggio tavolo con controllo di revisione, errori ambigui senza ripiego
-var ROLLONE_CONTENT_VERSION = "1.140.2"; // app web installabile e offline (service worker limitato al dominio)
+//var ROLLONE_CONTENT_VERSION = "1.140.2"; // app web installabile e offline (service worker limitato al dominio)
+var ROLLONE_CONTENT_VERSION = "1.141.0"; // risorse di classe, slot a caselle, riposi con annulla, lancio con Concentrazione, filtri incantesimi
 //var ROLLONE_CONTENT_VERSION = "1.140.1"; // ripristino backup atomico, controllo voci e chiave AI importata
 //var ROLLONE_CONTENT_VERSION = "1.140.0"; // livello iniziale nel wizard, export/import documentato, vista combattimento mobile
 // var ROLLONE_CONTENT_VERSION = "1.138.0"; // Furia, Esaurimento 2024, effetti a durata, Incantatore da guerra
@@ -51115,6 +51120,445 @@ var ROLLONE_CONTENT_VERSION = "1.140.2"; // app web installabile e offline (serv
   });
   sched();
 })();
+</script>
+<script>
+/* ==== Mythrender 1.141.0 ====
+   Risorse di classe (tabelle SRD 5.2.1), slot a caselle con recupero singolo, riposi con riepilogo e
+   annullamento (Dadi Vita corretti per il multiclasse), lancio incantesimi con slot e avviso di
+   Concentrazione, tastiera sugli elementi cliccabili, contatori locali facoltativi.
+   Tutto si appoggia su STATE/derived()/classesOf()/save() gia presenti: nessun nuovo formato di backup,
+   i campi aggiunti al personaggio sono res, resCustom, hdUsedBy, restUndo. */
+(function(){
+  "use strict";
+  function obj(c,k){ if(!c[k]||typeof c[k]!=="object"||Array.isArray(c[k])) c[k]={}; return c[k]; }
+  function clone(v){ return JSON.parse(JSON.stringify(v)); }
+  function hit(k){ try{ if(window.MR_STATS) window.MR_STATS.hit(k); }catch(e){} }
+  function persist(){ try{ save(); }catch(e){} }
+  function cur(){ try{ return STATE.characters.find(function(x){ return x.id===STATE.current; }); }catch(e){ return null; } }
+
+  /* ---------- CSS ---------- */
+  try{
+    var st=document.createElement("style"); st.id="mr1141css";
+    st.textContent=[
+      ".mr-pip{width:30px;height:30px;min-width:30px;min-height:30px;max-height:30px;box-sizing:border-box;flex:0 0 auto;border-radius:50%;border:2px solid var(--gold2,#e0a83c);background:var(--gold2,#e0a83c);cursor:pointer;padding:0;margin:0}",
+      ".mr-pip.used{background:transparent;opacity:.55}",
+      ".mr-pip:disabled{opacity:.3;cursor:default}",
+      "@media (pointer:coarse){.mr-pip{width:40px;height:40px;min-width:40px;min-height:40px;max-height:40px}}",
+      ".mr-sr{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}",
+      ".mr-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}",
+      ".mr-row .mr-name{flex:1 1 150px;min-width:130px;font-size:13px}",
+      ".mr-row .mr-sub{display:block;font-size:11px;color:var(--muted)}",
+      ".mr-pips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}"
+    ].join("\n");
+    document.head.appendChild(st);
+  }catch(e){}
+
+  /* ---------- risorse di classe: tabelle SRD 5.2.1 (verificate sulla fonte, vedi NOTE) ---------- */
+  var RAGES=[2,2,3,3,3,4,4,4,4,4,4,5,5,5,5,5,6,6,6,6];
+  var FAV=[2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,6,6,6,6];
+  function step(L,arr){ var v=0; arr.forEach(function(s){ if(L>=s[0]) v=s[1]; }); return v; }
+  var REC_TXT={L:"tutti con riposo lungo",S1:"1 con riposo breve, tutti con lungo",S:"tutti con riposo breve o lungo"};
+  var DEFS={
+    "Barbaro":[{id:"ira",name:"Ira",min:1,max:function(L){ return RAGES[Math.min(20,L)-1]; },rec:"S1"}],
+    "Bardo":[{id:"ispirazione",name:"Ispirazione bardica",min:1,max:function(L,m){ return Math.max(1,(m&&m.car)|0); },rec:function(L){ return L>=5?"S":"L"; }}],
+    "Chierico":[{id:"incanalare",name:"Incanalare divinità",min:2,max:function(L){ return step(L,[[2,2],[6,3],[18,4]]); },rec:"S1"}],
+    "Druido":[{id:"forma",name:"Forma selvatica",min:2,max:function(L){ return step(L,[[2,2],[6,3],[17,4]]); },rec:"S1"}],
+    "Guerriero":[
+      {id:"energie",name:"Recuperare energie",min:1,max:function(L){ return step(L,[[1,2],[4,3],[10,4]]); },rec:"S1"},
+      {id:"impetuosa",name:"Azione impetuosa",min:2,max:function(L){ return L>=17?2:1; },rec:"S"},
+      {id:"indomabile",name:"Indomabile",min:9,max:function(L){ return step(L,[[9,1],[13,2],[17,3]]); },rec:"L"}],
+    "Monaco":[
+      {id:"concentrazione",name:"Punti concentrazione",min:2,max:function(L){ return Math.min(20,L); },rec:"S"},
+      {id:"metabolismo",name:"Metabolismo straordinario",min:2,max:function(){ return 1; },rec:"L"}],
+    "Paladino":[
+      {id:"mani",name:"Imposizione delle mani (PF)",min:1,max:function(L){ return 5*L; },rec:"L",pool:true},
+      {id:"incanalare",name:"Incanalare divinità",min:3,max:function(L){ return L>=11?3:2; },rec:"S1"}],
+    "Ranger":[{id:"nemico",name:"Nemico prescelto (Marchio del cacciatore)",min:1,max:function(L){ return FAV[Math.min(20,L)-1]; },rec:"L"}],
+    "Stregone":[
+      {id:"innata",name:"Stregoneria innata",min:1,max:function(){ return 2; },rec:"L"},
+      {id:"punti",name:"Punti stregoneria",min:2,max:function(L){ return Math.min(20,L); },rec:"L"}],
+    "Mago":[{id:"arcano",name:"Recupero arcano",min:1,max:function(){ return 1; },rec:"L"}],
+    "Warlock":[{id:"scaltrezza",name:"Scaltrezza magica",min:2,max:function(){ return 1; },rec:"L"}],
+    "Ladro":[{id:"fortuna",name:"Colpo di fortuna",min:20,max:function(){ return 1; },rec:"S"}]
+  };
+  function build(id,name,max,rec,pool,cls,used,custom,key){
+    var u=Math.max(0,Math.min(max,Math.round(Number(used[id])||0)));
+    return {id:id,name:name,max:max,used:u,left:max-u,rec:rec,pool:!!pool,cls:cls,custom:!!custom,key:key};
+  }
+  function list(c){
+    var out=[], d; try{ d=derived(c); }catch(e){ return out; }
+    var used=(c.res&&typeof c.res==="object"&&!Array.isArray(c.res))?c.res:{};
+    classesOf(c).forEach(function(x){
+      (DEFS[x.cls]||[]).forEach(function(df){
+        if(x.level<df.min) return;
+        var max=df.max(x.level,d.mods); if(!(max>0)) return;
+        var rec=typeof df.rec==="function"?df.rec(x.level):df.rec;
+        out.push(build(x.cls+":"+df.id,df.name,max,rec,df.pool,x.cls,used,false));
+      });
+    });
+    (Array.isArray(c.resCustom)?c.resCustom:[]).forEach(function(r){
+      var max=Math.max(1,Math.min(99,Math.round(Number(r.max)||1)));
+      var rec=r.rec==="S"||r.rec==="S1"||r.rec==="L"?r.rec:"L";
+      out.push(build("x:"+r.id,String(r.name||"Risorsa").slice(0,60),max,rec,false,"",used,true));
+    });
+    out.forEach(function(it){ it.key=it.id.replace(/[^a-z0-9]/gi,"_"); });
+    return out;
+  }
+  function setLeft(c,id,left){
+    var it=list(c).filter(function(x){ return x.id===id; })[0]; if(!it) return null;
+    left=Number(left); if(!isFinite(left)) return null;
+    left=Math.max(0,Math.min(it.max,Math.round(left)));
+    var u=obj(c,"res"); if(it.max-left>0) u[id]=it.max-left; else delete u[id];
+    return build(id,it.name,it.max,it.rec,it.pool,it.cls,u,it.custom);
+  }
+  /* quanto si recupera con un riposo; con dry=true non modifica nulla */
+  function recover(c,kind,dry){
+    var lines=[], items=list(c), u=obj(c,"res");
+    items.forEach(function(it){
+      var n=it.used;
+      if(kind==="long") n=0;
+      else if(it.rec==="S") n=0;
+      else if(it.rec==="S1") n=Math.max(0,it.used-1);
+      if(n!==it.used){
+        lines.push(it.name+(it.pool?" +"+(it.used-n)+" PF":" +"+(it.used-n))+" ("+(it.max-n)+"/"+it.max+")");
+        if(!dry){ if(n>0) u[it.id]=n; else delete u[it.id]; }
+      }
+    });
+    return lines;
+  }
+
+  /* ---------- pannello risorse (si ridisegna da solo, senza ricostruire tutta la scheda) ---------- */
+  function panel(c,opt){
+    opt=opt||{};
+    var box=el("div",{class:"mr-res",style:"margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px"});
+    var status=el("div",{class:"mr-sr",role:"status","aria-live":"polite"});
+    function say(t){ status.textContent=""; setTimeout(function(){ status.textContent=t; },20); }
+    function draw(focusKey){
+      box.innerHTML="";
+      var items=list(c);
+      box.append(el("div",{style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap"},
+        el("span",{style:"font-size:12px;color:var(--gold2);font-family:'Cinzel',serif;flex:1"},"◈ Risorse di classe"),
+        el("button",{class:"btn ghost sm",title:"Aggiungi una risorsa a mano (talento, oggetto, homebrew)",onclick:function(){ editCustom(c,null,function(){ draw(); }); }},"＋ Risorsa")));
+      if(!items.length) box.append(el("div",{class:"muted",style:"font-size:12px;margin-top:6px"},"Questa classe non ha usi da contare ai livelli attuali. Con «＋ Risorsa» puoi aggiungerne una tua."));
+      var multi=classesOf(c).length>1;
+      items.forEach(function(it){
+        var row=el("div",{class:"mr-row"});
+        var nm=el("span",{class:"mr-name"},it.name+(multi&&it.cls?" ("+it.cls+")":""),
+          el("span",{class:"mr-sub"},"Recupero: "+REC_TXT[it.rec]));
+        row.append(nm);
+        function act(delta,dk){ // delta<0 consuma, >0 recupera; dk = controllo che deve riavere il focus
+          var r=setLeft(c,it.id,it.left+delta); if(!r) return; persist(); hit(delta<0?"res_use":"res_back");
+          say(it.name+": restano "+r.left+" su "+r.max); draw(dk); if(opt.onChange) opt.onChange(c);
+        }
+        if(!it.pool&&it.max<=10){
+          var pips=el("div",{class:"mr-pips",role:"group","aria-label":it.name+": "+it.left+" su "+it.max});
+          for(var i=0;i<it.max;i++){
+            (function(i){
+              var avail=i<it.left;
+              pips.append(el("button",{type:"button",class:"mr-pip"+(avail?"":" used"),"data-k":it.key+"-p"+i,
+                "aria-label":(avail?"Usa un uso di ":"Recupera un uso di ")+it.name+" (restano "+it.left+" su "+it.max+")",
+                onclick:function(){ act(avail?-1:1,it.key+"-p"+i); }}));
+            })(i);
+          }
+          row.append(pips,el("span",{style:"font-size:13px;min-width:34px;text-align:right"},it.left+"/"+it.max));
+        }else{
+          var steps=it.pool?[-5,-1,1,5]:[-1,1];
+          var ctr=el("div",{class:"mr-pips"});
+          steps.forEach(function(s){
+            if(s<0){ var k1=it.key+"-m"+Math.abs(s); ctr.append(el("button",{type:"button",class:"btn ghost sm","data-k":k1,"aria-label":"Usa "+Math.abs(s)+" di "+it.name,onclick:function(){ act(s,k1); }},"−"+Math.abs(s))); }
+          });
+          ctr.append(el("span",{style:"font-size:14px;min-width:60px;text-align:center"},it.left+" / "+it.max));
+          steps.forEach(function(s){
+            if(s>0){ var k2=it.key+"-a"+s; ctr.append(el("button",{type:"button",class:"btn ghost sm","data-k":k2,"aria-label":"Recupera "+s+" di "+it.name,onclick:function(){ act(s,k2); }},"＋"+s)); }
+          });
+          row.append(ctr);
+        }
+        if(it.custom){
+          row.append(el("button",{type:"button",class:"btn ghost sm","aria-label":"Modifica o elimina la risorsa "+it.name,onclick:function(){
+            var def=(c.resCustom||[]).filter(function(r){ return "x:"+r.id===it.id; })[0];
+            editCustom(c,def,function(){ draw(); }); }},"✎"));
+        }
+        box.append(row);
+      });
+      box.append(status);
+      if(focusKey){ var f=box.querySelector('[data-k="'+focusKey+'"]'); try{ if(f) f.focus(); }catch(e){} }
+    }
+    draw();
+    return box;
+  }
+  function editCustom(c,def,done){
+    var name=el("input",{type:"text",maxlength:"60",placeholder:"Nome (es. Fortunato, Bacchetta di Fulmini)",value:def?def.name:"",style:"width:100%"});
+    var max=el("input",{type:"number",min:"1",max:"99",value:def?String(def.max):"3",style:"width:100%"});
+    var rec=el("select",{style:"width:100%"});
+    [["L","Tutti con riposo lungo"],["S1","1 con riposo breve, tutti con lungo"],["S","Tutti con riposo breve o lungo"]].forEach(function(o){
+      rec.append(el("option",{value:o[0],selected:(def&&def.rec===o[0])?"selected":null},o[1])); });
+    var lab=function(t,x){ return el("label",{style:"display:block;margin-top:8px;font-size:12px"},t,x); };
+    var btns=[el("button",{class:"btn ghost",onclick:function(){ closeModal(); }},"Annulla")];
+    if(def) btns.push(el("button",{class:"btn red",onclick:function(){
+      c.resCustom=(c.resCustom||[]).filter(function(r){ return r!==def; }); delete obj(c,"res")["x:"+def.id]; persist(); closeModal(); render(); }},"Elimina"));
+    btns.push(el("button",{class:"btn",onclick:function(){
+      var n=name.value.trim(); if(!n){ toast("Dai un nome alla risorsa."); return; }
+      var m=Math.max(1,Math.min(99,parseInt(max.value)||1));
+      if(def){ def.name=n; def.max=m; def.rec=rec.value; }
+      else{ c.resCustom=Array.isArray(c.resCustom)?c.resCustom:[]; c.resCustom.push({id:Math.random().toString(36).slice(2,9),name:n,max:m,rec:rec.value}); }
+      persist(); closeModal(); render(); }},"Salva"));
+    modal(def?"Modifica risorsa":"Nuova risorsa",el("div",{},lab("Nome",name),lab("Usi massimi",max),lab("Recupero",rec)),el("div",{style:"display:flex;gap:10px"},btns));
+  }
+
+  /* ---------- slot incantesimo a caselle ---------- */
+  function slotRows(d){
+    var rows=[], s=d&&d.slots; if(!s) return rows;
+    var arr=Array.isArray(s)?s:(s.arr||[]);
+    arr.forEach(function(n,i){ if(n) rows.push({idx:i,max:n,label:"Liv. "+(i+1),aria:"di livello "+(i+1)}); });
+    var p=null;
+    if(!Array.isArray(s)){ if(s.pact&&typeof s.pact==="object") p={num:s.pact.num,lvl:s.pact.lvl}; else if(s.pact===true) p={num:s.num,lvl:s.lvl}; }
+    if(p) rows.push({idx:9,max:p.num,label:"Patto (liv. "+p.lvl+")",aria:"di Patto, livello "+p.lvl,lvl:p.lvl});
+    return rows;
+  }
+  function slotsWidget(c,d,opt){
+    opt=opt||{};
+    var box=el("div",{class:"mr-slots"});
+    var status=el("div",{class:"mr-sr",role:"status","aria-live":"polite"});
+    function used(r){ var u=Math.round(Number((c.slotsUsed||[])[r.idx])||0); return Math.max(0,Math.min(r.max,u)); }
+    function set(idx,v){ if(!Array.isArray(c.slotsUsed)) c.slotsUsed=[0,0,0,0,0,0,0,0,0]; c.slotsUsed[idx]=v; }
+    function draw(focus){
+      box.innerHTML="";
+      var rows=slotRows(d), any=false;
+      rows.forEach(function(r){
+        var u=used(r), left=r.max-u; if(u>0) any=true;
+        var row=el("div",{class:"mr-row",style:"margin-top:6px"});
+        row.append(el("span",{class:"mr-name",style:"flex:0 0 96px;min-width:96px"},r.label));
+        var pips=el("div",{class:"mr-pips",role:"group","aria-label":"Slot "+r.aria+": "+left+" su "+r.max});
+        for(var i=0;i<r.max;i++){
+          (function(i){
+            var avail=i<left;
+            pips.append(el("button",{type:"button",class:"mr-pip"+(avail?"":" used"),"data-k":"s"+r.idx+"-"+i,
+              "aria-label":(avail?"Spendi uno slot ":"Recupera uno slot ")+r.aria+" (restano "+left+" su "+r.max+")",
+              onclick:function(){
+                set(r.idx,avail?u+1:u-1); persist(); hit(avail?"slot_use":"slot_back");
+                status.textContent=""; setTimeout(function(){ status.textContent="Slot "+r.aria+": restano "+(r.max-(avail?u+1:u-1))+" su "+r.max; },20);
+                draw("s"+r.idx+"-"+i); if(opt.onChange) opt.onChange(c); }}));
+          })(i);
+        }
+        row.append(pips,el("span",{style:"font-size:13px;min-width:34px;text-align:right"},left+"/"+r.max));
+        box.append(row);
+      });
+      if(rows.length) box.append(el("div",{style:"margin-top:8px"},el("button",{type:"button",class:"btn ghost sm",disabled:any?null:"disabled",onclick:function(){
+        rows.forEach(function(r){ set(r.idx,0); }); persist(); hit("slot_all"); toast("Slot ripristinati."); draw(); if(opt.onChange) opt.onChange(c); }},"↺ Ripristina tutti gli slot")));
+      box.append(status);
+      if(focus){ var f=box.querySelector('[data-k="'+focus+'"]'); try{ if(f) f.focus(); }catch(e){} }
+    }
+    draw();
+    return box;
+  }
+
+  /* ---------- Dadi Vita (multiclasse corretto) e riposi ---------- */
+  function hdPools(c){
+    var total=0;
+    var pools=classesOf(c).map(function(x){ var o={cls:x.cls,die:(CLASSES[x.cls]||{}).hd||8,max:x.level|0,used:0}; total+=o.max; return o; });
+    var usedTot=Math.max(0,Math.min(total,c.hitDiceUsed|0));
+    var by=(c.hdUsedBy&&typeof c.hdUsedBy==="object"&&!Array.isArray(c.hdUsedBy))?c.hdUsedBy:null, sum=0;
+    if(by) pools.forEach(function(p){ p.used=Math.max(0,Math.min(p.max,by[p.cls]|0)); sum+=p.used; });
+    if(!by||sum!==usedTot){ var rest=usedTot; pools.forEach(function(p){ p.used=Math.min(p.max,rest); rest-=p.used; }); }
+    return pools;
+  }
+  function saveHd(c,pools){ var by={},s=0; pools.forEach(function(p){ by[p.cls]=p.used; s+=p.used; }); c.hdUsedBy=by; c.hitDiceUsed=s; }
+  var SNAP=["hpCur","hpTemp","slotsUsed","hitDiceUsed","hdUsedBy","res","conditions","deathSaves","exhaustion","raging","concentration"];
+  function snap(c,kind){
+    var s={}; SNAP.forEach(function(k){ s[k]=c[k]===undefined?{missing:true}:{missing:false,value:clone(c[k])}; });
+    c.restUndo={kind:kind,ts:Date.now(),s:s};
+  }
+  function undoRest(c){
+    var u=c.restUndo; if(!u||!u.s) return false;
+    SNAP.forEach(function(k){ var v=u.s[k]; if(!v||v.missing) delete c[k]; else c[k]=clone(v.value); });
+    delete c.restUndo; persist(); hit("rest_undo"); return true;
+  }
+  function pactReset(c){ if(classesOf(c).some(function(x){ return CLASSES[x.cls]&&CLASSES[x.cls].caster==="pact"; })){ if(!Array.isArray(c.slotsUsed)) c.slotsUsed=[0,0,0,0,0,0,0,0,0]; c.slotsUsed[9]=0; return true; } return false; }
+
+  window.shortRest=function(c){
+    var d=derived(c), pools=hdPools(c);
+    var body=el("div",{});
+    var totAvail=pools.reduce(function(s,p){ return s+p.max-p.used; },0), totMax=pools.reduce(function(s,p){ return s+p.max; },0);
+    body.append(el("p",{},"Dadi vita disponibili: ",el("b",{},totAvail+"/"+totMax),"  (bonus Costituzione "+sign(d.mods.cos)+" a ogni dado)"));
+    var inputs=[], firstDone=false;
+    pools.forEach(function(p){
+      var av=p.max-p.used;
+      var def=(!firstDone&&av>0)?"1":"0"; if(av>0) firstDone=true;
+      var inp=el("input",{type:"number",value:def,min:"0",max:String(av),style:"width:80px","aria-label":"Quanti d"+p.die+" spendere ("+p.cls+")"});
+      if(av<=0) inp.disabled=true;
+      inputs.push({p:p,inp:inp});
+      body.append(el("label",{class:"fld"},el("span",{},"d"+p.die+" ("+p.cls+"): "+av+" disponibili, quanti spendere"),inp));
+    });
+    var rec=recover(c,"short",true), pact=classesOf(c).some(function(x){ return CLASSES[x.cls]&&CLASSES[x.cls].caster==="pact"; });
+    var info=[]; if(pact) info.push("Slot di Patto ripristinati"); rec.forEach(function(l){ info.push(l); });
+    if(classesOf(c).some(function(x){ return x.cls==="Mago"; })) info.push("Recupero arcano: scegli a mano gli slot da ripristinare (caselle nella scheda)");
+    body.append(el("div",{class:"muted",style:"font-size:12px;margin-top:8px"},info.length?("Con questo riposo recuperi: "+info.join(" · ")+"."):"Nessuna risorsa da recuperare con un riposo breve."));
+    var btn=el("button",{class:"btn",onclick:function(){
+      snap(c,"breve");
+      var healed=0, spent=0;
+      inputs.forEach(function(o){
+        var n=Math.max(0,Math.min(o.p.max-o.p.used,parseInt(o.inp.value)||0));
+        for(var i=0;i<n;i++) healed+=Math.max(0,rollDie(o.p.die)+d.mods.cos);
+        o.p.used+=n; spent+=n; });
+      saveHd(c,pools);
+      c.hpCur=Math.min(d.hpMax,(c.hpCur|0)+healed);
+      var lines=recover(c,"short",false); var pr=pactReset(c); if(pr) lines.unshift("Slot di Patto");
+      persist(); hit("rest_short"); closeModal(); render();
+      toast("Riposo breve: +"+healed+" PF"+(spent?" ("+spent+(spent===1?" dado":" dadi")+")":"")+(lines.length?". Recuperi: "+lines.join(", "):"")+".");
+    }},"Riposa");
+    modal("☾ Riposo Breve",body,btn);
+  };
+  window.longRest=function(c){
+    snap(c,"lungo");
+    var d=derived(c), pools=hdPools(c);
+    c.hpCur=d.hpMax; c.hpTemp=0;
+    c.slotsUsed=[0,0,0,0,0,0,0,0,0];
+    pools.forEach(function(p){ p.used=0; }); /* regole 2024 (SRD 5.2.1): il riposo lungo restituisce TUTTI i Dadi Vita spesi */
+    saveHd(c,pools);
+    c.concentration=null; /* si dorme: la Concentrazione e finita */
+    c.conditions=(c.conditions||[]).filter(function(x){ return x==="Sfinimento"?false:x; });
+    c.deathSaves={s:0,f:0}; c.exhaustion=Math.max(0,(c.exhaustion|0)-1); c.raging=false;
+    var lines=recover(c,"long",false);
+    persist(); hit("rest_long"); render();
+    toast("Riposo lungo completato: PF, slot e risorse ripristinati"+(lines.length?" ("+lines.length+" risorse di classe)":"")+".");
+  };
+  /* pulsante «Riposo Lungo»: a 0 PF il riposo non puo iniziare (regola 2024), chiede conferma invece di bloccare */
+  function askLong(c){
+    if((c.hpCur|0)>=1){ window.longRest(c); return; }
+    modal("Riposo lungo a 0 PF",el("div",{},el("p",{},"Per iniziare un riposo lungo servono almeno 1 PF (regole 2024): prima bisogna stabilizzare o curare il personaggio."),
+      el("p",{class:"muted",style:"font-size:12px"},"Se il tavolo decide diversamente puoi procedere comunque.")),
+      el("div",{style:"display:flex;gap:10px"},el("button",{class:"btn ghost",onclick:function(){ closeModal(); }},"Annulla"),
+        el("button",{class:"btn",onclick:function(){ closeModal(); window.longRest(c); }},"Procedi comunque")));
+  }
+  window.MR_REST={askLong:askLong,undo:function(c){ if(undoRest(c)){ render(); toast("Riposo annullato: stato di prima ripristinato."); } },
+    label:function(c){ var u=c&&c.restUndo; if(!u||!u.s||Date.now()-(u.ts||0)>12*3600*1000) return ""; return "↩ Annulla riposo "+u.kind; }};
+
+  /* ---------- lancio incantesimi: slot, Concentrazione ---------- */
+  function norm(s){ return String(s||"").trim().toLowerCase(); }
+  function isConc(sp){ return /concentrazione/i.test(sp&&sp.dur||""); }
+  function slotCheck(c,sp,idx){ /* ritorna {r} se lo slot si puo usare, altrimenti {err} */
+    if(c.raging) return {err:"In Furia non puoi lanciare incantesimi."};
+    var r=slotRows(derived(c)).filter(function(x){ return x.idx===idx; })[0];
+    if(!r) return {err:"Nessuno slot disponibile a quel livello."};
+    var u=Math.max(0,Math.min(r.max,Math.round(Number((c.slotsUsed||[])[idx])||0)));
+    if(u>=r.max) return {err:"Nessuno slot disponibile a quel livello."};
+    var lvl=idx===9?r.lvl:idx+1;
+    if(sp.lv>0&&lvl<sp.lv) return {err:"Lo slot è di livello troppo basso per «"+sp.n+"»."};
+    return {r:r,u:u};
+  }
+  function cast(c,sp,idx){
+    if(c.raging){ toast("In Furia non puoi lanciare incantesimi."); return; }
+    if(idx!==null){ var chk=slotCheck(c,sp,idx); if(chk.err){ toast(chk.err); return; } }
+    var go=function(){
+      var r=null,u=0;
+      if(idx!==null){ var k=slotCheck(c,sp,idx); if(k.err){ closeModal(); toast(k.err); return; } r=k.r; u=k.u; }
+      else if(c.raging){ closeModal(); toast("In Furia non puoi lanciare incantesimi."); return; }
+      var ended=null;
+      if(r){ if(!Array.isArray(c.slotsUsed)) c.slotsUsed=[0,0,0,0,0,0,0,0,0]; c.slotsUsed[idx]=u+1; }
+      if(isConc(sp)){ if(c.concentration&&norm(c.concentration)!==norm(sp.n)) ended=c.concentration; c.concentration=sp.n; }
+      persist(); hit("cast"); closeModal(); render();
+      toast("«"+sp.n+"» lanciato"+(r?" con uno slot "+r.aria:(sp.lv===0?"":" come rituale"))+"."+(isConc(sp)?" Concentrazione attiva.":"")+(ended?" Terminata la Concentrazione su «"+ended+"».":""));
+    };
+    if(isConc(sp)&&c.concentration&&norm(c.concentration)!==norm(sp.n)){
+      modal("Concentrazione già attiva",el("div",{},
+        el("p",{},"Stai già mantenendo la Concentrazione su «"+c.concentration+"». Lanciando «"+sp.n+"» la perdi."),
+        el("p",{class:"muted",style:"font-size:12px"},"Si può mantenere una sola Concentrazione alla volta: quella nuova sostituisce la precedente.")),
+        el("div",{style:"display:flex;gap:10px"},
+          el("button",{class:"btn ghost",onclick:function(){ closeModal(); }},"Annulla"),
+          el("button",{class:"btn",onclick:go},"Lancia e sostituisci")));
+    }else go();
+  }
+  window.MR_CAST={cast:cast,isConc:isConc};
+  var _show=window.showSpell;
+  window.showSpell=function(sp,clsName,c){
+    _show.apply(this,arguments);
+    try{
+      if(!c||!sp) return;
+      var d=derived(c), rows=slotRows(d).filter(function(r){ return r.idx===9?(r.lvl>=sp.lv):(r.idx+1>=sp.lv); });
+      var opts=rows.filter(function(r){ return Math.round(Number((c.slotsUsed||[])[r.idx])||0)<r.max; });
+      var ritual=/rituale/i.test(sp.cast||"");
+      var canCantrip=sp.lv===0&&isConc(sp);
+      if(!(sp.lv>0&&rows.length)&&!ritual&&!canCantrip) return;
+      var host=document.querySelector("#modalRoot .modal-body"); if(!host) return;
+      var wrap=el("div",{style:"margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px"});
+      wrap.append(el("div",{style:"font-size:12px;color:var(--gold2);font-family:'Cinzel',serif;margin-bottom:6px"},"✨ Lancia dalla scheda"));
+      if(c.raging) wrap.append(el("div",{class:"muted",style:"font-size:12px"},"In Furia non puoi lanciare incantesimi."));
+      else{
+        if(sp.lv>0&&rows.length){
+          if(!opts.length) wrap.append(el("div",{class:"muted",style:"font-size:12px"},"Nessuno slot disponibile di livello adatto."));
+          else{
+            var sel=el("select",{"aria-label":"Slot da usare",style:"min-height:36px"});
+            opts.forEach(function(r){ sel.append(el("option",{value:String(r.idx)},r.label+" ("+(r.max-Math.round(Number((c.slotsUsed||[])[r.idx])||0))+" rimasti)")); });
+            wrap.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center"},sel,
+              el("button",{type:"button",class:"btn sm",onclick:function(){ cast(c,sp,parseInt(sel.value)); }},"Lancia con slot")));
+            if(opts.length&&opts[0].idx+1>sp.lv&&!(opts[0].idx===9)) wrap.append(el("div",{class:"muted",style:"font-size:11px;margin-top:4px"},"Slot di livello superiore: controlla nel testo gli effetti potenziati."));
+          }
+        }
+        if(ritual) wrap.append(el("div",{style:"margin-top:8px"},el("button",{type:"button",class:"btn ghost sm",onclick:function(){ cast(c,sp,null); }},"Lancia come rituale (senza slot, +10 minuti)")));
+        if(canCantrip) wrap.append(el("div",{style:"margin-top:8px"},el("button",{type:"button",class:"btn ghost sm",onclick:function(){ cast(c,sp,null); }},"Lancia (trucchetto a Concentrazione)")));
+      }
+      host.append(wrap);
+    }catch(e){ console.warn("MR_CAST",e); }
+  };
+
+  /* ---------- tastiera: elementi cliccabili non nativi diventano pulsanti per tastiera e screen reader ---------- */
+  var kbPend=false;
+  function kbify(){
+    kbPend=false;
+    try{
+      var root=document.getElementById("app")||document.body;
+      root.querySelectorAll('[style*="cursor:pointer"]:not([tabindex]):not(button):not(a):not(input):not(select):not(textarea)').forEach(function(n){
+        if(n.querySelector("button,a,input,select,textarea,[tabindex]")) return;
+        if(n.getAttribute("aria-hidden")==="true"||n.hasAttribute("disabled")||n.closest("[aria-hidden=true]")) return;
+        if(!(n.getAttribute("aria-label")||n.getAttribute("title")||(n.textContent||"").trim())) return; /* senza nome non ha senso metterlo nel giro del Tab */
+        n.setAttribute("tabindex","0"); if(!n.getAttribute("role")) n.setAttribute("role","button"); n.setAttribute("data-mrkb","1");
+      });
+    }catch(e){}
+  }
+  try{ new MutationObserver(function(){ if(kbPend) return; kbPend=true; setTimeout(kbify,400); }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+  document.addEventListener("keydown",function(e){
+    var t=e.target; if(!t||!t.getAttribute||t.getAttribute("data-mrkb")!=="1") return;
+    if(e.key==="Enter"||e.key===" "){ e.preventDefault(); t.click(); }
+  });
+  setTimeout(kbify,600);
+
+  /* ---------- contatori locali facoltativi (nessun dato personale, nessuna rete, non entrano nel backup) ---------- */
+  var SK="mr_stats_v1";
+  function sget(){ try{ var v=JSON.parse(localStorage.getItem(SK)||"null"); if(v&&typeof v==="object") return v; }catch(e){} return {on:false,n:{},since:0}; }
+  function sset(v){ try{ localStorage.setItem(SK,JSON.stringify(v)); }catch(e){} }
+  window.MR_STATS={
+    hit:function(k){ var v=sget(); if(!v.on) return; k=String(k).slice(0,40); v.n[k]=(v.n[k]|0)+1; sset(v); },
+    isOn:function(){ return !!sget().on; },
+    set:function(on){ var v=sget(); v.on=!!on; if(on&&!v.since) v.since=Date.now(); sset(v); },
+    reset:function(){ var v=sget(); v.n={}; v.since=v.on?Date.now():0; sset(v); },
+    text:function(){ var v=sget(); var k=Object.keys(v.n).sort(); return "Mythrender "+(typeof MR_APP_VERSION!=="undefined"?MR_APP_VERSION:"")+" · contatori locali\n"+(k.length?k.map(function(x){ return x+": "+v.n[x]; }).join("\n"):"(vuoto)"); }
+  };
+  var _vs=window.viewSettings;
+  if(typeof _vs==="function") window.viewSettings=function(){
+    var w=_vs.apply(this,arguments);
+    try{
+      var on=MR_STATS.isOn();
+      var card=el("div",{class:"card"});
+      card.append(el("h3",{style:"color:var(--gold2)"},"📊 Contatori di utilizzo (solo su questo dispositivo)"));
+      card.append(el("p",{class:"muted",style:"font-size:13px"},"Facoltativi e spenti di default. Se li accendi, l'app conta quante volte usi alcune funzioni (riposi, slot, risorse, lanci). Non vengono salvati nomi, personaggi o testi, non escono mai dal dispositivo e non entrano nel backup. Puoi copiarli e mandarli a mano a chi sviluppa l'app."));
+      var out=el("pre",{style:"white-space:pre-wrap;font-size:12px;margin:8px 0"},on?MR_STATS.text():"");
+      var tg=el("button",{type:"button",class:"btn "+(on?"":"ghost")+" sm",onclick:function(){ MR_STATS.set(!MR_STATS.isOn()); go("settings"); }},on?"Spegni i contatori":"Accendi i contatori");
+      var row=el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},tg);
+      if(on){
+        row.append(el("button",{type:"button",class:"btn ghost sm",onclick:function(){ try{ navigator.clipboard.writeText(MR_STATS.text()); toast("Contatori copiati."); }catch(e){ toast("Copia non riuscita."); } }},"Copia"),
+          el("button",{type:"button",class:"btn ghost sm",onclick:function(){ MR_STATS.reset(); go("settings"); }},"Azzera"));
+      }
+      card.append(row,out);
+      w.append(card);
+    }catch(e){ console.warn("MR_STATS card",e); }
+    return w;
+  };
+
+  window.MR_RES={list:list,setLeft:setLeft,recover:recover,panel:panel,DEFS:DEFS};
+  window.MR_SLOTS={widget:slotsWidget,rows:slotRows};
+  window.MR_HD={pools:hdPools};
+})();
+
 </script>
 <script>
 /* 1.140.2: PWA installabile e utilizzabile offline, SOLO sulla versione web (https, dominio mythrender.it
