@@ -2637,6 +2637,53 @@ button:focus-visible,.btn:focus-visible,.iconbtn:focus-visible{border-radius:8px
   .mr-combat .card{overflow-x:auto;max-width:100%}
   .mr-combat input,.mr-combat select{font-size:16px;min-height:40px}
 }
+
+/* ===== 1.141.1: revisione tendine, finestre, telefono stretto ===== */
+/* le celle della griglia non si allargano oltre lo schermo per un contenuto lungo (320 px: la scheda usciva a destra) */
+.grid>*{min-width:0}
+/* finestre: altezza dinamica (barra indirizzi iOS/Android), margini sicuri, niente scroll della pagina sotto */
+.modal-back{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right));padding-top:max(20px,env(safe-area-inset-top));padding-bottom:max(20px,env(safe-area-inset-bottom));overscroll-behavior:contain}
+.modal{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@supports(height:100dvh){.modal{max-height:calc(100dvh - max(20px,env(safe-area-inset-top)) - max(20px,env(safe-area-inset-bottom)))}}
+html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
+@media(max-width:640px){
+  .modal-back{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right));padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  @supports(height:100dvh){.modal{max-height:calc(100dvh - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)))}}
+}
+/* tendine: stato attivo, fuoco da tastiera, bersagli da 44 px sul tocco, nessun rimbalzo della pagina */
+.csel-btn:focus-visible,.csel-opt:focus-visible{outline:2px solid var(--amber-l,#e0a83c);outline-offset:1px}
+.csel-btn:active{filter:brightness(1.08)}
+.csel-btn[disabled]{opacity:.55;cursor:default}
+.csel-list{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.csel-opt.hi{outline:1px solid var(--amber-l,#e0a83c);outline-offset:-1px}
+.csel-opt:active{background:var(--chipbg)}
+@media(pointer:coarse){
+  .csel-btn{min-height:44px}
+  .csel-opt{min-height:44px;padding:10px 12px;display:flex;flex-direction:column;justify-content:center;font-size:16px}
+  .csel-optgroup-label{padding-top:12px}
+}
+/* telefono: intestazione compatta (Cerca senza suggerimento da tastiera) e profilo che non esce dallo schermo */
+@media(max-width:1040px){
+  #mrSearchBtn{width:auto!important;margin:8px 0 8px 4px!important;flex:0 0 auto;white-space:nowrap;align-self:center}
+}
+@media(pointer:coarse){.mr-kbd{display:none}}
+@media(max-width:640px){
+  .side-foot{min-width:0;flex:1 1 0}
+  .sb-profile.has-char{margin-bottom:6px;padding:8px;min-width:0}
+  .sb-profile-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #sbBuildInfo{display:none}
+}
+@media(max-width:400px){
+  #mrSearchBtn .mr-lbl,#mrSearchBtn .mr-kbd{display:none}
+  #mrSearchBtn{min-width:44px;padding:8px}
+}
+@media(prefers-reduced-motion:reduce){.csel-arrow{transition:none}}
+@supports(height:100dvh){body,.app-shell,.mode-gate-wrap{min-height:100dvh}}
+@media(min-width:1041px){@supports(height:100dvh){.sidebar{height:100dvh}}}
+@media(min-width:641px) and (max-width:1040px){#tabs{gap:2px 4px;padding:6px 8px}.nav-item{padding:6px 10px;font-size:12px}}
+@media(max-width:1100px){.companion-grid{grid-template-columns:minmax(0,1fr)}.companion-grid>*,.companion-center>*,.companion-rollcol>*{min-width:0}}
+@media(max-width:1040px){.twocol>*,.threecol>*{min-width:0}}
+@media(max-width:640px){.twocol,.threecol{grid-template-columns:minmax(0,1fr)}}
 </style>
 
 <!-- Multiplayer opzionale (Supabase): salvataggio cloud e sincronizzazione in tempo reale delle
@@ -3147,12 +3194,13 @@ const rollDie = f => 1+Math.floor(Math.random()*f);
 function cselPositionPortal(btn,list){
   const r=btn.getBoundingClientRect();
   const vh=window.innerHeight;
-  const spaceBelow=vh-r.bottom-8, spaceAbove=r.top-8;
+  const vv=window.visualViewport, vb=vv?Math.min(vh,vv.offsetTop+vv.height):vh;
+  const spaceBelow=vb-r.bottom-8, spaceAbove=r.top-8;
   const openUp = spaceBelow<160 && spaceAbove>spaceBelow;
   list.style.left=Math.max(4,r.left)+"px";
   list.style.width=r.width+"px";
   if(openUp){
-    list.style.top=""; list.style.bottom=(vh-r.top+4)+"px";
+    list.style.top="auto"; list.style.bottom=(vh-r.top+4)+"px";
     list.style.maxHeight=Math.max(120,Math.min(280,spaceAbove))+"px";
   }else{
     list.style.bottom=""; list.style.top=(r.bottom+4)+"px";
@@ -3182,6 +3230,71 @@ function cselClosePortal(list){
     else list._cselHomeParent.appendChild(list);
   }
 }
+/* 1.141.1: tendine accessibili. Il fuoco resta sul pulsante (aria-activedescendant): frecce, Home/Fine, Invio/Spazio,
+   Esc (chiude solo la tendina, non la finestra sotto), Tab chiude, digitando si salta alla voce. Se il pulsante sparisce
+   dal documento mentre la lista e' aperta (ridisegno della vista) la lista viene chiusa e tolta da body. */
+let _cselUid=0;
+function cselRows(list){ return Array.prototype.filter.call(list.querySelectorAll(".csel-opt"),function(r){ return !r.classList.contains("csel-opt-disabled"); }); }
+function cselPrep(list){
+  let n=0; list.querySelectorAll(".csel-opt").forEach(function(r){
+    r.setAttribute("role","option"); r.id=list.id+"o"+(n++); r.setAttribute("aria-selected",r.classList.contains("sel")?"true":"false"); });
+  list.querySelectorAll(".csel-optgroup-label").forEach(function(g){ g.setAttribute("role","presentation"); });
+}
+function cselHi(btn,list,row){
+  list.querySelectorAll(".csel-opt.hi").forEach(function(r){ r.classList.remove("hi"); });
+  if(!row){ btn.removeAttribute("aria-activedescendant"); return; }
+  row.classList.add("hi"); btn.setAttribute("aria-activedescendant",row.id);
+  try{ row.scrollIntoView({block:"nearest"}); }catch(e){}
+}
+function cselInit(btn,list){
+  if(btn._cselInit) return; btn._cselInit=true;
+  const id="csel"+(++_cselUid);
+  list.id=id+"l"; list.setAttribute("role","listbox");
+  btn.setAttribute("role","combobox");
+  try{ new MutationObserver(function(){ cselPrep(list); if(list.classList.contains("open")){ const cur=btn.getAttribute("aria-activedescendant"); if(cur&&!list.querySelector("#"+cur)) btn.removeAttribute("aria-activedescendant"); } }).observe(list,{childList:true}); }catch(e){}
+  btn.setAttribute("aria-haspopup","listbox"); btn.setAttribute("aria-expanded","false"); btn.setAttribute("aria-controls",list.id);
+  let typed="", typedT=null;
+  btn.addEventListener("keydown",function(e){
+    const open=list.classList.contains("open");
+    const k=e.key;
+    if(k==="ArrowDown"||k==="ArrowUp"||k==="Home"||k==="End"){
+      e.preventDefault();
+      if(!open){ btn.click(); return; }
+      const rows=cselRows(list); if(!rows.length) return;
+      let i=rows.findIndex(function(r){ return r.classList.contains("hi"); });
+      if(k==="Home") i=0; else if(k==="End") i=rows.length-1;
+      else if(k==="ArrowDown") i=i<0?0:Math.min(rows.length-1,i+1); else i=i<0?rows.length-1:Math.max(0,i-1);
+      cselHi(btn,list,rows[i]);
+    }else if(k===" "&&open&&typed){
+      e.preventDefault(); typed+=" "; clearTimeout(typedT); typedT=setTimeout(function(){ typed=""; },700);
+    }else if((k==="Enter"||k===" ")&&open){
+      const hi=list.querySelector(".csel-opt.hi");
+      if(hi){ e.preventDefault(); hi.click(); } else if(k===" ") e.preventDefault();
+    }else if(k==="Escape"&&open){
+      e.preventDefault(); e.stopPropagation(); btn.click();
+    }else if(k==="Tab"&&open){
+      btn.click();
+    }else if(k.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&k!==" "){
+      if(!open) btn.click();
+      typed+=k.toLowerCase(); clearTimeout(typedT); typedT=setTimeout(function(){ typed=""; },700);
+      const rows=cselRows(list);
+      const hit=rows.find(function(r){ return r.textContent.trim().toLowerCase().indexOf(typed)===0; })||rows.find(function(r){ return r.textContent.toLowerCase().indexOf(typed)>=0; });
+      if(hit) cselHi(btn,list,hit);
+    }
+  });
+}
+function cselOnOpen(btn,list,close){
+  btn.setAttribute("aria-expanded","true");
+  cselPrep(list);
+  cselHi(btn,list,list.querySelector(".csel-opt.sel")||null);
+  clearInterval(list._cselWatch);
+  list._cselWatch=setInterval(function(){ if(!btn.isConnected){ try{ close(); }catch(e){} } },300);
+}
+function cselOnClose(btn,list){
+  btn.setAttribute("aria-expanded","false"); btn.removeAttribute("aria-activedescendant");
+  clearInterval(list._cselWatch); list._cselWatch=null;
+  list.querySelectorAll(".csel-opt.hi").forEach(function(r){ r.classList.remove("hi"); });
+}
 function customSelect(items,opts={}){
   const norm=(items||[]).map(it=>typeof it==="string"?{value:it,label:it}:it);
   let value=opts.value!==undefined&&opts.value!==null?String(opts.value):"";
@@ -3189,13 +3302,13 @@ function customSelect(items,opts={}){
   const labelSpan=el("span",{class:"csel-label"});
   const btn=el("button",{type:"button",class:"csel-btn"},labelSpan,el("span",{class:"csel-arrow"},"▾"));
   const list=el("div",{class:"csel-list"});
-  root.append(btn,list);
+  root.append(btn,list); cselInit(btn,list);
   function itemFor(v){ return norm.find(it=>String(it.value)===String(v)); }
   function renderLabel(){ const it=itemFor(value); labelSpan.textContent=it?it.label:(opts.placeholder||"Scegli…"); }
-  function close(){ root.classList.remove("open"); list.classList.remove("open"); document.removeEventListener("click",onDocClick,true); cselClosePortal(list); }
+  function close(){ root.classList.remove("open"); list.classList.remove("open"); clearTimeout(btn._cselDocT); btn._cselDocT=null; document.removeEventListener("click",onDocClick,true); cselClosePortal(list); cselOnClose(btn,list); }
   function onDocClick(e){ if(!root.contains(e.target)&&!list.contains(e.target)) close(); }
-  function open(){ root.classList.add("open"); list.classList.add("open"); setTimeout(()=>document.addEventListener("click",onDocClick,true),0);
-    cselOpenPortal(btn,list);
+  function open(){ root.classList.add("open"); list.classList.add("open"); clearTimeout(btn._cselDocT); btn._cselDocT=setTimeout(()=>{ btn._cselDocT=null; if(list.classList.contains("open")) document.addEventListener("click",onDocClick,true); },0);
+    cselOpenPortal(btn,list); cselOnOpen(btn,list,close);
     const sel=list.querySelector(".csel-opt.sel"); if(sel) sel.scrollIntoView({block:"nearest"}); }
   btn.onclick=(e)=>{ e.stopPropagation(); root.classList.contains("open")?close():open(); };
   function renderList(){
@@ -3231,17 +3344,17 @@ function styleSelect(selectEl){
   const btn=el("button",{type:"button",class:"csel-btn"},labelSpan,el("span",{class:"csel-arrow"},"▾"));
   const list=el("div",{class:"csel-list"});
   selectEl.classList.add("csel-native-hidden");
-  wrap.append(btn,list,selectEl);
+  wrap.append(btn,list,selectEl); cselInit(btn,list); selectEl.tabIndex=-1; selectEl.setAttribute("aria-hidden","true");
   function renderLabel(){
     const opt=selectEl.options[selectEl.selectedIndex];
     labelSpan.textContent=opt?opt.textContent:"—";
     btn.disabled=selectEl.disabled;
     wrap.classList.toggle("csel-disabled",selectEl.disabled);
   }
-  function close(){ wrap.classList.remove("open"); list.classList.remove("open"); document.removeEventListener("click",onDocClick,true); cselClosePortal(list); }
+  function close(){ wrap.classList.remove("open"); list.classList.remove("open"); clearTimeout(btn._cselDocT); btn._cselDocT=null; document.removeEventListener("click",onDocClick,true); cselClosePortal(list); cselOnClose(btn,list); }
   function onDocClick(e){ if(!wrap.contains(e.target)&&!list.contains(e.target)) close(); }
-  function open(){ if(selectEl.disabled) return; wrap.classList.add("open"); list.classList.add("open"); setTimeout(()=>document.addEventListener("click",onDocClick,true),0);
-    cselOpenPortal(btn,list);
+  function open(){ if(selectEl.disabled) return; wrap.classList.add("open"); list.classList.add("open"); clearTimeout(btn._cselDocT); btn._cselDocT=setTimeout(()=>{ btn._cselDocT=null; if(list.classList.contains("open")) document.addEventListener("click",onDocClick,true); },0);
+    cselOpenPortal(btn,list); cselOnOpen(btn,list,close);
     const cur=list.querySelector(".csel-opt.sel"); if(cur) cur.scrollIntoView({block:"nearest"}); }
   btn.onclick=(e)=>{ e.stopPropagation(); wrap.classList.contains("open")?close():open(); };
   // Un <optgroup> (usato ad es. nel menu "Applica bonus" del tiratore dadi del Companion, per
@@ -3343,7 +3456,7 @@ async function compressImageToDataURL(file,maxDim,quality){
    ripetere il controllo in ogni punto che disegna un avatar (lista personaggi, scheda, sidebar,
    Companion). La classe "has-portrait" toglie lo sfondo/i padding pensati per un'emoji. */
 function avatarClass(c,extra){ return "avatar"+(c&&c.portraitData?" has-portrait":"")+(extra?" "+extra:""); }
-function avatarChildren(c){ return c&&c.portraitData?[el("img",{src:c.portraitData,alt:""})]:[c&&c.icon||"🛡"]; }
+function avatarChildren(c){ return c&&c.portraitData?[el("img",{src:c.portraitData,alt:""})]:[(c&&c.icon&&typeof decodeNumericHtmlEntities==="function")?decodeNumericHtmlEntities(String(c.icon)):(c&&c.icon)||"🛡"]; }
 // "carica un'immagine che l'IA applica a tutta l'app traendone ispirazione" (richiesta utente
 // 2026-09-02): questa è un'analisi ALGORITMICA dei pixel dell'immagine (media circolare delle
 // tonalità, pesata per saturazione per l'accento e per oscurità per lo sfondo), NON una chiamata
@@ -5983,7 +6096,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.141.0"; // versione scritta nei backup (la var __me non e' globale)
+const MR_APP_VERSION="1.141.1"; // versione scritta nei backup (la var __me non e' globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -32792,7 +32905,7 @@ const FLAWS_GENERIC=[
 
 function newCharacter(){
   return { id:uid(), name:"", race:"", background:"", cls:"", level:1, xp:0, gender:"M",
-    icon:"&#128100;", scores:{for:10,des:10,cos:10,int:10,sag:10,car:10},
+    icon:"👤", scores:{for:10,des:10,cos:10,int:10,sag:10,car:10},
     skillProfs:[], saveProfsExtra:[], armor:"Nessuna", shield:false, weapons:[], masteredWeapons:[],
     hpMax:0, hpCur:0, hpTemp:0, hitDiceUsed:0, knownSpells:[], preparedSpells:[],
     slotsUsed:[0,0,0,0,0,0,0,0,0], features:[], notes:"", backstory:"", inventory:[], gold:0,
@@ -33642,7 +33755,7 @@ document.addEventListener("keydown",e=>{
 });
 (function(){ /* pulsante nella barra laterale (desktop) */
   const mk=()=>{ const sb=document.querySelector(".sidebar .sb-brand"); if(!sb||document.getElementById("mrSearchBtn")) return;
-    const b=el("button",{id:"mrSearchBtn",class:"btn ghost sm",title:"Cerca (Ctrl+K)","aria-label":"Cerca nell'app",style:"margin:8px 12px;width:calc(100% - 24px)",onclick:openGlobalSearch},"🔍 Cerca  (Ctrl+K)");
+    const b=el("button",{id:"mrSearchBtn",class:"btn ghost sm",title:"Cerca (Ctrl+K)","aria-label":"Cerca nell'app",style:"margin:8px 12px;width:calc(100% - 24px)",onclick:openGlobalSearch},el("span",{"aria-hidden":"true"},"🔍 "),el("span",{class:"mr-lbl"},"Cerca"),el("span",{class:"mr-kbd"},"  (Ctrl+K)"));
     sb.insertAdjacentElement("afterend",b); };
   if(document.readyState!=="loading") mk(); else document.addEventListener("DOMContentLoaded",mk);
 })();
@@ -38669,7 +38782,7 @@ async function saveBytesChoosingLocation(bytes, fileName, mimeType, label){
   }
   try{
     const a=el("a",{href:URL.createObjectURL(blobFrom()),download:fileName});
-    document.body.append(a); a.click(); setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href);},400);
+    document.body.append(a); a.click(); setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href);},30000);
     toast(label+" scaricato nella cartella Download.");
   }catch(e){ toast("Impossibile salvare il "+label.toLowerCase()+": "+e.message); }
 }
@@ -50227,7 +50340,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.141.0";
+    var __me="1.141.1";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -50254,7 +50367,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.134.0"; // dati sicuri, rete, carico, annulla turno, accessibilita
 // var ROLLONE_CONTENT_VERSION = "1.139.0"; // salvataggio tavolo con controllo di revisione, errori ambigui senza ripiego
 //var ROLLONE_CONTENT_VERSION = "1.140.2"; // app web installabile e offline (service worker limitato al dominio)
-var ROLLONE_CONTENT_VERSION = "1.141.0"; // risorse di classe, slot a caselle, riposi con annulla, lancio con Concentrazione, filtri incantesimi
+//var ROLLONE_CONTENT_VERSION = "1.141.0"; // risorse di classe, slot a caselle, riposi con annulla, lancio con Concentrazione, filtri incantesimi
+var ROLLONE_CONTENT_VERSION = "1.141.1"; // 2026-12-14: revisione tendine, finestre, telefono stretto e icona predefinita
 //var ROLLONE_CONTENT_VERSION = "1.140.1"; // ripristino backup atomico, controllo voci e chiave AI importata
 //var ROLLONE_CONTENT_VERSION = "1.140.0"; // livello iniziale nel wizard, export/import documentato, vista combattimento mobile
 // var ROLLONE_CONTENT_VERSION = "1.138.0"; // Furia, Esaurimento 2024, effetti a durata, Incantatore da guerra
@@ -51570,6 +51684,46 @@ var ROLLONE_CONTENT_VERSION = "1.141.0"; // risorse di classe, slot a caselle, r
     if(!document.querySelector('link[rel="manifest"]')){ var l=document.createElement("link"); l.rel="manifest"; l.href="/app/manifest.json"; document.head.appendChild(l); }
     window.addEventListener("load",function(){ navigator.serviceWorker.register("/app/sw.js",{scope:"/app/"}).catch(function(){}); });
   }catch(e){}
+})();
+</script>
+<script>
+/* ==== Mythrender 1.141.1: finestre ====
+   Il fuoco torna all'elemento che ha aperto la finestra, Tab resta dentro la finestra in cima, la pagina sotto non scorre. */
+(function(){
+  "use strict";
+  var root=document.getElementById("modalRoot"); if(!root) return;
+  var opener=null, locked=false;
+  function isOpen(){ return !!root.querySelector(".modal-back"); }
+  if(typeof modal==="function"){
+    var _m=modal;
+    window.modal=modal=function(){
+      if(!isOpen()){ var a=document.activeElement; opener=(a&&a!==document.body&&a!==document.documentElement)?a:null; }
+      return _m.apply(this,arguments);
+    };
+  }
+  function sync(){
+    var open=isOpen();
+    if(open&&!locked){ locked=true; document.documentElement.classList.add("mr-modal-open"); }
+    else if(!open&&locked){
+      locked=false; document.documentElement.classList.remove("mr-modal-open");
+      var o=opener; opener=null;
+      setTimeout(function(){ try{ if(isOpen()) return; if(o&&o.isConnected&&o.focus){ o.focus({preventScroll:true}); } }catch(e){} },0);
+    }
+  }
+  try{ new MutationObserver(sync).observe(root,{childList:true}); sync(); }catch(e){}
+  document.addEventListener("keydown",function(e){
+    if(e.key!=="Tab") return;
+    var ms=root.querySelectorAll(".modal-back"); if(!ms.length) return;
+    var top=ms[ms.length-1];
+    var f=Array.prototype.filter.call(top.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),[contenteditable="true"],summary,iframe'),function(n){
+      return n.getClientRects().length>0&&!n.classList.contains("csel-native-hidden")&&getComputedStyle(n).visibility!=="hidden"; });
+    var a=document.activeElement;
+    if(!f.length){ e.preventDefault(); return; }
+    var first=f[0], last=f[f.length-1], box=top.firstElementChild;
+    if(!top.contains(a)){ e.preventDefault(); first.focus(); }
+    else if(e.shiftKey&&(a===first||a===box)){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey&&a===last){ e.preventDefault(); first.focus(); }
+  },true);
 })();
 </script>
 </body>
