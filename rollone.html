@@ -810,6 +810,10 @@ label.fld > span{display:block;font-size:12px;color:var(--muted);margin-bottom:6
 .twocol{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .list-line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 6px;font-size:16px;border-bottom:1px solid rgba(217,138,43,.14)}
 .list-line:last-child{border-bottom:none}
+.art-thumb{width:48px;height:48px;flex:0 0 48px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#14100b;display:block}
+.list-line:has(.art-thumb){gap:10px}
+.list-line:has(.art-thumb)>span:first-child{flex:1 1 0;min-width:0;line-height:1.25}
+.list-line:has(.art-thumb)>.muted{flex:0 1 36%;min-width:0;max-width:36%;font-size:11px;line-height:1.3;text-align:right;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .list-line:hover{background:var(--navhover);border-radius:6px}
 .prof-dot{width:12px;height:12px;border-radius:50%;border:1px solid var(--amber);display:inline-block;margin-right:8px;vertical-align:middle}
 .prof-dot.on{background:radial-gradient(circle at 35% 30%,var(--sigilA),var(--sigilD));box-shadow:0 0 6px rgba(217,138,43,.5)}
@@ -6096,7 +6100,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.141.5"; // versione scritta nei backup (la var __me non e' globale)
+const MR_APP_VERSION="1.141.6"; // versione scritta nei backup (la var __me non e' globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7424,6 +7428,12 @@ function artSlug(prefix,...parts){
 function artImg(slug,size,extra){
   if(!ART_SET.has(slug)) return null;
   const im=el("img",{src:ART_BASE+slug+".jpg",alt:"",loading:"lazy",style:"width:"+size+"px;height:"+size+"px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block;"+(extra||"")});
+  im.onerror=()=>{im.remove();};
+  return im;
+}
+function artThumb(slug){
+  if(!ART_SET.has(slug)) return null;
+  const im=el("img",{src:ART_BASE+slug+".jpg",alt:"",loading:"lazy",decoding:"async",class:"art-thumb"});
   im.onerror=()=>{im.remove();};
   return im;
 }
@@ -37928,7 +37938,7 @@ function spellSection(c,d){
     const sp=SPELLS.find(s=>s.n===sn)||STATE.customSpells.find(s=>s.n===sn);
     if(!sp)return;
     known.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>showSpell(sp,c.cls,c)},
-      el("span",{},`${sp.lv===0?"Trucchetto":"Liv."+sp.lv} · ${sp.n}`),
+      el("span",{style:"display:flex;align-items:center;gap:10px"},artThumb(artSlug("inc",sp.n))||"",`${sp.lv===0?"Trucchetto":"Liv."+sp.lv} · ${sp.n}`),
       el("span",{class:"muted",style:"font-size:12px"},sp.sc)));
   });
   // incantesimi da talenti (Iniziato alla magia)
@@ -41620,8 +41630,9 @@ function viewCompendium(){
       count.textContent=res.length+" talenti";
       res.forEach(f=>{
         const icon=el("span",{class:"feat-icon"}); icon.innerHTML=featIconFor(f.cat);
+        const _t=artThumb(artSlug("tal",f.name));
         list.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>showFeat(f)},
-          el("span",{style:"display:flex;align-items:center;gap:8px"},icon,f.name,f.prereq?el("span",{class:"muted",style:"font-size:12px"}," · "+f.prereq):""),
+          el("span",{style:"display:flex;align-items:center;gap:10px"},_t||icon,f.name,f.prereq?el("span",{class:"muted",style:"font-size:12px"}," · "+f.prereq):""),
           el("span",{class:"muted",style:"font-size:12px"},f.cat)));
       });};
     search.oninput=()=>{COMPF.featQ=search.value;draw();};
@@ -41647,7 +41658,7 @@ function viewCompendium(){
       list.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>{
         modal(name,el("div",{},el("p",{},el("span",{class:"pill"},"Taglia "+s.size),el("span",{class:"pill",style:"margin-left:6px"},"Velocità "+s.speed+"m")),
           ...s.traits.map(t=>el("p",{},el("b",{},t.n+". "),t.d))));}},
-        el("span",{},el("span",{},s.icon+" "),name),el("span",{class:"muted",style:"font-size:12px"},s.size+" · "+s.traits.length+" tratti")));
+        el("span",{style:"display:flex;align-items:center;gap:10px"},artThumb(artSlug("specie",name))||el("span",{},s.icon+" "),name),el("span",{class:"muted",style:"font-size:12px"},s.size+" · "+s.traits.length+" tratti")));
     });
     card.append(list);
   }else if(COMP_TAB==="Background"){
@@ -41661,7 +41672,7 @@ function viewCompendium(){
           el("p",{},el("b",{},"Abilità: "),b.skills.join(", ")),
           el("p",{},el("b",{},"Strumenti: "),b.tools||"·"),
           el("p",{},el("b",{},"Equipaggiamento: "),b.equip||"·")));}},
-        el("span",{},name),el("span",{class:"muted",style:"font-size:12px"},b.abils.map(k=>k.toUpperCase()).join("/"))));
+        el("span",{style:"display:flex;align-items:center;gap:10px"},artThumb(artSlug("sfondo",name))||"",name),el("span",{class:"muted",style:"font-size:12px"},b.abils.map(k=>k.toUpperCase()).join("/"))));
     });
     card.append(list);
   }else if(COMP_TAB==="Incantesimi"){
@@ -41695,8 +41706,9 @@ function viewCompendium(){
       count.setAttribute("role","status"); count.setAttribute("aria-live","polite");
       res.forEach(s=>{
         const icon=el("span",{class:"spell-icon"}); icon.innerHTML=schoolIconFor(s.sc);
+        const _t=artThumb(artSlug("inc",s.n));
         list.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>showSpell(s)},
-          el("span",{style:"display:flex;align-items:center;gap:8px"},icon,`${s.lv===0?"Trucchetto":"Liv. "+s.lv} · ${s.n}`),
+          el("span",{style:"display:flex;align-items:center;gap:10px"},_t||icon,`${s.lv===0?"Trucchetto":"Liv. "+s.lv} · ${s.n}`),
           el("span",{class:"muted",style:"font-size:12px"},s.sc+(s.cls?" · "+s.cls.join(", "):""))));
       });};
     search.oninput=()=>{COMPF.spellQ=search.value;draw();};
@@ -41734,8 +41746,9 @@ function viewCompendium(){
       count.textContent=res.length+" oggetti";
       res.forEach(i=>{
         const icon=el("span",{class:"item-icon"}); icon.innerHTML=itemIconFor(i);
+        const _t=artThumb(artSlug("ogg",i.name));
         list.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>showItemDetail(i)},
-          el("span",{style:"display:flex;align-items:center;gap:8px"},icon,el("span",{class:"pill",style:"font-size:12px;margin-right:6px"},i.cat),i.name),
+          el("span",{style:"display:flex;align-items:center;gap:10px"},_t||icon,el("span",{class:"pill",style:"font-size:12px;margin-right:6px"},i.cat),i.name),
           el("span",{class:"muted",style:"font-size:12px"},i.dmg||i.rarity||(i.ac?"CA "+i.ac:""))));
       });};
     search.oninput=()=>{COMPF.itemQ=search.value;draw();};
@@ -50340,7 +50353,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.141.5";
+    var __me="1.141.6";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -50370,7 +50383,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.141.0"; // risorse di classe, slot a caselle, riposi con annulla, lancio con Concentrazione, filtri incantesimi
 //var ROLLONE_CONTENT_VERSION = "1.141.1";
 //var ROLLONE_CONTENT_VERSION = "1.141.2";
-var ROLLONE_CONTENT_VERSION = "1.141.5"; // 2026-12-16: altre illustrazioni per incantesimi e talenti
+var ROLLONE_CONTENT_VERSION = "1.141.6"; // 2026-12-16: miniature nelle liste del Compendio
+//var ROLLONE_CONTENT_VERSION = "1.141.5"; // 2026-12-16: altre illustrazioni per incantesimi e talenti
 //var ROLLONE_CONTENT_VERSION = "1.141.4"; // 2026-12-16: altre illustrazioni per incantesimi e talenti
 //var ROLLONE_CONTENT_VERSION = "1.141.3"; // 2026-12-14: revisione tendine, finestre, telefono stretto e icona predefinita
 //var ROLLONE_CONTENT_VERSION = "1.140.1"; // ripristino backup atomico, controllo voci e chiave AI importata
