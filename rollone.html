@@ -6267,7 +6267,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.146.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.147.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7742,6 +7742,7 @@ function rpgItemStatLine(item){
   if(item.dmgBonus) parts.push("💥 Danno +"+item.dmgBonus);
   if(item.dmg) parts.push("🎲 Danno arma "+item.dmg);
   if(item.plus) parts.push("✨ +"+item.plus+" affilatura");
+  if(typeof MRTAC!=="undefined"&&MRTAC.itemTeachLine){ const t=MRTAC.itemTeachLine(item); if(t) parts.push(t); }
   return parts.join(" · ");
 }
 function rpgMakeWeapon(tier){
@@ -8412,7 +8413,7 @@ function viewRpg(){
     case "forge": return rpgViewForge();
     case "guild": return rpgViewGuild();
     case "inn": return rpgViewInn();
-    case "company": case "company_m": case "company_r": return rpgViewCompany(STATE.rpg.screen);
+    case "company": case "company_m": case "company_r": case "company_p": case "company_e": return rpgViewCompany(STATE.rpg.screen);
     case "temple": return rpgViewTemple();
     case "dungeonSelect": return rpgViewDungeonSelect();
     case "dungeon": return rpgViewDungeon();
@@ -8962,7 +8963,7 @@ function rpgViewHome(){
    per ADVENTURE LOG nell'editor originale. */
 function rpgViewCompany(scr){
   const hero = rpgDerivedHero(rpgHero(), rpgInv());
-  const tab = scr==="company_m"?"mestieri":scr==="company_r"?"reclute":"compagnia";
+  const tab = scr==="company_m"?"mestieri":scr==="company_r"?"reclute":scr==="company_p"?"padronanza":scr==="company_e"?"equip":"compagnia";
   return rpgScreen(hero, MRTAC.companyView(tab), {active:"town"});
 }
 function rpgViewTown(){
@@ -8975,6 +8976,8 @@ function rpgViewTown(){
     ["temple","⛪","Tempio","Benedizione & resurrezione"],
     ["company","⚔","Compagnia","Reclute e squadra"],
     ["company_m","📖","Mestieri","Job, abilità e slot"],
+    ["company_p","🏅","Padronanza","PA e abilità in apprendimento"],
+    ["company_e","🎒","Equipaggio","Oggetti che insegnano, Emporio"],
     ["company_r","🍺","Reclute","Assumi in Locanda"]
   ];
   const grid = el("div",{class:"rpg-grid"}, ...cards.map(([k,ic,title,sub])=>
@@ -10185,6 +10188,7 @@ function rpgViewSpoils(){
     el("div",{class:"rpg-victory-banner glow-gold"}, "VITTORIA"),
     el("div",{class:"rune-divider"}),
     el("div",{class:"rpg-spoils-row"}, bits.join("  ·  ") || "Nessun bottino questa volta."),
+    (r.notes&&r.notes.length)?el("div",{class:"pixel-stat-box rpg-spoils-loot"}, el("div",{class:"rpg-item-name"},"Compagnia e padronanza"), ...r.notes.slice(0,14).map(n=>el("div",{class:"muted small"},n))):null,
     // FIX v1.101.0 (segnalazione Carmine: "non vedo cosa fa e i bonus che mi dà"): la schermata
     // delle Spoglie mostrava solo il nome del loot trovato, mai i suoi bonus reali - aggiunta la
     // stessa riga statistiche (rpgItemStatLine) usata ora in Zaino/Mercante.
@@ -34655,9 +34659,9 @@ const TAC_STUN_IMMUNITY = 2;
 const TAC_CLASS_TO_JOB = {Fighter:"guerriero", Wizard:"mago", Rogue:"ladro", Cleric:"chierico", Ranger:"ranger", Barbarian:"barbaro"};
 const TAC_JOBS = {
   guerriero:{name:"Guerriero", from:"Fighter",   role:"Tank/offensivo", res:"pt", mov:4,jmp:2,spd:0,  hp:1.15,atk:1.00,mat:0.55,def:1.15,rsd:0.85, weapons:["spada","ascia","lancia"],  armor:["media","pesante"]},
-  mago:     {name:"Mago",      from:"Wizard",    role:"Danni magici",   res:"pm", mov:4,jmp:2,spd:0,  hp:0.80,atk:0.55,mat:1.15,def:0.80,rsd:1.20, weapons:["bastone","pugnale"],       armor:["stoffa"]},
+  mago:     {name:"Mago",      from:"Wizard",    role:"Danni magici",   res:"pm", mov:4,jmp:2,spd:0,  hp:0.80,atk:0.55,mat:1.10,def:0.80,rsd:1.20, weapons:["bastone","pugnale"],       armor:["stoffa"]},
   ladro:    {name:"Ladro",     from:"Rogue",     role:"Mobilità/critici",res:"pt",mov:5,jmp:3,spd:2, hp:0.90,atk:1.00,mat:0.60,def:0.90,rsd:0.90, weapons:["pugnale","arco","spada"],  armor:["leggera"]},
-  chierico: {name:"Chierico",  from:"Cleric",    role:"Cura/protezione",res:"pm", mov:4,jmp:2,spd:0,  hp:1.00,atk:0.70,mat:1.00,def:0.95,rsd:1.15, weapons:["mazza","bastone"],         armor:["leggera","media"]},
+  chierico: {name:"Chierico",  from:"Cleric",    role:"Cura/protezione",res:"pm", mov:4,jmp:2,spd:0,  hp:1.05,atk:0.80,mat:1.00,def:0.95,rsd:1.15, weapons:["mazza","bastone"],         armor:["leggera","media"]},
   ranger:   {name:"Ranger",    from:"Ranger",    role:"Distanza/controllo",res:"pt",mov:5,jmp:3,spd:1, hp:0.95,atk:1.00,mat:0.70,def:0.95,rsd:0.95, weapons:["arco","lancia","spada"],   armor:["leggera","media"]},
   barbaro:  {name:"Barbaro",   from:"Barbarian", role:"Danni/resistenza",res:"pt",mov:4,jmp:2,spd:0,  hp:1.25,atk:1.10,mat:0.45,def:1.00,rsd:0.80, weapons:["ascia","martello"],        armor:["media","pesante"]}
 };
@@ -34727,6 +34731,7 @@ const TAC_PASSIVES = [
   {id:"sangue_selvaggio",job:"barbaro",name:"Sangue Selvaggio",ap:60,lowHpDef:0.15,desc:"+15% difesa fisica sotto metà PF."}
 ];
 ["provocazione","trappola","marchio","ruggito"].forEach(id=>{ TAC_SKILLS.find(s=>s.id===id).hostile=true; });
+["freccia_precisa","raffica","freccia_esplosiva","marchio"].forEach(id=>{ TAC_SKILLS.find(s=>s.id===id).req="arco"; });
 TAC_SKILLS.find(s=>s.id==="passo_ombra").noLos=true;
 const TAC_SKILL_BY_ID = {}; TAC_SKILLS.forEach(s=>TAC_SKILL_BY_ID[s.id]=s);
 /* descrizioni generate dai dati reali (potenza, probabilità, durate): non si scrivono a mano */
@@ -34938,9 +34943,9 @@ function tacEnemyOpts(enemy, mon, heroLevel, depth){
 const TAC_JOB_KIND = {guerriero:["melee",1,1], mago:["magic",1,4], ladro:["melee",1,1], chierico:["melee",1,1], ranger:["ranged",2,5], barbaro:["melee",1,1]};
 function tacLoadoutOf(tac, klass, level){
   if(!tac||tac.v!==TAC_VERSION){ tac={v:TAC_VERSION,level:level}; const t2={klass:klass,level:level||1}; tacMigrateChar(t2); tac=t2.tac; }
-  const sl=tacCleanSlots(tac); return {skills:sl.act, rea:sl.rea[0]||null, pas:sl.pas, job:tac.job};
+  const sl=tacCleanSlots(tac,level); return {skills:sl.act, rea:sl.rea[0]||null, pas:sl.pas, job:tac.job};
 }
-function tacHeroOpts(d, tac){
+function tacHeroOpts(d, tac, items){
   const lo=tacLoadoutOf(tac&&tac.v?tac:null, d.klass, d.level);
   const job = lo.job || TAC_CLASS_TO_JOB[d.klass] || "guerriero";
   const ki = TAC_JOB_KIND[job];
@@ -34949,7 +34954,7 @@ function tacHeroOpts(d, tac){
     weaponTier:d.weaponTier||0, weaponPlus:d.weaponPlus||0, atkGear:d.atkBonus||0, dmgGear:d.dmgBonus||0,
     defGear:Math.max(0,(d.ac||10)-10-Math.floor(((d.dex||10)-10)/2)), hpGear:d.hpBonus||0,
     kind:ki[0], rmin:ki[1], rmax:ki[2], elem:"fisico", sprite:"hero", klass:d.klass, race:d.race, gender:d.gender,
-    hpFrac: d.maxHp>0 ? Math.max(0.05, Math.min(1, d.hp/d.maxHp)) : 1, main:true, family:"Umanoidi", hpMul:1, atkMul:1
+    hpFrac: d.maxHp>0 ? Math.max(0.05, Math.min(1, d.hp/d.maxHp)) : 1, main:true, family:"Umanoidi", hpMul:tacMasteryMul(tac&&tac.v?tac:null), atkMul:tacMasteryMul(tac&&tac.v?tac:null), wk:tacWkOf(items)
   };
 }
 function tacGregarioOpts(job, name, level){
@@ -34979,7 +34984,7 @@ function tacMakeUnit(o, id){
     spd0:spd, pm:d.maxPm, maxPm:d.maxPm, pt:d.maxPt, maxPt:d.maxPt, status:{}, buffs:[], shield:0, shieldDur:0,
     skills:(o.skills||[]).slice(), rea:o.rea||null, pas:(o.pas||[]).slice(), rUsed:false, immune:0, crystal:false, koWin:0, acts:0, used:null,
     profile:o.profile||"aggressivo", baseName:o.baseName||null, summoned:!!o.summoned, member:o.member||null, furia:false, permRegen:!!o.permRegen,
-    rangeAdd:(o.kind==="ranged"&&(o.pas||[]).indexOf("occhio_cacciatore")>=0)?1:0, job_:o.job
+    rangeAdd:(o.kind==="ranged"&&(o.pas||[]).indexOf("occhio_cacciatore")>=0)?1:0, job_:o.job, wk:(o.wk||[]).slice(), kills:0
   };
 }
 
@@ -35112,30 +35117,34 @@ function tacUnlockedBy(job,jobLv,byLevel){
   return out;
 }
 const TAC_SLOT_MAX={act:3,rea:1,pas:2};
-function tacCleanSlots(tac){
-  const m=new Set(tac.mastered), s=tac.slots||{act:[],rea:[],pas:[]}, out={act:[],rea:[],pas:[]};
-  ["act","rea","pas"].forEach(k=>{ (s[k]||[]).forEach(id=>{ if(m.has(id)&&tacAbilityKind(id)===k&&out[k].indexOf(id)<0&&out[k].length<TAC_SLOT_MAX[k]) out[k].push(id); }); });
+function tacCleanSlots(tac,lvl){
+  const m=new Set(tac.mastered), s=tac.slots||{act:[],rea:[],pas:[]}, out={act:[],rea:[],pas:[]}; lvl=lvl||tac.lvl||1; if(lvl>(tac.lvl||0)) tac.lvl=lvl;
+  ["act","rea","pas"].forEach(k=>{ const mx=tacSlotMax(k,lvl); (s[k]||[]).forEach(id=>{ if(m.has(id)&&tacAbilityKind(id)===k&&out[k].indexOf(id)<0&&out[k].length<mx) out[k].push(id); }); });
   return out;
 }
-function tacAutoSlots(tac){            // riempie gli slot liberi con le abilità padroneggiate del job corrente, poi di altri job
-  const out=tacCleanSlots(tac), order=[tac.job].concat(Object.keys(TAC_JOBS).filter(j=>TAC_JOBS[j].from&&j!==tac.job));
+function tacAutoSlots(tac,lvl){            // riempie gli slot liberi con le abilità padroneggiate del job corrente, poi di altri job
+  lvl=lvl||tac.lvl||1; const out=tacCleanSlots(tac,lvl), order=[tac.job].concat(Object.keys(TAC_JOBS).filter(j=>TAC_JOBS[j].from&&j!==tac.job));
   ["act","rea","pas"].forEach(k=>{ order.forEach(j=>{ const list=k==="act"?tacJobSkills(j).map(s=>s.id):k==="rea"?TAC_REACTIONS.filter(r=>r.job===j).map(r=>r.id):TAC_PASSIVES.filter(p=>p.job===j).map(p=>p.id);
-    list.forEach(id=>{ if(tac.mastered.indexOf(id)>=0&&out[k].length<TAC_SLOT_MAX[k]&&out[k].indexOf(id)<0) out[k].push(id); }); }); });
+    list.forEach(id=>{ if(tac.mastered.indexOf(id)>=0&&out[k].length<tacSlotMax(k,lvl)&&out[k].indexOf(id)<0) out[k].push(id); }); }); });
   return out;
 }
 /* migrazione di un personaggio: crea l'oggetto tac dal livello (idempotente: se esiste e v===1 non tocca nulla) */
+function tacUpgradePv(h){                    // 1.146.0 -> 1.147.0: aggiunge PA, livello per gli slot e (per le reclute) l'equipaggiamento; non toglie nulla
+  const t=h.tac; if(!t.ap||typeof t.ap!=="object") t.ap={}; t.lvl=Math.max(1,h.level||1); if(!h.equipment&&!h.eq) h.eq={};
+  t.slots=tacAutoSlots(t,t.lvl); t.pv=TAC_PV; return true;
+}
 function tacMigrateChar(h){
-  if(h.tac && h.tac.v===TAC_VERSION) return false;
+  if(h.tac && h.tac.v===TAC_VERSION){ if(h.tac.pv===TAC_PV) return false; return tacUpgradePv(h); }
   const job=TAC_CLASS_TO_JOB[h.klass]||"guerriero", lv=Math.max(1,h.level||1);
   const jl=Math.max(1,Math.min(20,1+Math.floor(lv/3)));
   const tac={v:TAC_VERSION, job, jobLv:{}, jobXp:{}, mastered:tacUnlockedBy(job,lv,true), slots:null, facing:2};
   tac.jobLv[job]=jl; tac.jobXp[job]=tacJobXpToReach(jl);
-  tac.slots=tacAutoSlots(tac); h.tac=tac; return true;
+  tac.ap={}; tac.lvl=lv; tac.slots=tacAutoSlots(tac,lv); tac.pv=TAC_PV; h.tac=tac; if(!h.equipment&&!h.eq) h.eq={}; return true;
 }
 /* sblocca per livello di mestiere le abilita' del job (si aggiungono alle padroneggiate); ritorna gli id nuovi */
 function tacGrantJobUnlocks(tac){
   const added=[]; Object.keys(tac.jobLv).forEach(j=>{ tacUnlockedBy(j,tac.jobLv[j],false).forEach(id=>{ if(tac.mastered.indexOf(id)<0){ tac.mastered.push(id); added.push(id); } }); });
-  if(added.length){ const s=tacAutoSlots(tac); tac.slots=s; } return added;
+  if(added.length){ const s=tacAutoSlots(tac,tac.lvl); tac.slots=s; } return added;
 }
 function tacGainJobXp(tac,amount){
   const j=tac.job; tac.jobXp[j]=(tac.jobXp[j]||0)+amount; const nl=tacJobLevelOf(tac.jobXp[j]), old=tac.jobLv[j]||1; let up=false;
@@ -35145,17 +35154,17 @@ function tacGainJobXp(tac,amount){
 function tacSetJob(tac,job){
   if(!TAC_JOBS[job]||!TAC_JOBS[job].from) return false;
   tac.job=job; if(!tac.jobLv[job]) tac.jobLv[job]=1; if(tac.jobXp[job]==null) tac.jobXp[job]=0;
-  tacGrantJobUnlocks(tac); tac.slots=tacAutoSlots(tac); return true;
+  tacGrantJobUnlocks(tac); tac.slots=tacAutoSlots(tac,tac.lvl); return true;
 }
-function tacSetSlot(tac,kind,idx,id){            // id null: svuota
-  const s=tacCleanSlots(tac); const arr=s[kind];
-  if(id){ if(tac.mastered.indexOf(id)<0||tacAbilityKind(id)!==kind) return false; const i=arr.indexOf(id); if(i>=0) arr.splice(i,1); if(idx>=TAC_SLOT_MAX[kind]) return false; arr[Math.min(idx,arr.length)]=id; arr.length=Math.min(arr.length,TAC_SLOT_MAX[kind]); }
+function tacSetSlot(tac,kind,idx,id,lvl){            // id null: svuota
+  lvl=lvl||tac.lvl||1; const s=tacCleanSlots(tac,lvl); const arr=s[kind], mx=tacSlotMax(kind,lvl);
+  if(id){ if(tac.mastered.indexOf(id)<0||tacAbilityKind(id)!==kind) return false; const i=arr.indexOf(id); if(i>=0) arr.splice(i,1); if(idx>=mx) return false; arr[Math.min(idx,arr.length)]=id; arr.length=Math.min(arr.length,mx); }
   else arr.splice(idx,1);
   tac.slots=s; return true;
 }
 
 /* ---------- reclute ---------- */
-const TAC_RECRUIT_COSTS=[300,600,1000], TAC_COMPANY_MAX=3;
+const TAC_RECRUIT_COSTS=[300,600,1000,1500,2200,3200,4600,6500], TAC_COMPANY_MAX=8;
 const TAC_NAMES_M=["Brenno","Osric","Tobia","Corvin","Edric","Dagan","Lothar","Mirko","Anselmo","Rurik","Valen","Gerolf"], TAC_NAMES_F=["Ilda","Mara","Sira","Edith","Brynja","Elowen","Talia","Nerys","Ottilia","Runa","Vesna","Isaura"];
 const TAC_CLASS_PRIMARY={Fighter:["str","con"],Wizard:["int","wis"],Rogue:["dex","cha"],Cleric:["wis","con"],Ranger:["dex","wis"],Barbarian:["str","con"]};
 function tacGenRecruit(seed,level,races){
@@ -35173,12 +35182,13 @@ function tacMemberLevelUp(m){
   let n=0; while(m.level<1000 && m.xp>=tacMemberXpForLevel(m.level+1)){ m.level++; n++; const pr=TAC_CLASS_PRIMARY[m.klass]||["str","con"]; m[pr[m.level%2?0:1]]++; if(m.level%4===0) m[["str","dex","con","int","wis","cha"][m.level%6]]++; }
   return n;
 }
-function tacMemberOpts(m,derivedGear){
+function tacMemberOpts(m,inv){
   const job=(m.tac&&m.tac.job)||TAC_CLASS_TO_JOB[m.klass]||"guerriero", lv=m.level;
   const o=tacGregarioOpts(job,m.name,lv);
   Object.assign(o,{ str:m.str,dex:m.dex,con:m.con,int:m.int,wis:m.wis,cha:m.cha, klass:m.klass, race:m.race, gender:m.gender, gregario:false, member:m.id,
     weaponTier:Math.floor(lv/8), weaponPlus:Math.floor(lv/12), dmgGear:Math.floor(lv/8), defGear:Math.floor(lv/4), hpGear:Math.floor(lv/3), gearTag:true });
-  if(m.tac){ const s=tacCleanSlots(m.tac); o.skills=s.act.slice(); o.rea=s.rea[0]||null; o.pas=s.pas.slice(); }
+  if(m.tac){ const s=tacCleanSlots(m.tac,lv); o.skills=s.act.slice(); o.rea=s.rea[0]||null; o.pas=s.pas.slice(); o.hpMul=o.atkMul=tacMasteryMul(m.tac); }
+  const items=inv?tacEquippedItems(m,inv):[]; if(items.length){ const g=tacGearStats(items); o.defGear+=g.ac; o.atkGear=(o.atkGear||0)+g.atk; o.dmgGear+=g.dmg; o.hpGear+=g.hp; } o.wk=tacWkOf(items);
   o.hpFrac=m.hp>0?Math.max(0.05,Math.min(1,m.hp)):1;   // m.hp qui è una frazione 0-1 (0 = pieno per le reclute nuove)
   return o;
 }
@@ -35245,6 +35255,7 @@ function tacSkillUsable(st,u,sk){            // risorse, silenzio, requisiti: ri
   if(c.pm>0&&tacSilenced(u)) return "Silenzio";
   if(c.pt>u.pt) return "PT insufficienti"; if(c.pm>u.pm) return "PM insufficienti";
   if(sk.once&&u.used&&u.used[sk.id]) return "Già usata";
+  if(sk.req==="arco"&&u.kind!=="ranged"&&!(u.wk&&u.wk.indexOf("arco")>=0)) return "Richiede un arco";
   if(sk.range.k==="se"&&sk.revive) return null;
   return null;
 }
@@ -35323,7 +35334,7 @@ function tacKill(st,d,ev,killer){
   if(!d.alive) return; d.alive=false; d.hp=0; d.status={}; d.buffs=[]; d.shield=0;
   if(d.team==="a"){ d.crystal=true; d.koWin=3; } else d.crystal=false;
   ev.push({t:"ko",id:d.id,crystal:d.crystal});
-  if(killer&&killer.alive&&killer!==d){ killer.pm=Math.min(killer.maxPm,killer.pm+2); }
+  if(killer&&killer.alive&&killer!==d){ killer.pm=Math.min(killer.maxPm,killer.pm+2); killer.kills=(killer.kills||0)+1; }
 }
 function tacSelfDamage(st,d,amount,ev,src){          // danni diretti senza difesa (cadute, stati periodici, trappole)
   amount=Math.max(0,Math.round(amount)); if(!amount||!d.alive) return 0;
@@ -35810,7 +35821,7 @@ function tacPatchBattle(st){
     if(u.spd0==null) u.spd0=u.spd;
     if(u.maxPm==null){ u.maxPm=12; u.pm=12; } if(u.maxPt==null){ u.maxPt=TAC_PT_MAX; u.pt=TAC_PT_MAX; }
     u.status=u.status||{}; u.buffs=u.buffs||[]; u.shield=u.shield||0; u.shieldDur=u.shieldDur||0; u.immune=u.immune||0; u.rUsed=!!u.rUsed; u.crystal=!!u.crystal; u.koWin=u.koWin||0; u.acts=u.acts||0; u.used=u.used||null;
-    u.summoned=!!u.summoned; u.member=u.member||null; u.furia=!!u.furia; u.permRegen=!!u.permRegen; u.rangeAdd=u.rangeAdd||0; u.baseName=u.baseName||u.name;
+    u.wk=u.wk||[]; u.kills=u.kills||0; u.summoned=!!u.summoned; u.member=u.member||null; u.furia=!!u.furia; u.permRegen=!!u.permRegen; u.rangeAdd=u.rangeAdd||0; u.baseName=u.baseName||u.name;
     if(!u.skills){
       if(u.ally){ const lo=tacLoadoutOf(null,u.klass||(TAC_JOBS[u.job]&&TAC_JOBS[u.job].from)||"Fighter",u.level); u.skills=lo.skills; u.rea=lo.rea; u.pas=lo.pas; u.profile=TAC_PROFILE_BY_JOB[u.job]||"aggressivo"; }
       else { u.skills=(TAC_MON_SKILLS_OF[u.baseName]||(u.boss?["frantumaossa_o","grido_guerra"]:["randellata"])).slice(); u.rea=null; u.pas=[]; u.profile=u.boss?"boss":(TAC_MON_PROFILE[u.baseName]||"aggressivo"); }
@@ -35834,7 +35845,109 @@ function tacMapCheck(id){                      // verifiche strutturali di una m
   return errs;
 }
 
-return {tacSkillText,tacRng,tacP,tacC,TAC_JOBS,TAC_SKILLS,TAC_REACTIONS,TAC_PASSIVES,TAC_SKILL_BY_ID,TAC_MAPS,TAC_TERRAINS,TAC_STATUS,TAC_FAMILY_AFFINITY,TAC_FACING,TAC_DIRS,TAC_MONSTER_TABLE,TAC_ROLES,TAC_CLASS_TO_JOB,TAC_ELEMENTS,tacDerive,tacFacingClass,tacHeightBonus,tacHitChance,tacDamage,tacRoll,tacNextActor,tacForecast,tacParseMap,tacReach,tacEnemyOpts,tacEnemyLevel,tacHeroOpts,tacGregarioOpts,tacMapOf,tacCell,tacKey,tacMakeUnit,tacCreateBattle,tacUnit,tacAlive,tacAt,tacMoveArea,tacPathTo,tacDirTo,tacLos,tacAttackInfo,tacTargetsFrom,tacCalc,tacBeginTurn,tacPatchBattle,tacStartActivation,tacRefreshSpd,tacAddStatus,tacRemoveStatus,tacEndActivation,tacKill,tacDispatch,tacAiPlan,tacRunAiTurn,tacStart,tacSimulate,tacMapCheck,TAC_VERSION,
+/* ===== Tappa 3 «Padronanza» (1.147.0): PA, oggetti che insegnano, slot per livello, maestria dei mestieri ===== */
+const TAC_PV = 1;                                   // versione dei dati di padronanza dentro hero.tac (tac.v resta 1)
+const TAC_SLOT_LV = {act:[1,1,1,15,30,50], rea:[1,25,50], pas:[1,1,20,40]};
+function tacSlotMax(kind,lvl){ let n=0; (TAC_SLOT_LV[kind]||[]).forEach(x=>{ if((lvl||1)>=x) n++; }); return n; }
+function tacSlotNextLv(kind,lvl){ const a=TAC_SLOT_LV[kind]||[]; for(let i=0;i<a.length;i++) if((lvl||1)<a[i]) return a[i]; return 0; }
+const TAC_AP_TIER = [60,65,75,85,100,125,155];       // PA per padroneggiare l'abilità di un oggetto, per grado (0-6)
+const TAC_RARITY_NAME = ["Comune","Comune","Non comune","Non comune","Raro","Epico","Leggendario"];
+const TAC_JOB_RATE = 0.5;                           // l'apprendimento dal solo mestiere corrente è la metà
+const TAC_STONE_AP = 50;
+function tacApNeed(ab){ return ab&&ab.ap?ab.ap:60; }
+function tacBattlePa(o){                            // PA di una battaglia per un'unità: {enemies,kills,boss,elite,acted}
+  const base=8+3*Math.min(8,o.enemies||3)+(o.boss?20:0)+(o.elite?8:0)+2*Math.min(4,o.kills||0);
+  return Math.max(1,Math.round(base*(o.acted?1:0.5)*(o.mul==null?1:o.mul)));
+}
+function tacDiffMul(foeLv, allyLv){                 // anti-farm: scontri molto sotto il livello della squadra danno pochi PA
+  const r=(foeLv||1)/Math.max(1,allyLv||1); return r<0.5?0.25:r<0.75?0.6:r>1.25?1.25:1;
+}
+/* arma: tipo dedotto dal nome (per i requisiti d'arma) */
+function tacWeaponKind(it){
+  if(!it) return ""; if(it.tk) return it.tk; const n=(it.name||"").toLowerCase();
+  if(/\barco\b|\barchi|balestra|cacciat/.test(n)) return "arco"; if(/bastone|verga|scettro/.test(n)) return "bastone";
+  if(/pugnale|daga|stiletto/.test(n)) return "pugnale"; if(/ascia|scure|mietitrice/.test(n)) return "ascia"; if(/martello|maglio/.test(n)) return "martello";
+  if(/lancia|glaivia|picca/.test(n)) return "lancia"; if(/mazza|clava/.test(n)) return "mazza"; if(/spada|lama|zannadrago|sciabola|stocco/.test(n)) return "spada"; return "";
+}
+const TAC_POOL = {
+  weapon:["fendente","affondo","pugnalata","taglio_preciso","frantumaossa","freccia_precisa","spezzaguardia","veleno_lama","raffica","balzo_brutale"],
+  armor:["scudo_acciaio","provocazione","scudo_sacro","barriera","disciplina","sangue_selvaggio","contrattacco","scudo_magico"],
+  helm:["dardo_arcano","fiamma","gelo","benedizione","luce_curativa","concentrazione","fede","marchio","occhio_cacciatore"],
+  gloves:["pugnalata","ira","scossa","trappola","raffica","opportunista","taglio_preciso","luce_purificatrice","frantumaossa"],
+  boots:["passo_ombra","ritirata","balzo_brutale","schivata","mira_reattiva","trappola","ruggito","terremoto"],
+  accessory:["contrattacco","scudo_magico","schivata","intercessione","mira_reattiva","furia_reattiva","disciplina","concentrazione","opportunista","fede","occhio_cacciatore","sangue_selvaggio","rinascita","freccia_esplosiva","luce_purificatrice"]
+};
+function tacHashStr(s){ let h=2166136261>>>0; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; }
+/* abilità insegnate da un oggetto: campo teaches se presente, altrimenti dedotte da slot e grado (tabella deterministica, nessun dato nuovo nel salvataggio) */
+function tacTeachesOf(it){
+  if(!it||typeof it!=="object") return [];
+  const tier=Math.max(0,Math.min(6,it.tier|0));
+  if(it.teaches&&it.teaches.length){ const out=[]; it.teaches.forEach(x=>{ const id=typeof x==="string"?x:x&&x.id; if(id&&tacAbility(id)) out.push({id,ap:(x&&x.ap)||TAC_AP_TIER[tier]}); }); return out.slice(0,2); }
+  const pool=TAC_POOL[it.slot]; if(!pool||it.kind==="relic"||it.slot==="relic") return [];
+  const okp=pool.filter(id=>{ const a=tacAbility(id), need=tacApNeed(a); return tier>=(need>=100?3:need>=60?1:0); }); if(!okp.length) return [];
+  const h=tacHashStr((it.name||"")+"|"+it.slot+"|"+tier), out=[{id:okp[h%okp.length],ap:TAC_AP_TIER[tier]}];
+  if(tier>=3&&okp.length>1){ const id2=okp[(h>>>7)%okp.length]; if(id2!==out[0].id) out.push({id:id2,ap:TAC_AP_TIER[tier]}); }
+  return out;
+}
+function tacEquippedItems(ch, inv){                 // ch.equipment (eroe) oppure ch.eq (recluta): id di oggetti dell'inventario
+  const m=ch&&(ch.equipment||ch.eq); if(!m||!inv) return []; const out=[];
+  ["weapon","armor","helm","gloves","boots","accessory"].forEach(s=>{ const id=m[s]; if(!id) return; const it=inv.find(i=>i&&i.id===id); if(it) out.push(it); });
+  return out;
+}
+function tacWkOf(items){ const o=[]; (items||[]).forEach(it=>{ if(it.slot==="weapon"){ const k=tacWeaponKind(it); if(k&&o.indexOf(k)<0) o.push(k); } }); return o; }
+/* cosa si sta imparando: [{id,need,rate,src:"oggetto"|"mestiere",from:nome}] */
+function tacLearning(tac, items, job){
+  const mastered=new Set(tac.mastered), map={};
+  (items||[]).forEach(it=>{ tacTeachesOf(it).forEach(t=>{ if(mastered.has(t.id)) return; const c=map[t.id]; if(!c||t.ap<c.need){ map[t.id]={id:t.id,need:t.ap,rate:1,src:"oggetto",from:it.name}; } }); });
+  const order=tacJobSkills(job).map(s=>s.id).concat(TAC_REACTIONS.filter(r=>r.job===job).map(r=>r.id),TAC_PASSIVES.filter(p=>p.job===job).map(p=>p.id));
+  const nxt=order.find(id=>!mastered.has(id));                    // dal solo mestiere si impara una abilità alla volta, nell'ordine
+  if(nxt&&!map[nxt]){ const a=tacAbility(nxt); if(a) map[nxt]={id:nxt,need:tacApNeed(a),rate:TAC_JOB_RATE,src:"mestiere",from:TAC_JOBS[job].name}; }
+  return Object.keys(map).map(k=>map[k]);
+}
+/* assegna PA: ritorna {learned:[id], prog:[{id,ap,need}]} */
+function tacGainAp(tac, amount, items, level){
+  amount=Math.max(0,+amount||0); const L=tacLearning(tac,items,tac.job), learned=[], prog=[]; tac.ap=tac.ap||{};
+  L.forEach(l=>{ const add=Math.round(amount*l.rate); const cur=Math.min(l.need,(+tac.ap[l.id]||0)+add); tac.ap[l.id]=cur; prog.push({id:l.id,ap:cur,need:l.need});
+    if(cur>=l.need&&tac.mastered.indexOf(l.id)<0){ tac.mastered.push(l.id); learned.push(l.id); } });
+  if(learned.length) tac.slots=tacAutoSlots(tac,level);
+  return {learned,prog};
+}
+/* Pietra di Studio: PA diretti su un'abilità in apprendimento */
+function tacApplyStone(tac, id, items, level){
+  const l=tacLearning(tac,items,tac.job).find(x=>x.id===id); if(!l) return null; tac.ap=tac.ap||{};
+  tac.ap[id]=Math.min(l.need,(tac.ap[id]||0)+TAC_STONE_AP); let learned=false;
+  if(tac.ap[id]>=l.need&&tac.mastered.indexOf(id)<0){ tac.mastered.push(id); learned=true; tac.slots=tacAutoSlots(tac,level); }
+  return {ap:tac.ap[id],need:l.need,learned};
+}
+function tacMasteredJobs(tac){ let n=0; Object.keys(TAC_JOBS).forEach(j=>{ const ids=tacJobSkills(j).map(s=>s.id).concat(TAC_REACTIONS.filter(r=>r.job===j).map(r=>r.id),TAC_PASSIVES.filter(p=>p.job===j).map(p=>p.id)); if(ids.length&&ids.every(id=>tac.mastered.indexOf(id)>=0)) n++; }); return n; }
+function tacMasteryMul(tac){ return 1+0.03*Math.min(3,tac?tacMasteredJobs(tac):0); }
+function tacGearStats(items){ const s={ac:0,atk:0,dmg:0,hp:0}; (items||[]).forEach(it=>{ s.ac+=it.ac||0; s.atk+=it.atk||0; s.dmg+=it.dmgBonus||0; s.hp+=it.hpBonus||0; if(it.slot==="gloves") s.dmg+=Math.floor((it.atk||0)/2); }); return s; }
+/* catalogo oggetti didattici: [nome, slot, grado, [abilità], tipoArma, descrizione] */
+const TAC_ITEMS_RAW = [["Ferro della Prima Guardia","weapon",0,["fendente","scudo_acciaio"],"spada","Forgiato nelle fucine militari ai piedi di Hollowmark."],["Corazza delle Sentinelle","armor",0,["scudo_acciaio","provocazione"],0,"Indossata dalle guardie che presidiano le mura orientali."],["Elmo del Primo Voto","helm",0,["disciplina","fendente"],0,"Conservato nelle caserme delle antiche guarnigioni."],["Guanti del Taglio Rapido","gloves",0,["pugnalata","passo_ombra"],0,"Usati dagli infiltratori delle strade sotterranee."],["Stivali del Ladro Silente","boots",0,["passo_ombra","ritirata"],0,"Ritrovati lungo i passaggi segreti della città vecchia."],["Sigillo della Brace Fredda","accessory",0,["dardo_arcano","fiamma"],0,"Custodito in una bottega di alchimia abbandonata."],["Bastone delle Due Fiamme","weapon",1,["dardo_arcano","concentrazione"],"bastone","Intagliato nel legno di un albero pietrificato."],["Tonaca del Devoto","armor",1,["luce_curativa","benedizione"],0,"Vestita dai guaritori dei villaggi di confine."],["Copricapo del Pellegrino","helm",1,["fede","luce_curativa"],0,"Rinvenuto presso un santuario dimenticato."],["Guanti del Tiratore","gloves",1,["freccia_precisa","trappola"],0,"Realizzati dai cacciatori delle foreste settentrionali."],["Calzari del Sentiero","boots",1,["occhio_cacciatore","freccia_precisa"],0,"Indossati dalle vedette delle terre selvagge."],["Ciondolo del Sangue Vivo","accessory",1,["ira","frantumaossa"],0,"Estratto dalle rovine di un'arena tribale."],["Lancia della Guardia Alta","weapon",2,["affondo","provocazione"],"lancia","Forgiata per i difensori dei valichi montani."],["Maglia delle Catene Rosse","armor",2,["spezzaguardia","disciplina"],0,"Rinvenuta in una fortezza caduta sotto assedio."],["Elmo del Duellante","helm",2,["contrattacco","disciplina"],0,"Appartenuto a un campione delle arene imperiali."],["Guanti della Lama Corta","gloves",2,["taglio_preciso","opportunista"],0,"Fabbricati nelle officine dei mercanti clandestini."],["Stivali della Fuga Stretta","boots",2,["schivata","ritirata"],0,"Nascosti in un rifugio sotto il quartiere mercantile."],["Anello della Scintilla","accessory",2,["scossa","concentrazione"],0,"Recuperato da un laboratorio colpito da un fulmine."],["Mazza del Custode Pallido","weapon",3,["luce_purificatrice","fede"],"mazza","Benedetta nei sotterranei di un monastero in rovina."],["Corazza del Cuore Saldo","armor",3,["scudo_sacro","intercessione"],0,"Appartenuta ai protettori della Cattedrale Sommersa."],["Elmo della Veglia Sacra","helm",3,["intercessione","fede"],0,"Custodito nelle cripte dei sacerdoti guerrieri."],["Guanti della Presa Ferrea","gloves",3,["frantumaossa","furia_reattiva"],0,"Forgiati nelle fornaci delle tribù del nord."],["Stivali del Salto Selvaggio","boots",3,["balzo_brutale","ira"],0,"Ritrovati presso le gole abitate dai clan selvaggi."],["Amuleto della Pelle Dura","accessory",3,["sangue_selvaggio","furia_reattiva"],0,"Ricavato da un antico rito delle montagne."],["Arco delle Foglie Scure","weapon",4,["raffica","marchio"],"arco","Costruito con legno nero delle foreste corrotte."],["Corazza del Passo Ombroso","armor",4,["veleno_lama","opportunista"],0,"Indossata dagli assassini della corte decaduta."],["Elmo dell'Occhio Vigile","helm",4,["mira_reattiva","occhio_cacciatore"],0,"Usato dalle sentinelle delle torri di frontiera."],["Guanti della Mano Fulminea","gloves",4,["scossa","scudo_magico"],0,"Rinvenuti tra le apparecchiature di una torre arcana."],["Stivali della Cenere Viva","boots",4,["balzo_brutale","furia_reattiva"],0,"Realizzati con cuoio trattato nelle miniere di brace."],["Medaglione della Mente Ferma","accessory",4,["concentrazione","barriera"],0,"Ritrovato nella biblioteca sigillata degli arcanisti."],["Martello della Guardia Spezzata","weapon",4,["spezzaguardia","contrattacco"],"martello","Forgiato per abbattere le difese dei colossi."],["Corazza della Runa Profonda","armor",4,["barriera","scudo_magico"],0,"Rinforzata con rune estratte dalle miniere abissali."],["Elmo della Furia Antica","helm",4,["ruggito","sangue_selvaggio"],0,"Rinvenuto in un sepolcro riservato ai capi tribù."],["Guanti del Fulmine Rapido","gloves",4,["mira_reattiva","raffica"],0,"Indossati dagli arcieri delle pattuglie di confine."],["Stivali della Soglia Nera","boots",4,["schivata","passo_ombra"],0,"Fabbricati nei laboratori segreti della città bassa."],["Anello della Luce Integra","accessory",4,["luce_purificatrice","benedizione"],0,"Consacrato presso le sorgenti sacre di Valdombra."],["Ascia della Terra Infranta","weapon",4,["terremoto","frantumaossa"],"ascia","Recuperata da una sala cerimoniale sotterranea."],["Corazza del Martire Silente","armor",4,["rinascita","intercessione"],0,"Rinvenuta nella cripta dei guaritori caduti."],["Bastone del Gelo Profondo","weapon",5,["gelo","barriera"],"bastone","Intagliato nel ghiaccio eterno delle Rovine Gelate."],["Corazza del Sangue Ardente","armor",5,["ira","terremoto"],0,"Forgiata con ferro estratto dalle montagne vulcaniche."],["Elmo del Giuramento Infranto","helm",5,["provocazione","ruggito"],0,"Appartenuto a un comandante caduto in disgrazia."],["Guanti del Colpo Fatale","gloves",5,["taglio_preciso","veleno_lama"],0,"Realizzati per i sicari della nobiltà decaduta."],["Stivali della Corsa Eterea","boots",5,["schivata","balzo_brutale"],0,"Ritrovati nei passaggi sospesi della Fortezza Infestata."],["Sigillo della Seconda Alba","accessory",5,["rinascita","luce_curativa"],0,"Custodito in un altare nascosto sotto la cattedrale."],["Spada della Guardia Eterna","weapon",5,["contrattacco","spezzaguardia"],"spada","Forgiata per i campioni dell'ultima guarnigione."],["Armatura della Tempesta","armor",5,["scudo_magico","scossa"],0,"Rivestita di frammenti di cristallo tempestoso."],["Elmo del Cacciatore Supremo","helm",5,["marchio","occhio_cacciatore"],0,"Indossato dai custodi delle foreste più remote."],["Guanti della Benedizione Rossa","gloves",5,["scudo_sacro","fede"],0,"Consacrati nel santuario dei martiri senza nome."],["Mazza del Sole Sepolto","weapon",6,["rinascita","luce_purificatrice"],"mazza","Riemersa dalle fondamenta di un tempio perduto."],["Corazza del Terremoto Antico","armor",6,["terremoto","sangue_selvaggio"],0,"Forgiata nel cuore incandescente della montagna."],["Elmo della Volontà Assoluta","helm",6,["disciplina","concentrazione"],0,"Custodito nella sala dei sovrani dimenticati."],["Guanti della Lama Fantasma","gloves",6,["opportunista","pugnalata"],0,"Rinvenuti nella dimora dell'ultimo maestro assassino."],["Stivali del Vento Cremisi","boots",6,["raffica","freccia_esplosiva"],0,"Creati con materiali recuperati dalle terre bruciate."],["Reliquiario della Freccia Ardente","accessory",6,["freccia_esplosiva","mira_reattiva"],0,"Racchiuso in una cassa sigillata sotto le mura antiche."],["Pugnale del Velo Silenzioso","weapon",3,["veleno_lama","passo_ombra"],"pugnale","Usato dalle spie che attraversano i canali sotterranei."],["Corazza delle Braci Guardiane","armor",2,["ira","furia_reattiva"],0,"Indossata dai guerrieri delle fornaci settentrionali."],["Elmo della Fiamma Vigile","helm",2,["fiamma","concentrazione"],0,"Ritrovato in un osservatorio degli antichi maghi."],["Guanti del Patto Benedetto","gloves",2,["benedizione","scudo_sacro"],0,"Conservati nell'infermeria di un monastero isolato."],["Stivali del Passo Selvatico","boots",2,["trappola","occhio_cacciatore"],0,"Utilizzati dai guardiacaccia delle paludi occidentali."],["Anello della Lama Riflessa","accessory",3,["affondo","contrattacco"],0,"Rinvenuto nel campo di addestramento dei veterani."],["Spada della Fenditura Profonda","weapon",3,["fendente","spezzaguardia"],"spada","Forgiata con acciaio nero delle fucine abbandonate."],["Corazza della Pietra Vigile","armor",4,["scudo_acciaio","disciplina"],0,"Recuperata dalle mura di una cittadella sotterranea."],["Elmo della Mente Arcana","helm",4,["scudo_magico","concentrazione"],0,"Appartenuto agli studiosi della torre degli astri."],["Guanti della Luce Bianca","gloves",4,["luce_curativa","intercessione"],0,"Usati dai guaritori nelle battaglie delle terre desolate."],["Stivali del Predatore Scarlatto","boots",4,["ritirata","schivata"],0,"Indossati dai ricognitori delle lande insanguinate."],["Anello del Tuono Silente","accessory",4,["scossa","mira_reattiva"],0,"Rinvenuto in una caverna attraversata da correnti arcane."],["Arco della Luna Spezzata","weapon",4,["freccia_precisa","marchio"],"arco","Costruito dagli arcieri che sorvegliavano le rovine lunari."]];
+const TAC_ITEMS = TAC_ITEMS_RAW.map((r,i)=>({n:r[0],s:r[1],t:r[2],a:r[3],k:r[4]||"",l:r[5]||"",i}));
+const TAC_STAT = {
+  armor:{ac:[0,1,3,4,6,7,9]}, helm:{ac:[1,1,2,2,3,4,5],hp:[0,2,4,6,8,10,12]}, gloves:{atk:[1,1,2,2,3,4,5]}, boots:{ac:[1,1,1,2,2,3,4]},
+  accessory:{hp:[0,4,6,8,12,16,20]}, weapon:{}
+};
+function tacItemPrice(t){ return Math.round(90*Math.pow(1.85,t)); }
+function tacItemTemplate(tpl){                      // campi dell'oggetto (l'interfaccia aggiunge id, rarità, dado)
+  const t=tpl.t, st=TAC_STAT[tpl.s]||{};
+  const o={kind:tpl.s,slot:tpl.s,name:tpl.n,tier:t,qty:1,plus:0,stackable:false,ac:(st.ac&&st.ac[t])||0,atk:(st.atk&&st.atk[t])||0,hpBonus:(st.hp&&st.hp[t])||0,dmgBonus:0,
+    teaches:tpl.a.map(id=>({id,ap:TAC_AP_TIER[t]})),didactic:true,lore:tpl.l,value:Math.round(tacItemPrice(t)/2.5)};
+  if(tpl.k) o.tk=tpl.k; return o;
+}
+function tacShopStock(slotSeed, level, n){          // 8 oggetti a rotazione, coerenti col livello dell'eroe
+  const r=tacRng(slotSeed>>>0), maxT=level>=40?6:level>=25?5:level>=16?4:level>=10?3:level>=5?2:1, pool=TAC_ITEMS.filter(x=>x.t<=maxT), out=[], used={};
+  let g=0; while(out.length<Math.min(n||8,pool.length)&&g++<200){ const x=pool[Math.floor(r()*pool.length)]; if(used[x.i]) continue; if(x.t<maxT-2&&r()<0.6) continue; used[x.i]=1; out.push(x); }
+  return out.sort((a,b)=>a.t-b.t||a.i-b.i);
+}
+function tacDropItem(rng, depth, boss, elite){      // ritorna un modello del catalogo o null
+  const chance=boss?0.6:elite?0.3:0.1; if(rng()>=chance) return null;
+  const t=Math.max(0,Math.min(6,Math.floor(depth/3)+(boss?1:0)+(rng()<0.25?1:0))), pool=TAC_ITEMS.filter(x=>x.t===t||x.t===t-1); if(!pool.length) return null;
+  return pool[Math.floor(rng()*pool.length)];
+}
+
+return {TAC_PV,TAC_SLOT_LV,tacSlotMax,tacSlotNextLv,TAC_AP_TIER,TAC_RARITY_NAME,TAC_JOB_RATE,TAC_STONE_AP,tacApNeed,tacBattlePa,tacDiffMul,tacWeaponKind,tacTeachesOf,tacEquippedItems,tacWkOf,tacLearning,tacGainAp,tacApplyStone,tacMasteredJobs,tacMasteryMul,tacGearStats,TAC_ITEMS,tacItemTemplate,tacItemPrice,tacShopStock,tacDropItem,tacUpgradePv,tacHashStr,TAC_POOL,tacSkillText,tacRng,tacP,tacC,TAC_JOBS,TAC_SKILLS,TAC_REACTIONS,TAC_PASSIVES,TAC_SKILL_BY_ID,TAC_MAPS,TAC_TERRAINS,TAC_STATUS,TAC_FAMILY_AFFINITY,TAC_FACING,TAC_DIRS,TAC_MONSTER_TABLE,TAC_ROLES,TAC_CLASS_TO_JOB,TAC_ELEMENTS,tacDerive,tacFacingClass,tacHeightBonus,tacHitChance,tacDamage,tacRoll,tacNextActor,tacForecast,tacParseMap,tacReach,tacEnemyOpts,tacEnemyLevel,tacHeroOpts,tacGregarioOpts,tacMapOf,tacCell,tacKey,tacMakeUnit,tacCreateBattle,tacUnit,tacAlive,tacAt,tacMoveArea,tacPathTo,tacDirTo,tacLos,tacAttackInfo,tacTargetsFrom,tacCalc,tacBeginTurn,tacPatchBattle,tacStartActivation,tacRefreshSpd,tacAddStatus,tacRemoveStatus,tacEndActivation,tacKill,tacDispatch,tacAiPlan,tacRunAiTurn,tacStart,tacSimulate,tacMapCheck,TAC_VERSION,
  TAC_MON_SKILLS,TAC_MON_SKILL_BY_ID,TAC_MON_SKILLS_OF,TAC_PROFILES,TAC_REA_BY_ID,TAC_PAS_BY_ID,TAC_JOBLV_UNLOCK,TAC_JOBLV_REA,TAC_JOBLV_PAS,TAC_LEVEL_UNLOCK,tacAbility,tacAbilityKind,tacJobSkills,tacUnlockedBy,tacMigrateChar,tacGrantJobUnlocks,tacGainJobXp,tacSetJob,tacSetSlot,tacCleanSlots,tacAutoSlots,tacGenRecruit,tacMemberOpts,tacMemberLevelUp,tacMemberXpForLevel,TAC_RECRUIT_COSTS,TAC_COMPANY_MAX,TAC_SLOT_MAX,tacEff,tacTer,tacRangeCells,tacAreaCells,tacCellInRange,tacSkillCheck,tacPreviewSkill,tacCalcSkill,tacSkillUsable,tacBasicSkill,tacSkillCost,tacJobXpToReach,tacJobLevelOf,tacStatusChance,tacCrystalAt,tacAiActs,tacIsHostile,tacLoadoutOf,TAC_STATUS_BOSS,tacAddStatus,tacKill,tacSelfDamage,tacEndActivation,tacHash,tacCanMove,tacSilenced,tacIsHostileStatus,tacCellFree,tacLandingFor,tacRefreshSpd,TAC_PT_MAX,tacActCheck,tacHasPas,tacTerrOf};
 })();
 if(typeof module!=="undefined") module.exports=MRTAC_CORE;
@@ -36371,8 +36484,8 @@ function create(host, opt){
     if(marker===u.id){ const bob=0; g.fillStyle="#ffd36a"; const ay=sy-h-8; g.fillRect(sx-2,ay,5,1); g.fillRect(sx-1,ay+1,3,1); g.fillRect(sx,ay+2,1,1); }
   }
   function frame(now){
-    raf=0; now=performance.now(); if(last&&now-last<14){ raf=requestAnimationFrame(frame); return; } const dt=Math.min(50,now-(last||now)); last=now;
-    stepAnim(dt);
+    raf=0; if(!st) return; now=performance.now(); if(last&&now-last<14){ raf=requestAnimationFrame(frame); return; } const dt=Math.min(50,now-(last||now)); last=now;
+    stepAnim(dt); if(!st) return;
     cam.x+=(cam.tx-cam.x)*Math.min(1,dt/110); cam.y+=(cam.ty-cam.y)*Math.min(1,dt/110);
     if(Math.abs(cam.tx-cam.x)<0.3) cam.x=cam.tx; if(Math.abs(cam.ty-cam.y)<0.3) cam.y=cam.ty;
     for(const v of vis.values()) if(v.flash>0) v.flash=Math.max(0,v.flash-dt/110);
@@ -36558,6 +36671,30 @@ const CSS=`
 .tac-co .muted{color:#b8a888;font-size:12.5px}
 .tac-co .bar{height:7px;background:#2a130e;border:1px solid #000;margin-top:4px}.tac-co .bar i{display:block;height:100%;background:#7fd06a}
 .tac-co .bar.x i{background:#6aa0e8}
+.tac-tabs{flex-wrap:wrap}.tac-tab{flex:1 1 30%}
+.tac-co .tg{font:700 10px "Work Sans";color:#9bd0ff;border:1px solid #3d5a7a;border-radius:3px;padding:0 4px;margin-left:4px;vertical-align:middle}
+.tac-co .eqh{display:flex;flex-direction:column;gap:1px}.tac-co .eqh .sn{font:700 11px "Work Sans";letter-spacing:.06em;text-transform:uppercase;color:#b8a888}
+.tac-co .tps{margin-top:6px;display:flex;flex-direction:column;gap:5px}
+.tac-co .tp{border-left:3px solid #6aa0e8;padding:2px 0 2px 8px;font-size:12.5px;line-height:1.35}.tac-co .tp.ok{border-left-color:#6ac07a;opacity:.8}
+.tac-co .tp .c{font:700 11.5px "Work Sans";color:#ffd36a;margin-left:4px}.tac-co .tp .d{color:#d8c8a0;font-size:12px}
+.tac-sk .w2{grid-column:1/-1;display:flex;flex-direction:column;gap:5px;margin-top:2px}
+@media(min-width:900px){.tac-co .cols{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
+.tac-co .card::before,.tac-co .card::after{display:none!important}
+.tac-co .pickw{margin:0 0 6px}.tac-co .pickn{font:700 12px "Work Sans";letter-spacing:.05em;color:#b8a888;margin-bottom:4px}
+.tac-co .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}.tac-co .chips::-webkit-scrollbar{display:none}
+.tac-co .chips .b{flex:0 0 auto;min-width:108px;min-height:48px;display:flex;align-items:center;gap:6px;padding:4px 10px;text-align:left;scroll-snap-align:start}
+.tac-co .chips .b span{display:flex;flex-direction:column;font-size:13px;line-height:1.15}.tac-co .chips .b small{font:500 11px "Work Sans";color:#d8c8a0}
+.tac-co .chips .b.on{outline:0;border-color:#ffd36a;box-shadow:inset 0 0 0 2px #ffd36a}
+.tac-co .sg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin-bottom:6px}.tac-co .sg b{display:block;font:700 20px Cinzel,serif;color:#ffd36a}.tac-co .sg span{font:600 11px/1.15 "Work Sans";color:#d8c8a0}
+.tac-co .tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.tac-co .pa{margin-left:auto;font:700 14px "Work Sans";color:#ffd36a}
+.tac-co .bd{font:700 11px "Work Sans";border-radius:3px;padding:1px 6px;margin-left:auto;border:1px solid}.tac-co .bd.new{color:#9be8a8;border-color:#3d7a4a;background:#0f2415}.tac-co .bd.run{color:#ffd36a;border-color:#8a6638;background:#2a1c0c}.tac-co .bd.ok{color:#b8a888;border-color:#5a4a38}
+.tac-co .tb{height:6px;background:#2a130e;border:1px solid #000;margin-top:4px}.tac-co .tb i{display:block;height:100%;background:#e0b46a}
+.tac-co details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font:700 13px "Work Sans";color:#9bd0ff;list-style:none}.tac-co details>summary::-webkit-details-marker{display:none}
+.tac-co details>summary::before{content:"▸ ";margin-right:4px}.tac-co details[open]>summary::before{content:"▾ "}
+.tac-co details.acc{border:2px solid #8a6638;background:#120a08;padding:0 10px;margin-bottom:8px}.tac-co details.acc>summary{font:700 15px Cinzel,serif;color:#e0b46a}
+.tac-co .jr{padding:6px 0;border-top:1px solid #2e1a12}
+.tac-co .tp .d,.tac-co .card>details .d{display:block;color:#d8c8a0;font-size:13px;line-height:1.4;padding-bottom:8px}
+.tac-co .sg span{display:block;line-height:1.15;margin-top:2px}.tac-co details>summary{line-height:1.2}
 
 .tac-act{display:flex;gap:5px;margin-top:3px}
 .tac-act span{font:700 11px/16px "Work Sans",sans-serif;padding:0 7px;border-radius:4px}
@@ -36592,8 +36729,8 @@ function startFromDungeon(key, enemy){
   while(list.length<want){ const nm=pool[Math.floor(Math.random()*pool.length)]; const e=rpgScaleMonster(rpgMonsterData(nm),depth,dg,false); list.push(e); }
   const seed=(Math.random()*4294967296)>>>0;
   const lv=hero.level;
-  const allies=[C.tacHeroOpts(derived,hero.tac)];
-  members.forEach(m=>allies.push(C.tacMemberOpts(m)));
+  sweepEq(); const allies=[C.tacHeroOpts(derived,hero.tac,C.tacEquippedItems(hero,rpgInv()))];
+  members.forEach(m=>allies.push(C.tacMemberOpts(m,rpgInv())));
   const fill=["guerriero","ranger"]; let gi=0; while(allies.length<3){ allies.push(C.tacGregarioOpts(fill[gi%2],NAMES_G[(seed+gi*3)%6],lv)); gi++; }
   const enemies=list.map(e=>C.tacEnemyOpts(e,e.boss?null:rpgMonsterData(e.baseName||e.name),lv,depth));
   enemies.sort((a,b)=>(a.kind==="melee"?0:1)-(b.kind==="melee"?0:1));
@@ -36606,13 +36743,15 @@ function startFromDungeon(key, enemy){
   rpgGo("combat");
 }
 /* ---------- migrazione 1.145.0 -> 1.146.0 (idempotente) ---------- */
-function charNeeds(h){ return !!(h&&!(h.tac&&h.tac.v===C.TAC_VERSION)); }
-function needsMigration(r){ return !!(r&&(charNeeds(r.hero)||(r.roster||[]).some(s=>s&&charNeeds(s.hero))||(r.hero&&!r.hero.company)||(r.tbattle&&r.tbattle.st&&r.tbattle.st.v<2))); }
+function charNeeds(h){ return !!(h&&!(h.tac&&h.tac.v===C.TAC_VERSION&&h.tac.pv===C.TAC_PV)); }
+function coNeeds(h){ return !!(h&&h.company&&(h.company.m||[]).some(m=>charNeeds(m))); }
+function needsMigration(r){ return !!(r&&(charNeeds(r.hero)||coNeeds(r.hero)||(r.roster||[]).some(s=>s&&(charNeeds(s.hero)||coNeeds(s.hero)))||(r.hero&&!r.hero.company)||(r.tbattle&&r.tbattle.st&&r.tbattle.st.v<2))); }
 function migrate(){
   const r=(typeof STATE!=="undefined")&&STATE&&STATE.rpg; if(!r||!needsMigration(r)) return false;
-  try{ const k=(typeof SAVEKEY!=="undefined"?SAVEKEY:"grimorio_dnd_v1")+"_pretac"; if(!localStorage.getItem(k)) localStorage.setItem(k,JSON.stringify(r)); }catch(e){}
-  if(r.hero){ C.tacMigrateChar(r.hero); if(!r.hero.company) r.hero.company={m:[],dep:[]}; }
-  (r.roster||[]).forEach(s=>{ if(s&&s.hero){ C.tacMigrateChar(s.hero); if(!s.hero.company) s.hero.company={m:[],dep:[]}; } });
+  try{ const k=(typeof SAVEKEY!=="undefined"?SAVEKEY:"grimorio_dnd_v1")+((r.hero&&r.hero.tac)?"_pretac147":"_pretac"); if(!localStorage.getItem(k)) localStorage.setItem(k,JSON.stringify(r)); }catch(e){}
+  const heroes=[r.hero].concat((r.roster||[]).map(s=>s&&s.hero)).filter(Boolean), snap=heroes.map(h=>JSON.stringify({tac:h.tac,company:h.company,eq:h.eq}));
+  const mig=h=>{ C.tacMigrateChar(h); if(!h.company) h.company={m:[],dep:[]}; (h.company.m||[]).forEach(m=>C.tacMigrateChar(m)); };
+  try{ heroes.forEach(mig); }catch(e){ console.error("[Mythrender] migrazione padronanza annullata",e); heroes.forEach((h,i)=>{ const o=JSON.parse(snap[i]); if(o.tac===undefined) delete h.tac; else h.tac=o.tac; if(o.company===undefined) delete h.company; else h.company=o.company; if(o.eq===undefined) delete h.eq; else h.eq=o.eq; }); return false; }
   if(r.tbattle&&r.tbattle.st&&r.tbattle.st.v<2){ try{ C.tacPatchBattle(r.tbattle.st); if(r.tbattle.meta&&!r.tbattle.meta.id) r.tbattle.meta.id=uid(); }catch(e){ r.tbattle=null; } }
   try{ persist(); }catch(e){}
   return true;
@@ -36681,7 +36820,7 @@ function logEv(e){
   else if(e.t==="react") t="  Reazione di "+nameOf(e.id)+": "+e.name;
   else if(e.t==="skip") t="  "+nameOf(e.id)+" salta il turno ("+e.why+")";
   else if(e.t==="ko") t=nameOf(e.id)+(e.crystal?" cade (cristallo: rianimabile per 3 attivazioni).":" cade.");
-  else if(e.t==="turn") t="— Turno di "+nameOf(e.id)+" —";
+  else if(e.t==="turn") t="Turno di "+nameOf(e.id);
   if(t){ M.logs=(M.logs||[]); M.logs.unshift(t); if(M.logs.length>40) M.logs.length=40; }
 }
 function pump(){
@@ -36971,7 +37110,7 @@ function coRedraw(){ if(!coRoot) return; const keep=coRoot.parentNode&&coRoot.pa
 function coHead(ch,sub){ const hd=$("div","head"); hd.appendChild(portraitFor(ch)); const t=$("div","t"); t.innerHTML='<div class="n">'+esc(ch.name)+'</div><div class="s">'+esc(sub)+'</div>'; hd.appendChild(t); return hd; }
 function xpBar(cur,need,cls){ const b=$("div","bar"+(cls?" "+cls:"")); const i=$("i"); i.style.width=Math.max(2,Math.min(100,Math.round(100*cur/Math.max(1,need))))+"%"; b.appendChild(i); return b; }
 function coTabs(root){
-  const t=$("div","tac-tabs"); [["compagnia","Compagnia"],["mestieri","Mestieri"],["reclute","Reclute"]].forEach(([k,n])=>{ const b=$("button","tac-tab"+(k===coTab?" on":""),n); b.type="button"; b.onclick=()=>{ coTab=k; coPick=null; coRedraw(); }; t.appendChild(b); }); root.appendChild(t);
+  const t=$("div","tac-tabs"); [["compagnia","Compagnia"],["mestieri","Mestieri"],["padronanza","Padronanza"],["equip","Equipaggio"],["emporio","Emporio"],["reclute","Reclute"]].forEach(([k,n])=>{ const b=$("button","tac-tab"+(k===coTab?" on":""),n); b.type="button"; b.onclick=()=>{ coTab=k; coPick=null; coRedraw(); }; t.appendChild(b); }); root.appendChild(t);
 }
 function coCompagnia(root){
   const h=rpgHero(), c=comp(), jn=j=>C.TAC_JOBS[j].name;
@@ -36999,16 +37138,16 @@ function coMestieri(root){
   const g=$("div","jobs"); Object.keys(C.TAC_JOBS).forEach(j=>{ const J=C.TAC_JOBS[j]; if(!J.from) return; const card=$("div","card"); card.style.margin="0";
     card.innerHTML='<div class="n" style="font:700 14px Cinzel,serif">'+esc(J.name)+'</div><div class="muted">'+esc(J.role)+'<br>Liv. mestiere '+((tac.jobLv&&tac.jobLv[j])||0)+' · MOV '+J.mov+' SAL '+J.jmp+'</div>';
     const a=$("div","acts"); a.appendChild(coBtn(j===job?"In uso":"Scegli",()=>{ C.tacSetJob(tac,j); try{persist();}catch(e){} coPick=null; coRedraw(); },j===job?"g on":"",j===job)); card.appendChild(a); g.appendChild(card); }); root.appendChild(g);
-  const sl=C.tacCleanSlots(tac); root.appendChild($("h3",null,"Abilità equipaggiate"));
-  [["act","Azioni",3],["rea","Reazione",1],["pas","Passive",2]].forEach(([k,label,n])=>{ root.appendChild($("div","muted",label+" ("+n+")")); const row=$("div","sl");
+  tac.lvl=ch.level; const sl=C.tacCleanSlots(tac,ch.level); root.appendChild($("h3",null,"Abilità equipaggiate"));
+  [["act","Azioni"],["rea","Reazioni"],["pas","Passive"]].forEach(([k,label])=>{ const n=C.tacSlotMax(k,ch.level), nx=C.tacSlotNextLv(k,ch.level); root.appendChild($("div","muted",label+" ("+n+(nx?" · altro slot al livello "+nx:"")+")")); const row=$("div","sl");
     for(let i=0;i<n;i++){ const id=sl[k][i], b=coBtn("",()=>{ coPick=(coPick&&coPick.k===k&&coPick.i===i)?null:{k,i}; coRedraw(); },(coPick&&coPick.k===k&&coPick.i===i)?"on":""); const a=id&&C.tacAbility(id); b.innerHTML=id?(esc(a?a.name:id)+"<small>"+esc(k==="act"?costLabel(a):(a&&a.desc)||"")+"</small>"):"<small>vuoto</small>"; row.appendChild(b); }
     root.appendChild(row); });
   if(coPick){ const k=coPick.k; const opts=tac.mastered.filter(id=>C.tacAbilityKind(id)===k); root.appendChild($("h3",null,"Scegli per lo slot"));
     const box=$("div","tac-sks"); box.style.maxHeight="none";
     opts.forEach(id=>{ const a=C.tacAbility(id), b=$("button","tac-sk"); b.type="button"; const eq=sl[k].indexOf(id)>=0;
       b.innerHTML="<b>"+esc(a.name)+"</b><span class='c'>"+esc(k==="act"?costLabel(a):(eq?"equipaggiata":""))+"</span><span class='d'>"+esc(k==="act"?[rangeText(a),areaText(a)].filter(Boolean).join(" · ")+" · "+(a.desc||""):(a.desc||""))+"</span>";
-      b.onclick=()=>{ C.tacSetSlot(tac,k,coPick.i,id); coPick=null; try{persist();}catch(e){} coRedraw(); }; box.appendChild(b); });
-    if(sl[k][coPick.i]){ const b=$("button","tac-sk"); b.type="button"; b.innerHTML="<b>Svuota lo slot</b>"; b.onclick=()=>{ C.tacSetSlot(tac,k,coPick.i,null); coPick=null; try{persist();}catch(e){} coRedraw(); }; box.appendChild(b); }
+      b.onclick=()=>{ C.tacSetSlot(tac,k,coPick.i,id,ch.level); coPick=null; try{persist();}catch(e){} coRedraw(); }; box.appendChild(b); });
+    if(sl[k][coPick.i]){ const b=$("button","tac-sk"); b.type="button"; b.innerHTML="<b>Svuota lo slot</b>"; b.onclick=()=>{ C.tacSetSlot(tac,k,coPick.i,null,ch.level); coPick=null; try{persist();}catch(e){} coRedraw(); }; box.appendChild(b); }
     if(!opts.length) box.appendChild($("div","muted","Nessuna abilità di questo tipo ancora padroneggiata."));
     root.appendChild(box); }
   /* abilita' del mestiere corrente */
@@ -37038,7 +37177,97 @@ function hire(r,cost){
   const i=p.list.indexOf(r); if(i<0) return; p.list.splice(i,1); h.gold-=cost; r.hired=Date.now(); r.hp=0; c.m.push(r); if(c.dep.length<3) c.dep.push(r.id);
   try{ rpgLog(r.name+" si unisce alla Compagnia."); persist(); }catch(e){} gtoast(r.name+" si unisce alla Compagnia."); coRedraw();
 }
-function coBuild(root){ coTabs(root); if(coTab==="mestieri") coMestieri(root); else if(coTab==="reclute") coReclute(root); else coCompagnia(root); }
+/* ---------- Tappa 3: Padronanza, Equipaggio, Emporio ---------- */
+const SLOT_LABEL={weapon:"Arma",armor:"Armatura",helm:"Elmo",gloves:"Guanti",boots:"Stivali",accessory:"Accessorio"};
+const KIND_LABEL={act:"Azione",rea:"Reazione",pas:"Passiva"};
+function inv(){ return STATE.rpg.inventory||[]; }
+function itemRarity(it){ const t=it.dt!=null?it.dt:it.tier|0; return ["common","common","uncommon","uncommon","rare","epic","legendary"][Math.max(0,Math.min(6,t))]; }
+function itemColor(it){ try{ return (RPG_RARITY[it.rarity||itemRarity(it)]||RPG_RARITY.common).color; }catch(e){ return "#e9dcc2"; } }
+function sweepEq(){                                 // un oggetto indossato dall'eroe non può stare anche addosso a una recluta, né oggetti spariti
+  try{ const h=rpgHero(), c=comp(), ids=new Set(inv().map(i=>i.id)), taken=new Set(); Object.keys(h.equipment||{}).forEach(s=>{ if(h.equipment[s]) taken.add(h.equipment[s]); });
+    c.m.forEach(m=>{ if(!m.eq) m.eq={}; Object.keys(m.eq).forEach(s=>{ const id=m.eq[s]; if(!id||!ids.has(id)||taken.has(id)){ m.eq[s]=null; } else taken.add(id); }); }); }catch(e){}
+}
+function ownerOf(id){ const h=rpgHero(); if(h.equipment&&Object.keys(h.equipment).some(s=>h.equipment[s]===id)) return "hero"; const m=comp().m.find(m=>m.eq&&Object.keys(m.eq).some(s=>m.eq[s]===id)); return m?m.id:null; }
+function itemsOf(ch){ return C.tacEquippedItems(ch,inv()); }
+function itemTeachLine(it){ try{ const t=C.tacTeachesOf(it); if(!t.length) return ""; return "📖 Insegna: "+t.map(x=>abName(x.id)).join(", ")+" ("+t[0].ap+" PA)"; }catch(e){ return ""; } }
+function abilityBlurb(id){ const a=C.tacAbility(id); if(!a) return ""; const k=C.tacAbilityKind(id); return k==="act"?([costLabel(a),rangeText(a),areaText(a)].filter(Boolean).join(" · ")+" · "+(a.desc||"")):(a.desc||""); }
+function teachPreview(ch,it){                       // righe HTML: cosa insegna l'oggetto a questo personaggio e a che punto è
+  const tac=ch.tac, out=[]; C.tacTeachesOf(it).forEach(t=>{ const a=C.tacAbility(t.id); if(!a) return; const k=C.tacAbilityKind(t.id), ok=tac.mastered.indexOf(t.id)>=0, cur=Math.min(t.ap,(tac.ap&&tac.ap[t.id])||0);
+    const bd=ok?"<span class='bd ok'>✓ PADRONEGGIATA</span>":(cur>0?"<span class='bd run'>IN CORSO</span>":"<span class='bd new'>📖 NUOVA</span>");
+    out.push("<div class='tp"+(ok?" ok":"")+"'><div class='tr'><b>"+esc(a.name)+"</b> <span class='tg'>"+KIND_LABEL[k]+"</span>"+bd+"</div>"+(ok?"":"<div class='tb'><i style='width:"+Math.max(3,Math.round(100*cur/t.ap))+"%'></i></div><span class='c'>"+cur+"/"+t.ap+" PA</span>")+"<details><summary>Dettagli</summary><span class='d'>"+esc(abilityBlurb(t.id))+"</span></details></div>"); });
+  return out.join("");
+}
+function battlesLeft(need,cur,rate){ const pa=Math.max(1,C.tacBattlePa({enemies:4,kills:1,acted:true})*rate); return Math.max(1,Math.ceil((need-cur)/pa)); }
+function charPick(root){ const c=comp(), all=[["hero",rrpg()]].concat(c.m.map(m=>[m.id,m])); if(!all.some(x=>x[0]===coSel)) coSel="hero";
+  const wrap=$("div","pickw"); wrap.appendChild($("div","pickn",(all.findIndex(x=>x[0]===coSel)+1)+"/"+all.length+" · "+esc(charOf(coSel).name)));
+  const pick=$("div","chips"); pick.setAttribute("role","tablist"); all.forEach(([id,x])=>{ const b=coBtn("",()=>{ coSel=id; coPick=null; coRedraw(); },id===coSel?"on":""); b.setAttribute("aria-pressed",id===coSel?"true":"false");
+    const cv=portraitFor(x); cv.style.cssText="width:32px;height:32px;flex:0 0 32px"; b.appendChild(cv); const sp=$("span",null,esc(x.name.split(" ")[0])+"<small>Liv. "+x.level+"</small>"); b.appendChild(sp); pick.appendChild(b); });
+  wrap.appendChild(pick); root.appendChild(wrap); const on=pick.querySelector(".on"); if(on) setTimeout(()=>{ try{ pick.scrollLeft=Math.max(0,on.offsetLeft-12); }catch(e){} },0); return charOf(coSel); }
+function rrpg(){ return rpgHero(); }
+function coPadronanza(root){
+  sweepEq(); const ch=charPick(root), tac=ch.tac, job=jobOfChar(ch); tac.lvl=ch.level; if(!tac.ap) tac.ap={};
+  const stone=inv().find(i=>i.stone), stoneN=stone?(stone.qty||1):0, items=itemsOf(ch), L=C.tacLearning(tac,items,job);
+  const typ=C.tacBattlePa({enemies:4,kills:1,acted:true});
+  root.appendChild($("h3",null,"Padronanza di "+ch.name));
+  { const card=$("div","card sum"); const n=C.tacMasteredJobs(tac);
+    card.innerHTML="<div class='sg'><div><b>"+typ+"</b><span>PA a battaglia</span></div><div><b>"+L.length+"</b><span>in apprendimento</span></div><div><b>"+stoneN+"</b><span>Pietre di Studio</span></div><div><b>"+n+"/"+Object.keys(C.TAC_JOBS).length+"</b><span>mestieri maestri</span></div></div>"+
+      "<div class='muted'>"+esc(C.TAC_JOBS[job].name)+" liv. "+jobLvOf(ch)+" · Liv. "+ch.level+(n?" · maestria +"+Math.min(3,n)*3+"% PF e attacco":"")+"</div>"; root.appendChild(card); }
+  root.appendChild($("h3",null,"In apprendimento ("+L.length+")"));
+  if(!L.length) root.appendChild($("div","card muted","Niente in apprendimento. Equipaggia oggetti che insegnano abilità dalla scheda Equipaggio o compra qualcosa all'Emporio."));
+  L.sort((a,b)=>(b.rate-a.rate)||((b.need-(tac.ap[b.id]||0))-(a.need-(tac.ap[a.id]||0))));
+  L.forEach(l=>{ const a=C.tacAbility(l.id), k=C.tacAbilityKind(l.id), cur=Math.min(l.need,tac.ap[l.id]||0), card=$("div","card");
+    card.innerHTML="<div class='tr'><b style='font:700 16px Cinzel,serif'>"+esc(a.name)+"</b> <span class='tg'>"+KIND_LABEL[k]+"</span><span class='pa'>"+cur+"/"+l.need+" PA</span></div>";
+    card.appendChild(xpBar(cur,l.need)); card.appendChild($("div","muted","📖 "+(l.src==="oggetto"?"da "+esc(l.from):"dal mestiere, a metà velocità")+" · circa "+battlesLeft(l.need,cur,l.rate)+" battaglie"));
+    card.appendChild($("details",null,"<summary>Dettagli</summary><span class='d'>"+esc(abilityBlurb(l.id))+"</span>"));
+    if(stoneN){ const ac=$("div","acts"); ac.appendChild(coBtn("Usa Pietra di Studio (+"+C.TAC_STONE_AP+" PA)",()=>{ const r=C.tacApplyStone(tac,l.id,items,ch.level); if(!r) return; stone.qty=(stone.qty||1)-1; if(stone.qty<=0) STATE.rpg.inventory=inv().filter(i=>i!==stone);
+      try{persist();}catch(e){} gtoast(r.learned?(a.name+" padroneggiata!"):(a.name+": "+r.ap+"/"+r.need+" PA")); coRedraw(); })); card.appendChild(ac); } root.appendChild(card); });
+  const dj=$("details","acc"); dj.appendChild($("summary",null,"Mestieri e maestria"));
+  Object.keys(C.TAC_JOBS).forEach(j=>{ const J=C.TAC_JOBS[j]; if(!J.from) return; const ids=C.tacJobSkills(j).map(s=>s.id).concat(C.TAC_REACTIONS.filter(r=>r.job===j).map(r=>r.id),C.TAC_PASSIVES.filter(p=>p.job===j).map(p=>p.id));
+    const got=ids.filter(id=>tac.mastered.indexOf(id)>=0).length, lv=(tac.jobLv&&tac.jobLv[j])||0, x0=C.tacJobXpToReach(Math.max(1,lv)), x1=C.tacJobXpToReach(lv+1), row=$("div","jr");
+    row.innerHTML="<div style='display:flex;justify-content:space-between;gap:8px'><b>"+esc(J.name)+(j===job?" · in uso":"")+"</b><span class='muted'>"+got+"/"+ids.length+(got===ids.length?" · Maestro":"")+"</span></div><div class='muted'>"+(lv?("Livello mestiere "+lv+(lv>=20?" (massimo)":" · "+Math.max(0,(tac.jobXp[j]||0)-x0)+"/"+(x1-x0))):"Mai esercitato")+"</div>";
+    row.appendChild(xpBar(got,ids.length)); dj.appendChild(row); }); root.appendChild(dj);
+  const ds=$("details","acc"); ds.appendChild($("summary",null,"Slot di abilità")); [["act","Azioni"],["rea","Reazioni"],["pas","Passive"]].forEach(([k,n])=>{ const mx=C.tacSlotMax(k,ch.level), nx=C.tacSlotNextLv(k,ch.level); ds.appendChild($("div","muted","<b>"+n+"</b>: "+mx+" slot"+(nx?" · il prossimo al livello "+nx:" · al massimo"))); }); root.appendChild(ds);
+}
+function coEquip(root){
+  sweepEq(); const ch=charPick(root), isHero=coSel==="hero", map=isHero?(ch.equipment||(ch.equipment={})):(ch.eq=ch.eq||{});
+  root.appendChild($("h3",null,"Equipaggio di "+ch.name));
+  root.appendChild($("p","muted","Combatti con l'oggetto indosso per imparare le sue abilità: una volta padroneggiate restano tue."));
+  const slots=["weapon","armor","helm","gloves","boots","accessory"];
+  slots.forEach(s=>{ const it=map[s]&&inv().find(i=>i.id===map[s]), card=$("div","card"), open=coPick&&coPick.eq===s;
+    const head=$("div","eqh"); head.innerHTML="<span class='sn'>"+SLOT_LABEL[s]+"</span><b style='color:"+(it?itemColor(it):"#8a7a60")+"'>"+(it?esc(it.name):"vuoto")+"</b>"; card.appendChild(head);
+    if(it){ const st=(typeof rpgItemStatLine==="function")?rpgItemStatLine(it).replace(/\s*·?\s*📖[^·]*$/,"").replace(/\s*·\s*$/,""):""; if(st) card.appendChild($("div","muted",esc(st))); const tp=teachPreview(ch,it); if(tp) card.appendChild($("div","tps",tp)); else card.appendChild($("div","muted","Non insegna nulla.")); }
+    const a=$("div","acts"); a.appendChild(coBtn(open?"Chiudi elenco":(it?"Cambia":"Scegli oggetto"),()=>{ coPick=open?null:{eq:s}; coRedraw(); },open?"on":""));
+    if(it) a.appendChild(coBtn("Togli",()=>{ map[s]=null; try{persist();}catch(e){} coPick=null; coRedraw(); })); card.appendChild(a);
+    if(open){ const cands=inv().filter(i=>i.slot===s&&i!==it&&!i.stone).sort((a,b)=>((b.didactic?1:0)-(a.didactic?1:0))||((b.tier|0)-(a.tier|0)));
+      const box=$("div","tac-sks"); box.style.maxHeight="none"; box.style.marginTop="8px";
+      if(!cands.length) box.appendChild($("div","muted","Nessun oggetto adatto nello zaino. Ne trovi in battaglia e all'Emporio."));
+      cands.forEach(c=>{ const o=ownerOf(c.id), b=$("button","tac-sk"); b.type="button"; const stl=(typeof rpgItemStatLine==="function")?rpgItemStatLine(c).replace(/\s*·?\s*📖[^·]*$/,"").replace(/\s*·\s*$/,""):"";
+        b.innerHTML="<b style='color:"+itemColor(c)+"'>"+esc(c.name)+"</b><span class='c'>"+(o&&o!==coSel?"in uso a "+esc(o==="hero"?rpgHero().name:(charOf(o)||{name:"?"}).name):"")+"</span>"+(stl?"<span class='d'>"+esc(stl)+"</span>":"")+"<span class='w2'>"+(teachPreview(ch,c)||"<span class='d'>Non insegna nulla.</span>")+"</span>";
+        b.onclick=()=>{ const prev=ownerOf(c.id); if(prev==="hero"){ const h=rpgHero(); Object.keys(h.equipment).forEach(k=>{ if(h.equipment[k]===c.id) h.equipment[k]=null; }); } else if(prev){ const pm=charOf(prev); Object.keys(pm.eq).forEach(k=>{ if(pm.eq[k]===c.id) pm.eq[k]=null; }); }
+          map[s]=c.id; coPick=null; try{persist();}catch(e){} coRedraw(); }; box.appendChild(b); }); card.appendChild(box); }
+    root.appendChild(card); });
+}
+function stockSeed(){ const ms=(typeof RPG_SHOP_RESTOCK_MS!=="undefined")?RPG_SHOP_RESTOCK_MS:900000; return Math.floor(Date.now()/ms)*2654435761+C.tacHashStr(rpgHero().name||"x"); }
+function makeItem(tpl){
+  const o=C.tacItemTemplate(tpl); o.id="d"+(++RPG_LOOT_SEQ)+uid(); o.dt=tpl.t; o.rarity=itemRarity({dt:tpl.t});
+  if(o.slot==="weapon"){ o.tier=Math.max(0,tpl.t-1); const w=RPG_SHOP_WEAPONS[Math.min(o.tier,RPG_SHOP_WEAPONS.length-1)]; o.dmg=w.die; o.icon="sword"; } else o.icon=o.slot==="armor"?"shield":(o.slot==="accessory"?"charm":o.slot);
+  return o;
+}
+function giveStone(n){ let s=inv().find(i=>i.stone); if(!s){ s={id:"st"+(++RPG_LOOT_SEQ)+uid(),kind:"relic",slot:"relic",name:"Pietra di Studio",stone:true,rarity:"rare",value:60,qty:0,plus:0,tier:0,ac:0,atk:0,icon:"relic",stackable:true,lore:"Una pietra incisa di formule: dona "+C.TAC_STONE_AP+" PA a un'abilità in apprendimento."}; STATE.rpg.inventory.push(s); } s.qty=(s.qty||0)+n; }
+function coEmporio(root){
+  const h=rpgHero(), ms=(typeof RPG_SHOP_RESTOCK_MS!=="undefined")?RPG_SHOP_RESTOCK_MS:900000, left=Math.max(0,ms-(Date.now()%ms));
+  root.appendChild($("h3",null,"Emporio del Sapere"));
+  root.appendChild($("p","muted","Oro: "+h.gold+" · l'assortimento cambia fra "+Math.ceil(left/60000)+" min. Gli oggetti più rari compaiono con il livello."));
+  { const card=$("div","card"); card.innerHTML="<b style='font:700 14px Cinzel,serif'>Pietra di Studio</b><div class='muted'>+"+C.TAC_STONE_AP+" PA a un'abilità in apprendimento. In zaino: "+((inv().find(i=>i.stone)||{}).qty||0)+"</div>";
+    const a=$("div","acts"); a.appendChild(coBtn("Compra · 150 oro",()=>{ if(h.gold<150) return; h.gold-=150; giveStone(1); try{persist();}catch(e){} gtoast("Pietra di Studio acquistata."); coRedraw(); },"",h.gold<150)); card.appendChild(a); root.appendChild(card); }
+  const ch=charOf(coSel)||h;
+  C.tacShopStock(stockSeed(),h.level,8).forEach(tpl=>{ const price=C.tacItemPrice(tpl.t), card=$("div","card"), it=makeItem(tpl);
+    card.innerHTML="<b style='color:"+itemColor(it)+";font-size:16px;line-height:1.25'>"+esc(tpl.n)+"</b><div class='muted'>"+esc(SLOT_LABEL[tpl.s])+" · "+C.TAC_RARITY_NAME[tpl.t]+"</div>";
+    const st=(typeof rpgItemStatLine==="function")?rpgItemStatLine(it).replace(/\s*·?\s*📖[^·]*$/,"").replace(/\s*·\s*$/,""):""; if(st) card.appendChild($("div","muted",esc(st))); card.appendChild($("div","tps",teachPreview(h,it)));
+    const a=$("div","acts"); a.appendChild(coBtn("Compra · "+price+" oro",()=>{ if(h.gold<price) return; h.gold-=price; STATE.rpg.inventory.push(makeItem(tpl)); try{persist();}catch(e){} gtoast(tpl.n+" nello zaino."); coRedraw(); },"",h.gold<price)); card.appendChild(a); root.appendChild(card); });
+}
+
+function coBuild(root){ coTabs(root); sweepEq(); if(coTab==="mestieri") coMestieri(root); else if(coTab==="padronanza") coPadronanza(root); else if(coTab==="equip") coEquip(root); else if(coTab==="emporio") coEmporio(root); else if(coTab==="reclute") coReclute(root); else coCompagnia(root); }
 function companyView(tab){ ensureCss(); migrate(); if(tab) coTab=tab; coPick=null; const root=$("div","tac-co"); coRoot=root; coBuild(root); return root; }
 function setCompanyTab(t){ coTab=t; }
 
@@ -37051,6 +37280,14 @@ function finish(){
   if(st.over==="victory") applyVictory(hero,meta,fr);
   else applyDefeat(hero,meta);
 }
+function grantPa(ch,u,again,boss,elite,nFoes,notes,mul){
+  if(again||!ch.tac) return; const acted=(u.acts||0)>0, jx=boss?50:elite?35:25, tac=ch.tac; tac.lvl=ch.level;
+  const g=C.tacGainJobXp(tac,jx+(acted?5:0)); if(g.up) notes.push(ch.name+": mestiere al livello "+g.lv);
+  const nm=ids=>ids.map(id=>{const a=C.tacAbility(id);return a?a.name:id;}).join(", ");
+  if(g.added&&g.added.length) notes.push(ch.name+" padroneggia: "+nm(g.added));
+  const pa=C.tacBattlePa({enemies:nFoes,kills:u.kills||0,boss,elite,acted,mul:mul}), r=C.tacGainAp(tac,pa,C.tacEquippedItems(ch,STATE.rpg.inventory||[]),ch.level);
+  notes.push(ch.name+" guadagna "+pa+" PA"+(r.learned.length?" e padroneggia: "+nm(r.learned):""));
+}
 function applyVictory(hero,meta,fr){
   const r=STATE.rpg, dungeon=rpgDungeon(hero.dungeonId), foes=M.st.units.filter(u=>!u.ally);
   const tot={xp:0,gold:0,herbs:0,ore:0,loot:[]}; let boss=false,elite=false;
@@ -37060,20 +37297,21 @@ function applyVictory(hero,meta,fr){
     const baseName=en.baseName||en.name; const c=r.codex[baseName]||{creature:baseName,family:(rpgMonsterData(baseName).family),kills:0,encounters:0,first_depth:hero.depth}; c.kills++;c.encounters++; r.codex[baseName]=c;
     rpgHeroQuests(hero).forEach(q=>{ if(q.target===baseName&&q.count<q.needed) q.count++; }); });
   if(again){ tot.xp=0;tot.gold=0;tot.herbs=0;tot.ore=0;tot.loot=[]; }
+  else { try{ const dr=C.tacDropItem(Math.random,hero.depth||1,boss,elite); if(dr) tot.loot.push(makeItem(dr)); if(boss&&Math.random()<0.5){ giveStone(1); } }catch(e){} }
   hero.xp+=tot.xp; hero.gold+=tot.gold; hero.herbs+=tot.herbs; hero.ore+=tot.ore;
   if(boss){ hero.bossesSlain=(hero.bossesSlain||0)+1; if(hero.dungeonId==="godsdungeon") hero.godsDungeonCleared=true; }
   tot.loot.forEach(it=>r.inventory.push(it));
   const dm=rpgDerivedHero(hero,rpgInv()); hero.hp=Math.max(1,Math.round(fr*dm.maxHp));
   /* Compagnia: XP, PA di mestiere, ferite */
-  const pa=again?0:(boss?25:elite?15:10), notes=[], co=comp();
+  const notes=[], co=comp(); sweepEq(); const al=M.st.units.filter(u=>u.ally&&!u.summoned), dmul=C.tacDiffMul(foes.reduce((a,f)=>a+(f.level||1),0)/Math.max(1,foes.length), al.reduce((a,f)=>a+(f.level||1),0)/Math.max(1,al.length));
   M.st.units.filter(u=>u.ally&&!u.summoned).forEach(u=>{
     const acted=(u.acts||0)>0;
-    if(u.main){ if(hero.tac&&pa){ const g=C.tacGainJobXp(hero.tac,pa+(acted?5:0)); if(g.up) notes.push(hero.name+": mestiere al livello "+g.lv); if(g.added&&g.added.length) notes.push(hero.name+" padroneggia: "+g.added.map(id=>{const a=C.tacAbility(id);return a?a.name:id;}).join(", ")); } return; }
+    if(u.main){ grantPa(hero,u,again,boss,elite,foes.filter(f=>!f.summoned).length,notes,dmul); return; }
     const m=u.member&&co.m.find(x=>x.id===u.member); if(!m) return;
     m.hp=u.alive?Math.max(0.05,Math.min(1,u.hp/u.maxHp)):0.05;
     if(again) return;
     m.xp=(m.xp||0)+Math.round(tot.xp*(acted?0.9:0.5)); const up=C.tacMemberLevelUp(m); if(up>0) notes.push(m.name+" sale al livello "+m.level);
-    if(m.tac&&pa){ const g=C.tacGainJobXp(m.tac,pa+(acted?5:0)); if(g.up) notes.push(m.name+": mestiere al livello "+g.lv); if(g.added&&g.added.length) notes.push(m.name+" padroneggia: "+g.added.map(id=>{const a=C.tacAbility(id);return a?a.name:id;}).join(", ")); }
+    grantPa(m,u,again,boss,elite,foes.filter(f=>!f.summoned).length,notes,dmul);
   });
   if(meta&&meta.id){ r._tdone.push(meta.id); if(r._tdone.length>20) r._tdone.shift(); }
   r.battleLog.unshift({battle_key:uid(),enemy:foes[0].name+(foes.length>1?" +"+(foes.length-1):""),boss,elite,depth:hero.depth,outcome:"win",xp:tot.xp,gold:tot.gold,loot:tot.loot.map(l=>l.name),ts:Date.now(),tactical:true});
@@ -37105,7 +37343,7 @@ function toggleCard(){ const on=enabled(); return el("div",{class:"pixel-stat-bo
   el("div",{class:"rpg-dungeon-name"},"⚔ Battaglia Tattica: "+(on?"attiva":"spenta")),
   el("div",{class:"muted small"},"Combattimento a griglia isometrica con Charge Time, direzione, quote, mestieri e abilità. Con la tua Compagnia di reclute (e i Gregari se serve) scendi in 3 o 4. Spegnila per tornare al combattimento classico 1 contro 1."),
   el("button",{class:"pixel-btn"+(on?" ghost":""),style:"margin-top:8px",onclick:()=>{setEnabled(!on);rpgGo("dungeonSelect");}},on?"Passa al combattimento classico":"Attiva la Battaglia Tattica")); }
-return {view,startFromDungeon,enabled,setEnabled,abort,settings,toggleCard,companyView,setCompanyTab,migrate,healCompany,deployed,needsMigration,
+return {itemTeachLine:itemTeachLine,giveStone,makeItem,sweepEq,view,startFromDungeon,enabled,setEnabled,abort,settings,toggleCard,companyView,setCompanyTab,migrate,healCompany,deployed,needsMigration,
   get M(){return M;}, dbg:{auto:()=>M&&auto(),clone,exec:c=>M&&exec(c),pump:()=>pump(),setMode:m=>M&&setMode(m),tap:(x,y)=>M&&onTap({x,y,unit:C.tacAt(M.st,x,y)}),finish:()=>finish(),confirm:()=>confirm()}};
 })();
 
@@ -54110,7 +54348,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.146.0";
+    var __me="1.147.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -54142,7 +54380,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.141.2";
 //var ROLLONE_CONTENT_VERSION = "1.141.6"; // 2026-12-16: miniature nelle liste del Compendio
 //var ROLLONE_CONTENT_VERSION = "1.145.0"; // 2026-12-16: Battaglia Tattica (combattimento a griglia isometrica nel Dungeon della Discesa: Charge Time, direzione, quote, anteprima danno, 3 mappe, Gregari, salvataggio a meta battaglia; il combattimento classico resta come ripiego)
-var ROLLONE_CONTENT_VERSION = "1.146.0"; // 2026-12-16: Compagnia e Mestieri (reclute in Locanda, 6 mestieri con 30 abilita, reazioni e passive, aree e portate, stati, 13 terreni, IA a 5 profili, migrazione dei salvataggi)
+//var ROLLONE_CONTENT_VERSION = "1.146.0"; // 2026-12-16: Compagnia e Mestieri (reclute in Locanda, 6 mestieri con 30 abilita, reazioni e passive, aree e portate, stati, 13 terreni, IA a 5 profili, migrazione dei salvataggi)
+var ROLLONE_CONTENT_VERSION = "1.147.0"; // 2026-12-16: Padronanza (PA in battaglia, 67 oggetti che insegnano abilita, Pietre di Studio, Emporio del Sapere, slot per livello, maestria dei mestieri, reclute fino a 8)
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
