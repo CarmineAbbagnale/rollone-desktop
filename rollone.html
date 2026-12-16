@@ -6267,7 +6267,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.145.0"; // versione scritta nei backup (la var __me non e' globale)
+const MR_APP_VERSION="1.146.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -8381,6 +8381,7 @@ function rpgViewRoster(){
 function viewRpg(){
   if(!STATE.rpg) STATE.rpg = rpgDefaultState();
   rpgRosterEnsure();
+  if(typeof MRTAC!=="undefined"){ try{ MRTAC.migrate(); }catch(e){ console.error("[Mythrender] migrazione tattica",e); } }
   const hero = rpgHero();
   // FIX v1.101.0 (richiesta esplicita di Carmine: "se non si gioca per 16 ore consecutive il PG va
   // a dormire in automatico in locanda facendo scattare il contatore giorni"): controllato ad ogni
@@ -8411,6 +8412,7 @@ function viewRpg(){
     case "forge": return rpgViewForge();
     case "guild": return rpgViewGuild();
     case "inn": return rpgViewInn();
+    case "company": case "company_m": case "company_r": return rpgViewCompany(STATE.rpg.screen);
     case "temple": return rpgViewTemple();
     case "dungeonSelect": return rpgViewDungeonSelect();
     case "dungeon": return rpgViewDungeon();
@@ -8958,6 +8960,11 @@ function rpgViewHome(){
    (allineati a sinistra, non più tile centrate), più colonna Diario di
    viaggio con la stessa intestazione (panel-heading + rune-divider) vista
    per ADVENTURE LOG nell'editor originale. */
+function rpgViewCompany(scr){
+  const hero = rpgDerivedHero(rpgHero(), rpgInv());
+  const tab = scr==="company_m"?"mestieri":scr==="company_r"?"reclute":"compagnia";
+  return rpgScreen(hero, MRTAC.companyView(tab), {active:"town"});
+}
 function rpgViewTown(){
   const hero = rpgDerivedHero(rpgHero(), rpgInv());
   const cards = [
@@ -8965,7 +8972,10 @@ function rpgViewTown(){
     ["forge","🔨","La Forgia","Rinforza & pota l'equip"],
     ["guild","📜","Gilda degli Avventurieri","Missioni a taglia"],
     ["inn","🛏","Locanda","Riposa & guarisci"],
-    ["temple","⛪","Tempio","Benedizione & resurrezione"]
+    ["temple","⛪","Tempio","Benedizione & resurrezione"],
+    ["company","⚔","Compagnia","Reclute e squadra"],
+    ["company_m","📖","Mestieri","Job, abilità e slot"],
+    ["company_r","🍺","Reclute","Assumi in Locanda"]
   ];
   const grid = el("div",{class:"rpg-grid"}, ...cards.map(([k,ic,title,sub])=>
     el("button",{class:"pixel-stat-box rpg-town-tile", onclick:()=>rpgGo(k)},
@@ -9294,7 +9304,7 @@ function rpgViewInn(){
         el("div",{style:"font-size:13px;color:#ded4bd;margin:4px 0 10px"},"❤ PF: "+hero.hp+"/"+hero.maxHp),
         el("p",{class:"muted"},"«L'oste offre un letto e un pasto caldo. Il riposo è gratuito, ma dormirai per 8 ore reali.»"),
         el("button",{class:"pixel-btn", disabled:fullyRested, onclick:()=>{
-          rpgStartSleep(STATE.rpg.hero, true);
+          rpgStartSleep(STATE.rpg.hero, true); if(typeof MRTAC!=="undefined") MRTAC.healCompany();
           rpgGo("inn"); toast("😴 Riposato. Sto riposando, non disturbare: torni attivo tra 8 ore reali.");
         }}, fullyRested?"Già a riposo pieno":"Riposa (8 ore reali)"),
         el("div",{class:"rpg-footnote", style:"margin-top:6px"},"Giorno "+rpgHeroGameDay(STATE.rpg.hero)+" dell'avventura."),
@@ -34625,15 +34635,18 @@ const TAC_STATUS = {
   sanguinamento:{name:"Sanguinamento",dur:3, dotOnMove:0.05, cure:"balsamo"},
   congelamento:{name:"Congelamento",dur:1, noAct:true, noMove:true, stun:true},
   paralisi:    {name:"Paralisi",    dur:2, failAct:0.5, stun:true},
-  cecita:      {name:"Cecita'",     dur:3, hit:-20},
+  cecita:      {name:"Cecità",     dur:3, hit:-20},
   silenzio:    {name:"Silenzio",    dur:2, noMagic:true},
   paura:       {name:"Paura",       dur:2, noApproach:true},
   prono:       {name:"Prono",       dur:1, hit:-20, eva:-20, standUp:true},
   rallentato:  {name:"Rallentato",  dur:3, spd:-3},
   debolezza:   {name:"Debolezza",   dur:3, atkMul:0.75},
-  fragilita:   {name:"Fragilita'",  dur:3, defMul:0.8},
+  fragilita:   {name:"Fragilità",  dur:3, defMul:0.8},
   benedizione: {name:"Benedizione", dur:3, dmgAdd:0.15, healAdd:0.15, good:true},
-  rigenerazione:{name:"Rigenerazione",dur:3, hot:0.05, good:true}
+  rigenerazione:{name:"Rigenerazione",dur:3, hot:0.05, good:true},
+  immobile:    {name:"Immobilizzato",dur:1, noMove:true, stun:true},
+  marchio:     {name:"Marchio",     dur:3, dmgTaken:0.2},
+  provocato:   {name:"Provocato",   dur:2}
 };
 /* anti stun-lock: dopo congelamento/paralisi, immune agli stun per 2 attivazioni */
 const TAC_STUN_IMMUNITY = 2;
@@ -34643,7 +34656,7 @@ const TAC_CLASS_TO_JOB = {Fighter:"guerriero", Wizard:"mago", Rogue:"ladro", Cle
 const TAC_JOBS = {
   guerriero:{name:"Guerriero", from:"Fighter",   role:"Tank/offensivo", res:"pt", mov:4,jmp:2,spd:0,  hp:1.15,atk:1.00,mat:0.55,def:1.15,rsd:0.85, weapons:["spada","ascia","lancia"],  armor:["media","pesante"]},
   mago:     {name:"Mago",      from:"Wizard",    role:"Danni magici",   res:"pm", mov:4,jmp:2,spd:0,  hp:0.80,atk:0.55,mat:1.15,def:0.80,rsd:1.20, weapons:["bastone","pugnale"],       armor:["stoffa"]},
-  ladro:    {name:"Ladro",     from:"Rogue",     role:"Mobilita'/critici",res:"pt",mov:5,jmp:3,spd:2, hp:0.90,atk:1.00,mat:0.60,def:0.90,rsd:0.90, weapons:["pugnale","arco","spada"],  armor:["leggera"]},
+  ladro:    {name:"Ladro",     from:"Rogue",     role:"Mobilità/critici",res:"pt",mov:5,jmp:3,spd:2, hp:0.90,atk:1.00,mat:0.60,def:0.90,rsd:0.90, weapons:["pugnale","arco","spada"],  armor:["leggera"]},
   chierico: {name:"Chierico",  from:"Cleric",    role:"Cura/protezione",res:"pm", mov:4,jmp:2,spd:0,  hp:1.00,atk:0.70,mat:1.00,def:0.95,rsd:1.15, weapons:["mazza","bastone"],         armor:["leggera","media"]},
   ranger:   {name:"Ranger",    from:"Ranger",    role:"Distanza/controllo",res:"pt",mov:5,jmp:3,spd:1, hp:0.95,atk:1.00,mat:0.70,def:0.95,rsd:0.95, weapons:["arco","lancia","spada"],   armor:["leggera","media"]},
   barbaro:  {name:"Barbaro",   from:"Barbarian", role:"Danni/resistenza",res:"pt",mov:4,jmp:2,spd:0,  hp:1.25,atk:1.10,mat:0.45,def:1.00,rsd:0.80, weapons:["ascia","martello"],        armor:["media","pesante"]}
@@ -34660,23 +34673,23 @@ function S(id,job,name,ap,fam,cost,range,area,pow,extra,desc){
 const R=(k,min,max,v)=>({k,min,max,v}), A=(k,r)=>({k,r:r||0});
 const TAC_SKILLS = [
  /* Guerriero */
- S("fendente","guerriero","Fendente",30,"fis",{pt:0},R("mischia",1,1,2),A("singolo"),1.2,{},"Colpo di spada al 120%."),
+ S("fendente","guerriero","Fendente",30,"fis",{pt:0},R("mischia",1,1,2),A("singolo"),1.1,{},"Colpo di spada al 120%."),
  S("scudo_acciaio","guerriero","Scudo d'Acciaio",30,"supp",{pt:2},R("se",0,0,0),A("singolo"),0,{buff:{def:0.3,dur:2}},"+30% difesa per 2 attivazioni."),
- S("affondo","guerriero","Affondo",60,"fis",{pt:2},R("linea",1,2,2),A("linea",2),1.1,{push:1},"Colpisce in linea fino a 2 celle e spinge di 1."),
+ S("affondo","guerriero","Affondo",60,"fis",{pt:2},R("linea",1,2,2),A("linea",2),1.15,{push:1},"Colpisce in linea fino a 2 celle e spinge di 1."),
  S("provocazione","guerriero","Provocazione",60,"supp",{pt:2},R("bersaglio",1,3,2),A("singolo"),0,{taunt:2},"Il nemico deve attaccarti per 2 attivazioni."),
- S("spezzaguardia","guerriero","Spezzaguardia",100,"fis",{pt:4},R("mischia",1,1,2),A("singolo"),1.0,{status:{id:"fragilita",chance:90}},"Danno 100% e Fragilita'."),
+ S("spezzaguardia","guerriero","Spezzaguardia",100,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),1.0,{status:{id:"fragilita",chance:90}},"Danno 100% e Fragilità."),
  /* Mago */
- S("dardo_arcano","mago","Dardo Arcano",30,"mag",{pm:3},R("bersaglio",1,5,4),A("singolo"),1.1,{elem:"ombra",never_miss:true},"Dardo che non manca mai."),
- S("fiamma","mago","Fiamma",30,"mag",{pm:5},R("bersaglio",1,4,4),A("cerchio",1),1.0,{elem:"fiamma",status:{id:"bruciatura",chance:30}},"Esplosione di fuoco, raggio 1."),
- S("gelo","mago","Gelo",60,"mag",{pm:5},R("bersaglio",1,4,4),A("singolo"),1.1,{elem:"gelo",status:{id:"rallentato",chance:60}},"Lancia di ghiaccio, Rallenta."),
- S("scossa","mago","Scossa",60,"mag",{pm:6},R("bersaglio",1,4,4),A("croce",2),1.0,{elem:"fulmine",conductive_bonus:0.25},"Fulmine a croce; +25% su bersagli in acqua."),
+ S("dardo_arcano","mago","Dardo Arcano",30,"mag",{pm:3},R("bersaglio",1,5,4),A("singolo"),1.2,{elem:"ombra",never_miss:true},"Dardo che non manca mai."),
+ S("fiamma","mago","Fiamma",30,"mag",{pm:4},R("bersaglio",1,4,4),A("cerchio",1),1.1,{elem:"fiamma",status:{id:"bruciatura",chance:30}},"Esplosione di fuoco, raggio 1."),
+ S("gelo","mago","Gelo",60,"mag",{pm:4},R("bersaglio",1,4,4),A("singolo"),1.1,{elem:"gelo",status:{id:"rallentato",chance:60}},"Lancia di ghiaccio, Rallenta."),
+ S("scossa","mago","Scossa",60,"mag",{pm:5},R("bersaglio",1,4,4),A("croce",2),1.15,{elem:"fulmine",conductive_bonus:0.25},"Fulmine a croce; +25% su bersagli in acqua."),
  S("barriera","mago","Barriera",100,"supp",{pm:6},R("bersaglio",0,3,3),A("singolo"),0,{buff:{shield:0.25,dur:3}},"Assorbe danni pari al 25% dei PF massimi."),
  /* Ladro */
- S("pugnalata","ladro","Pugnalata",30,"fis",{pt:0},R("mischia",1,1,2),A("singolo"),1.3,{backBonus:0.15},"130%; +15% se alle spalle."),
+ S("pugnalata","ladro","Pugnalata",30,"fis",{pt:0},R("mischia",1,1,2),A("singolo"),1.2,{backBonus:0.15},"130%; +15% se alle spalle."),
  S("passo_ombra","ladro","Passo Ombra",30,"supp",{pt:2},R("bersaglio",1,3,3),A("singolo"),0,{teleport:true},"Ti sposti in una cella libera entro 3."),
- S("taglio_preciso","ladro","Taglio Preciso",60,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),1.0,{critAdd:25},"+25% probabilita' di critico."),
+ S("taglio_preciso","ladro","Taglio Preciso",60,"fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.15,{critAdd:25},"+25% probabilità di critico."),
  S("veleno_lama","ladro","Lama Avvelenata",60,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),0.8,{status:{id:"veleno",chance:80}},"80% di Veleno."),
- S("ritirata","ladro","Ritirata",100,"supp",{pt:3},R("se",0,0,0),A("singolo"),0,{retreat:3},"Arretri di 3 celle senza reazioni."),
+ S("ritirata","ladro","Ritirata",100,"supp",{pt:3},R("bersaglio",1,3,3),A("singolo"),0,{retreat:3},"Arretri fino a 3 celle, lontano dai nemici, senza reazioni."),
  /* Chierico */
  S("luce_curativa","chierico","Luce Curativa",30,"cura",{pm:4},R("bersaglio",0,4,4),A("singolo"),1.0,{elem:"luce"},"Cura un alleato."),
  S("benedizione","chierico","Benedizione",30,"supp",{pm:4},R("bersaglio",0,3,3),A("cerchio",1),0,{status:{id:"benedizione",chance:100}},"Benedizione ad area raggio 1."),
@@ -34684,15 +34697,15 @@ const TAC_SKILLS = [
  S("luce_purificatrice","chierico","Luce Purificatrice",60,"mag",{pm:5},R("bersaglio",1,3,3),A("cerchio",1),0.9,{elem:"luce",cleanse:true},"Danno sacro, rimuove stati negativi agli alleati nell'area."),
  S("rinascita","chierico","Rinascita",100,"cura",{pm:10},R("bersaglio",1,3,3),A("singolo"),0,{revive:0.25},"Rianima un KO con il 25% dei PF."),
  /* Ranger */
- S("freccia_precisa","ranger","Freccia Precisa",30,"dist",{pt:0},R("arco",2,6,5),A("singolo"),1.1,{},"Tiro da 2 a 6 celle."),
+ S("freccia_precisa","ranger","Freccia Precisa",30,"dist",{pt:0},R("arco",2,6,5),A("singolo"),1.05,{},"Tiro da 2 a 6 celle."),
  S("trappola","ranger","Trappola",30,"supp",{pt:3},R("bersaglio",1,3,2),A("singolo"),0,{placeTrap:true},"Posa una trappola che immobilizza (1 attivazione)."),
- S("raffica","ranger","Raffica",60,"dist",{pt:4},R("arco",2,4,5),A("singolo"),0.55,{hits:3},"Tre frecce al 55%."),
+ S("raffica","ranger","Raffica",60,"dist",{pt:3},R("arco",2,4,5),A("singolo"),0.5,{hits:3},"Tre frecce al 55%."),
  S("marchio","ranger","Marchio",60,"supp",{pt:2},R("arco",1,6,5),A("singolo"),0,{mark:{dmgTaken:0.2,dur:3}},"Il bersaglio subisce +20% danni per 3 attivazioni."),
  S("freccia_esplosiva","ranger","Freccia Esplosiva",100,"dist",{pt:5},R("arco",2,5,5),A("cerchio",1),0.9,{elem:"fiamma"},"Freccia che esplode, raggio 1."),
  /* Barbaro */
  S("ira","barbaro","Ira",30,"supp",{pt:2},R("se",0,0,0),A("singolo"),0,{buff:{atk:0.25,def:-0.15,dur:3}},"+25% attacco, -15% difesa per 3 attivazioni."),
- S("frantumaossa","barbaro","Frantumaossa",30,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),1.4,{},"Colpo al 140%."),
- S("balzo_brutale","barbaro","Balzo Brutale",60,"fis",{pt:4},R("bersaglio",2,3,3),A("singolo"),1.2,{leapTo:true},"Salti accanto al bersaglio e colpisci al 120%."),
+ S("frantumaossa","barbaro","Frantumaossa",30,"fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.35,{},"Colpo al 140%."),
+ S("balzo_brutale","barbaro","Balzo Brutale",60,"fis",{pt:3},R("bersaglio",2,3,3),A("singolo"),1.3,{leapTo:true},"Salti accanto al bersaglio e colpisci al 120%."),
  S("ruggito","barbaro","Ruggito",60,"supp",{pt:3},R("bersaglio",1,2,2),A("cerchio",1),0,{status:{id:"paura",chance:70}},"Paura ad area raggio 1."),
  S("terremoto","barbaro","Terremoto",100,"fis",{pt:6},R("se",0,0,0),A("cerchio",2),0.9,{ignoreFacing:true,status:{id:"prono",chance:40}},"Colpisce tutti entro 2 celle, 40% Prono.")
 ];
@@ -34711,9 +34724,37 @@ const TAC_PASSIVES = [
   {id:"opportunista",job:"ladro",name:"Opportunista",ap:60,flankCrit:15,desc:"+15% critico su fianco e spalle."},
   {id:"fede",job:"chierico",name:"Fede",ap:60,heal:0.10,desc:"+10% cure."},
   {id:"occhio_cacciatore",job:"ranger",name:"Occhio del Cacciatore",ap:100,range:1,desc:"+1 portata agli attacchi a distanza."},
-  {id:"sangue_selvaggio",job:"barbaro",name:"Sangue Selvaggio",ap:60,lowHpDef:0.15,desc:"+15% difesa fisica sotto meta' PF."}
+  {id:"sangue_selvaggio",job:"barbaro",name:"Sangue Selvaggio",ap:60,lowHpDef:0.15,desc:"+15% difesa fisica sotto metà PF."}
 ];
+["provocazione","trappola","marchio","ruggito"].forEach(id=>{ TAC_SKILLS.find(s=>s.id===id).hostile=true; });
+TAC_SKILLS.find(s=>s.id==="passo_ombra").noLos=true;
 const TAC_SKILL_BY_ID = {}; TAC_SKILLS.forEach(s=>TAC_SKILL_BY_ID[s.id]=s);
+/* descrizioni generate dai dati reali (potenza, probabilità, durate): non si scrivono a mano */
+function tacSkillText(sk){
+  const P=v=>Math.round(Math.abs(v)*100)+"%", SG=v=>(v<0?"-":"+")+P(v), out=[], N={atk:"attacco",def:"difesa",rsd:"resistenza"};
+  const el={fiamma:"fuoco",gelo:"gelo",fulmine:"fulmine",luce:"luce",ombra:"ombra"};
+  if(sk.fam==="cura"&&sk.pow>0) out.push("Cura con potenza "+P(sk.pow)+" (massimo 30% dei PF massimi)");
+  else if(sk.pow>0){ const h=sk.hits||1; out.push(h>1?h+" colpi al "+P(sk.pow)+" ciascuno":"Danno "+P(sk.pow)); }
+  if(sk.elem&&sk.elem!=="fisico"&&sk.pow>0&&sk.fam!=="cura") out.push("elemento "+(el[sk.elem]||sk.elem));
+  if(sk.never_miss) out.push("non manca mai");
+  if(sk.ignoreFacing) out.push("ignora l'orientamento");
+  if(sk.backBonus) out.push(SG(sk.backBonus)+" alle spalle");
+  if(sk.critAdd) out.push("+"+sk.critAdd+"% di critico");
+  if(sk.conductive_bonus) out.push(SG(sk.conductive_bonus)+" su bersagli in acqua");
+  if(sk.push) out.push("spinge di "+sk.push);
+  if(sk.leapTo) out.push("salti accanto al bersaglio");
+  if(sk.teleport) out.push("ti sposti in una cella libera nel raggio");
+  if(sk.retreat) out.push("arretri fino a "+sk.retreat+" celle senza reazioni");
+  if(sk.placeTrap) out.push("posa una trappola che immobilizza");
+  if(sk.taunt) out.push("il nemico deve attaccarti per "+sk.taunt+" attivazioni");
+  if(sk.revive) out.push("rianima un KO con il "+P(sk.revive)+" dei PF");
+  if(sk.cleanse) out.push("rimuove gli stati negativi agli alleati");
+  if(sk.mark) out.push("il bersaglio subisce "+SG(sk.mark.dmgTaken)+" danni per "+sk.mark.dur+" attivazioni");
+  if(sk.buff){ const b=sk.buff, w=[]; ["atk","def","rsd"].forEach(k=>{ if(b[k]!=null) w.push(SG(b[k])+" "+N[k]); }); if(b.shield) w.push("scudo pari al "+P(b.shield)+" dei PF massimi"); out.push(w.join(", ")+" per "+(b.dur||1)+" attivazioni"); }
+  if(sk.status){ const d=TAC_STATUS[sk.status.id], nm=d?d.name:sk.status.id; out.push(sk.status.chance>=100?"applica "+nm:sk.status.chance+"% di "+nm); }
+  const t=out.join("; "); return t?t.charAt(0).toUpperCase()+t.slice(1)+".":(sk.desc||"");
+}
+TAC_SKILLS.forEach(s=>{ s.desc=tacSkillText(s); });
 
 /* ---------- Statistiche di combattimento di un'unita' ----------
    src: {level, str,dex,con,int,wis,cha, weaponTier, weaponPlus, atkGear, defGear, hpGear, dmgGear, job}
@@ -34732,8 +34773,8 @@ function tacDerive(src, jobId){
     rsd:   Math.round(P*(6  + 0.30*(cSag-10))*j.rsd),
     spd:   Math.max(6, Math.min(16, Math.round((8 + j.spd + 0.35*(cAgi-10))*100)/100)),
     mov:j.mov, jmp:j.jmp,
-    maxPm: Math.round(20 + 3*cInt + 2*cSag),
-    maxPt: 6,
+    maxPm: Math.round(10 + 1.0*cInt + 0.6*cSag),
+    maxPt: 8,
     crit:  Math.max(5, Math.min(25, 5 + cPre/4))
   };
   return u;
@@ -34758,7 +34799,7 @@ function tacHitChance(att, def, sk, ctx){            // ctx:{facing,hh,cover,law
   if(sk && sk.never_miss) return 100;
   const mag = sk && sk.fam==="mag";
   let h = mag ? 90 + Math.round(att.cInt - def.cSag) : 85 + Math.round(2*(att.cAgi - def.cAgi));
-  h += ctx.facing.hit + ctx.hh.hit + (att.hitMod||0) + (def.evaMod||0) + (ctx.coverHit||0);
+  h += ctx.facing.hit + ctx.hh.hit + (att.hitMod||0) - (def.evaMod||0) + (ctx.coverHit||0);
   return Math.max(5, Math.min(95, h));
 }
 const TAC_MULT_CAP = 1.75;
@@ -34888,16 +34929,22 @@ function tacEnemyOpts(enemy, mon, heroLevel, depth){
     str:10,dex:10,con:10,int:10,wis:10,cha:10,
     kind: row[0]==="e_mago" ? "magic" : (row[5]>1 ? "ranged" : "melee"),
     rmin:row[5], rmax:row[6], mov:row[1], jmp:row[2], spdAdd:row[3], elem:row[4],
-    hpMul: TAC_HP_ENEMY*tier*(elite?1.6:1)*(boss?4:1), atkMul: (elite?1.2:1)*(boss?1.15:1)*(0.9+0.1*tier),
-    sprite: enemy.sprite||"goblin", family: (mon&&mon.family)||"Umanoidi", elite, boss, ref:enemy
+    hpMul: TAC_HP_ENEMY*tier*(elite?1.6:1)*(boss?4:1)*(1+Math.min(0.32,heroLevel*0.009)), atkMul: (elite?1.2:1)*(boss?1.15:1)*(0.9+0.1*tier)*(1+Math.min(0.08,heroLevel*0.003)),
+    sprite: enemy.sprite||"goblin", family: (mon&&mon.family)||"Umanoidi", elite, boss, ref:enemy,
+    baseName:nm, skills: (TAC_MON_SKILLS_OF[nm]||(boss?["frantumaossa_o","grido_guerra"]:["randellata"])).slice(), profile: boss?"boss":(TAC_MON_PROFILE[nm]||"aggressivo"), permRegen: nm==="Troll"
   };
 }
 /* eroe: d = rpgDerivedHero(...); gregario: stats base */
 const TAC_JOB_KIND = {guerriero:["melee",1,1], mago:["magic",1,4], ladro:["melee",1,1], chierico:["melee",1,1], ranger:["ranged",2,5], barbaro:["melee",1,1]};
-function tacHeroOpts(d, role){
-  const job = TAC_CLASS_TO_JOB[d.klass] || "guerriero";
+function tacLoadoutOf(tac, klass, level){
+  if(!tac||tac.v!==TAC_VERSION){ tac={v:TAC_VERSION,level:level}; const t2={klass:klass,level:level||1}; tacMigrateChar(t2); tac=t2.tac; }
+  const sl=tacCleanSlots(tac); return {skills:sl.act, rea:sl.rea[0]||null, pas:sl.pas, job:tac.job};
+}
+function tacHeroOpts(d, tac){
+  const lo=tacLoadoutOf(tac&&tac.v?tac:null, d.klass, d.level);
+  const job = lo.job || TAC_CLASS_TO_JOB[d.klass] || "guerriero";
   const ki = TAC_JOB_KIND[job];
-  return {
+  return {skills:lo.skills, rea:lo.rea, pas:lo.pas, profile:TAC_PROFILE_BY_JOB[job]||"aggressivo",
     name:d.name, team:"a", job, level:d.level, str:d.str,dex:d.dex,con:d.con,int:d.int,wis:d.wis,cha:d.cha,
     weaponTier:d.weaponTier||0, weaponPlus:d.weaponPlus||0, atkGear:d.atkBonus||0, dmgGear:d.dmgBonus||0,
     defGear:Math.max(0,(d.ac||10)-10-Math.floor(((d.dex||10)-10)/2)), hpGear:d.hpBonus||0,
@@ -34906,10 +34953,10 @@ function tacHeroOpts(d, role){
   };
 }
 function tacGregarioOpts(job, name, level){
-  const ki = TAC_JOB_KIND[job];
+  const ki = TAC_JOB_KIND[job]; const lo=tacLoadoutOf(null, TAC_JOBS[job].from, level);
   const st = job==="ranger" ? {str:11,dex:15,con:12,int:10,wis:12,cha:10} : {str:15,dex:11,con:14,int:8,wis:10,cha:10};
   return Object.assign({name, team:"a", job, level, kind:ki[0], rmin:ki[1], rmax:ki[2], elem:"fisico", sprite:"hero",
-    klass: job==="ranger"?"Ranger":"Fighter", race:"Human", gender: name==="Ilda"?"F":"M", family:"Umanoidi", hpFrac:1, hpMul:1, atkMul:1, gregario:true}, st);
+    klass: TAC_JOBS[job].from, skills:lo.skills, rea:lo.rea, pas:lo.pas, profile:TAC_PROFILE_BY_JOB[job]||"aggressivo", race:"Human", gender: name==="Ilda"?"F":"M", family:"Umanoidi", hpFrac:1, hpMul:1, atkMul:1, gregario:true}, st);
 }
 
 function tacMapOf(id){ if(!tacMapOf.c) tacMapOf.c={}; return tacMapOf.c[id]||(tacMapOf.c[id]=tacParseMap(TAC_MAPS[id])); }
@@ -34928,7 +34975,11 @@ function tacMakeUnit(o, id){
     maxHp, hp: Math.max(1, Math.round(maxHp*(o.hpFrac==null?1:o.hpFrac))),
     atk:Math.round(d.atk*(o.atkMul||1)), mat:Math.round(d.mat*(o.atkMul||1)), def:d.def, rsd:d.rsd, spd,
     mov:o.mov||j.mov, jmp:o.jmp||j.jmp, cAgi:d.cAgi, cInt:d.cInt, cSag:d.cSag, cPre:d.cPre, crit:d.crit,
-    x:0,y:0,f:0, ct:0, alive:true, ref:o.ref||null
+    x:0,y:0,f:0, ct:0, alive:true, ref:o.ref||null,
+    spd0:spd, pm:d.maxPm, maxPm:d.maxPm, pt:d.maxPt, maxPt:d.maxPt, status:{}, buffs:[], shield:0, shieldDur:0,
+    skills:(o.skills||[]).slice(), rea:o.rea||null, pas:(o.pas||[]).slice(), rUsed:false, immune:0, crystal:false, koWin:0, acts:0, used:null,
+    profile:o.profile||"aggressivo", baseName:o.baseName||null, summoned:!!o.summoned, member:o.member||null, furia:false, permRegen:!!o.permRegen,
+    rangeAdd:(o.kind==="ranged"&&(o.pas||[]).indexOf("occhio_cacciatore")>=0)?1:0, job_:o.job
   };
 }
 
@@ -34941,7 +34992,7 @@ function tacCreateBattle(opt){
   n=0;
   opt.enemies.forEach((o,i)=>{ const u=tacMakeUnit(o,"e"+(++n)); const s=M.e[i%M.e.length]; u.x=s[0]; u.y=s[1]; u.f=2; units.push(u); });
   units.forEach(u=>{ u.ct = rng()*25; });
-  return { v:1, seed:opt.seed, rng:rng.get(), mapId:opt.mapId, units, turnNo:0, active:null, turn:null, over:null,
+  return { v:2, seed:opt.seed, rng:rng.get(), mapId:opt.mapId, units, turnNo:0, active:null, turn:null, over:null,
            depth:opt.depth||1, meta:opt.meta||null, log:[] };
 }
 function tacUnit(st,id){ return st.units.find(u=>u.id===id)||null; }
@@ -34949,30 +35000,6 @@ function tacAlive(st,team){ return st.units.filter(u=>u.alive && (!team || u.tea
 function tacAt(st,x,y){ return st.units.find(u=>u.alive && u.x===x && u.y===y)||null; }
 function tacRngOf(st){ const r=tacRng(0); r.set(st.rng); return r; }
 
-/* ---- movimento ---- */
-function tacMoveArea(st, u){
-  const map=tacMapOf(st.mapId), best=new Map(), prev=new Map(), open=[{x:u.x,y:u.y,c:0}];
-  best.set(tacKey(u.x,u.y),0);
-  while(open.length){
-    let bi=0; for(let i=1;i<open.length;i++) if(open[i].c<open[bi].c) bi=i;
-    const cur=open.splice(bi,1)[0];
-    if(cur.c>best.get(tacKey(cur.x,cur.y))) continue;
-    for(const d of TAC_DIRS){
-      const nx=cur.x+d[0], ny=cur.y+d[1], b=tacCell(map,nx,ny); if(!b) continue;
-      if(b.terrain.block) continue;
-      const oc=tacAt(st,nx,ny); if(oc && oc.team!==u.team) continue;      // i nemici bloccano, gli alleati si attraversano
-      const a=map.cells[cur.y][cur.x];
-      if(!tacCanStep(a.z,b.z,u.jmp)) continue;
-      const c=cur.c+tacStepCost(b.terrain.cost,a.z,b.z); if(c>u.mov) continue;
-      const k=tacKey(nx,ny); if(best.has(k)&&best.get(k)<=c) continue;
-      best.set(k,c); prev.set(k,tacKey(cur.x,cur.y)); open.push({x:nx,y:ny,c});
-    }
-  }
-  /* si puo' fermarsi solo su celle libere (o sulla propria) */
-  const stops=new Map();
-  best.forEach((c,k)=>{ const p=k.split(",").map(Number); const o=tacAt(st,p[0],p[1]); if(!o||o===u) stops.set(k,c); });
-  return {cost:best, prev, stops};
-}
 function tacPathTo(area, u, x, y){
   const out=[]; let k=tacKey(x,y); if(!area.cost.has(k)) return null;
   while(k!==tacKey(u.x,u.y)){ out.unshift(k.split(",").map(Number)); k=area.prev.get(k); if(!k) return null; }
@@ -34984,7 +35011,7 @@ function tacDirTo(ax,ay,bx,by){            // direzione cardinale dominante da a
   const dx=bx-ax, dy=by-ay;
   if(Math.abs(dx)>=Math.abs(dy)) return dx>0?1:3; return dy>0?2:0;
 }
-function tacLos(map, a, b, arc){            // a,b:{x,y}; Bresenham, quota occhio = z+1
+function tacLos(map, a, b, arc, st){            // a,b:{x,y}; Bresenham, quota occhio = z+1
   const ca=tacCell(map,a.x,a.y), cb=tacCell(map,b.x,b.y);
   let x0=a.x,y0=a.y; const x1=b.x,y1=b.y, dx=Math.abs(x1-x0), dy=Math.abs(y1-y0), sx=x0<x1?1:-1, sy=y0<y1?1:-1;
   let err=dx-dy; const total=Math.max(1,dx+dy); let step=0;
@@ -34993,7 +35020,8 @@ function tacLos(map, a, b, arc){            // a,b:{x,y}; Bresenham, quota occhi
     if(x0===x1&&y0===y1) break;
     const c=tacCell(map,x0,y0); if(!c) return false;
     const t=step/total, lineZ=(ca.z+1)+((cb.z+1)-(ca.z+1))*t;
-    if(c.terrain.cover==="full") return false;
+    const ter=st?tacTer(st,x0,y0):c.terrain;
+    if(ter.cover==="full") return false;
     if(c.z > lineZ + (arc?1:0)) return false;
   }
   return true;
@@ -35011,39 +35039,521 @@ function tacAttackInfo(st, a, d, fromX, fromY){   // a attacca d, eventualmente 
   if(dist<a.rmin) return {ok:false,reason:"Troppo vicino"};
   if(dist>rmax) return {ok:false,reason:"Fuori portata"};
   if(dz>(a.kind==="ranged"?5:4)) return {ok:false,reason:"Dislivello troppo alto"};
-  if(!tacLos(map,{x:ax,y:ay},{x:d.x,y:d.y}, a.kind==="ranged")) return {ok:false,reason:"Linea di tiro bloccata"};
+  if(!tacLos(map,{x:ax,y:ay},{x:d.x,y:d.y}, a.kind==="ranged", st)) return {ok:false,reason:"Linea di tiro bloccata"};
   return {ok:true,dist};
 }
 function tacTargetsFrom(st,a,x,y){ return tacAlive(st, a.team==="a"?"e":"a").filter(d=>tacAttackInfo(st,a,d,x,y).ok); }
 
-/* ---- anteprima e risoluzione ---- */
+/* ---- anteprima e risoluzione dell'attacco base ---- */
 function tacCalc(st, a, d, fromX, fromY){
-  const map=tacMapOf(st.mapId), ax=fromX==null?a.x:fromX, ay=fromY==null?a.y:fromY;
-  const ca=tacCell(map,ax,ay), cd=tacCell(map,d.x,d.y);
   const info=tacAttackInfo(st,a,d,fromX,fromY);
   if(!info.ok) return Object.assign({ok:false},info);
-  const fc = tacFacingClass({x:ax,y:ay}, d.f==null?{x:d.x,y:d.y,f:2}:{x:d.x,y:d.y,f:d.f});
-  const facing = TAC_FACING[fc], hh = tacHeightBonus(ca.z, cd.z);
-  const mag = a.kind==="magic";
-  const sk = {fam: mag?"mag":(a.kind==="ranged"?"dist":"fis"), pow:1};
-  const cover = (a.kind!=="melee" && cd.terrain.cover==="light") ? -10 : 0;
-  const A = {cAgi:a.cAgi,cInt:a.cInt,atk:a.atk,mat:a.mat,hitMod:0,dmgAdd:0};
-  const D = {cAgi:d.cAgi,cSag:d.cSag,def:d.def,rsd:d.rsd,evaMod:cd.terrain.evaMod||0,dmgTaken:0};
-  const hit = tacHitChance(A,D,sk,{facing,hh,coverHit:cover});
-  const aff = ((TAC_FAMILY_AFFINITY[d.family]||{})[a.elem]); 
-  const dm = tacDamage(A,D,sk,{facing,hh,aff:aff==null?1:aff});
-  return {ok:true, hit, min:Math.max(0,dm.min), max:Math.max(0,dm.max), mult:dm.mult, aff:dm.aff, facing:fc, hh, cover, crit:Math.round(a.crit),
-          critMin:Math.floor(dm.min*1.5), critMax:Math.floor(dm.max*1.5), lethal: d.hp<=dm.min, mayKill: d.hp<=dm.max, dist:info.dist};
+  const c=tacCalcSkill(st,a,tacBasicSkill(a),d,fromX,fromY);
+  c.ok=true; c.dist=info.dist; return c;
 }
 
-/* ---- comandi (reducer): ritorna {ok,err,events} ---- */
+/* ---------- abilita' dei mostri (DESIGN 4.6) ---------- */
+function MS(id,name,fam,cost,range,area,pow,extra,desc){ return Object.assign({id,job:"mostro",name,ap:0,fam,cost,range,area,pow,desc:desc||"",elem:"fisico"}, extra||{}); }
+const TAC_MON_SKILLS=[
+ MS("pugno_sporco","Pugno Sporco","fis",{pt:2},R("mischia",1,1,2),A("singolo"),0.9,{status:{id:"cecita",chance:35}},"Colpo sleale, può accecare."),
+ MS("scudo_ossa","Scudo d'Ossa","supp",{pt:2},R("se",0,0,0),A("singolo"),0,{buff:{def:0.3,dur:2}},"+30% difesa."),
+ MS("morso","Morso","fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.15,{backBonus:0.25},"+25% alle spalle."),
+ MS("balzo","Balzo","fis",{pt:3},R("bersaglio",2,3,3),A("singolo"),1.0,{leapTo:true},"Salta addosso al bersaglio."),
+ MS("ragnatela","Ragnatela","dist",{pt:2},R("arco",2,4,5),A("singolo"),0.4,{status:{id:"rallentato",chance:80}},"Rallenta il bersaglio."),
+ MS("morso_velenoso","Morso Velenoso","fis",{pt:2},R("mischia",1,1,2),A("singolo"),0.8,{status:{id:"veleno",chance:80}},"Avvelena."),
+ MS("lancia_gnoll","Lancia","fis",{pt:2},R("linea",1,2,2),A("linea",2),1.0,{},"Colpisce in linea."),
+ MS("risata","Risata Sguaiata","supp",{pt:2},R("bersaglio",1,3,3),A("singolo"),0,{hostile:true,status:{id:"paura",chance:45}},"Incute paura."),
+ MS("frantumaossa_o","Colpo Frantumaossa","fis",{pt:3},R("mischia",1,1,2),A("singolo"),1.3,{},"Colpo pesante."),
+ MS("grido_guerra","Grido di Guerra","supp",{pt:3},R("se",0,0,0),A("cerchio",2),0,{buff:{atk:0.2,dur:2}},"+20% attacco agli alleati vicini."),
+ MS("soffio_brace","Soffio di Brace","dist",{pt:3},R("dir",1,1,5),A("cono",3),0.9,{elem:"fiamma",status:{id:"bruciatura",chance:35}},"Cono di fiamme."),
+ MS("morso_ardente","Morso Ardente","fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.0,{elem:"fiamma",status:{id:"bruciatura",chance:35}},"Morso infuocato."),
+ MS("tocco_ombra","Tocco d'Ombra","mag",{pm:4},R("bersaglio",1,3,4),A("singolo"),1.0,{elem:"ombra",status:{id:"paura",chance:50}},"Gelo dell'ombra."),
+ MS("pugno_sismico","Pugno Sismico","fis",{pt:3},R("se",0,0,0),A("croce",2),0.9,{ignoreFacing:true,status:{id:"prono",chance:30}},"Scuote il terreno a croce."),
+ MS("corazza","Corazza","supp",{pt:2},R("se",0,0,0),A("singolo"),0,{buff:{def:0.4,dur:4}},"+40% difesa."),
+ MS("randellata","Randellata","fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.3,{},"Colpo brutale."),
+ MS("esplosione_brace","Esplosione di Brace","mag",{pm:5},R("bersaglio",1,3,4),A("cerchio",1),1.0,{elem:"fiamma",status:{id:"bruciatura",chance:40}},"Esplosione, raggio 1."),
+ MS("sguardo","Sguardo Pietrificante","dist",{pt:3},R("linea",1,4,2),A("linea",4),0.6,{status:{id:"paralisi",chance:50}},"Linea di 4 celle."),
+ MS("fiato_corrosivo","Fiato Corrosivo","dist",{pt:2},R("bersaglio",1,3,3),A("singolo"),0.6,{status:{id:"fragilita",chance:70}},"Corrode l'armatura."),
+ MS("soffio_drago","Soffio del Drago","dist",{pt:4},R("dir",1,1,5),A("cono",4),1.0,{elem:"fiamma",status:{id:"bruciatura",chance:30}},"Cono di fuoco lungo 4."),
+ MS("coda","Colpo di Coda","fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.0,{push:1},"Spinge indietro."),
+ MS("silenzio_lich","Silenzio","supp",{pm:4},R("bersaglio",1,4,4),A("singolo"),0,{hostile:true,elem:"ombra",status:{id:"silenzio",chance:70}},"Zittisce i lanciatori."),
+ MS("evoca_scheletri","Evoca Scheletri","supp",{pm:8},R("se",0,0,0),A("singolo"),0,{summon:{name:"Skeleton",n:2},once:true},"Richiama due scheletri."),
+ MS("dardo_ombra","Dardo d'Ombra","mag",{pm:3},R("bersaglio",1,4,4),A("singolo"),1.1,{elem:"ombra"},"Dardo oscuro."),
+ MS("sorpresa","Attacco a Sorpresa","fis",{pt:0},R("mischia",1,1,2),A("singolo"),1.5,{status:{id:"prono",chance:40},once:true},"Il primo colpo è micidiale.")
+];
+const TAC_MON_SKILL_BY_ID={}; TAC_MON_SKILLS.forEach(s=>TAC_MON_SKILL_BY_ID[s.id]=s);
+const TAC_MON_SKILLS_OF={"Goblin":["pugno_sporco"],"Skeleton":["scudo_ossa"],"Dire Wolf":["morso","balzo"],"Giant Spider":["ragnatela","morso_velenoso"],"Gnoll":["lancia_gnoll","risata"],"Orc":["frantumaossa_o","grido_guerra"],"Hellhound":["soffio_brace","morso_ardente"],"Wraith":["tocco_ombra"],"Stone Golem":["pugno_sismico","corazza"],"Troll":["randellata"],"Ember Elemental":["esplosione_brace"],"Basilisk":["sguardo","fiato_corrosivo"],"Dragon Whelp":["soffio_drago","coda"],"Lich":["silenzio_lich","evoca_scheletri","dardo_ombra"],"Mimic":["sorpresa"]};
+const TAC_MON_PROFILE={"Goblin":"aggressivo","Skeleton":"difensivo","Dire Wolf":"cacciatore","Giant Spider":"cacciatore","Gnoll":"aggressivo","Orc":"aggressivo","Hellhound":"cacciatore","Wraith":"cacciatore","Stone Golem":"difensivo","Troll":"aggressivo","Ember Elemental":"aggressivo","Basilisk":"cacciatore","Dragon Whelp":"boss","Lich":"supporto","Mimic":"aggressivo"};
+const TAC_MON_TRAIL={"Ember Elemental":1};
+
+/* =====================  TAPPA 2: Compagnia e Mestieri (motore puro)  ===================== */
+/* Costanti di risorsa (tarate con la revisione di GPT: PT max 8, +2 a attivazione) */
+const TAC_PT_MAX=8, TAC_PT_REGEN=2, TAC_PM_REGEN=3, TAC_WAIT_PT=2, TAC_WAIT_PM=3;
+const TAC_STATUS_BOSS = {congelamento:0, paura:0, prono:0, immobile:0, paralisi:"dur1", veleno:0.5, rallentato:0.5};
+
+function tacTerrOf(ch,fx){ const k=ch+"|"+(fx||""); if(!tacTerrOf.c) tacTerrOf.c={}; let t=tacTerrOf.c[k]; if(!t){ t=Object.assign({},TAC_TERRAINS[ch]); if(fx==="fire"){ t.burn=0.05; t.fire=true; t.name="Bosco in fiamme"; } if(fx==="ice"){ t.ice=true; } t.ch=ch; tacTerrOf.c[k]=t; } return t; }
+function tacTer(st,x,y){ const c=tacCell(tacMapOf(st.mapId),x,y); if(!c) return null; const o=st.tov&&st.tov[x+","+y]; return o?tacTerrOf(o.ch,o.fx):c.terrain; }
+
+/* ---------- abilita': ricerca per id, categorie ---------- */
+const TAC_REA_BY_ID={}, TAC_PAS_BY_ID={};
+TAC_REACTIONS.forEach(r=>TAC_REA_BY_ID[r.id]=r); TAC_PASSIVES.forEach(p=>TAC_PAS_BY_ID[p.id]=p);
+function tacAbilityKind(id){ return TAC_SKILL_BY_ID[id]?"act":TAC_REA_BY_ID[id]?"rea":TAC_PAS_BY_ID[id]?"pas":null; }
+function tacAbility(id){ return TAC_SKILL_BY_ID[id]||TAC_REA_BY_ID[id]||TAC_PAS_BY_ID[id]||null; }
+function tacJobSkills(job){ return TAC_SKILLS.filter(s=>s.job===job); }
+const TAC_JOBLV_UNLOCK=[1,2,4,6,9], TAC_JOBLV_REA=10, TAC_JOBLV_PAS=5;
+const TAC_LEVEL_UNLOCK=[1,3,5,8,12], TAC_LEVEL_REA=14, TAC_LEVEL_PAS=8;     // soglie della migrazione dal livello personaggio
+function tacJobXpToReach(n){ return n<=1?0:Math.round(40*Math.pow(n-1,1.5)); }
+function tacJobLevelOf(xp){ let n=1; while(n<20 && xp>=tacJobXpToReach(n+1)) n++; return n; }
+function tacUnlockedBy(job,jobLv,byLevel){
+  const U=byLevel?TAC_LEVEL_UNLOCK:TAC_JOBLV_UNLOCK, out=[];
+  tacJobSkills(job).forEach((s,i)=>{ if(jobLv>=U[i]) out.push(s.id); });
+  const r=TAC_REACTIONS.find(x=>x.job===job); if(r&&jobLv>=(byLevel?TAC_LEVEL_REA:TAC_JOBLV_REA)) out.push(r.id);
+  const p=TAC_PASSIVES.find(x=>x.job===job); if(p&&jobLv>=(byLevel?TAC_LEVEL_PAS:TAC_JOBLV_PAS)) out.push(p.id);
+  return out;
+}
+const TAC_SLOT_MAX={act:3,rea:1,pas:2};
+function tacCleanSlots(tac){
+  const m=new Set(tac.mastered), s=tac.slots||{act:[],rea:[],pas:[]}, out={act:[],rea:[],pas:[]};
+  ["act","rea","pas"].forEach(k=>{ (s[k]||[]).forEach(id=>{ if(m.has(id)&&tacAbilityKind(id)===k&&out[k].indexOf(id)<0&&out[k].length<TAC_SLOT_MAX[k]) out[k].push(id); }); });
+  return out;
+}
+function tacAutoSlots(tac){            // riempie gli slot liberi con le abilità padroneggiate del job corrente, poi di altri job
+  const out=tacCleanSlots(tac), order=[tac.job].concat(Object.keys(TAC_JOBS).filter(j=>TAC_JOBS[j].from&&j!==tac.job));
+  ["act","rea","pas"].forEach(k=>{ order.forEach(j=>{ const list=k==="act"?tacJobSkills(j).map(s=>s.id):k==="rea"?TAC_REACTIONS.filter(r=>r.job===j).map(r=>r.id):TAC_PASSIVES.filter(p=>p.job===j).map(p=>p.id);
+    list.forEach(id=>{ if(tac.mastered.indexOf(id)>=0&&out[k].length<TAC_SLOT_MAX[k]&&out[k].indexOf(id)<0) out[k].push(id); }); }); });
+  return out;
+}
+/* migrazione di un personaggio: crea l'oggetto tac dal livello (idempotente: se esiste e v===1 non tocca nulla) */
+function tacMigrateChar(h){
+  if(h.tac && h.tac.v===TAC_VERSION) return false;
+  const job=TAC_CLASS_TO_JOB[h.klass]||"guerriero", lv=Math.max(1,h.level||1);
+  const jl=Math.max(1,Math.min(20,1+Math.floor(lv/3)));
+  const tac={v:TAC_VERSION, job, jobLv:{}, jobXp:{}, mastered:tacUnlockedBy(job,lv,true), slots:null, facing:2};
+  tac.jobLv[job]=jl; tac.jobXp[job]=tacJobXpToReach(jl);
+  tac.slots=tacAutoSlots(tac); h.tac=tac; return true;
+}
+/* sblocca per livello di mestiere le abilita' del job (si aggiungono alle padroneggiate); ritorna gli id nuovi */
+function tacGrantJobUnlocks(tac){
+  const added=[]; Object.keys(tac.jobLv).forEach(j=>{ tacUnlockedBy(j,tac.jobLv[j],false).forEach(id=>{ if(tac.mastered.indexOf(id)<0){ tac.mastered.push(id); added.push(id); } }); });
+  if(added.length){ const s=tacAutoSlots(tac); tac.slots=s; } return added;
+}
+function tacGainJobXp(tac,amount){
+  const j=tac.job; tac.jobXp[j]=(tac.jobXp[j]||0)+amount; const nl=tacJobLevelOf(tac.jobXp[j]), old=tac.jobLv[j]||1; let up=false;
+  if(nl>old){ tac.jobLv[j]=nl; up=true; }
+  const added=tacGrantJobUnlocks(tac); return {up, lv:tac.jobLv[j], added};
+}
+function tacSetJob(tac,job){
+  if(!TAC_JOBS[job]||!TAC_JOBS[job].from) return false;
+  tac.job=job; if(!tac.jobLv[job]) tac.jobLv[job]=1; if(tac.jobXp[job]==null) tac.jobXp[job]=0;
+  tacGrantJobUnlocks(tac); tac.slots=tacAutoSlots(tac); return true;
+}
+function tacSetSlot(tac,kind,idx,id){            // id null: svuota
+  const s=tacCleanSlots(tac); const arr=s[kind];
+  if(id){ if(tac.mastered.indexOf(id)<0||tacAbilityKind(id)!==kind) return false; const i=arr.indexOf(id); if(i>=0) arr.splice(i,1); if(idx>=TAC_SLOT_MAX[kind]) return false; arr[Math.min(idx,arr.length)]=id; arr.length=Math.min(arr.length,TAC_SLOT_MAX[kind]); }
+  else arr.splice(idx,1);
+  tac.slots=s; return true;
+}
+
+/* ---------- reclute ---------- */
+const TAC_RECRUIT_COSTS=[300,600,1000], TAC_COMPANY_MAX=3;
+const TAC_NAMES_M=["Brenno","Osric","Tobia","Corvin","Edric","Dagan","Lothar","Mirko","Anselmo","Rurik","Valen","Gerolf"], TAC_NAMES_F=["Ilda","Mara","Sira","Edith","Brynja","Elowen","Talia","Nerys","Ottilia","Runa","Vesna","Isaura"];
+const TAC_CLASS_PRIMARY={Fighter:["str","con"],Wizard:["int","wis"],Rogue:["dex","cha"],Cleric:["wis","con"],Ranger:["dex","wis"],Barbarian:["str","con"]};
+function tacGenRecruit(seed,level,races){
+  const r=tacRng(seed>>>0), pick=a=>a[Math.floor(r()*a.length)];
+  const klasses=["Fighter","Wizard","Rogue","Cleric","Ranger","Barbarian"], klass=pick(klasses), gender=r()<0.5?"F":"M";
+  const lv=Math.max(1,level+Math.floor(r()*3)-1), name=pick(gender==="F"?TAC_NAMES_F:TAC_NAMES_M), race=pick(races||["Human","Elf","Dwarf","Halfling","Dragonborn","Tiefling"]);
+  const st={str:9,dex:9,con:10,int:9,wis:9,cha:9}, pr=TAC_CLASS_PRIMARY[klass];
+  Object.keys(st).forEach(k=>st[k]+=Math.floor(r()*3));
+  st[pr[0]]+=6; st[pr[1]]+=4; const g=Math.floor(lv/2); st[pr[0]]+=Math.floor(g*0.6); st[pr[1]]+=Math.floor(g*0.4);
+  const m={id:"c"+(seed>>>0).toString(36), name, race, gender, klass, level:lv, xp:0, str:st.str,dex:st.dex,con:st.con,int:st.int,wis:st.wis,cha:st.cha, hp:1, hired:0};
+  tacMigrateChar(m); return m;
+}
+function tacMemberXpForLevel(l){ return Math.round(60*Math.pow(l,1.65)); }
+function tacMemberLevelUp(m){
+  let n=0; while(m.level<1000 && m.xp>=tacMemberXpForLevel(m.level+1)){ m.level++; n++; const pr=TAC_CLASS_PRIMARY[m.klass]||["str","con"]; m[pr[m.level%2?0:1]]++; if(m.level%4===0) m[["str","dex","con","int","wis","cha"][m.level%6]]++; }
+  return n;
+}
+function tacMemberOpts(m,derivedGear){
+  const job=(m.tac&&m.tac.job)||TAC_CLASS_TO_JOB[m.klass]||"guerriero", lv=m.level;
+  const o=tacGregarioOpts(job,m.name,lv);
+  Object.assign(o,{ str:m.str,dex:m.dex,con:m.con,int:m.int,wis:m.wis,cha:m.cha, klass:m.klass, race:m.race, gender:m.gender, gregario:false, member:m.id,
+    weaponTier:Math.floor(lv/8), weaponPlus:Math.floor(lv/12), dmgGear:Math.floor(lv/8), defGear:Math.floor(lv/4), hpGear:Math.floor(lv/3), gearTag:true });
+  if(m.tac){ const s=tacCleanSlots(m.tac); o.skills=s.act.slice(); o.rea=s.rea[0]||null; o.pas=s.pas.slice(); }
+  o.hpFrac=m.hp>0?Math.max(0.05,Math.min(1,m.hp)):1;   // m.hp qui è una frazione 0-1 (0 = pieno per le reclute nuove)
+  return o;
+}
+
+/* ---------- statistiche effettive (stati, buff, passive, terreno) ---------- */
+function tacHasPas(u,id){ return !!(u.pas&&u.pas.indexOf(id)>=0); }
+let tacEffMemo=null;
+function tacEff(st,u){
+  if(tacEffMemo){ const m=tacEffMemo.get(u.id); if(m) return m; const r=tacEff0(st,u); tacEffMemo.set(u.id,r); return r; }
+  return tacEff0(st,u);
+}
+function tacEff0(st,u){
+  let atkM=1,matM=1,defM=1,rsdM=1,hit=0,eva=0,dmgAdd=0,taken=0,spd=0,healAdd=0;
+  const S=u.status; for(const id in S){ const d=TAC_STATUS[id]; if(!d) continue; atkM*=d.atkMul||1; defM*=d.defMul||1; hit+=d.hit||0; eva+=d.eva||0; dmgAdd+=d.dmgAdd||0; taken+=d.dmgTaken||0; spd+=d.spd||0; healAdd+=d.healAdd||0; }
+  for(const b of u.buffs){ atkM*=(1+(b.atk||0)); defM*=(1+(b.def||0)); rsdM*=(1+(b.rsd||0)); }
+  if(tacHasPas(u,"disciplina")) defM*=1.10; if(tacHasPas(u,"concentrazione")) matM*=1.10; if(tacHasPas(u,"fede")) healAdd+=0.10;
+  if(tacHasPas(u,"sangue_selvaggio")&&u.hp<=u.maxHp/2) defM*=1.15;
+  if(u.furia) atkM*=1.2;
+  if(u.rage) { /* reserved */ }
+  return {atk:u.atk*atkM, mat:u.mat*matM, def:u.def*defM, rsd:u.rsd*rsdM, hitMod:hit, evaMod:eva, dmgAdd, dmgTaken:taken, spdAdd:spd, healAdd};
+}
+function tacRefreshSpd(u){ let s=0; for(const id in u.status){ const d=TAC_STATUS[id]; if(d&&d.spd) s+=d.spd; } u.spd=Math.max(3,Math.min(16,Math.round((u.spd0+s)*100)/100)); }
+function tacHasStatus(u,id){ return !!u.status[id]; }
+function tacCanMove(u){ const s=u.status||{}; return !(s.congelamento||s.immobile); }
+function tacSilenced(u){ return !!u.status.silenzio; }
+
+/* ---------- geometria: portate, aree, linea di tiro, quota ---------- */
+function tacLosSt(st,a,b,arc){ return tacLos(tacMapOf(st.mapId),a,b,arc,st); }
+function tacIsHostile(sk){ return sk.fam==="fis"||sk.fam==="mag"||sk.fam==="dist"||!!sk.hostile; }
+function tacSkillMaxRange(u,sk){ let m=sk.range.max; if(sk.basic) return m; if(sk.range.k==="arco"||(sk.range.k==="bersaglio"&&(sk.fam==="dist"||sk.fam==="mag"))){ if(tacHasPas(u,"occhio_cacciatore")&&sk.fam==="dist") m+=1; } return m; }
+function tacRangeLos(sk){ if(sk.range.k==="arco") return "arc"; if(sk.range.k==="bersaglio"&&sk.pow>0&&sk.fam!=="cura"&&!sk.noLos&&!sk.teleport) return "flat"; return null; }
+/* la cella (tx,ty) e' un bersaglio di posizione legale per l'abilita' lanciata da (fx,fy)? */
+function tacCellInRange(st,u,sk,fx,fy,tx,ty){
+  const map=tacMapOf(st.mapId), r=sk.range, ca=tacCell(map,fx,fy), ct=tacCell(map,tx,ty); if(!ca||!ct) return false;
+  if(r.k==="se") return tx===fx&&ty===fy;
+  const dx=tx-fx, dy=ty-fy, dist=Math.abs(dx)+Math.abs(dy);
+  if(r.k==="mischia"||r.k==="dir"){ if(dist!==1) return false; return Math.abs(ca.z-ct.z)<=(r.v||2); }
+  let max=tacSkillMaxRange(u,sk); if(!sk.basic&&(r.k==="arco"||r.k==="bersaglio")&&ca.z-ct.z>=2&&sk.pow>0) max+=1;   // raggio con quota: +1 da 2 quote più in alto
+  if(dist<r.min||dist>max) return false;
+  if(Math.abs(ca.z-ct.z)>(r.v||4)) return false;
+  if(r.k==="linea"){ if(dx!==0&&dy!==0) return false; const sx=Math.sign(dx), sy=Math.sign(dy); for(let i=1;i<dist;i++){ const c=tacTer(st,fx+sx*i,fy+sy*i); if(!c||c.cover==="full"||c.block&&c.solid) return false; } return true; }
+  const los=tacRangeLos(sk); if(los&&!tacLosSt(st,{x:fx,y:fy},{x:tx,y:ty},los==="arc")) return false;
+  return true;
+}
+function tacRangeCells(st,u,sk,fx,fy){
+  fx=fx==null?u.x:fx; fy=fy==null?u.y:fy; const map=tacMapOf(st.mapId), out=[], R=sk.range.k==="se"?0:tacSkillMaxRange(u,sk)+1;
+  for(let y=Math.max(0,fy-R);y<=Math.min(map.h-1,fy+R);y++) for(let x=Math.max(0,fx-R);x<=Math.min(map.w-1,fx+R);x++) if(tacCellInRange(st,u,sk,fx,fy,x,y)) out.push([x,y]);
+  return out;
+}
+/* celle colpite: centro (tx,ty), origine del lanciatore (fx,fy) */
+function tacAreaCells(st,sk,tx,ty,fx,fy){
+  const map=tacMapOf(st.mapId), a=sk.area||{k:"singolo",r:0}, out=[], add=(x,y)=>{ if(tacCell(map,x,y)) out.push([x,y]); };
+  if(a.k==="singolo") add(tx,ty);
+  else if(a.k==="cerchio"){ for(let dy=-a.r;dy<=a.r;dy++) for(let dx=-a.r;dx<=a.r;dx++) if(Math.abs(dx)+Math.abs(dy)<=a.r) add(tx+dx,ty+dy); }
+  else if(a.k==="croce"){ add(tx,ty); for(const d of TAC_DIRS) for(let i=1;i<=a.r;i++) add(tx+d[0]*i,ty+d[1]*i); }
+  else if(a.k==="cono"){ const d=TAC_DIRS[tacDirTo(fx,fy,tx,ty)], p=[d[1],d[0]]; for(let k=1;k<=(a.r||3);k++) for(let w=-(k-1);w<=k-1;w++) add(fx+d[0]*k+(d[0]===0?w:0), fy+d[1]*k+(d[1]===0?w:0)); }
+  else if(a.k==="linea"){ const d=TAC_DIRS[tacDirTo(fx,fy,tx,ty)]; for(let i=1;i<=a.r;i++) add(fx+d[0]*i,fy+d[1]*i); }
+  return out;
+}
+/* tutto cio' che serve a validare e mostrare un'abilita' */
+function tacSkillCost(u,sk){ return {pt:(sk.cost&&sk.cost.pt)||0, pm:(sk.cost&&sk.cost.pm)||0}; }
+function tacSkillUsable(st,u,sk){            // risorse, silenzio, requisiti: ritorna null se ok, altrimenti il motivo
+  const c=tacSkillCost(u,sk);
+  if(c.pm>0&&tacSilenced(u)) return "Silenzio";
+  if(c.pt>u.pt) return "PT insufficienti"; if(c.pm>u.pm) return "PM insufficienti";
+  if(sk.once&&u.used&&u.used[sk.id]) return "Già usata";
+  if(sk.range.k==="se"&&sk.revive) return null;
+  return null;
+}
+function tacLandingFor(st,u,tx,ty){          // cella libera adiacente al bersaglio più vicina al lanciatore (per i balzi)
+  const map=tacMapOf(st.mapId); let best=null,bd=1e9;
+  for(const d of TAC_DIRS){ const x=tx+d[0], y=ty+d[1], c=tacCell(map,x,y); if(!c) continue; const t=tacTer(st,x,y); if(t.block) continue; const o=tacAt(st,x,y); if(o&&o!==u) continue; if(tacCrystalAt(st,x,y)) continue; const dd=Math.abs(x-u.x)+Math.abs(y-u.y); if(dd<bd||(dd===bd&&(y<best[1]||(y===best[1]&&x<best[0])))){ bd=dd; best=[x,y]; } }
+  return best;
+}
+function tacCrystalAt(st,x,y){ return st.units.find(c=>!c.alive&&c.crystal&&c.x===x&&c.y===y)||null; }
+function tacCellFree(st,x,y,ignore){ const map=tacMapOf(st.mapId), c=tacCell(map,x,y); if(!c) return false; const t=tacTer(st,x,y); if(t.block) return false; const o=tacAt(st,x,y); if(o&&o!==ignore) return false; if(tacCrystalAt(st,x,y)) return false; return true; }
+/* legalita' completa di un'abilita' verso la cella (tx,ty) dal punto (fx,fy). Ritorna {ok,reason,cells,targets} */
+function tacSkillCheck(st,u,sk,tx,ty,fx,fy){
+  fx=fx==null?u.x:fx; fy=fy==null?u.y:fy;
+  const why=tacSkillUsable(st,u,sk); if(why) return {ok:false,reason:why};
+  if(!tacCellInRange(st,u,sk,fx,fy,tx,ty)) return {ok:false,reason:"Fuori portata o linea bloccata"};
+  const cells=tacAreaCells(st,sk,tx,ty,fx,fy);
+  if(sk.teleport||sk.retreat){ if(!tacCellFree(st,tx,ty,u)) return {ok:false,reason:"Cella non libera"};
+    if(sk.retreat){ const foes=tacAlive(st,u.team==="a"?"e":"a"); const nd=p=>foes.reduce((m,f)=>Math.min(m,Math.abs(f.x-p[0])+Math.abs(f.y-p[1])),99); if(nd([tx,ty])<=nd([fx,fy])) return {ok:false,reason:"Devi allontanarti dai nemici"}; } return {ok:true,cells,targets:[],dest:[tx,ty]}; }
+  if(sk.placeTrap){ if(!tacCellFree(st,tx,ty,null)||(st.traps||[]).some(t=>t.x===tx&&t.y===ty)) return {ok:false,reason:"Cella non libera"}; return {ok:true,cells,targets:[]}; }
+  if(sk.summon){ const free=[]; for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){ if(Math.abs(dx)+Math.abs(dy)<=2&&(dx||dy)&&tacCellFree(st,u.x+dx,u.y+dy,null)) free.push([u.x+dx,u.y+dy]); } if(!free.length) return {ok:false,reason:"Nessuno spazio"}; return {ok:true,cells,targets:[],free}; }
+  if(sk.revive){ const c=tacCrystalAt(st,tx,ty); if(!c||c.team!==u.team||c.koWin<=0) return {ok:false,reason:"Nessun alleato caduto"}; return {ok:true,cells,targets:[],crystal:c}; }
+  if(sk.leapTo){ const t=tacAt(st,tx,ty); if(!t||t.team===u.team) return {ok:false,reason:"Serve un nemico"}; const l=tacLandingFor(st,u,tx,ty); if(!l) return {ok:false,reason:"Nessun punto di atterraggio"}; return {ok:true,cells,targets:[t],land:l}; }
+  const hostile=tacIsHostile(sk), targets=[];
+  for(const c of cells){ const t=tacAt(st,c[0],c[1]); if(!t) continue; if(sk.cleanse){ targets.push(t); continue; } if(t===u&&hostile) continue; if(hostile?t.team!==u.team:t.team===u.team) targets.push(t); }
+  if(!targets.length) return {ok:false,reason:hostile?"Serve un nemico":"Serve un alleato"};
+  /* Provocazione e simili: un solo bersaglio */
+  return {ok:true,cells,targets};
+}
+
+/* ---------- calcolo di una abilita' su un bersaglio (anteprima = risoluzione) ---------- */
+function tacCalcSkill(st,a,sk,d,fx,fy){
+  fx=fx==null?a.x:fx; fy=fy==null?a.y:fy;
+  const map=tacMapOf(st.mapId), ca=tacCell(map,fx,fy), cd=tacCell(map,d.x,d.y), td=tacTer(st,d.x,d.y);
+  const ea=tacEff(st,a), ed=tacEff(st,d);
+  const fam=sk.fam, mag=fam==="mag", heal=fam==="cura";
+  const ign=!!sk.ignoreFacing||(sk.area&&sk.area.k!=="singolo"&&sk.area.k!=="linea"&&sk.range.k!=="mischia");
+  const fc=ign?"fronte":tacFacingClass({x:fx,y:fy},{x:d.x,y:d.y,f:d.f==null?2:d.f});
+  const facing=TAC_FACING[fc], hh=tacHeightBonus(ca.z,cd.z);
+  const cover=(sk.range.k!=="mischia"&&sk.range.k!=="se"&&td.cover==="light"&&!ign)?-10:0;
+  let extra=0; if(sk.backBonus&&fc==="retro") extra+=sk.backBonus;
+  if(sk.elem==="fulmine"&&sk.conductive_bonus&&td.conductive) extra+=sk.conductive_bonus;
+  const A={cAgi:a.cAgi,cInt:a.cInt,atk:ea.atk,mat:ea.mat,hitMod:ea.hitMod,dmgAdd:ea.dmgAdd}, D={cAgi:d.cAgi,cSag:d.cSag,def:ed.def,rsd:ed.rsd,evaMod:ed.evaMod+(td.evaMod||0),dmgTaken:ed.dmgTaken};
+  const hit=tacHitChance(A,D,{fam:mag?"mag":(fam==="dist"?"dist":"fis"),never_miss:sk.never_miss},{facing,hh,coverHit:cover});
+  const elem=sk.elem||"fisico", aff0=(TAC_FAMILY_AFFINITY[d.family]||{})[elem], aff=aff0==null?1:aff0;
+  const out={ok:true,hit,facing:fc,hh,cover,aff,elem,crit:Math.round(a.crit+(sk.critAdd||0)+((tacHasPas(a,"opportunista")&&fc!=="fronte")?15:0))};
+  if(sk.pow>0&&!heal){
+    const dm=tacDamage(A,D,{fam:mag?"mag":"fis",pow:sk.pow},{facing,hh,aff,extra});
+    const hits=sk.hits||1; out.hits=hits; out.min=Math.max(0,dm.min); out.max=Math.max(0,dm.max); out.mult=dm.mult;
+    out.critMin=Math.floor(dm.min*1.5); out.critMax=Math.floor(dm.max*1.5);
+    out.lethal=d.hp+d.shield<=dm.min*hits&&aff>0; out.mayKill=d.hp+d.shield<=dm.max*hits&&aff>0;
+  } else if(heal){
+    const raw=ea.mat*sk.pow*(1+ea.healAdd), cap=Math.floor(d.maxHp*0.30);
+    out.min=Math.min(cap,Math.floor(raw*0.9)); out.max=Math.min(cap,Math.ceil(raw*1.1)); out.heal=true; out.hit=100;
+  } else { out.min=0; out.max=0; }
+  if(sk.status){ out.statusId=sk.status.id; out.statusChance=tacStatusChance(st,a,d,sk.status.id,sk.status.chance,mag); }
+  return out;
+}
+function tacStatusChance(st,a,d,id,base,magic){
+  if(!tacIsHostileStatus(id)) return 100;
+  let p=base+Math.round(magic?(a.cInt-d.cSag):(a.cPre-d.cPre)); p=Math.max(10,Math.min(90,p));
+  if(base>=100) p=100;
+  const R=d.boss&&TAC_STATUS_BOSS[id]; if(R===0) return 0; if(typeof R==="number") p=Math.round(p*R);
+  if(d.status[id]) return p; if((id==="congelamento"||id==="paralisi"||id==="immobile")&&d.immune>0) return 0;
+  return p;
+}
+function tacIsHostileStatus(id){ const s=TAC_STATUS[id]; return !(s&&s.good); }
+function tacPreviewSkill(st,u,sk,tx,ty){
+  const ck=tacSkillCheck(st,u,sk,tx,ty); if(!ck.ok) return ck;
+  const out={ok:true,cells:ck.cells,rows:[],land:ck.land||null,dest:ck.dest||null};
+  (ck.targets||[]).forEach(t=>{ out.rows.push({unit:t,calc:tacCalcSkill(st,u,sk,t,ck.land?ck.land[0]:null,ck.land?ck.land[1]:null)}); });
+  return out;
+}
+
+/* ---------- risoluzione: danno, stati, reazioni, KO ---------- */
+function tacKill(st,d,ev,killer){
+  if(!d.alive) return; d.alive=false; d.hp=0; d.status={}; d.buffs=[]; d.shield=0;
+  if(d.team==="a"){ d.crystal=true; d.koWin=3; } else d.crystal=false;
+  ev.push({t:"ko",id:d.id,crystal:d.crystal});
+  if(killer&&killer.alive&&killer!==d){ killer.pm=Math.min(killer.maxPm,killer.pm+2); }
+}
+function tacSelfDamage(st,d,amount,ev,src){          // danni diretti senza difesa (cadute, stati periodici, trappole)
+  amount=Math.max(0,Math.round(amount)); if(!amount||!d.alive) return 0;
+  const sh=Math.min(d.shield,amount); d.shield-=sh; const real=amount-sh; d.hp=Math.max(0,d.hp-real);
+  ev.push({t:"dot",id:d.id,dmg:amount,hp:d.hp,src:src||"dot"}); if(d.hp<=0) tacKill(st,d,ev,null); return amount;
+}
+function tacHeal(st,d,amount,ev,by){ amount=Math.max(0,Math.min(Math.round(amount),d.maxHp-d.hp)); d.hp+=amount; ev.push({t:"heal",id:by?by.id:d.id,target:d.id,amt:amount,hp:d.hp}); return amount; }
+function tacAddStatus(st,d,id,dur,by,ev,force){
+  const S=TAC_STATUS[id]; if(!S||!d.alive) return false;
+  let dd=dur||S.dur; if(d.boss&&id==="paralisi") dd=1;
+  if(S.stun&&!force){ if(d.immune>0) return false; if(d.boss&&TAC_STATUS_BOSS[id]===0) return false; }
+  const cur=d.status[id]; if(cur&&cur.dur>=dd){ if(by) cur.by=by; return true; }
+  d.status[id]={dur:dd,by:by||null}; if(S.spd) tacRefreshSpd(d);
+  ev.push({t:"status",id:d.id,st:id,on:true,name:S.name}); return true;
+}
+function tacRemoveStatus(st,d,id,ev){ if(!d.status[id]) return; const S=TAC_STATUS[id]; delete d.status[id]; if(S&&S.spd) tacRefreshSpd(d); ev.push({t:"status",id:d.id,st:id,on:false,name:S?S.name:id}); }
+function tacPushUnit(st,d,fromX,fromY,cells,ev,rng){          // spinta di 'cells' celle lontano da (fromX,fromY)
+  const map=tacMapOf(st.mapId); for(let i=0;i<cells;i++){
+    const dir=Math.abs(d.x-fromX)>=Math.abs(d.y-fromY)?[Math.sign(d.x-fromX)||1,0]:[0,Math.sign(d.y-fromY)||1];
+    const nx=d.x+dir[0], ny=d.y+dir[1], c=tacCell(map,nx,ny), here=tacCell(map,d.x,d.y);
+    if(!c){ tacSelfDamage(st,d,d.maxHp*0.05,ev,"urto"); return; }
+    const t=tacTer(st,nx,ny);
+    if(t.id==="lava"){ tacSelfDamage(st,d,d.maxHp*0.25,ev,"lava"); return; }
+    if(t.block){ tacSelfDamage(st,d,d.maxHp*0.05,ev,"urto"); return; }
+    const o=tacAt(st,nx,ny); if(o||tacCrystalAt(st,nx,ny)){ tacSelfDamage(st,d,d.maxHp*0.05,ev,"urto"); if(o) tacSelfDamage(st,o,o.maxHp*0.05,ev,"urto"); return; }
+    const drop=here.z-c.z; const from=[d.x,d.y]; d.x=nx; d.y=ny; ev.push({t:"push",id:d.id,from,to:[nx,ny]});
+    if(drop>=3){ tacSelfDamage(st,d,d.maxHp*0.04*(drop-2),ev,"caduta"); if(d.alive&&drop>=4) tacAddStatus(st,d,"prono",1,null,ev); }
+    if(!d.alive) return; if(tacEnterEffects(st,d,[nx,ny],ev,rng)) return;
+  }
+}
+/* effetti di ingresso in una cella: trappole. Ritorna true se l'unita' e' stata fermata */
+function tacEnterEffects(st,u,cell,ev,rng){
+  const x=cell[0], y=cell[1], t=tacTer(st,x,y); let hit=false;
+  if(t.trap&&!(st.tdone&&st.tdone[x+","+y])){ st.tdone=st.tdone||{}; st.tdone[x+","+y]=1; hit=true; tacSelfDamage(st,u,u.maxHp*0.10,ev,"trappola"); if(u.alive) tacAddStatus(st,u,"immobile",1,null,ev); ev.push({t:"trap",x,y,id:u.id}); }
+  const tr=(st.traps||[]).findIndex(q=>q.x===x&&q.y===y&&q.team!==u.team);
+  if(tr>=0){ st.traps.splice(tr,1); hit=true; tacAddStatus(st,u,"immobile",1,null,ev); tacSelfDamage(st,u,u.maxHp*0.06,ev,"trappola"); ev.push({t:"trap",x,y,id:u.id}); }
+  return hit;
+}
+/* ---- reazioni ---- */
+function tacReactReady(u){ return u.alive&&u.rea&&!u.rUsed&&u.pt>=1; }
+function tacReactPay(u){ u.pt-=1; u.rUsed=true; }
+/* prima del colpo: Schivata e Scudo Magico. ritorna {dodged, magRed} */
+function tacReactPre(st,att,d,sk,rngv,ev){
+  const out={dodged:false,magRed:1}; if(!tacReactReady(d)) return out;
+  const R=TAC_REA_BY_ID[d.rea]; if(!R) return out; const phys=sk.fam!=="mag";
+  if(R.dodge&&phys&&rngv()*100<R.chance){ tacReactPay(d); out.dodged=true; ev.push({t:"react",id:d.id,kind:"schivata",name:R.name}); }
+  else if(R.magReduce&&!phys&&rngv()*100<R.chance){ tacReactPay(d); out.magRed=1-R.magReduce; ev.push({t:"react",id:d.id,kind:"scudo_magico",name:R.name}); }
+  return out;
+}
+function tacReactPost(st,att,d,sk,dist,rngv,ev){
+  /* Furia Reattiva: sotto il 30% PF (una volta per battaglia, senza PT) */
+  if(d.alive&&d.rea==="furia_reattiva"&&!d.furia&&d.hp<=d.maxHp*0.30){ d.furia=true; ev.push({t:"react",id:d.id,kind:"furia",name:"Furia Reattiva"}); }
+  if(!att.alive) return;
+  if(d.alive&&tacReactReady(d)){
+    const R=TAC_REA_BY_ID[d.rea];
+    if(R&&R.pow&&dist!=null){
+      const melee=dist===1, ok=R.range?(d.kind==="ranged"&&dist>=d.rmin&&dist<=d.rmax+(tacHasPas(d,"occhio_cacciatore")?1:0)&&tacLosSt(st,d,att,true)):(melee&&d.kind==="melee"||melee&&d.kind==="magic");
+      if(ok&&rngv()*100<R.chance){ tacReactPay(d);
+        const A=tacEff(st,d), Dd=tacEff(st,att), fc=tacFacingClass({x:d.x,y:d.y},{x:att.x,y:att.y,f:att.f}), facing=TAC_FACING[fc]; const ca=tacCell(tacMapOf(st.mapId),d.x,d.y), cd=tacCell(tacMapOf(st.mapId),att.x,att.y);
+        const dm=tacDamage({cAgi:d.cAgi,atk:A.atk,mat:A.mat,dmgAdd:A.dmgAdd},{def:Dd.def,rsd:Dd.rsd,dmgTaken:Dd.dmgTaken},{fam:"fis",pow:R.pow},{facing,hh:tacHeightBonus(ca.z,cd.z),aff:1});
+        const dmg=tacRoll(rngv,dm); const sh=Math.min(att.shield,dmg); att.shield-=sh; att.hp=Math.max(0,att.hp-(dmg-sh));
+        ev.push({t:"react",id:d.id,kind:"contrattacco",name:R.name,target:att.id,dmg,hp:att.hp}); if(att.hp<=0) tacKill(st,att,ev,d); }
+    }
+  }
+  if(!d.alive) return;
+  /* Intercessione: un chierico alleato cura chi e' stato colpito */
+  for(const h of st.units){ if(h===d||!h.alive||h.team!==d.team||h.rea!=="intercessione"||!tacReactReady(h)) continue; if(Math.abs(h.x-d.x)+Math.abs(h.y-d.y)>4) continue; if(d.hp>=d.maxHp) continue;
+    if(rngv()*100<TAC_REA_BY_ID.intercessione.chance){ tacReactPay(h); ev.push({t:"react",id:h.id,kind:"intercessione",name:"Intercessione",target:d.id}); tacHeal(st,d,d.maxHp*TAC_REA_BY_ID.intercessione.heal,ev,h); break; } }
+}
+/* ---- un colpo di abilita' su un bersaglio ---- */
+function tacHitOne(st,u,sk,d,ev,rngv,ctx){
+  const c=tacCalcSkill(st,u,sk,d,ctx.fx,ctx.fy), dist=Math.abs(u.x-d.x)+Math.abs(u.y-d.y);
+  const rollHit=rngv(); const hits=sk.hits||1; let total=0, any=false, crit=false, dodged=false;
+  for(let i=0;i<hits&&d.alive;i++){
+    const r1=i===0?rollHit:rngv(); const hit=r1*100<c.hit;
+    if(!hit){ ev.push({t:"dmg",id:u.id,target:d.id,hit:false,dmg:0,hp:d.hp,elem:c.elem,facing:c.facing,i}); continue; }
+    const pre=tacReactPre(st,u,d,sk,rngv,ev); if(pre.dodged){ dodged=true; ev.push({t:"dmg",id:u.id,target:d.id,hit:false,dmg:0,hp:d.hp,elem:c.elem,facing:c.facing,dodged:true,i}); continue; }
+    let dmg=tacRoll(rngv,{min:c.min,max:c.max}); const cr=rngv()*100<c.crit; if(cr){ dmg=Math.floor(dmg*1.5); crit=true; }
+    if(pre.magRed!==1) dmg=Math.floor(dmg*pre.magRed);
+    if(c.aff<0){ const heal=Math.min(d.maxHp-d.hp,Math.floor(dmg*0.5)); if(heal>0){ d.hp+=heal; ev.push({t:"heal",id:u.id,target:d.id,amt:heal,hp:d.hp,absorb:true}); } continue; }
+    const sh=Math.min(d.shield,dmg); d.shield-=sh; d.hp=Math.max(0,d.hp-(dmg-sh)); total+=dmg; any=true;
+    ev.push({t:"dmg",id:u.id,target:d.id,hit:true,dmg,sh,crit:cr,hp:d.hp,elem:c.elem,facing:c.facing,aff:c.aff,i});
+    if(d.hp<=0){ tacKill(st,d,ev,u); break; }
+    tacReactPost(st,u,d,sk,dist,rngv,ev);
+  }
+  if(any&&d.alive){
+    if(sk.status){ const sc=c.statusChance, r2=rngv(); if(r2*100<sc) tacAddStatus(st,d,sk.status.id,sk.status.dur,u.id,ev); }
+    if(sk.mark){ tacAddStatus(st,d,"marchio",sk.mark.dur,u.id,ev,true); }
+    if(sk.push) tacPushUnit(st,d,u.x,u.y,sk.push,ev,rngv);
+  }
+  if(any&&d.alive&&sk.elem==="fulmine") ctx.chainFrom&&ctx.chainFrom.push(d);
+  return {any,total,crit,dodged};
+}
+/* ---- terreno e elementi: reazioni (R22) ---- */
+function tacTerrainElement(st,u,sk,cells,ev){
+  if(!sk.elem||sk.elem==="fisico") return;
+  const set=(x,y,ch,fx,dur)=>{ st.tov=st.tov||{}; st.tov[x+","+y]={ch,fx:fx||null,until:st.turnNo+dur}; ev.push({t:"terrain",x,y,ch,fx:fx||null}); };
+  for(const c of cells){ const t=tacTer(st,c[0],c[1]); if(!t) continue; const k=c[0]+","+c[1];
+    if(sk.elem==="fiamma"){
+      if(t.id==="bosco"&&!(t.fire)) set(c[0],c[1],"f","fire",8);
+      else if(t.id==="ghiaccio"){ set(c[0],c[1],"w",null,99); }
+      else if(t.id==="palude"&&!(st.tdone&&st.tdone["g"+k])){ st.tdone=st.tdone||{}; st.tdone["g"+k]=1; set(c[0],c[1],"g",null,99); ev.push({t:"boom",x:c[0],y:c[1]});
+        for(const o of st.units){ if(o.alive&&Math.abs(o.x-c[0])+Math.abs(o.y-c[1])<=1) tacSelfDamage(st,o,o.maxHp*0.12,ev,"gas"); } }
+    } else if(sk.elem==="gelo"){ if(t.id==="acqua_bassa") set(c[0],c[1],"i","ice",8); }
+  }
+}
+function tacChainLightning(st,u,sk,firstHits,ev,rngv,done){
+  const set=new Set((done||[]).map(x=>x.id)); let jumps=0;
+  for(const h of firstHits){ const th=tacTer(st,h.x,h.y); if(!th||!th.conductive) continue;
+    for(const d of TAC_DIRS){ if(jumps>=3) return; const o=tacAt(st,h.x+d[0],h.y+d[1]); if(!o||set.has(o.id)||o===u) continue; const to=tacTer(st,o.x,o.y); if(!to||!to.conductive) continue;
+      set.add(o.id); jumps++; const eo=tacEff(st,u), ed=tacEff(st,o);
+      const dm=tacDamage({cAgi:u.cAgi,atk:eo.atk,mat:eo.mat,hitMod:0,dmgAdd:eo.dmgAdd},{def:ed.def,rsd:ed.rsd,dmgTaken:ed.dmgTaken},{fam:"mag",pow:sk.pow*0.5},{facing:TAC_FACING.fronte,hh:{hit:0,add:0},aff:1});
+      const dmg=tacRoll(rngv,dm); const sh=Math.min(o.shield,dmg); o.shield-=sh; o.hp=Math.max(0,o.hp-(dmg-sh)); ev.push({t:"dmg",id:u.id,target:o.id,hit:true,dmg,hp:o.hp,elem:"fulmine",chain:true,facing:"fronte"}); if(o.hp<=0) tacKill(st,o,ev,u); } }
+}
+/* ---- esecuzione di un'abilita' ---- */
+function tacExecSkill(st,u,sk,tx,ty,ev,rngv){
+  const ck=tacSkillCheck(st,u,sk,tx,ty); const c=tacSkillCost(u,sk); u.pt-=c.pt; u.pm-=c.pm; if(sk.once){ u.used=u.used||{}; u.used[sk.id]=1; }
+  const fx=u.x, fy=u.y; if(!(sk.range.k==="se"||sk.teleport||sk.retreat)) u.f=tacDirTo(u.x,u.y,tx,ty);
+  const cells=ck.cells.map(p=>p.slice());
+  ev.push({t:"cast",id:u.id,sk:sk.id,name:sk.name,x:tx,y:ty,cells,elem:sk.elem,fam:sk.fam,rk:sk.range.k,f:u.f,hostile:tacIsHostile(sk)});
+  if(sk.teleport||sk.retreat){ const from=[u.x,u.y]; u.x=tx; u.y=ty; u.f=tacDirTo(from[0],from[1],tx,ty); ev.push({t:"tp",id:u.id,from,to:[tx,ty]}); tacEnterEffects(st,u,[tx,ty],ev,rngv); return; }
+  if(sk.placeTrap){ st.traps=st.traps||[]; st.traps.push({x:tx,y:ty,team:u.team}); ev.push({t:"trapset",x:tx,y:ty,id:u.id}); return; }
+  if(sk.summon){ const free=ck.free, n=Math.min(sk.summon.n,free.length); for(let i=0;i<n;i++){ const p=free[Math.floor(rngv()*free.length)]; free.splice(free.indexOf(p),1); const nu=tacSummonUnit(st,u,sk.summon.name,p); if(nu) ev.push({t:"summon",id:nu.id,x:p[0],y:p[1],by:u.id}); } return; }
+  if(sk.revive){ const k=ck.crystal; k.alive=true; k.crystal=false; k.hp=Math.max(1,Math.round(k.maxHp*sk.revive)); k.status={}; k.buffs=[]; k.rUsed=true; ev.push({t:"revive",id:k.id,hp:k.hp}); tacAddStatus(st,k,"debolezza",1,null,ev,true); return; }
+  if(sk.leapTo){ const l=ck.land, from=[u.x,u.y]; u.x=l[0]; u.y=l[1]; u.f=tacDirTo(l[0],l[1],tx,ty); ev.push({t:"leap",id:u.id,from,to:l}); if(tacEnterEffects(st,u,l,ev,rngv)&&!u.alive) return; }
+  const fx2=u.x, fy2=u.y, ctx={fx:fx2,fy:fy2,chainFrom:[]}; const hostile=tacIsHostile(sk), tgs=ck.targets.slice();
+  /* ordine: dal piu' vicino al lanciatore */
+  tgs.sort((a,b)=>(Math.abs(a.x-fx)+Math.abs(a.y-fy))-(Math.abs(b.x-fx)+Math.abs(b.y-fy))||a.id.localeCompare(b.id));
+  if(hostile){
+    const foesT=tgs.filter(t=>t.team!==u.team), allyT=tgs.filter(t=>t.team===u.team), hitU=[];
+    if(sk.pow>0){
+      for(const d of foesT){ if(!d.alive) continue; tacHitOne(st,u,sk,d,ev,rngv,ctx); hitU.push(d); }
+      tacTerrainElement(st,u,sk,cells,ev);
+      if(sk.elem==="fulmine"&&ctx.chainFrom.length) tacChainLightning(st,u,sk,ctx.chainFrom,ev,rngv,hitU);
+    } else {
+      for(const d of foesT){ if(!d.alive) continue;
+        if(sk.status){ const ch=tacStatusChance(st,u,d,sk.status.id,sk.status.chance,false); if(rngv()*100<ch) tacAddStatus(st,d,sk.status.id,sk.status.dur,u.id,ev); }
+        if(sk.mark) tacAddStatus(st,d,"marchio",sk.mark.dur,u.id,ev,true);
+        if(sk.taunt) tacAddStatus(st,d,"provocato",sk.taunt,u.id,ev,true);
+      }
+    }
+    if(sk.cleanse) allyT.forEach(d=>{ ["bruciatura","veleno","sanguinamento","congelamento","paralisi","cecita","silenzio","paura","prono","rallentato","debolezza","fragilita","immobile","marchio","provocato"].forEach(s=>{ if(d.status[s]) tacRemoveStatus(st,d,s,ev); }); });
+  } else {
+    for(const d of tgs){ if(!d.alive) continue;
+      if(sk.fam==="cura"&&sk.pow>0){ const c2=tacCalcSkill(st,u,sk,d,fx2,fy2); const amt=tacRoll(rngv,{min:c2.min,max:c2.max}); tacHeal(st,d,amt,ev,u); }
+      if(sk.buff) tacBuff(st,d,sk,ev);
+      if(sk.status) tacAddStatus(st,d,sk.status.id,sk.status.dur,u.id,ev,true);
+    }
+  }
+  u.acts=(u.acts||0)+1;
+}
+function tacBuff(st,d,sk,ev){
+  const b=sk.buff; if(b.shield){ d.shield=Math.max(d.shield,Math.round(d.maxHp*b.shield)); d.shieldDur=b.dur||3; ev.push({t:"buff",id:d.id,name:sk.name,kind:"shield",amt:d.shield}); }
+  if(b.def||b.rsd||b.atk){ d.buffs=d.buffs.filter(x=>x.id!==sk.id); d.buffs.push({id:sk.id,name:sk.name,def:b.def||0,rsd:b.rsd||0,atk:b.atk||0,dur:b.dur||3}); ev.push({t:"buff",id:d.id,name:sk.name,kind:(b.def<0||b.atk>0&&!b.def)?"atk":"def"}); }
+}
+function tacSummonUnit(st,by,name,pos){
+  const mt=TAC_MONSTER_TABLE[name]; if(!mt) return null; const o=tacEnemyOpts({name:"Scheletro evocato",baseName:name,sprite:"skeleton"},{tier:"Comune",family:"Non Morti"},1,1); o.level=Math.max(1,by.level-2); o.summoned=true;
+  let n=0; st.units.forEach(x=>{ const m=/^e(\d+)$/.exec(x.id); if(m) n=Math.max(n,+m[1]); }); const nu=tacMakeUnit(o,"e"+(n+1)); nu.x=pos[0]; nu.y=pos[1]; nu.f=by.f; nu.ct=20; nu.summoned=true; st.units.push(nu); return nu;
+}
+
+/* ---- inizio / fine attivazione ---- */
+function tacStartActivation(st,u,ev){
+  st.units.forEach(x=>{ x.rUsed=false; });
+  /* finestra di rianimazione: cala a ogni attivazione alleata */
+  if(u.team==="a") st.units.forEach(k=>{ if(!k.alive&&k.crystal&&k.team==="a"){ k.koWin--; if(k.koWin<=0){ k.crystal=false; k.gone=true; ev.push({t:"gone",id:k.id}); } } });
+  /* terreno temporaneo */
+  if(st.tov) Object.keys(st.tov).forEach(k=>{ const o=st.tov[k]; if(o.until!=null&&st.turnNo>=o.until){ const p=k.split(",").map(Number), base=tacCell(tacMapOf(st.mapId),p[0],p[1]); let nc=base.ch; if(o.fx==="fire") nc="g"; delete st.tov[k]; if(nc!==base.ch) st.tov[k]={ch:nc,fx:null}; ev.push({t:"terrain",x:p[0],y:p[1],ch:nc,fx:null}); } });
+  u.pm=Math.min(u.maxPm,u.pm+TAC_PM_REGEN); u.pt=Math.min(u.maxPt,u.pt+TAC_PT_REGEN);
+  if(u.status.prono){ tacRemoveStatus(st,u,"prono",ev); st.turn.moved=true; st.turn.stood=true; ev.push({t:"standup",id:u.id}); }
+  /* provocazione scaduta se chi provoca e' caduto */
+  if(u.status.provocato){ const by=tacUnit(st,u.status.provocato.by); if(!by||!by.alive) delete u.status.provocato; }
+}
+function tacEndActivation(st,u,ev){
+  if(!u.alive) return;
+  const T=tacTer(st,u.x,u.y);
+  if(T&&T.burn&&!T.block) tacSelfDamage(st,u,u.maxHp*T.burn,ev,T.fire?"fuoco":"brace");
+  if(u.alive&&u.status.bruciatura) tacSelfDamage(st,u,u.maxHp*TAC_STATUS.bruciatura.dot,ev,"bruciatura");
+  if(u.alive&&u.status.veleno) tacSelfDamage(st,u,u.maxHp*TAC_STATUS.veleno.dot,ev,"veleno");
+  if(u.alive&&u.status.rigenerazione) tacHeal(st,u,u.maxHp*TAC_STATUS.rigenerazione.hot,ev,u);
+  if(!u.alive) return;
+  let freed=false;
+  Object.keys(u.status).forEach(id=>{ const s=u.status[id]; s.dur--; if(s.dur<=0){ if(TAC_STATUS[id]&&TAC_STATUS[id].stun) { u.immune=TAC_STUN_IMMUNITY+1; } tacRemoveStatus(st,u,id,ev); } });
+  if(u.immune>0) u.immune--;
+  u.buffs=u.buffs.filter(b=>{ b.dur--; return b.dur>0; });
+  if(u.shield>0){ u.shieldDur=(u.shieldDur||1)-1; if(u.shieldDur<=0) u.shield=0; }
+  if(u.permRegen&&!u.status.rigenerazione) u.status.rigenerazione={dur:99,by:null};
+}
+
+/* ---- movimento (con stati, trappole, ghiaccio) ---- */
+function tacMoveArea(st, u){
+  const map=tacMapOf(st.mapId), best=new Map(), prev=new Map(), open=[{x:u.x,y:u.y,c:0}];
+  best.set(tacKey(u.x,u.y),0);
+  const mov=tacCanMove(u)?u.mov:0;
+  while(open.length){
+    let bi=0; for(let i=1;i<open.length;i++) if(open[i].c<open[bi].c) bi=i;
+    const cur=open.splice(bi,1)[0];
+    if(cur.c>best.get(tacKey(cur.x,cur.y))) continue;
+    for(const d of TAC_DIRS){
+      const nx=cur.x+d[0], ny=cur.y+d[1], b=tacCell(map,nx,ny); if(!b) continue;
+      const bt=tacTer(st,nx,ny); if(bt.block) continue;
+      const oc=tacAt(st,nx,ny); if(oc && oc.team!==u.team) continue;
+      const cr=tacCrystalAt(st,nx,ny); if(cr&&cr.team!==u.team) continue;
+      const a=map.cells[cur.y][cur.x];
+      if(!tacCanStep(a.z,b.z,u.jmp)) continue;
+      const c=cur.c+tacStepCost(bt.cost,a.z,b.z); if(c>mov) continue;
+      const k=tacKey(nx,ny); if(best.has(k)&&best.get(k)<=c) continue;
+      best.set(k,c); prev.set(k,tacKey(cur.x,cur.y)); open.push({x:nx,y:ny,c});
+    }
+  }
+  const stops=new Map(), fear=u.status&&u.status.paura;
+  let d0=1e9; if(fear){ st.units.forEach(f=>{ if(f.alive&&f.team!==u.team) d0=Math.min(d0,Math.abs(f.x-u.x)+Math.abs(f.y-u.y)); }); }
+  best.forEach((c,k)=>{ const p=k.split(",").map(Number); const o=tacAt(st,p[0],p[1]); if((o&&o!==u)||tacCrystalAt(st,p[0],p[1])) return;
+    if(fear&&!(p[0]===u.x&&p[1]===u.y)){ let dm=1e9; st.units.forEach(f=>{ if(f.alive&&f.team!==u.team) dm=Math.min(dm,Math.abs(f.x-p[0])+Math.abs(f.y-p[1])); }); if(dm<d0) return; }
+    stops.set(k,c); });
+  return {cost:best, prev, stops};
+}
+
+/* ---- comandi (reducer) ---- */
+function tacRefreshAll(st){ st.units.forEach(u=>tacRefreshSpd(u)); }
 function tacBeginTurn(st){
-  const ev=[];
-  if(st.over) return ev;
-  const live=tacAlive(st);
-  const a=tacNextActor(live);
-  st.active=a.id; st.turnNo++; st.turn={moved:false,acted:false,sx:a.x,sy:a.y,sf:a.f};
-  ev.push({t:"turn",id:a.id,n:st.turnNo});
+  const ev=[]; let guard=0;
+  while(!st.over && guard++<60){
+    const live=tacAlive(st); if(!live.length) break;
+    const a=tacNextActor(live);
+    st.active=a.id; st.turnNo++; st.turn={moved:false,acted:false,sx:a.x,sy:a.y,sf:a.f};
+    ev.push({t:"turn",id:a.id,n:st.turnNo});
+    tacStartActivation(st,a,ev);
+    if(a.status.congelamento){ ev.push({t:"skip",id:a.id,why:"congelamento"}); a.ct-=100; tacEndActivation(st,a,ev); tacCheckEnd(st,ev); st.active=null; continue; }
+    break;
+  }
   return ev;
 }
 function tacCheckEnd(st, ev){
@@ -35051,98 +35561,264 @@ function tacCheckEnd(st, ev){
   if(!tacAlive(st,"e").length){ st.over="victory"; ev.push({t:"end",r:"victory"}); }
   else if(!tacAlive(st,"a").length){ st.over="defeat"; ev.push({t:"end",r:"defeat"}); }
 }
+function tacBasicSkill(u){            // l'attacco base come abilità (per anteprime uniformi)
+  return {id:"attacco",name:"Attacco",fam:u.kind==="magic"?"mag":(u.kind==="ranged"?"dist":"fis"),cost:{},range:{k:u.kind==="melee"?"mischia":(u.kind==="ranged"?"arco":"bersaglio"),min:u.rmin,max:u.rmax+(u.rangeAdd||0),v:u.kind==="melee"?2:(u.kind==="ranged"?5:4)},area:{k:"singolo",r:0},pow:1,elem:u.elem||"fisico",basic:true};
+}
 function tacDispatch(st, cmd){
   const ev=[]; if(st.over) return {ok:false,err:"Battaglia finita",events:ev};
-  const u=tacUnit(st,st.active); if(!u||!u.alive) return {ok:false,err:"Nessun attore",events:ev};
+  const u=tacUnit(st,st.active);
+  if(u&&!u.alive){ st.active=null; st.turn=null; return {ok:true,events:tacBeginTurn(st)}; }   // l'attore è caduto durante il suo turno (contrattacco, stato)
+  if(!u) return {ok:false,err:"Nessun attore",events:ev};
   const T=st.turn;
   if(cmd.c==="move"){
-    if(T.moved) return {ok:false,err:"Hai gia' mosso",events:ev};
+    if(T.moved) return {ok:false,err:"Hai già mosso",events:ev};
+    if(!tacCanMove(u)) return {ok:false,err:"Non puoi muoverti",events:ev};
     const area=tacMoveArea(st,u), k=tacKey(cmd.x,cmd.y);
     if(!area.stops.has(k)) return {ok:false,err:"Cella non raggiungibile",events:ev};
-    if(cmd.x===u.x&&cmd.y===u.y) return {ok:false,err:"Sei gia' li'",events:ev};
-    const path=tacPathTo(area,u,cmd.x,cmd.y);
-    const from=[u.x,u.y]; const last=path[path.length-1], pre=path.length>1?path[path.length-2]:from;
-    u.x=cmd.x; u.y=cmd.y; u.f=tacDirTo(pre[0],pre[1],last[0],last[1]); T.moved=true;
-    ev.push({t:"move",id:u.id,from,path,f:u.f});
+    if(cmd.x===u.x&&cmd.y===u.y) return {ok:false,err:"Sei già lì",events:ev};
+    let path=tacPathTo(area,u,cmd.x,cmd.y);
+    /* una trappola sul percorso ferma l'unita' li' */
+    for(let i=0;i<path.length;i++){ const p=path[i], t=tacTer(st,p[0],p[1]); if((t.trap&&!(st.tdone&&st.tdone[p[0]+","+p[1]]))||(st.traps||[]).some(q=>q.x===p[0]&&q.y===p[1]&&q.team!==u.team)){ path=path.slice(0,i+1); break; } }
+    const from=[u.x,u.y]; let last=path[path.length-1], pre=path.length>1?path[path.length-2]:from;
+    u.x=last[0]; u.y=last[1]; u.f=tacDirTo(pre[0],pre[1],last[0],last[1]); T.moved=true;
+    ev.push({t:"move",id:u.id,from,path:path.map(p=>p.slice()),f:u.f});
+    const rngv=tacRngOf(st);
+    if(tacEnterEffects(st,u,last,ev,rngv)) { /* fermato dalla trappola */ }
+    else { const tt=tacTer(st,last[0],last[1]);
+      if(tt&&tt.slide&&u.alive){ const d=TAC_DIRS[u.f], nx=u.x+d[0], ny=u.y+d[1], map=tacMapOf(st.mapId), a=tacCell(map,u.x,u.y), b=tacCell(map,nx,ny);
+        if(b&&tacCellFree(st,nx,ny,u)&&tacCanStep(a.z,b.z,u.jmp)){ const fr=[u.x,u.y]; u.x=nx; u.y=ny; ev.push({t:"push",id:u.id,from:fr,to:[nx,ny],slide:true}); tacEnterEffects(st,u,[nx,ny],ev,rngv); } } }
+    if(u.alive&&u.status.sanguinamento) tacSelfDamage(st,u,u.maxHp*TAC_STATUS.sanguinamento.dotOnMove,ev,"sanguinamento");
+    if(u.status.rallentato&&0){}
+    if(u.alive&&TAC_MON_TRAIL[u.baseName||""]&&path.length){ path.forEach(p=>{ const t=tacTer(st,p[0],p[1]); if(t&&!t.block&&t.id!=="brace"&&t.id!=="acqua_bassa"&&t.id!=="ghiaccio"){ st.tov=st.tov||{}; st.tov[p[0]+","+p[1]]={ch:"b",fx:null,until:st.turnNo+6}; ev.push({t:"terrain",x:p[0],y:p[1],ch:"b",fx:null}); } }); }
+    st.rng=rngv.get(); if(!u.alive){ tacCheckEnd(st,ev); }
     return {ok:true,events:ev};
   }
   if(cmd.c==="undo"){
-    if(!T.moved||T.acted) return {ok:false,err:"Niente da annullare",events:ev};
+    if(!T.moved||T.acted||T.stood) return {ok:false,err:"Niente da annullare",events:ev};
+    if(T.trapped) return {ok:false,err:"Niente da annullare",events:ev};
     ev.push({t:"undo",id:u.id,from:[u.x,u.y],to:[T.sx,T.sy]});
     u.x=T.sx;u.y=T.sy;u.f=T.sf;T.moved=false; return {ok:true,events:ev};
   }
   if(cmd.c==="attack"){
-    if(T.acted) return {ok:false,err:"Hai gia' agito",events:ev};
+    if(T.acted) return {ok:false,err:"Hai già agito",events:ev};
     const d=tacUnit(st,cmd.target); const c=d&&tacCalc(st,u,d);
     if(!c||!c.ok) return {ok:false,err:(c&&c.reason)||"Bersaglio non valido",events:ev};
     const r=tacRngOf(st);
     u.f=tacDirTo(u.x,u.y,d.x,d.y);
-    const hit=r()*100<c.hit; let dmg=0,crit=false;
-    if(hit){ dmg=tacRoll(r,{min:c.min,max:c.max}); crit=r()*100<c.crit; if(crit) dmg=Math.floor(dmg*1.5); }
-    st.rng=r.get(); T.acted=true;
-    ev.push({t:"attack",id:u.id,target:d.id,hit,dmg,crit,facing:c.facing,f:u.f,kind:u.kind,elem:u.elem});
-    if(hit){ d.hp=Math.max(0,d.hp-dmg); if(d.hp<=0){ d.alive=false; d.hp=0; ev.push({t:"ko",id:d.id}); } }
-    tacCheckEnd(st,ev); return {ok:true,events:ev};
+    T.acted=true; u.acts=(u.acts||0)+1;
+    if(u.status.paralisi&&r()*100<TAC_STATUS.paralisi.failAct*100){ st.rng=r.get(); ev.push({t:"fail",id:u.id,why:"paralisi"}); return {ok:true,events:ev}; }
+    const rollHit=r(); const hit=rollHit*100<c.hit; let dmg=0,crit=false,dodged=false; const sk0=tacBasicSkill(u), dist=Math.abs(u.x-d.x)+Math.abs(u.y-d.y);
+    if(hit){ const pre=tacReactPre(st,u,d,sk0,r,ev); if(pre.dodged){ dodged=true; } else { dmg=tacRoll(r,{min:c.min,max:c.max}); crit=r()*100<c.crit; if(crit) dmg=Math.floor(dmg*1.5); if(pre.magRed!==1) dmg=Math.floor(dmg*pre.magRed); } }
+    const real=hit&&!dodged;
+    ev.push({t:"attack",id:u.id,target:d.id,hit:real,dmg,crit,facing:c.facing,f:u.f,kind:u.kind,elem:u.elem,dodged});
+    if(real){ const aff=c.aff; if(aff<0){ const heal=Math.min(d.maxHp-d.hp,Math.floor(dmg*0.5)); d.hp+=heal; } else { const sh=Math.min(d.shield,dmg); d.shield-=sh; d.hp=Math.max(0,d.hp-(dmg-sh)); if(d.hp<=0) tacKill(st,d,ev,u); else tacReactPost(st,u,d,sk0,dist,r,ev); } }
+    st.rng=r.get(); tacCheckEnd(st,ev); return {ok:true,events:ev};
+  }
+  if(cmd.c==="skill"){
+    if(T.acted) return {ok:false,err:"Hai già agito",events:ev};
+    const sk=TAC_SKILL_BY_ID[cmd.id]||TAC_MON_SKILL_BY_ID[cmd.id]; if(!sk||!u.skills||u.skills.indexOf(sk.id)<0) return {ok:false,err:"Abilità non disponibile",events:ev};
+    const ck=tacSkillCheck(st,u,sk,cmd.x,cmd.y); if(!ck.ok) return {ok:false,err:ck.reason||"Abilità non valida",events:ev};
+    const r=tacRngOf(st); T.acted=true;
+    if(u.status.paralisi&&r()*100<TAC_STATUS.paralisi.failAct*100){ const c0=tacSkillCost(u,sk); u.pt-=c0.pt; u.pm-=c0.pm; st.rng=r.get(); ev.push({t:"fail",id:u.id,why:"paralisi"}); return {ok:true,events:ev}; }
+    tacExecSkill(st,u,sk,cmd.x,cmd.y,ev,r);
+    st.rng=r.get(); tacCheckEnd(st,ev); return {ok:true,events:ev};
   }
   if(cmd.c==="wait"){
     const f=cmd.f==null?u.f:((cmd.f%4)+4)%4; u.f=f;
     const idle=!T.moved&&!T.acted; u.ct-= idle?70:100;
+    if(idle){ u.pm=Math.min(u.maxPm,u.pm+TAC_WAIT_PM); u.pt=Math.min(u.maxPt,u.pt+TAC_WAIT_PT); }
     ev.push({t:"wait",id:u.id,f,idle});
+    tacEndActivation(st,u,ev); tacCheckEnd(st,ev);
     st.active=null; st.turn=null;
+    if(st.over) return {ok:true,events:ev};
     return {ok:true,events:ev.concat(tacBeginTurn(st))};
   }
   return {ok:false,err:"Comando sconosciuto",events:ev};
 }
 
-/* ---- IA (profilo aggressivo, DESIGN R24 ridotto) ---- */
+/* ---------- calcoli unificati attacco base / abilita' (usati dall'IA) ---------- */
+function tacActCheck(st,u,act,tx,ty,fx,fy){
+  if(act.basic){ const d=tacAt(st,tx,ty); if(!d) return {ok:false}; const i=tacAttackInfo(st,u,d,fx,fy); return i.ok?{ok:true,targets:[d],cells:[[tx,ty]]}:{ok:false,reason:i.reason}; }
+  return tacSkillCheck(st,u,act,tx,ty,fx,fy);
+}
+const TAC_PROFILES={
+  aggressivo:{D:1.35,U:0.60,C:0.80,P:0.80,R:0.65},
+  cacciatore:{D:1.10,U:0.80,C:1.15,P:1.30,R:0.85},
+  difensivo: {D:0.70,U:1.30,C:0.90,P:1.40,R:1.50},
+  supporto:  {D:0.50,U:1.70,C:1.20,P:1.00,R:1.15},
+  boss:      {D:1.30,U:1.10,C:1.20,P:1.10,R:0.75}
+};
+const TAC_CTRL_VALUE={immobile:35,congelamento:45,paralisi:30,prono:20,paura:20,rallentato:12,fragilita:20,cecita:15,silenzio:25,debolezza:15,bruciatura:12,veleno:12,marchio:20,provocato:10};
+const TAC_PROFILE_BY_JOB={guerriero:"difensivo",mago:"cacciatore",ladro:"cacciatore",chierico:"supporto",ranger:"cacciatore",barbaro:"aggressivo"};
+function tacHash(a,b,c){ let h=Math.imul((a|0)^0x9E3779B9,0x85EBCA6B)^Math.imul((b|0)+0x27D4EB2F,0xC2B2AE35)^Math.imul((c|0)+0x165667B1,0x27D4EB2F); h^=h>>>15; h=Math.imul(h,0x2C1B3C6D); h^=h>>>12; return h>>>0; }
+function tacIdNum(id){ let n=0; for(let i=0;i<id.length;i++) n=(n*31+id.charCodeAt(i))|0; return n; }
+function tacAiActs(st,u){
+  const acts=[tacBasicSkill(u)];
+  (u.skills||[]).forEach(id=>{ const sk=TAC_SKILL_BY_ID[id]||TAC_MON_SKILL_BY_ID[id]; if(!sk) return; if(sk.teleport||sk.retreat||sk.placeTrap) return; if(tacSkillUsable(st,u,sk)) return; acts.push(sk); });
+  return acts;
+}
+function tacAiTargets(st,u,act,px,py,foes,allies){
+  const out=[], seen=new Set(), push=(x,y)=>{ const k=x+","+y; if(!seen.has(k)){ seen.add(k); out.push([x,y]); } };
+  const R=act.basic?(act.range.max+(u.rangeAdd||0)+1):tacSkillMaxRange(u,act)+2, r=act.range, hostile=act.basic||tacIsHostile(act), map=tacMapOf(st.mapId);
+  const near=(x,y)=>Math.abs(x-px)+Math.abs(y-py)<=R;
+  if(r.k==="se"){ push(px,py); return out; }
+  if(act.summon){ push(px,py); return out; }
+  if(act.revive){ st.units.forEach(k=>{ if(!k.alive&&k.crystal&&k.team===u.team&&k.koWin>0&&near(k.x,k.y)) push(k.x,k.y); }); return out; }
+  if(r.k==="dir"){ TAC_DIRS.forEach(d=>push(px+d[0],py+d[1])); return out; }
+  if(r.k==="linea"){ TAC_DIRS.forEach(d=>{ for(let i=r.min;i<=r.max;i++) push(px+d[0]*i,py+d[1]*i); }); return out; }
+  const me={x:px,y:py}, lst=hostile?(act.cleanse?foes.concat(allies,[me]):foes):allies.concat([me]);
+  lst.forEach(t=>{ if(near(t.x,t.y)) push(t.x,t.y); });
+  if(hostile&&act.area&&act.area.r>=1&&act.area.k!=="linea"){ foes.forEach(t=>{ if(near(t.x,t.y)) TAC_DIRS.forEach(d=>{ const x=t.x+d[0],y=t.y+d[1]; if(tacCell(map,x,y)&&near(x,y)) push(x,y); }); }); }
+  return out;
+}
+function tacAiPlan(st, uid){
+  tacEffMemo=new Map(); try{ return tacAiPlan0(st,uid); } finally { tacEffMemo=null; }
+}
+function tacAiPlan0(st, uid){
+  const u=tacUnit(st,uid), map=tacMapOf(st.mapId), T=st.turn||{moved:false,acted:false};
+  const base=TAC_PROFILES[u.profile]||TAC_PROFILES.aggressivo, P=Object.assign({},base);
+  if(u.boss||u.profile==="boss"){ const f=u.hp/u.maxHp; if(f<=0.6) P.C*=1.3; if(f<=0.3){ P.R*=0.5; P.D*=1.15; } }
+  const foes=tacAlive(st,u.team==="a"?"e":"a"), allies=tacAlive(st,u.team).filter(x=>x!==u);
+  const rn=tacRng(tacHash(st.seed,st.turnNo,tacIdNum(u.id)));
+  const area=tacMoveArea(st,u), canMove=!T.moved&&tacCanMove(u);
+  let taunter=null; if(u.status.provocato){ const b=tacUnit(st,u.status.provocato.by); if(b&&b.alive) taunter=b; }
+  const hp0=Math.max(1,u.hp+u.shield);
+  /* rischio atteso: danno stimato che i nemici possono infliggere a chi sta in (x,y) */
+  const thr=foes.filter(f=>!f.status.congelamento&&!f.status.paralisi).map(f=>{ const e=tacEff(st,f), mg=f.kind==="magic", raw=(mg?e.mat:e.atk), dfv=(mg?u.rsd:u.def); return {f,est:Math.max(raw*0.15,raw-dfv)*0.85,reach:(f.status.immobile?0:f.mov)+f.rmax+(f.rangeAdd||0),rmax:f.rmax+(f.rangeAdd||0),ranged:f.kind!=="melee"}; });
+  const riskCache=new Map();
+  const riskAt=(x,y)=>{ const k=x+","+y; if(riskCache.has(k)) return riskCache.get(k); let E=0; const cov=tacTer(st,x,y).cover==="light";
+    for(const t of thr){ const dd=Math.abs(t.f.x-x)+Math.abs(t.f.y-y); if(dd>t.reach) continue; let A=dd<=t.rmax?1:0.5; if(cov&&t.ranged) A*=0.65; E+=t.est*A; }
+    const r=Math.min(100,E/hp0*100); riskCache.set(k,r); return r; };
+  const acts=tacAiActs(st,u);
+  const kiter=u.kind==="ranged"||(u.profile==="cacciatore"&&u.rmax>=3);
+  const ideal=Math.max(u.rmin,u.rmax-1);
+  const own=tacKey(u.x,u.y);
+  let stops=canMove?Array.from(area.stops.keys()):[own];
+  /* potatura deterministica delle celle: le piu' utili per distanza dal nemico piu' vicino */
+  const reachMax=acts.reduce((m,a)=>Math.max(m,a.basic?a.range.max+(u.rangeAdd||0):tacSkillMaxRange(u,a)+(a.range.k==="se"?1:0)),1)+1+(u.kind==="melee"?0:0);
+  if(stops.length>16){ const sc=k=>{ const p=k.split(",").map(Number); let dm=99; foes.forEach(f=>{ dm=Math.min(dm,Math.abs(f.x-p[0])+Math.abs(f.y-p[1])); }); return Math.abs(dm-(kiter?ideal:1))*10+area.stops.get(k)*0.1+(k===own?-5:0); };
+    stops=stops.map(k=>[sc(k),k]).sort((a,b)=>a[0]-b[0]||(a[1]<b[1]?-1:1)).slice(0,16).map(x=>x[1]); if(stops.indexOf(own)<0&&canMove) stops.push(own); }
+  const cmdOf=(act,tx,ty)=>act.basic?{c:"attack",target:tacAt(st,tx,ty).id}:{c:"skill",id:act.id,x:tx,y:ty};
+  const quick=(x,y)=>{ let dm=99; foes.forEach(f=>{ dm=Math.min(dm,Math.abs(f.x-x)+Math.abs(f.y-y)); }); return dm; };
+  /* valutazione di una (azione, bersaglio) da (px,py) */
+  function evalAct(act,px,py,tx,ty,ck){
+    let D=0,Uu=0,Cc=0,face=null,hh=false;
+    const hostile=act.basic||tacIsHostile(act); const hits=(act.hits||1);
+    for(const t of ck.targets||[]){
+      const isFoe=t.team!==u.team;
+      if(isFoe&&(hostile||act.cleanse&&act.pow>0)){
+        if(taunter&&t!==taunter&&hostile) { D-=15; continue; }
+        if(act.pow>0||act.basic){
+          const c=act.basic?tacCalc(st,u,t,px,py):tacCalcSkill(st,u,act,t,px,py); if(!c.ok) continue;
+          const exp=c.hit/100*(c.min+c.max)/2*hits; let d=Math.min(100,exp/Math.max(1,t.hp+t.shield)*100); if(c.lethal) d+=35; else if(c.mayKill) d+=15; if(c.aff<=0) d-=30*(c.aff===0?1:1.5);
+          /* valore del bersaglio per il cacciatore: fragili e feriti */
+          if(u.profile==="cacciatore"){ const sq=(t.job==="mago"||t.job==="chierico"||t.job==="e_mago"||t.kind!=="melee")?18:0; d+=(sq+25*(1-t.hp/t.maxHp))*1.4*0.5; }
+          if(t.status.marchio) d+=8; if(taunter&&t===taunter) d+=10;
+          D+=d; if(!face){ face=c.facing; hh=!!c.hh.hit; } else if(c.facing==="retro") face="retro";
+          if(c.statusId&&act.status&&hostile) Cc+=(c.statusChance/100)*(TAC_CTRL_VALUE[c.statusId]||10)*(t.status[c.statusId]?0.2:1);
+        } else {
+          const c=tacCalcSkill(st,u,act,t,px,py);
+          if(act.status){ Cc+=(c.statusChance/100)*(TAC_CTRL_VALUE[act.status.id]||10)*(t.status[act.status.id]?0.2:1); }
+          if(act.mark) Cc+=(t.status.marchio?2:TAC_CTRL_VALUE.marchio); if(act.taunt) Cc+=(t.status.provocato?0:15+(u.profile==="difensivo"?10:0));
+          if(act.buffFoes) Cc+=5;
+          if(!face){ face="fronte"; }
+        }
+      } else if(!isFoe){
+        const hpf=t.hp/t.maxHp;
+        if(act.fam==="cura"&&act.pow>0){ const c=tacCalcSkill(st,u,act,t,px,py); const need=t.maxHp-t.hp; if(need>0){ const base=hpf<0.3?45:hpf<0.5?25:hpf<0.75?10:2; Uu+=base*Math.min(1,((c.min+c.max)/2)/Math.max(1,need)*1.2); } }
+        if(act.buff){ const has=t.buffs.some(b=>b.id===act.id)||(act.buff.shield&&t.shield>0); if(!has){ let v=act.buff.shield?(hpf<0.7?22:12):15; if(t.kind==="melee"&&(act.buff.atk>0||act.buff.def>0)) v+=5; if(t===u&&act.buff.atk>0&&act.buff.def<0&&hpf<0.5) v-=20; Uu+=v; } }
+        if(act.status&&TAC_STATUS[act.status.id]&&TAC_STATUS[act.status.id].good&&!t.status[act.status.id]) Uu+=14;
+        if(act.cleanse){ let n=0; Object.keys(t.status).forEach(s=>{ if(tacIsHostileStatus(s)) n+=(TAC_STATUS[s]&&TAC_STATUS[s].stun)?35:8; }); Uu+=n; }
+      }
+    }
+    if(act.revive) Uu+=60; if(act.summon) Uu+=45;
+    return {D:Math.min(140,D),U:Math.min(100,Uu),C:Math.min(100,Cc),face,hh};
+  }
+  function posScore(x,y,face,hh,tgtDist){
+    let p=0; if(face==="retro") p+=25; else if(face==="fianco") p+=15; if(hh) p+=10;
+    const cell=tacTer(st,x,y); if(cell.cover==="light") p+=10; if(cell.id==="brace"||cell.fire) p-=12;
+    if(allies.length){ let dm=99; allies.forEach(a=>{ dm=Math.min(dm,Math.abs(a.x-x)+Math.abs(a.y-y)); }); if(dm>4) p-=20; else if(u.profile==="difensivo"&&dm<=2) p+=10; }
+    if(kiter&&tgtDist!=null){ p+=Math.max(0,20-Math.abs(tgtDist-ideal)*8); if(quick(x,y)<=1) p-=15; }
+    if(u.profile==="supporto"){ let dn=99; foes.forEach(f=>{ dn=Math.min(dn,Math.abs(f.x-x)+Math.abs(f.y-y)); }); let da=99; allies.forEach(a=>{ da=Math.min(da,Math.abs(a.x-x)+Math.abs(a.y-y)); }); if(allies.length&&dn>da) p+=12; }
+    return p;
+  }
+  const total=(c,pos,R)=>0.40*c.D*P.D+0.25*c.U*P.U+0.15*c.C*P.C+0.20*pos*P.P-R*P.R;
+  let best=null;
+  const consider=(sc,plan)=>{ sc+=(rn()-0.5)*10; if(!best||sc>best.sc) best={sc,plan}; };
+  /* A) muovi e agisci (o agisci senza muoverti) */
+  if(!T.acted){
+    for(const k of stops){ const p=k.split(",").map(Number), px=p[0], py=p[1], R=riskAt(px,py), qd=quick(px,py);
+      for(const act of acts){
+        if(act.basic&&false) continue;
+        const tl=tacAiTargets(st,u,act,px,py,foes,allies);
+        for(const t of tl){ const ck=tacActCheck(st,u,act,t[0],t[1],px,py); if(!ck.ok) continue;
+          const c=evalAct(act,px,py,t[0],t[1],ck); if(c.D+c.U+c.C<=0&&!act.summon) continue;
+          const pos=posScore(px,py,c.face,c.hh,Math.abs(px-t[0])+Math.abs(py-t[1]));
+          const plan=[]; if(k!==own) plan.push({c:"move",x:px,y:py}); plan.push(cmdOf(act,t[0],t[1]));
+          consider(total(c,pos,R)-area.stops.get(k)*0.3,plan); }
+      }
+    }
+    /* B) kiting: agisci da dove stai, poi ritirati nella cella piu' sicura */
+    if(kiter&&canMove&&stops.length>1){
+      for(const act of acts){ const tl=tacAiTargets(st,u,act,u.x,u.y,foes,allies);
+        for(const t of tl){ const ck=tacActCheck(st,u,act,t[0],t[1],u.x,u.y); if(!ck.ok) continue; const c=evalAct(act,u.x,u.y,t[0],t[1],ck); if(c.D<=0) continue; if(c.D>=100) continue;
+          let rb=null; for(const k of stops){ if(k===own) continue; const p=k.split(",").map(Number); const R=riskAt(p[0],p[1]); const td=Math.abs(p[0]-t[0])+Math.abs(p[1]-t[1]); const rs=posScore(p[0],p[1],null,false,td)-R*0.5; if(!rb||rs>rb.rs) rb={rs,x:p[0],y:p[1],R,pos:posScore(p[0],p[1],c.face,c.hh,td),k}; }
+          if(!rb||riskAt(u.x,u.y)-rb.R<8) continue;
+          consider(total(c,rb.pos,rb.R)-area.stops.get(rb.k)*0.3,[cmdOf(act,t[0],t[1]),{c:"move",x:rb.x,y:rb.y}]); } }
+    }
+  }
+  if(best) return best.plan;
+  /* nessuna azione utile: avvicinati (o tieni la posizione) secondo il profilo */
+  const cmds=[]; if(!canMove) return cmds;
+  let goal=null;
+  if(u.profile==="supporto"&&allies.length){ let w=allies[0]; allies.forEach(a=>{ if(a.hp/a.maxHp<w.hp/w.maxHp) w=a; }); goal=w; }
+  else if(taunter) goal=taunter;
+  if(u.profile==="difensivo"&&!goal){ const nf=foes.reduce((m,f)=>Math.min(m,Math.abs(f.x-u.x)+Math.abs(f.y-u.y)),99); if(nf>6&&st.turnNo<24) return cmds; }
+  let tgt=null,td=1e9; for(const f of (goal?[goal]:foes)){ const dm=tacDistMap(st,u,f.x,f.y); const dd=dm.get(own); if(dd!=null&&dd<td){td=dd;tgt={f,dm};} }
+  if(tgt){ let bk=null,bv=1e9; const keep=kiter&&!goal?ideal:0; area.stops.forEach((cost,k)=>{ let v=tgt.dm.get(k); if(v==null) return; if(keep) v=Math.abs(v-keep)*2+riskAt(...k.split(",").map(Number))*0.05; if(v<bv){bv=v;bk=k;} });
+    if(bk&&bk!==own){ const p=bk.split(",").map(Number); cmds.push({c:"move",x:p[0],y:p[1]}); } }
+  return cmds;
+}
 function tacDistMap(st, u, tx, ty){          // costo di cammino da (tx,ty) verso ogni cella, ignorando unita' e limiti di movimento
   const map=tacMapOf(st.mapId), best=new Map(); best.set(tacKey(tx,ty),0); const open=[{x:tx,y:ty,c:0}];
   while(open.length){
     let bi=0; for(let i=1;i<open.length;i++) if(open[i].c<open[bi].c) bi=i;
     const cur=open.splice(bi,1)[0]; if(cur.c>best.get(tacKey(cur.x,cur.y))) continue;
-    for(const d of TAC_DIRS){ const nx=cur.x+d[0], ny=cur.y+d[1], b=tacCell(map,nx,ny); if(!b||b.terrain.block) continue;
-      const c=cur.c+b.terrain.cost; const k=tacKey(nx,ny); if(best.has(k)&&best.get(k)<=c) continue; best.set(k,c); open.push({x:nx,y:ny,c}); }
+    for(const d of TAC_DIRS){ const nx=cur.x+d[0], ny=cur.y+d[1], b=tacCell(map,nx,ny); if(!b) continue; const bt=tacTer(st,nx,ny); if(bt.block) continue;
+      const c=cur.c+bt.cost; const k=tacKey(nx,ny); if(best.has(k)&&best.get(k)<=c) continue; best.set(k,c); open.push({x:nx,y:ny,c}); }
   }
   return best;
 }
-function tacAiPlan(st, uid){
-  const u=tacUnit(st,uid), map=tacMapOf(st.mapId), rn=tacRng((st.seed^(st.turnNo*2654435761))>>>0);
-  const foes=tacAlive(st,u.team==="a"?"e":"a"); const area=tacMoveArea(st,u);
-  let best=null;
-  area.stops.forEach((cost,k)=>{
-    const p=k.split(",").map(Number), cell=tacCell(map,p[0],p[1]);
-    for(const d of foes){
-      const info=tacAttackInfo(st,u,d,p[0],p[1]); if(!info.ok) continue;
-      const c=tacCalc(st,u,d,p[0],p[1]); if(!c.ok) continue;
-      const exp=c.hit/100*(c.min+c.max)/2;
-      let s=exp/Math.max(1,d.hp)*100 + (c.lethal?50:(c.mayKill?25:0));
-      if(c.facing==="retro") s+=25; else if(c.facing==="fianco") s+=8;
-      s+= c.hh.hit?10:0; if(cell.terrain.cover==="light") s+=6;
-      if(d.kind!=="melee"||d.main) s+=4;                      // preferisce chi fa piu' male o l'eroe
-      if(u.kind!=="melee") s+= info.dist>=2?6:0;
-      let risk=0; for(const f of foes){ if(f===d) continue; const dd=Math.abs(f.x-p[0])+Math.abs(f.y-p[1]); if(dd<=f.mov+f.rmax) risk+=6; }
-      s-=risk+cell.terrain.cost*0.5; s+=(rn()-0.5)*10;
-      if(!best||s>best.s) best={s,x:p[0],y:p[1],target:d.id};
-    }
-  });
-  const cmds=[];
-  if(best){ if(best.x!==u.x||best.y!==u.y) cmds.push({c:"move",x:best.x,y:best.y}); cmds.push({c:"attack",target:best.target}); return cmds; }
-  /* nessun attacco possibile: avvicinati al nemico piu' vicino (per costo di cammino) */
-  let tgt=null,td=1e9; for(const f of foes){ const dm=tacDistMap(st,u,f.x,f.y); const dd=dm.get(tacKey(u.x,u.y)); if(dd!=null&&dd<td){td=dd;tgt={f,dm};} }
-  if(tgt){ let bk=null,bv=1e9; area.stops.forEach((cost,k)=>{ const v=tgt.dm.get(k); if(v!=null&&v<bv){bv=v;bk=k;} });
-    if(bk && bk!==tacKey(u.x,u.y)){ const p=bk.split(",").map(Number); cmds.push({c:"move",x:p[0],y:p[1]}); } }
-  return cmds;
-}
 function tacRunAiTurn(st){                    // esegue un intero turno dell'IA: restituisce tutti gli eventi
   const u=tacUnit(st,st.active), out=[]; if(!u||st.over) return out;
-  const plan=tacAiPlan(st,u.id);
-  for(const c of plan){ const r=tacDispatch(st,c); if(r.ok) out.push(...r.events); if(st.over) return out; }
+  for(let rep=0;rep<3;rep++){
+    const plan=tacAiPlan(st,u.id); let failed=false;
+    for(const c of plan){ const r=tacDispatch(st,c); if(r.ok) out.push(...r.events); else { failed=true; break; } if(st.over) return out; if(!tacUnit(st,u.id)||tacUnit(st,u.id)!==u||!u.alive||st.active!==u.id) break; }
+    if(!failed||!u.alive||st.active!==u.id) break;      // piano interrotto (trappola, ghiaccio, reazione): si ripianifica dallo stato reale
+  }
+  if(!u.alive||st.active!==u.id){ if(!u.alive&&st.active===u.id){ const r0=tacDispatch(st,{c:"wait"}); out.push(...r0.events); } return out; }
   const foes=tacAlive(st,u.team==="a"?"e":"a"); let f=u.f;
   if(foes.length){ let b=foes[0],bd=1e9; foes.forEach(o=>{const dd=Math.abs(o.x-u.x)+Math.abs(o.y-u.y); if(dd<bd){bd=dd;b=o;}}); f=tacDirTo(u.x,u.y,b.x,b.y); }
   const r=tacDispatch(st,{c:"wait",f}); out.push(...r.events); return out;
 }
+
+/* porta una battaglia salvata dal 1.145.0 (v1) al formato corrente (v2): campi mancanti con valori neutri, abilita' dal mestiere */
+function tacPatchBattle(st){
+  if(!st||st.v>=2) return false;
+  st.v=2; st.tov=st.tov||{}; st.traps=st.traps||[]; st.tdone=st.tdone||{};
+  st.units.forEach(u=>{
+    if(u.spd0==null) u.spd0=u.spd;
+    if(u.maxPm==null){ u.maxPm=12; u.pm=12; } if(u.maxPt==null){ u.maxPt=TAC_PT_MAX; u.pt=TAC_PT_MAX; }
+    u.status=u.status||{}; u.buffs=u.buffs||[]; u.shield=u.shield||0; u.shieldDur=u.shieldDur||0; u.immune=u.immune||0; u.rUsed=!!u.rUsed; u.crystal=!!u.crystal; u.koWin=u.koWin||0; u.acts=u.acts||0; u.used=u.used||null;
+    u.summoned=!!u.summoned; u.member=u.member||null; u.furia=!!u.furia; u.permRegen=!!u.permRegen; u.rangeAdd=u.rangeAdd||0; u.baseName=u.baseName||u.name;
+    if(!u.skills){
+      if(u.ally){ const lo=tacLoadoutOf(null,u.klass||(TAC_JOBS[u.job]&&TAC_JOBS[u.job].from)||"Fighter",u.level); u.skills=lo.skills; u.rea=lo.rea; u.pas=lo.pas; u.profile=TAC_PROFILE_BY_JOB[u.job]||"aggressivo"; }
+      else { u.skills=(TAC_MON_SKILLS_OF[u.baseName]||(u.boss?["frantumaossa_o","grido_guerra"]:["randellata"])).slice(); u.rea=null; u.pas=[]; u.profile=u.boss?"boss":(TAC_MON_PROFILE[u.baseName]||"aggressivo"); }
+    }
+  });
+  return true;
+}
 function tacStart(st){ return tacBeginTurn(st); }
-/* simulazione completa (test e taratura): policy per la squadra alleata = stessa IA */
 function tacSimulate(st, maxTurns){
   tacStart(st); let n=0;
   while(!st.over && n++<(maxTurns||600)) tacRunAiTurn(st);
@@ -35153,13 +35829,13 @@ function tacMapCheck(id){                      // verifiche strutturali di una m
   if(M.z.length!==M.h||M.t.length!==M.h) errs.push("righe");
   M.z.forEach((r,i)=>{ if(r.length!==M.w||M.t[i].length!==M.w) errs.push("colonne riga "+i); });
   const seen={}; [].concat(M.a,M.e).forEach(p=>{ const c=tacCell(map,p[0],p[1]); const k=p.join(","); if(!c||c.terrain.block) errs.push("spawn bloccato "+k); if(seen[k]) errs.push("spawn doppio "+k); seen[k]=1; });
-  /* connettivita' alleati -> nemici con JMP 2 */
-  const st={mapId:id,units:[]}, u={x:M.a[0][0],y:M.a[0][1],mov:99,jmp:2,team:"a"}; const area=tacMoveArea(st,u);
+  const st={mapId:id,units:[]}, u={x:M.a[0][0],y:M.a[0][1],mov:99,jmp:2,team:"a",status:{}}; const area=tacMoveArea(st,u);
   M.e.forEach(p=>{ if(!area.cost.has(tacKey(p[0],p[1]))) errs.push("nemico irraggiungibile "+p.join(",")); });
   return errs;
 }
 
-return {tacRng,tacP,tacC,TAC_JOBS,TAC_SKILLS,TAC_REACTIONS,TAC_PASSIVES,TAC_SKILL_BY_ID,TAC_MAPS,TAC_TERRAINS,TAC_STATUS,TAC_FAMILY_AFFINITY,TAC_FACING,TAC_DIRS,TAC_MONSTER_TABLE,TAC_ROLES,TAC_CLASS_TO_JOB,TAC_ELEMENTS,tacDerive,tacFacingClass,tacHeightBonus,tacHitChance,tacDamage,tacRoll,tacNextActor,tacForecast,tacParseMap,tacReach,tacEnemyOpts,tacEnemyLevel,tacHeroOpts,tacGregarioOpts,tacMapOf,tacCell,tacKey,tacMakeUnit,tacCreateBattle,tacUnit,tacAlive,tacAt,tacMoveArea,tacPathTo,tacDirTo,tacLos,tacAttackInfo,tacTargetsFrom,tacCalc,tacBeginTurn,tacDispatch,tacAiPlan,tacRunAiTurn,tacStart,tacSimulate,tacMapCheck,TAC_VERSION};
+return {tacSkillText,tacRng,tacP,tacC,TAC_JOBS,TAC_SKILLS,TAC_REACTIONS,TAC_PASSIVES,TAC_SKILL_BY_ID,TAC_MAPS,TAC_TERRAINS,TAC_STATUS,TAC_FAMILY_AFFINITY,TAC_FACING,TAC_DIRS,TAC_MONSTER_TABLE,TAC_ROLES,TAC_CLASS_TO_JOB,TAC_ELEMENTS,tacDerive,tacFacingClass,tacHeightBonus,tacHitChance,tacDamage,tacRoll,tacNextActor,tacForecast,tacParseMap,tacReach,tacEnemyOpts,tacEnemyLevel,tacHeroOpts,tacGregarioOpts,tacMapOf,tacCell,tacKey,tacMakeUnit,tacCreateBattle,tacUnit,tacAlive,tacAt,tacMoveArea,tacPathTo,tacDirTo,tacLos,tacAttackInfo,tacTargetsFrom,tacCalc,tacBeginTurn,tacPatchBattle,tacStartActivation,tacRefreshSpd,tacAddStatus,tacRemoveStatus,tacEndActivation,tacKill,tacDispatch,tacAiPlan,tacRunAiTurn,tacStart,tacSimulate,tacMapCheck,TAC_VERSION,
+ TAC_MON_SKILLS,TAC_MON_SKILL_BY_ID,TAC_MON_SKILLS_OF,TAC_PROFILES,TAC_REA_BY_ID,TAC_PAS_BY_ID,TAC_JOBLV_UNLOCK,TAC_JOBLV_REA,TAC_JOBLV_PAS,TAC_LEVEL_UNLOCK,tacAbility,tacAbilityKind,tacJobSkills,tacUnlockedBy,tacMigrateChar,tacGrantJobUnlocks,tacGainJobXp,tacSetJob,tacSetSlot,tacCleanSlots,tacAutoSlots,tacGenRecruit,tacMemberOpts,tacMemberLevelUp,tacMemberXpForLevel,TAC_RECRUIT_COSTS,TAC_COMPANY_MAX,TAC_SLOT_MAX,tacEff,tacTer,tacRangeCells,tacAreaCells,tacCellInRange,tacSkillCheck,tacPreviewSkill,tacCalcSkill,tacSkillUsable,tacBasicSkill,tacSkillCost,tacJobXpToReach,tacJobLevelOf,tacStatusChance,tacCrystalAt,tacAiActs,tacIsHostile,tacLoadoutOf,TAC_STATUS_BOSS,tacAddStatus,tacKill,tacSelfDamage,tacEndActivation,tacHash,tacCanMove,tacSilenced,tacIsHostileStatus,tacCellFree,tacLandingFor,tacRefreshSpd,TAC_PT_MAX,tacActCheck,tacHasPas,tacTerrOf};
 })();
 if(typeof module!=="undefined") module.exports=MRTAC_CORE;
 /*TAC_CORE_END*/
@@ -35370,7 +36046,7 @@ function wallCol(g,ox,oy,x,D,cLight,cDark,seed,flip){        // una colonna di p
 const _tiles={};
 function tileKey(map,biome,c){
   const n=(x,y)=>{const q=C.tacCell(map,x,y);return q?q.z:-1;};
-  return biome+"|"+c.ch+"|"+c.z+"|"+n(c.x,c.y+1)+"|"+n(c.x+1,c.y)+"|"+((c.x*7+c.y*13)%5);
+  return biome+"|"+c.ch+(c.fx||"")+"|"+c.z+"|"+n(c.x,c.y+1)+"|"+n(c.x+1,c.y)+"|"+((c.x*7+c.y*13)%5);
 }
 function buildTile(map,biome,c){
   const tid=c.terrain.id, cols=colorsFor(biome,tid);
@@ -35389,7 +36065,10 @@ function buildTile(map,biome,c){
   else if(tid==="palude") drawMarsh(g,16,OBJ_UP+8,seed);
   else if(tid==="trappola"){ px(g,12,OBJ_UP+7,8,2,"#7a1a12"); px(g,14,OBJ_UP+6,4,1,"#ff5a3c"); }
   else if(tid==="pietra" && hsh(c.x,c.y,5)>0.82) drawCrack(g,16,OBJ_UP+8,seed);
+  else if(tid==="lava") drawLava(g,16,OBJ_UP+8,seed);
+  else if(tid==="ghiaccio") drawIce(g,16,OBJ_UP+8,seed);
   else if(tid==="erba" && hsh(c.x,c.y,6)>0.5) drawTuft(g,16,OBJ_UP+8,seed);
+  if(c.fx==="fire") drawFire(g,16,OBJ_UP+8,seed);
   return {cv, up:OBJ_UP+8};
 }
 function shade(hex,d){ const n=parseInt(hex.slice(1),16); let r=(n>>16)+d,g=((n>>8)&255)+d,b=(n&255)+d; r=Math.max(0,Math.min(255,r));g=Math.max(0,Math.min(255,g));b=Math.max(0,Math.min(255,b)); return "#"+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1); }
@@ -35412,6 +36091,9 @@ function drawColumn(g,cx,by,seed){
   px(g,cx-6,by-30,12,3,"#2a2622"); px(g,cx-5,by-30,10,2,"#b9b09c"); px(g,cx-4,by-29,8,1,"#d3cab4");
 }
 function drawMarsh(g,cx,cy,seed){ for(let i=0;i<5;i++){ const x=cx-10+Math.floor(hsh(i,seed,1)*20), y=cy-4+Math.floor(hsh(i,seed,2)*8); px(g,x,y,2,1,"#7d8a4c"); px(g,x+1,y-1,1,1,"#a9b86a"); } px(g,cx-1,cy-2,1,4,"#8a7a3a"); }
+function drawLava(g,cx,cy,seed){ for(let i=0;i<4;i++){ const x=cx-9+Math.floor(hsh(i,seed,3)*18), y=cy-4+Math.floor(hsh(i,seed,4)*8); px(g,x,y,3,1,"#ffd36a"); px(g,x+1,y-1,1,1,"#fff2b0"); } }
+function drawIce(g,cx,cy,seed){ px(g,cx-6,cy-2,5,1,"#e6f6ff"); px(g,cx+1,cy+1,4,1,"#e6f6ff"); px(g,cx-2,cy+2,1,1,"#fff"); }
+function drawFire(g,cx,cy,seed){ for(let i=0;i<5;i++){ const x=cx-9+Math.floor(hsh(i,seed,7)*18), y=cy-2+Math.floor(hsh(i,seed,8)*6); px(g,x,y-4,3,5,"#ff7a2a"); px(g,x+1,y-6,1,3,"#ffd36a"); px(g,x+1,y-2,1,2,"#fff2b0"); } }
 function drawCrack(g,cx,cy,seed){ px(g,cx-4,cy-2,2,1,"#2a2730"); px(g,cx-2,cy-1,2,1,"#2a2730"); px(g,cx,cy,3,1,"#2a2730"); }
 function drawTuft(g,cx,cy,seed){ const x=cx-8+Math.floor(hsh(seed,1,1)*14); px(g,x,cy-2,1,3,"#7aa04a"); px(g,x+1,cy-3,1,3,"#8ab85a"); px(g,x+2,cy-1,1,2,"#7aa04a"); }
 
@@ -35419,13 +36101,13 @@ function drawTuft(g,cx,cy,seed){ const x=cx-8+Math.floor(hsh(seed,1,1)*14); px(g
 const HLK={move:1,range:2,target:3,area:4,danger:5,sel:6,ally:7};
 function mkHL(kind){
   const cv=document.createElement("canvas"); cv.width=32; cv.height=16; const g=cv.getContext("2d",{willReadFrequently:true});
-  const cols={1:["rgba(70,170,255,.30)","#8fd0ff"],2:["rgba(255,184,70,.28)","#ffc860"],3:["rgba(255,70,50,.38)","#ff7a5c"],4:["rgba(255,60,40,.26)","#ff5a3c"],5:["rgba(160,30,40,.34)","#c84b4b"],6:["rgba(255,255,255,.16)","#ffffff"],7:["rgba(90,220,140,.24)","#8fe8b0"]}[kind];
+  const cols={1:["rgba(70,170,255,.30)","#8fd0ff"],2:["rgba(255,184,70,.10)","#ffc860"],3:["rgba(255,70,50,.38)","#ff7a5c"],4:["rgba(255,60,40,.26)","#ff5a3c"],5:["rgba(160,30,40,.34)","#c84b4b"],6:["rgba(255,255,255,.16)","#ffffff"],7:["rgba(90,220,140,.24)","#8fe8b0"]}[kind];
   for(let r=0;r<16;r++){ const w=4*(Math.min(r,15-r)+1), x0=16-(w>>1);
     g.fillStyle=cols[0]; g.fillRect(x0,r,w,1);
     g.fillStyle=cols[1]; g.fillRect(x0,r,2,1); g.fillRect(x0+w-2,r,2,1);
     for(let i=2;i<w-2;i++){ const X=x0+i; let on=false;
       if(kind===1) on=((X+r)%4===0)&&(r%2===0);            // punti
-      else if(kind===2) on=(r%4===1)&&((X>>2)%2===0);        // tratti
+      else if(kind===2) on=false;        // tratti
       else if(kind===3||kind===4) on=((X-r)%6===0&&r%2===1) ; // croci
       else if(kind===5) on=((X+r)%5===0);                    // diagonali
       else if(kind===7) on=((X%4===0)&&(r%4===2));           // losanghe
@@ -35437,7 +36119,7 @@ let HLS=null;
 
 /* ---------- font bitmap 3x5 ---------- */
 const GL={"0":"111101101101111","1":"010110010010111","2":"111001111100111","3":"111001111001111","4":"101101111001001","5":"111100111001111","6":"111100111101111","7":"111001010010010","8":"111101111101111","9":"111101111001111","-":"000000111000000","+":"000010111010000",
- "M":"101111111101101","I":"111010010010111","S":"111100111001111","C":"111100100100111","R":"110101110101101","T":"111010010010010","K":"101101110101101","O":"111101101101111","!":"010010010000010","P":"111101111100100","F":"111100110100100","A":"010101111101101","E":"111100110100111","V":"101101101101010","L":"100100100100111","D":"110101101101110","H":"101101111101101","N":"111101101101101","U":"101101101101111","B":"110101110101110","G":"111100101101111","Y":"101101010010010","/":"001001010100100"," ":"000000000000000"};
+ "M":"101111111101101","I":"111010010010111","S":"111100111001111","C":"111100100100111","R":"110101110101101","T":"111010010010010","K":"101101110101101","O":"111101101101111","!":"010010010000010","P":"111101111100100","F":"111100110100100","A":"010101111101101","E":"111100110100111","V":"101101101101010","L":"100100100100111","D":"110101101101110","H":"101101111101101","N":"111101101101101","U":"101101101101111","B":"110101110101110","G":"111100101101111","Y":"101101010010010","/":"001001010100100"," ":"000000000000000","W":"101101111111101","X":"101101010101101","Z":"111001010100111","J":"001001001101111","Q":"111101101111001","%":"101001010100101",".":"000000000000010","'":"010010000000000"};
 function text(g,s,x,y,col,sc){ sc=sc||1; for(let n=0;n<s.length;n++){ const gl=GL[s[n].toUpperCase()]; if(!gl) continue; g.fillStyle=col; for(let i=0;i<15;i++) if(gl[i]==="1") g.fillRect(x+(n*4+(i%3))*sc,y+((i/3)|0)*sc,sc,sc); } }
 function textO(g,s,x,y,col,sc){ sc=sc||1; const o="#0b0706"; text(g,s,x-sc,y,o,sc);text(g,s,x+sc,y,o,sc);text(g,s,x,y-sc,o,sc);text(g,s,x,y+sc,o,sc);text(g,s,x+sc,y+sc,o,sc);text(g,s,x-sc,y-sc,o,sc); text(g,s,x,y,col,sc); }
 
@@ -35450,7 +36132,7 @@ function create(host, opt){
   const g=cv.getContext("2d",{alpha:false,willReadFrequently:true}), og=ov.getContext("2d");
   g.imageSmoothingEnabled=false;
   let st=null,map=null,biome="cripta",tiles=null,S=2,W=195,H=235,cssW=390,cssH=470,dpr=1;
-  const cam={x:0,y:0,tx:0,ty:0}; let raf=0,last=0,userS=0;
+  const cam={x:0,y:0,tx:0,ty:0}; let raf=0,last=0,userS=0,auto=true,panned=false;
   const vis=new Map();                     // id -> stato visivo {x,y,z,f,hp,alpha,flash,off,ox,oy,walk}
   const hl=new Map();                      // "x,y" -> kind
   let cursor=null, marker=null, pathLine=null, facingArrows=null, shake=0, shakeT=0, bannerT=null;
@@ -35458,37 +36140,47 @@ function create(host, opt){
   const parts={n:128,x:new Float32Array(128),y:new Float32Array(128),vx:new Float32Array(128),vy:new Float32Array(128),life:new Float32Array(128),max:new Float32Array(128),sz:new Uint8Array(128),col:new Array(128).fill("#fff"),on:new Uint8Array(128)};
   const floats=[]; for(let i=0;i<16;i++) floats.push({on:0,s:"",x:0,y:0,t:0,col:"#fff",sc:1});
   const proj=(x,y,z)=>({x:(x-y)*16,y:(x+y)*8-z*ZH});
+  function effCell(x,y){ const c=map.cells[y][x], o=st&&st.tov&&st.tov[x+","+y]; if(!o) return c; return Object.assign({},c,{ch:o.ch,fx:o.fx||"",terrain:C.tacTerrOf(o.ch,o.fx)}); }
+  function tileAt(x,y){ const c=effCell(x,y), k=tileKey(map,biome,c); return _tiles[k]||(_tiles[k]=buildTile(map,biome,c)); }
+  let castFx=null, trapMap=new Map();
   const cellZ=(x,y)=>{const c=C.tacCell(map,Math.round(x),Math.round(y));return c?c.z:0;};
 
   R.setBattle=function(state){
     st=state; map=C.tacMapOf(st.mapId); biome=C.TAC_MAPS[st.mapId].biome||"cripta";
     HLS=HLS||{}; [1,2,3,4,5,6,7].forEach(k=>{ if(!HLS[k]) HLS[k]=mkHL(k); });
-    tiles=[]; for(let y=0;y<map.h;y++){ for(let x=0;x<map.w;x++){ const c=map.cells[y][x], k=tileKey(map,biome,c); tiles.push(_tiles[k]||(_tiles[k]=buildTile(map,biome,c))); } }
-    vis.clear(); st.units.forEach(u=>R.syncUnit(u));
+    tiles=[]; for(let y=0;y<map.h;y++){ for(let x=0;x<map.w;x++){ tiles.push(tileAt(x,y)); } }
+    vis.clear(); st.units.forEach(u=>R.syncUnit(u)); castFx=null; auto=true; panned=false;
     hl.clear(); q.length=0; cur=null; floats.forEach(f=>f.on=0); parts.on.fill(0);
     const a=st.units.find(u=>u.id===st.active)||st.units[0]; R.centerOn(a.x,a.y,true); wake();
   };
   R.syncUnit=function(u){ const z=cellZ(u.x,u.y); vis.set(u.id,{x:u.x,y:u.y,z:z,f:u.f,hp:u.hp,alpha:u.alive?1:0,flash:0,ox:0,oy:0,walk:0,jump:0}); };
+  R.rebuildTile=function(x,y){ if(!map||!tiles) return; tiles[y*map.w+x]=tileAt(x,y); wake(); };
   R.syncAll=function(){ st.units.forEach(u=>R.syncUnit(u)); wake(); };
   R.vis=vis;
   R.size=function(w,h){
     cssW=Math.max(100,w|0); cssH=Math.max(100,h|0);
     const big=cssW>=720&&cssH>=420; S=userS||(big?3:2);
     if(!userS && big && (cssW/3<200)) S=2;
+    if(auto&&map) S=fitS();
     W=Math.max(60,Math.floor(cssW/S)); H=Math.max(60,Math.floor(cssH/S));
     dpr=Math.min(2,window.devicePixelRatio||1);
     cv.width=W; cv.height=H; cv.style.width=(W*S)+"px"; cv.style.height=(H*S)+"px";
     cv.style.left=Math.floor((cssW-W*S)/2)+"px"; cv.style.top=Math.floor((cssH-H*S)/2)+"px";
     ov.width=Math.round(cssW*dpr); ov.height=Math.round(cssH*dpr); ov.style.width=cssW+"px"; ov.style.height=cssH+"px";
-    g.imageSmoothingEnabled=false; if(map){ clamp(); wake(); }
+    g.imageSmoothingEnabled=false;
+    if(map){ if(auto&&!panned){ const b=bounds(); if(fitsAll()){ cam.tx=cam.x=(b.x0+b.x1)/2; cam.ty=cam.y=(b.y0+b.y1)/2; } else { const a=st&&(st.units.find(u=>u.id===st.active)||st.units[0]); if(a) R.centerOn(a.x,a.y,true); } } clamp(); wake(); }
   };
-  R.getS=()=>S; R.setZoom=function(z){ userS=z|0; R.size(cssW,cssH); };
-  R.cycleZoom=function(){ const order=[1,2,3]; const i=order.indexOf(S); userS=order[(i+1)%3]; R.size(cssW,cssH); return userS; };
-  function bounds(){ const zm=4; return {x0:-(map.h)*16-8,x1:(map.w)*16+8,y0:-zm*ZH-6,y1:(map.w+map.h)*8+zm*ZH+18}; }
+  /* adattamento automatico: scala a tutta la griglia (intera se entra, altrimenti 1x) */
+  function fitS(){ const b=bounds(), pad=6, fs=Math.min((cssW-pad*2)/(b.x1-b.x0),(cssH-pad*2)/(b.y1-b.y0)); return fs>=2?Math.min(3,Math.floor(fs)):Math.max(1,Math.floor(fs*20)/20); }
+  function fitsAll(){ const b=bounds(); return (b.x1-b.x0)*S<=cssW+1&&(b.y1-b.y0)*S<=cssH+1; }
+  R.fit=function(){ auto=true; panned=false; userS=0; R.size(cssW,cssH); if(!fitsAll()&&st){ const a=st.units.find(u=>u.id===st.active)||st.units[0]; if(a) R.centerOn(a.x,a.y,true); } wake(); };
+  R.getS=()=>S; R.setZoom=function(z){ auto=false; userS=z|0; R.size(cssW,cssH); };
+  R.cycleZoom=function(){ const order=[1,2,3]; const i=order.indexOf(Math.round(S)); auto=false; userS=order[(i+1)%3]; R.size(cssW,cssH); return userS; };
+  function bounds(){ let zm=0; for(let y=0;y<map.h;y++) for(let x=0;x<map.w;x++){ const c=map.cells[y][x]; if(c&&c.z>zm) zm=c.z; } return {x0:-(map.h-1)*16-18,x1:(map.w-1)*16+18,y0:-zm*ZH-24,y1:(map.w+map.h-2)*8+30}; }
   function clamp(){ const b=bounds(); const cl=(v,a,bb,half)=>{ if(bb-a<=half*2) return (a+bb)/2; return Math.max(a+half-12,Math.min(bb-half+12,v)); };
     cam.tx=cl(cam.tx,b.x0,b.x1,W/2); cam.ty=cl(cam.ty,b.y0,b.y1,H/2); }
   R.centerOn=function(x,y,snap){ const z=cellZ(x,y), p=proj(x,y,z); cam.tx=p.x; cam.ty=p.y-6; clamp(); if(snap){cam.x=cam.tx;cam.y=cam.ty;} wake(); };
-  R.panBy=function(dxCss,dyCss){ cam.tx-=dxCss/S; cam.ty-=dyCss/S; clamp(); cam.x=cam.tx; cam.y=cam.ty; wake(); };
+  R.panBy=function(dxCss,dyCss){ panned=true; cam.tx-=dxCss/S; cam.ty-=dyCss/S; clamp(); cam.x=cam.tx; cam.y=cam.ty; wake(); };
   R.setHL=function(m){ hl.clear(); if(m) m.forEach((v,k)=>hl.set(k,v)); wake(); };
   R.addHL=function(k,v){ hl.set(k,v); wake(); };
   R.setCursor=function(c){ cursor=c; wake(); };
@@ -35527,6 +36219,7 @@ function create(host, opt){
 
   /* ---------- coda di animazioni ---------- */
   const DUR={move:150,atk:260,hit:300,ko:520,turn:260,float:700,banner:900};
+  const TAC_STATUS_COL={bruciatura:"#ff9a3c",veleno:"#9be84a",sanguinamento:"#e0463c",congelamento:"#bfe6ff",paralisi:"#ffe85a",cecita:"#c8c8d8",silenzio:"#c8b0e8",paura:"#b090d8",prono:"#e8d8b0",rallentato:"#8ab0e0",debolezza:"#c8a890",fragilita:"#e8a0a0",immobile:"#d8b878",marchio:"#ff7a5c",provocato:"#ffb04a",rigenerazione:"#9be8a8",benedizione:"#fff3b0",velocizzato:"#8fe8f0"};
   R.play=function(events){
     notify=true;
     for(const e of events){
@@ -35537,7 +36230,15 @@ function create(host, opt){
       else if(e.t==="turn") q.push({k:"turn",e,t:0,d:DUR.turn});
       else if(e.t==="wait") q.push({k:"face",e,t:0,d:1});
       else if(e.t==="end") q.push({k:"banner",e,t:0,d:DUR.banner});
+      else if(e.t==="cast") q.push({k:"cast",e,t:0,d:e.rk==="se"?330:430,done:0});
+      else if(e.t==="dmg") q.push({k:"dmg",e,t:0,d:e.chain?140:200,done:0});
+      else if(e.t==="dot"||e.t==="heal") q.push({k:e.t,e,t:0,d:230,done:0});
+      else if(e.t==="push"||e.t==="tp"||e.t==="leap") q.push({k:"jump",e,t:0,d:e.t==="push"?200:e.t==="tp"?320:380,done:0});
+      else if(e.t==="terrain") q.push({k:"terr",e,t:0,d:200,done:0});
+      else if(e.t==="revive"||e.t==="summon"||e.t==="gone") q.push({k:"life",e,t:0,d:340,done:0});
+      else if(e.t==="status"||e.t==="buff"||e.t==="react"||e.t==="fail"||e.t==="skip"||e.t==="trap"||e.t==="trapset"||e.t==="boom"||e.t==="standup") q.push({k:"note",e,t:0,d:e.t==="boom"?340:e.t==="status"&&!e.on?1:260,done:0});
     }
+    q.push({k:"sync",e:{},t:0,d:1});
     wake();
   };
   R.skip=function(){ speed=0; };
@@ -35560,11 +36261,65 @@ function create(host, opt){
       if(!cur.done && tt>=hitT){ cur.done=1; impact(e,tv); }
       if(tv.off!=null){} }
     else if(cur.k==="ko"){ const v=vis.get(e.id); v.alpha=Math.max(0,1-u); v.oy=u*4; }
+    else if(cur.k==="cast"){ const v=vis.get(e.id); if(v){ v.f=e.f==null?v.f:e.f; v.oy=-Math.sin(Math.min(1,u)*Math.PI)*2.5; }
+      if(!cur.done){ cur.done=1; startCast(e); }
+      const tv0=vis.get(e.id); if(e.rk!=="se"&&e.rk!=="mischia"&&e.rk!=="dir"&&tv0&&cur.t<190){ const p0=proj(tv0.x,tv0.y,tv0.z), cz=cellZ(e.x,e.y), p1=proj(e.x,e.y,cz), k2=Math.min(1,cur.t/190); cur.px=p0.x+(p1.x-p0.x)*k2; cur.py=p0.y+(p1.y-p0.y)*k2-10; cur.proj=1; } else cur.proj=0;
+      if(castFx) castFx.a=Math.max(0,Math.min(1,(cur.t-120)/120))*(1-Math.max(0,(u-0.7)/0.3)); }
+    else if(cur.k==="dmg"){ if(!cur.done){ cur.done=1; impactDmg(e); } }
+    else if(cur.k==="dot"||cur.k==="heal"){ if(!cur.done){ cur.done=1; const tv=vis.get(e.target||e.id); if(tv){ tv.hp=e.hp; const p=proj(tv.x,tv.y,tv.z);
+        if(cur.k==="heal"){ addFloat("+"+e.amt,p.x,p.y-24,"#8fe8a0",1); emit(p.x,p.y-8,8,"#9be8a8",0.8,0.9); }
+        else { tv.flash=0.6; const col={fuoco:"#ff9a3c",veleno:"#9be84a",gas:"#c8d84a",lava:"#ff7a2a",trappola:"#ffb0a0",caduta:"#e8d8b0"}[e.src]||"#f3ead4"; addFloat("-"+e.dmg,p.x,p.y-24,col,1); emit(p.x,p.y-8,5,col,0.9,0.5); } } } }
+    else if(cur.k==="jump"){ const v=vis.get(e.id); if(v){ const a=e.from, b=e.to; const k2=Math.min(1,u);
+        if(cur.k==="jump"&&e.t==="tp"){ v.alpha=k2<0.5?1-k2*2:(k2-0.5)*2; v.x=k2<0.5?a[0]:b[0]; v.y=k2<0.5?a[1]:b[1]; v.z=cellZ(v.x,v.y); }
+        else { v.x=a[0]+(b[0]-a[0])*k2; v.y=a[1]+(b[1]-a[1])*k2; v.z=cellZ(a[0],a[1])+(cellZ(b[0],b[1])-cellZ(a[0],a[1]))*k2; v.jump=e.t==="leap"?Math.sin(k2*Math.PI)*10:Math.sin(k2*Math.PI)*2; }
+        R.centerOn(v.x,v.y); } }
+    else if(cur.k==="terr"){ if(!cur.done){ cur.done=1; R.rebuildTile(e.x,e.y); const p=proj(e.x,e.y,cellZ(e.x,e.y)); emit(p.x,p.y,10,e.fx==="fire"?"#ff9a3c":e.fx==="ice"?"#cfeeff":e.ch==="w"?"#6fb8c8":"#d8c8a0",1,0.7); } }
+    else if(cur.k==="life"){ const v=vis.get(e.id); const u2=st.units.find(x=>x.id===e.id);
+      if(!v&&u2){ R.syncUnit(u2); } const vv=vis.get(e.id); if(vv){ if(e.t==="gone") vv.alpha=0; else { if(!cur.done){ cur.done=1; if(e.t==="summon"){ vv.x=e.x; vv.y=e.y; vv.z=cellZ(e.x,e.y); vv.hp=u2?u2.hp:1; } if(e.t==="revive"&&e.hp!=null) vv.hp=e.hp; const p=proj(vv.x,vv.y,vv.z); emit(p.x,p.y-8,e.t==="revive"?12:10,e.t==="revive"?"#fff3b0":"#a070e8",1,0.9); }
+        vv.alpha=Math.min(1,u); } } }
+    else if(cur.k==="note"){ if(!cur.done){ cur.done=1; noteFx(e); } }
     else if(cur.k==="turn"){ const a=st.units.find(x=>x.id===e.id); if(a) R.centerOn(vis.get(a.id).x,vis.get(a.id).y); }
     if(cur.t>=cur.d){ finish(cur); cur=null; }
   }
+  const NOTE_COL={buff:"#9bd0ff",react:"#ffd36a",fail:"#d8c8e8",skip:"#b8c8e8",trap:"#ffb0a0",trapset:"#e8d8a0",standup:"#e8d8b0"};
+  function noteFx(e){
+    const v=vis.get(e.id||e.target); let p=v?proj(v.x,v.y,v.z):(e.x!=null?proj(e.x,e.y,cellZ(e.x,e.y)):null); if(!p) return;
+    if(e.t==="status"){ if(!e.on) return; addFloat((e.name||e.st).slice(0,10),p.x,p.y-30,TAC_STATUS_COL[e.st]||"#e8d8b0",1); emit(p.x,p.y-10,6,TAC_STATUS_COL[e.st]||"#e8d8b0",0.8,0.5); }
+    else if(e.t==="buff"){ addFloat((e.name||"BUFF").slice(0,10),p.x,p.y-30,"#9bd0ff",1); emit(p.x,p.y-10,e.kind==="shield"?10:6,e.kind==="shield"?"#bfe6ff":"#ffd36a",0.9,0.8); }
+    else if(e.t==="react"){ addFloat((e.name||"REAZIONE").slice(0,11),p.x,p.y-32,"#ffd36a",1); if(e.dmg!=null&&e.target){ const tv=vis.get(e.target); if(tv){ tv.hp=e.hp; tv.flash=1; const q2=proj(tv.x,tv.y,tv.z); addFloat("-"+e.dmg,q2.x,q2.y-22,"#f3ead4",1); emit(q2.x,q2.y-10,6,"#ffe2a8",1,0.5); } } }
+    else if(e.t==="fail"){ addFloat("BLOCCATO",p.x,p.y-28,"#d8c8e8",1); }
+    else if(e.t==="skip"){ addFloat("FERMO",p.x,p.y-28,"#b8e0ff",1); emit(p.x,p.y-10,8,"#cfeeff",0.7,0.3); }
+    else if(e.t==="standup"){ addFloat("SI RIALZA",p.x,p.y-28,"#e8d8b0",1); }
+    else if(e.t==="trap"){ addFloat("TRAPPOLA",p.x,p.y-28,"#ffb0a0",1); shake=2; shakeT=100; emit(p.x,p.y-4,10,"#ff8a6a",1.2,0.8); }
+    else if(e.t==="trapset"){ addFloat("TESA",p.x,p.y-12,"#e8d8a0",1); }
+    else if(e.t==="boom"){ emit(p.x,p.y-6,24,"#ffd36a",1.8,0.9); emit(p.x,p.y-6,12,"#ff7a2a",1.4,0.5); shake=3; shakeT=160; castFx={cells:[[e.x,e.y]],hostile:true,a:1,col:"#ff9a3c",set:new Set([e.x+","+e.y])}; }
+  }
+  const ELEM_COL={fisico:["#f3ead4","#ffe2a8"],fiamma:["#ff7a2a","#ffd36a"],gelo:["#8fd8ff","#e6f6ff"],fulmine:["#ffe85a","#ffffff"],marea:["#4aa8d8","#bfe6ff"],radice:["#6fb04a","#c0e88a"],morte:["#9a7ad0","#d8c8f0"],luce:["#fff3b0","#ffffff"],ombra:["#8a5bd0","#c8a8f0"]};
+  function startCast(e){
+    const v=vis.get(e.id), col=(ELEM_COL[e.elem]||ELEM_COL.fisico);
+    if(v){ const p=proj(v.x,v.y,v.z); if(e.name) addFloat(e.name.slice(0,12),p.x,p.y-34,e.hostile===false?"#9be8a8":"#ffd36a",1); emit(p.x,p.y-12,6,col[0],0.7,0.9); }
+    castFx={cells:e.cells||[],hostile:e.hostile!==false,a:0,col:col[0],elem:e.elem}; castFx.set=new Set(castFx.cells.map(c=>c[0]+","+c[1]));
+    (e.cells||[]).forEach(c=>{ if(Math.random()<0.7){ const q2=proj(c[0],c[1],cellZ(c[0],c[1])); emit(q2.x,q2.y-3,e.elem==="fiamma"||e.elem==="fulmine"?3:2,col[Math.random()<0.5?0:1],0.9,e.elem==="gelo"?-0.1:0.7); } });
+  }
+  function impactDmg(e){
+    const tv=vis.get(e.target); if(!tv) return; const p=proj(tv.x,tv.y,tv.z); const col=(ELEM_COL[e.elem]||ELEM_COL.fisico);
+    if(e.hit){ tv.hp=e.hp!=null?e.hp:Math.max(0,tv.hp-e.dmg); tv.flash=1;
+      emit(p.x,p.y-10,e.crit?16:9,e.crit?"#ff5a3c":col[0],e.crit?1.8:1.1,0.6);
+      addFloat((e.crit?"":"-")+e.dmg+(e.crit?"!":""),p.x,p.y-24,e.crit?"#ff7a4a":(e.aff>1?"#ffd36a":e.aff<1&&e.aff!=null?"#a8b0c8":"#f3ead4"),e.crit?2:1);
+      if(e.sh) addFloat("-"+e.sh,p.x+8,p.y-14,"#9bd0ff",1);
+      if(e.crit){ shake=4; shakeT=140; } else { shake=1.5; shakeT=80; } }
+    else { addFloat(e.dodged?"SCHIVA":"MISS",p.x,p.y-22,"#b8b2a4",1); }
+  }
   function start(a){ const e=a.e; if(a.k==="snap"){ const v=vis.get(e.id); v.x=e.to[0];v.y=e.to[1];v.z=cellZ(e.to[0],e.to[1]); } if(a.k==="turn") R.centerOn(vis.get(e.id).x,vis.get(e.id).y); if(a.k==="banner") bannerT=e.r; }
   function finish(a){ const e=a.e;
+    if(a.k==="cast"){ const v=vis.get(e.id); if(v) v.oy=0; if(!a.done){ a.done=1; startCast(e); } castFx=null; }
+    if(a.k==="dmg"&&!a.done){ a.done=1; impactDmg(e); }
+    if((a.k==="dot"||a.k==="heal")&&!a.done){ a.done=1; const tv=vis.get(e.target||e.id); if(tv) tv.hp=e.hp; }
+    if(a.k==="jump"){ const v=vis.get(e.id); if(v){ v.x=e.to[0]; v.y=e.to[1]; v.z=cellZ(e.to[0],e.to[1]); v.jump=0; v.alpha=1; } }
+    if(a.k==="terr"&&!a.done){ a.done=1; R.rebuildTile(e.x,e.y); }
+    if(a.k==="life"){ const u2=st.units.find(x=>x.id===e.id); if(!vis.get(e.id)&&u2) R.syncUnit(u2); const vv=vis.get(e.id); if(vv){ vv.alpha=e.t==="gone"?0:1; if(e.t==="summon"){ vv.x=e.x; vv.y=e.y; vv.z=cellZ(e.x,e.y); } if(e.t==="revive"&&e.hp!=null) vv.hp=e.hp; } }
+    if(a.k==="note"&&!a.done){ a.done=1; noteFx(e); }
+    if(a.k==="sync"){ st.units.forEach(u=>{ let v=vis.get(u.id); if(!v){ R.syncUnit(u); v=vis.get(u.id); } v.hp=u.hp; v.x=u.x; v.y=u.y; v.z=cellZ(u.x,u.y); v.f=u.f; v.ox=0; v.oy=0; v.jump=0; v.walk=0; v.alpha=u.alive?1:0; }); if(map) for(const k in (st.tov||{})){ const pp=k.split(",").map(Number); if(tiles[pp[1]*map.w+pp[0]]!==tileAt(pp[0],pp[1])) tiles[pp[1]*map.w+pp[0]]=tileAt(pp[0],pp[1]); } castFx=null; }
     if(a.k==="move"){ const v=vis.get(e.id), l=e.path[e.path.length-1]; v.x=l[0];v.y=l[1];v.z=cellZ(l[0],l[1]);v.jump=0;v.walk=0;v.f=e.f; }
     if(a.k==="atk"){ const v=vis.get(e.id); v.ox=0;v.oy=0; if(!a.done){ a.done=1; impact(e,vis.get(e.target)); } }
     if(a.k==="ko"){ const v=vis.get(e.id); v.alpha=0; }
@@ -35584,7 +36339,16 @@ function create(host, opt){
 
   /* ---------- disegno ---------- */
   const SPR=()=>window.MRTAC_SPR;
+  const PIPC={bruciatura:"#ff9a3c",veleno:"#9be84a",sanguinamento:"#e0463c",congelamento:"#bfe6ff",paralisi:"#ffe85a",cecita:"#c8c8d8",silenzio:"#c8b0e8",paura:"#b090d8",prono:"#e8d8b0",rallentato:"#8ab0e0",debolezza:"#c8a890",fragilita:"#e8a0a0",immobile:"#d8b878",marchio:"#ff7a5c",provocato:"#ffb04a",rigenerazione:"#9be8a8",benedizione:"#fff3b0",velocizzato:"#8fe8f0"};
+  function drawCrystal(sx,sy,now,u){ const b=Math.round(Math.sin(now/260)*1.2); const y=sy-2+b;
+    g.globalAlpha=0.5; g.fillStyle="#000"; g.fillRect(sx-5,sy,10,2); g.globalAlpha=1;
+    g.fillStyle="#0b0706"; g.fillRect(sx-4,y-13,8,14); g.fillRect(sx-3,y-15,6,2); g.fillRect(sx-2,y-16,4,1);
+    g.fillStyle="#4a8fd8"; g.fillRect(sx-3,y-12,6,12); g.fillRect(sx-2,y-14,4,2); g.fillStyle="#9bd0ff"; g.fillRect(sx-2,y-12,2,9); g.fillStyle="#e6f6ff"; g.fillRect(sx-2,y-11,1,4);
+    g.fillStyle="#2a5a9a"; g.fillRect(sx+1,y-10,2,9);
+    const left=u.koWin>0?u.koWin:0; g.fillStyle="#0b0706"; g.fillRect(sx-5,y-21,10,5); g.fillStyle="#ffd36a"; for(let i=0;i<left;i++) g.fillRect(sx-4+i*3,y-20,2,3);
+  }
   function drawUnit(u,v,now){
+    const p0=proj(v.x,v.y,v.z); if(!u.alive&&u.crystal&&!u.gone&&v.alpha<=0.01){ drawCrystal(Math.round(W/2+p0.x-Math.round(cam.x)),Math.round(H/2+p0.y-Math.round(cam.y)),now,u); return; }
     const sprite=SPR().get(u,v.f,v.walk), p=proj(v.x,v.y,v.z);
     const sx=Math.round(W/2+p.x-Math.round(cam.x)+v.ox), sy=Math.round(H/2+p.y-Math.round(cam.y)+v.oy-v.jump);
     /* ombra ellittica + anello squadra */
@@ -35600,7 +36364,11 @@ function create(host, opt){
     /* barra PF */
     if(v.alpha>0.2){ const bw=14,bx=sx-7,by=sy-h+1; g.fillStyle="#0b0706"; g.fillRect(bx-1,by-1,bw+2,4);
       g.fillStyle="#3a1a14"; g.fillRect(bx,by,bw,2); const f=Math.max(0,v.hp/u.maxHp); g.fillStyle=f>0.5?"#7fd06a":f>0.25?"#e8b84a":"#e0553c"; g.fillRect(bx,by,Math.round(bw*f),2); }
-    if(marker===u.id){ const bob=0; g.fillStyle="#ffd36a"; const ay=sy-h-3; g.fillRect(sx-2,ay,5,1); g.fillRect(sx-1,ay+1,3,1); g.fillRect(sx,ay+2,1,1); }
+    if(v.alpha>0.2&&u.alive){ const keys=Object.keys(u.status||{}); let n=0; const by2=sy-h-3;
+      for(const k of keys){ if(n>=6) break; const px0=sx-7+n*4; g.fillStyle="#0b0706"; g.fillRect(px0-1,by2-1,4,4); g.fillStyle=PIPC[k]||"#fff"; g.fillRect(px0,by2,2,2); n++; }
+      if(u.shield>0&&n<6){ const px0=sx-7+n*4; g.fillStyle="#0b0706"; g.fillRect(px0-1,by2-1,4,4); g.fillStyle="#9bd0ff"; g.fillRect(px0,by2,2,2); n++; }
+      if(u.status&&u.status.provocato&&n){ } }
+    if(marker===u.id){ const bob=0; g.fillStyle="#ffd36a"; const ay=sy-h-8; g.fillRect(sx-2,ay,5,1); g.fillRect(sx-1,ay+1,3,1); g.fillRect(sx,ay+2,1,1); }
   }
   function frame(now){
     raf=0; now=performance.now(); if(last&&now-last<14){ raf=requestAnimationFrame(frame); return; } const dt=Math.min(50,now-(last||now)); last=now;
@@ -35629,7 +36397,8 @@ function create(host, opt){
     const sxo=shake?Math.round((Math.random()-0.5)*2*shake):0, syo=shake?Math.round((Math.random()-0.5)*2*shake):0;
     g.fillStyle=COL.bg; g.fillRect(0,0,W,H);
     const ccx=Math.round(cam.x)-sxo, ccy=Math.round(cam.y)-syo, ox=W/2-ccx, oy=H/2-ccy;
-    order.length=0; st.units.forEach(u=>{ const v=vis.get(u.id); if(v.alpha>0.01) order.push(u); });
+    order.length=0; trapMap.clear(); (st.traps||[]).forEach(t=>trapMap.set(t.x+","+t.y,t.team));
+    st.units.forEach(u=>{ let v=vis.get(u.id); if(!v){ R.syncUnit(u); v=vis.get(u.id); v.alpha=0; } if(v.alpha>0.01||(u.crystal&&!u.alive&&!u.gone)) order.push(u); });
     order.sort((a,b)=>{const va=vis.get(a.id),vb=vis.get(b.id);return (va.x+va.y)-(vb.x+vb.y)||va.z-vb.z;});
     let ui=0; const nd=map.w+map.h-1;
     for(let d=0;d<nd;d++){
@@ -35639,6 +36408,8 @@ function create(host, opt){
         if(tx>W||tx<-40||ty>H||ty<-80-OBJ_UP) continue;
         g.drawImage(t.cv,tx,ty);
         const k=hl.get(x+","+y); if(k) g.drawImage(HLS[k],tx,ty+t.up-8);
+        if(castFx&&castFx.a>0&&castFx.set.has(x+","+y)){ g.globalAlpha=castFx.a*0.9; g.drawImage(HLS[castFx.hostile?4:7],tx,ty+t.up-8); g.globalAlpha=1; }
+        if(trapMap.size&&trapMap.has(x+","+y)){ const ty2=ty+t.up-8; g.fillStyle="#0b0706"; g.fillRect(tx+11,ty2+5,10,6); g.fillStyle=trapMap.get(x+","+y)==="a"?"#7fd06a":"#e0553c"; g.fillRect(tx+12,ty2+6,8,1); g.fillRect(tx+12,ty2+9,8,1); g.fillRect(tx+15,ty2+5,2,6); }
         if(cursor&&cursor.x===x&&cursor.y===y){ g.drawImage(HLS[6],tx,ty+t.up-8); }
       }
       while(ui<order.length){ const v=vis.get(order[ui].id); if(Math.round(v.x+v.y)>d && !(d===nd-1)) break; if(Math.round(v.x+v.y)>d) break; drawUnit(order[ui],v,now); ui++; }
@@ -35746,6 +36517,52 @@ const CSS=`
  .tac-btn{min-height:46px;font-size:13px}
 }
 .tac-toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(20,10,8,.95);border:2px solid #b98a52;color:#f1e4c6;padding:6px 12px;border-radius:3px;font-size:13px;z-index:15;max-width:90%;text-align:center;pointer-events:none}
+.tac-cmd{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:6px 6px 8px}
+.tac-cmd .tac-btn{font-size:12.5px;letter-spacing:0;padding:3px 1px;min-height:56px}
+.tac-cmd .tac-btn span{font-size:10px;line-height:1.15;margin-top:1px}
+.tac-btn.ok{grid-column:span 3}
+.tac-btn.cx.wide{grid-column:span 2}
+.tac-msg b{color:#ffd36a}
+.tac-res{display:flex;gap:10px;font:600 13px "Work Sans",sans-serif;margin-top:2px}
+.tac-res .pm{color:#8fb8ff}.tac-res .pt{color:#ffd36a}
+.tac-chips{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
+.tac-chip{font:600 11px/16px "Work Sans",sans-serif;padding:0 6px;border:1px solid #a8321f;color:#ffb0a0;border-radius:8px;background:#2a0f0c}
+.tac-chip.g{border-color:#3d7a4a;color:#9be8a8;background:#0f2415}
+.tac-sks{grid-column:1/-1;display:flex;flex-direction:column;gap:5px;max-height:46vh;overflow:auto}
+.tac-sk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 8px;align-items:center;text-align:left;min-height:56px;padding:5px 9px;border:2px solid #8a6638;border-radius:3px;background:linear-gradient(#3a1710,#220d09);color:#f1e4c6;font:600 13.5px "Work Sans",sans-serif;cursor:pointer;width:100%}
+.tac-sk b{font:700 14px Cinzel,serif;color:#f1e4c6}
+.tac-sk .c{font:700 12px "Work Sans",sans-serif;color:#ffd36a;text-align:right;white-space:nowrap}
+.tac-sk .d{grid-column:1/-1;font:500 12.5px/1.3 "Work Sans",sans-serif;color:#d8c8a0}
+.tac-sk .w{grid-column:1/-1;font:600 11.5px "Work Sans",sans-serif;color:#ff9a86}
+.tac-sk[disabled]{opacity:.5;cursor:default;filter:grayscale(.5)}
+.tac-sk .k{font:700 10px "Work Sans";color:#9bd0ff;margin-left:6px;border:1px solid #3d5a7a;border-radius:3px;padding:0 4px}
+.tac-tabs{display:flex;gap:4px;margin:0 0 8px}
+.tac-tab{flex:1;min-height:44px;border:2px solid #8a6638;border-radius:3px;background:#1a100c;color:#d8c8a0;font:700 12.5px "Work Sans",sans-serif;cursor:pointer;padding:0 2px}
+.tac-tab.on{background:linear-gradient(#a8421f,#6a2410);color:#fff;border-color:#e0b46a}
+.tac-card ul{margin:4px 0;padding:0;list-style:none}.tac-card li{padding:5px 0;border-bottom:1px solid #2e1a12;font-size:13px;line-height:1.35}
+.tac-card li b{color:#e0b46a}.tac-card li small{display:block;color:#b8a888;font-size:11.5px}
+.tac-prev .row2{display:block;margin-top:2px}
+.tac-co{position:relative;min-height:100%;color:#e9dcc2;font-family:"Work Sans",system-ui,sans-serif}
+.tac-co h3{font:700 17px Cinzel,serif;color:#e0b46a;margin:10px 0 6px}
+.tac-co .card{border:2px solid #8a6638;background:linear-gradient(#1a0f0b,#120a08);border-radius:3px;padding:10px;margin-bottom:8px}
+.tac-co .head{display:flex;gap:10px;align-items:center}
+.tac-co .head canvas{width:44px;height:44px;image-rendering:pixelated;border:2px solid #8a6638;background:#120a08;flex:0 0 44px}
+.tac-co .head .t{flex:1;min-width:0}.tac-co .head .n{font:700 15px Cinzel,serif}.tac-co .head .s{font-size:12px;color:#b8a888}
+.tac-co .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tac-co .b{flex:1;min-width:92px;min-height:44px;border:2px solid #8a6638;border-radius:3px;background:linear-gradient(#3a1710,#220d09);color:#f1e4c6;font:700 13px "Work Sans",sans-serif;cursor:pointer;padding:4px 8px}
+.tac-co .b[disabled]{opacity:.4;cursor:default}.tac-co .b.on{outline:3px solid #ffd36a;outline-offset:-5px}.tac-co .b.g{background:linear-gradient(#1f4a2a,#12301a);border-color:#6ac07a}
+.tac-co .sl{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tac-co .sl .b{text-align:left;font-weight:600;font-size:12.5px;min-width:30%}
+.tac-co .sl .b small{display:block;color:#d8c8a0;font-weight:500;font-size:11px}
+.tac-co .jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.tac-co .muted{color:#b8a888;font-size:12.5px}
+.tac-co .bar{height:7px;background:#2a130e;border:1px solid #000;margin-top:4px}.tac-co .bar i{display:block;height:100%;background:#7fd06a}
+.tac-co .bar.x i{background:#6aa0e8}
+
+.tac-act{display:flex;gap:5px;margin-top:3px}
+.tac-act span{font:700 11px/16px "Work Sans",sans-serif;padding:0 7px;border-radius:4px}
+.tac-act .rd{background:#244632;color:#91d4a5}
+.tac-act .sp{background:#393431;color:#898078;text-decoration:line-through}
 `;
 function ensureCss(){ if(document.getElementById("mr-tac-css")) return; const s=document.createElement("style"); s.id="mr-tac-css"; s.textContent=CSS; document.head.appendChild(s); }
 const $=(tag,cls,html)=>{const e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e;};
@@ -35761,33 +36578,49 @@ function mapFor(dungeonId,depth){ if(MAPS_BY_DUNGEON[dungeonId]) return MAPS_BY_
 const NAMES_G=["Brenno","Ilda","Osric","Mara","Tobia","Sira"];
 
 function startFromDungeon(key, enemy){
+  migrate();
   const r=STATE.rpg, hero=rpgHero(), dg=rpgDungeon(hero.dungeonId), derived=rpgDerivedHero(hero,rpgInv()), map=r.dungeonMap;
   const depth=hero.depth||1, mapId=mapFor(hero.dungeonId,depth), slots=C.TAC_MAPS[mapId].e.length;
+  const members=deployed(), nAl=Math.max(3,1+members.length);
   const keys=[key], list=[enemy];
   if(map&&map.monsters&&!enemy.boss){
     const [tx,ty]=key.split(",").map(Number);
     Object.keys(map.monsters).forEach(k=>{ if(k===key||list.length>=slots-1) return; const m=map.monsters[k]; if(!m||m.boss||!m.alert) return; const [x,y]=k.split(",").map(Number); if(Math.abs(x-tx)+Math.abs(y-ty)<=3){ keys.push(k); list.push(m); } });
   }
-  const want=enemy.boss?3:3;
+  const want=Math.min(slots,nAl+((depth>=3&&!enemy.boss)?1:0));
   const pool=(dg&&dg.pool&&dg.pool.length)?dg.pool:["Goblin"];
   while(list.length<want){ const nm=pool[Math.floor(Math.random()*pool.length)]; const e=rpgScaleMonster(rpgMonsterData(nm),depth,dg,false); list.push(e); }
   const seed=(Math.random()*4294967296)>>>0;
   const lv=hero.level;
-  const allies=[C.tacHeroOpts(derived),C.tacGregarioOpts("guerriero",NAMES_G[seed%3],lv),C.tacGregarioOpts("ranger",NAMES_G[3+seed%3],lv)];
+  const allies=[C.tacHeroOpts(derived,hero.tac)];
+  members.forEach(m=>allies.push(C.tacMemberOpts(m)));
+  const fill=["guerriero","ranger"]; let gi=0; while(allies.length<3){ allies.push(C.tacGregarioOpts(fill[gi%2],NAMES_G[(seed+gi*3)%6],lv)); gi++; }
   const enemies=list.map(e=>C.tacEnemyOpts(e,e.boss?null:rpgMonsterData(e.baseName||e.name),lv,depth));
   enemies.sort((a,b)=>(a.kind==="melee"?0:1)-(b.kind==="melee"?0:1));
   const st=C.tacCreateBattle({seed,mapId,allies,enemies,depth,meta:null});
   C.tacStart(st);
-  r.tbattle={v:1,st:clone(st),meta:{keys:keys.slice(0,list.length),killedKeys:keys,dungeonId:hero.dungeonId,depth,startedAt:Date.now()}};
+  r.tbattle={v:1,st:clone(st),meta:{id:uid(),keys:keys.slice(0,list.length),killedKeys:keys,dungeonId:hero.dungeonId,depth,startedAt:Date.now()}};
   M=null;
   rpgLog((enemy.boss?"Il guardiano ":"Un ")+enemy.name+" ti sbarra la strada: la battaglia ha inizio.");
   if(enemy.boss) rpgSfxPlay("rpg-boss");
   rpgGo("combat");
 }
+/* ---------- migrazione 1.145.0 -> 1.146.0 (idempotente) ---------- */
+function charNeeds(h){ return !!(h&&!(h.tac&&h.tac.v===C.TAC_VERSION)); }
+function needsMigration(r){ return !!(r&&(charNeeds(r.hero)||(r.roster||[]).some(s=>s&&charNeeds(s.hero))||(r.hero&&!r.hero.company)||(r.tbattle&&r.tbattle.st&&r.tbattle.st.v<2))); }
+function migrate(){
+  const r=(typeof STATE!=="undefined")&&STATE&&STATE.rpg; if(!r||!needsMigration(r)) return false;
+  try{ const k=(typeof SAVEKEY!=="undefined"?SAVEKEY:"grimorio_dnd_v1")+"_pretac"; if(!localStorage.getItem(k)) localStorage.setItem(k,JSON.stringify(r)); }catch(e){}
+  if(r.hero){ C.tacMigrateChar(r.hero); if(!r.hero.company) r.hero.company={m:[],dep:[]}; }
+  (r.roster||[]).forEach(s=>{ if(s&&s.hero){ C.tacMigrateChar(s.hero); if(!s.hero.company) s.hero.company={m:[],dep:[]}; } });
+  if(r.tbattle&&r.tbattle.st&&r.tbattle.st.v<2){ try{ C.tacPatchBattle(r.tbattle.st); if(r.tbattle.meta&&!r.tbattle.meta.id) r.tbattle.meta.id=uid(); }catch(e){ r.tbattle=null; } }
+  try{ persist(); }catch(e){}
+  return true;
+}
 
 /* ---------- vista ---------- */
 function view(){
-  ensureCss();
+  ensureCss(); migrate();
   const tb=STATE.rpg.tbattle; if(!tb) return $("div");
   if(!M || M.tb!==tb) build(tb);
   return M.root;
@@ -35804,13 +36637,13 @@ function build(tb){
   M.info=$("div","tac-info"); M.cmd=$("div","tac-cmd");
   M.left=$("div","tac-left"); M.right=$("div","tac-right"); M.info2=$("div","tac-info"); M.log=$("div","tac-log"); M.right.append(M.info2,M.log);
   root.append(top,M.ct,M.stage,M.info,M.cmd,M.left,M.right);
-  const R=R0.create(M.stage); M.R=R; M.fl=$("div","tac-float"); M.fl.append(M.bSpeed,M.bZoom,btn("◎","Centra",()=>M.R.centerOn(...actorXY()),"tac-ib"),M.bSkip); M.stage.appendChild(M.fl); R.setSpeed(M.speed); R.setBattle(st); R.setIdle(()=>pump());
+  const R=R0.create(M.stage); M.R=R; M.fl=$("div","tac-float"); M.fl.append(M.bSpeed,M.bZoom,btn("◎","Centra",()=>{M.R.fit();},"tac-ib"),M.bSkip); M.stage.appendChild(M.fl); R.setSpeed(M.speed); R.setBattle(st); R.setIdle(()=>pump());
   window.MRTAC_SPR_READY=1;
   bindInput(); sizeNow();
   if(typeof ResizeObserver!=="undefined"){ M.ro=new ResizeObserver(()=>sizeNow()); M.ro.observe(M.stage); }
   M.kd=e=>onKey(e); document.addEventListener("keydown",M.kd);
   M.vis=()=>{ if(document.hidden) {} };
-  setTimeout(()=>{ sizeNow(); R.centerOn(...actorXY(),true); pump(); },30);
+  setTimeout(()=>{ sizeNow(); R.fit(); pump(); },30);
   refresh();
 }
 function teardown(){ if(!M) return; try{ M.ro&&M.ro.disconnect(); document.removeEventListener("keydown",M.kd); M.R.destroy(); M.root.remove(); }catch(e){} M=null; }
@@ -35828,7 +36661,7 @@ function exec(cmd){
   const r=C.tacDispatch(M.st,cmd);
   if(!r.ok){ toast(r.err||"Azione non valida"); return false; }
   M.R.play(r.events); sfxFor(r.events);
-  M.mode="idle"; M.pend=null; clearHL(); M.sel=null;
+  M.mode="idle"; M.pend=null; M.sk=null; clearHL(); M.sel=null;
   r.events.forEach(logEv);
   refresh(); M.R.wake();
   if(!M.R.busy()) setTimeout(pump,0);
@@ -35839,7 +36672,15 @@ function nameOf(id){ const u=C.tacUnit(M.st,id); return u?u.name:"?"; }
 function logEv(e){
   let t=null;
   if(e.t==="attack"){ t=nameOf(e.id)+" attacca "+nameOf(e.target)+": "+(e.hit?(e.crit?"CRITICO ":"")+e.dmg+" danni"+(e.facing==="retro"?" (alle spalle)":e.facing==="fianco"?" (di fianco)":""):"mancato"); }
-  else if(e.t==="ko") t=nameOf(e.id)+" cade.";
+  else if(e.t==="cast") t=nameOf(e.id)+" usa "+e.name+".";
+  else if(e.t==="dmg"&&!e.chain) t="  "+nameOf(e.target)+": "+(e.hit?(e.crit?"CRITICO ":"")+e.dmg+" danni":(e.dodged?"schivato":"mancato"));
+  else if(e.t==="dmg") t="  Il fulmine salta su "+nameOf(e.target)+": "+e.dmg+" danni";
+  else if(e.t==="heal") t="  "+nameOf(e.target)+" recupera "+e.amt+" PF";
+  else if(e.t==="dot") t="  "+nameOf(e.id)+" subisce "+e.dmg+" danni ("+e.src+")";
+  else if(e.t==="status"&&e.on) t="  "+nameOf(e.id)+": "+e.name;
+  else if(e.t==="react") t="  Reazione di "+nameOf(e.id)+": "+e.name;
+  else if(e.t==="skip") t="  "+nameOf(e.id)+" salta il turno ("+e.why+")";
+  else if(e.t==="ko") t=nameOf(e.id)+(e.crystal?" cade (cristallo: rianimabile per 3 attivazioni).":" cade.");
   else if(e.t==="turn") t="— Turno di "+nameOf(e.id)+" —";
   if(t){ M.logs=(M.logs||[]); M.logs.unshift(t); if(M.logs.length>40) M.logs.length=40; }
 }
@@ -35864,10 +36705,14 @@ function auto(){ if(!isMine()||M.R.busy()) return; const ev=C.tacRunAiTurn(M.st)
 /* ---------- modalita' di comando ---------- */
 function clearHL(){ M.R.setHL(null); M.R.setPath(null); M.R.setCursor(null); M.R.setFacingArrows(null); }
 function setMode(m){
-  M.mode=m; M.pend=null; clearHL(); const a=actor(), R=M.R;
+  M.mode=m; M.pend=null; M.pv=null; if(m!=="skill") M.sk=null; clearHL(); const a=actor(), R=M.R;
   if(m==="move"&&a){ const area=C.tacMoveArea(M.st,a), hl=new Map(); area.stops.forEach((c,k)=>{ if(k!==C.tacKey(a.x,a.y)) hl.set(k,1); }); M.area=area; R.setHL(hl); R.centerOn(a.x,a.y); }
   else if(m==="attack"&&a){ const hl=new Map(), map=C.tacMapOf(M.st.mapId); for(let y=0;y<map.h;y++)for(let x=0;x<map.w;x++){ const info=C.tacAttackInfo(M.st,a,{alive:true,team:"?",x,y}); if(info.ok&&!(x===a.x&&y===a.y)) hl.set(x+","+y,2); }
     C.tacAlive(M.st,"e").forEach(d=>{ if(C.tacAttackInfo(M.st,a,d).ok) hl.set(d.x+","+d.y,3); }); M.tgts=C.tacTargetsFrom(M.st,a,a.x,a.y).map(d=>d.id); R.setHL(hl); }
+  else if(m==="skill"&&a&&M.sk){ const sk=M.sk, hostile=C.tacIsHostile(sk), hl=new Map(), cells=C.tacRangeCells(M.st,a,sk); M.tcells=new Map();
+    cells.forEach(c=>{ const k=c[0]+","+c[1], ck=C.tacSkillCheck(M.st,a,sk,c[0],c[1]); M.tcells.set(k,ck); hl.set(k,ck.ok?(hostile?3:7):2); });
+    R.setHL(hl); R.centerOn(a.x,a.y);
+    if(sk.range.k==="se"){ const ck=M.tcells.get(a.x+","+a.y); if(ck&&ck.ok){ M.pend={x:a.x,y:a.y}; showArea(); } } }
   else if(m==="face"&&a){ const arr=[0,1,2,3].map(f=>({x:a.x,y:a.y,dx:DIRDXY[f][0],dy:DIRDXY[f][1],on:a.f===f})); R.setFacingArrows(arr); }
   refresh();
 }
@@ -35879,6 +36724,12 @@ function onTap(h){
     const k=h.x+","+h.y; if(!M.area||!M.area.stops.has(k)||k===C.tacKey(a.x,a.y)){ toast("Cella non raggiungibile"); return; }
     if(M.pend&&M.pend.x===h.x&&M.pend.y===h.y){ exec({c:"move",x:h.x,y:h.y}); return; }
     M.pend={x:h.x,y:h.y}; const path=C.tacPathTo(M.area,a,h.x,h.y); M.R.setPath([[a.x,a.y]].concat(path)); M.R.setCursor(h); refresh(); return;
+  }
+  if(M.mode==="skill"&&isMine()&&h){
+    const k=h.x+","+h.y, ck=M.tcells&&M.tcells.get(k);
+    if(!ck){ toast("Fuori portata"); return; } if(!ck.ok){ toast(ck.reason||"Bersaglio non valido"); return; }
+    if(M.pend&&M.pend.x===h.x&&M.pend.y===h.y){ confirm(); return; }
+    M.pend={x:h.x,y:h.y}; showArea(); refresh(); return;
   }
   if(M.mode==="attack"&&isMine()){
     const d=h&&h.unit; if(!d||d.team===a.team){ if(h) toast("Scegli un nemico"); return; }
@@ -35896,7 +36747,8 @@ function onKey(e){
   const k=e.key; const mine=isMine()&&!M.R.busy();
   if(k==="Escape"){ cancelMode(); return; }
   if(!mine) return;
-  if(k==="1"){ doMove(); } else if(k==="2"){ doAttack(); } else if(k==="3"){ setMode("face"); } else if(k==="4"){ openStatus(); }
+  if(M.mode==="skills"&&/^[1-9]$/.test(k)){ const sk=skillList(actor())[+k-1]; if(sk) pickSkill(sk); return; }
+  if(k==="1"){ doMove(); } else if(k==="2"){ doAttack(); } else if(k==="3"){ doSkills(); } else if(k==="4"){ setMode("face"); } else if(k==="5"){ openStatus(); }
   else if(k==="Enter"||k===" "){ e.preventDefault(); confirm(); }
   else if(k==="q"||k==="Q"||k==="e"||k==="E"){ if(M.mode==="face"){ const a=actor(); const f=(a.f+(k.toLowerCase()==="e"?1:3))%4; a.f=f; M.R.vis.get(a.id).f=f; setMode("face"); M.R.wake(); } }
   else if(k.startsWith("Arrow")||"wasdWASD".includes(k)){ e.preventDefault(); moveCursor(k); }
@@ -35911,16 +36763,102 @@ function moveCursor(k){
 function confirm(){
   if(M.mode==="move"&&M.pend) exec({c:"move",x:M.pend.x,y:M.pend.y});
   else if(M.mode==="attack"&&M.pend) exec({c:"attack",target:M.pend.id});
+  else if(M.mode==="skill"&&M.pend&&M.sk) exec({c:"skill",id:M.sk.id,x:M.pend.x,y:M.pend.y});
 }
-function doMove(){ const a=actor(); if(!isMine()) return; if(M.st.turn.moved&&!M.st.turn.acted){ exec({c:"undo"}); return; } if(M.st.turn.moved){ toast("Hai gia' mosso"); return; } setMode("move"); }
-function doAttack(){ if(!isMine()) return; if(M.st.turn.acted){ toast("Hai gia' agito"); return; } setMode("attack"); }
+function doMove(){ const a=actor(); if(!isMine()) return; if(M.st.turn.moved&&!M.st.turn.acted){ exec({c:"undo"}); return; } if(M.st.turn.moved){ toast("Hai già mosso"); return; } setMode("move"); }
+function doAttack(){ if(!isMine()) return; if(M.st.turn.acted){ toast("Hai già agito"); return; } setMode("attack"); }
+
+/* ---------- abilita': elenco, testo, anteprima ---------- */
+const STNAME=id=>{ const d=C.TAC_STATUS[id]; return d?d.name:id; };
+function skillList(u){ const L=[]; (u.skills||[]).forEach(id=>{ const sk=C.TAC_SKILL_BY_ID[id]||C.TAC_MON_SKILL_BY_ID[id]; if(sk) L.push(sk); }); return L; }
+function rangeText(sk){ const r=sk.range; if(r.k==="se") return "su di sé"; if(r.k==="mischia"||r.k==="dir") return "contatto"; return "portata "+(r.min||1)+"-"+r.max; }
+function areaText(sk){ const a=sk.area||{}; const n=({cerchio:"cerchio",croce:"croce",cono:"cono",linea:"linea"})[a.k]; return n?"area "+n+" "+a.r:""; }
+function costText(u,sk){ const c=C.tacSkillCost(u,sk); const t=[]; if(c.pt) t.push("PT "+c.pt); if(c.pm) t.push("PM "+c.pm); return t.length?t.join(" · "):"gratis"; }
+function skillRow(u,sk,idx,why,onpick){
+  const b=$("button","tac-sk"); b.type="button"; if(why) b.disabled=true; b.setAttribute("aria-label",sk.name+", "+costText(u,sk)+", "+rangeText(sk));
+  b.innerHTML='<b>'+esc(sk.name)+(idx!=null?'<span class="k">'+(idx+1)+'</span>':'')+'</b><span class="c">'+esc(costText(u,sk))+'</span><span class="d">'+esc([rangeText(sk),areaText(sk)].filter(Boolean).join(" · "))+" · "+esc(sk.desc||"")+'</span>'+(why?'<span class="w">'+esc(why)+'</span>':"");
+  b.onclick=onpick; return b;
+}
+function skillPanel(a){
+  const sk=M.sk; let h='<div class="n">'+esc(sk.name)+'</div><div class="s">'+esc(costText(a,sk))+" · "+esc([rangeText(sk),areaText(sk)].filter(Boolean).join(" · "))+'</div>';
+  if(!M.pend) return h+'<div class="tac-prev s">'+esc(M.tcells&&[...M.tcells.values()].some(c=>c.ok)?"Tocca una cella evidenziata.":"Nessun bersaglio a portata: muoviti o scegli un'altra abilità.")+'</div>';
+  const pv=M.pv; if(!pv||!pv.ok) return h+'<div class="tac-prev">'+esc(pv&&pv.reason||"Bersaglio non valido")+'</div>';
+  h+='<div class="tac-prev">';
+  const rows=pv.rows||[]; rows.slice(0,4).forEach(r=>{ const c=r.calc, u=r.unit; let t='<span class="row2"><b>'+esc(u.name)+'</b> ';
+    if(c.heal) t+='cura <span class="big">'+c.min+'-'+c.max+'</span>';
+    else if(sk.pow>0){ t+='<span class="big">'+c.hit+'%</span> · danno <span class="big">'+c.min+'-'+c.max+'</span>'+(c.lethal?' · <b style="color:#ff7a5c">sconfitto</b>':c.mayKill?' · <b style="color:#e8b84a">forse letale</b>':""); if(c.aff!=null&&c.aff!==1) t+=' · <span style="color:'+(c.aff>1?"#9be8a8":"#ff9a86")+'">elem. x'+c.aff+'</span>'; if(c.facing==="retro") t+=' · spalle'; else if(c.facing==="fianco") t+=' · fianco'; }
+    if(c.statusId&&sk.pow>0) t+=' · '+esc(STNAME(c.statusId))+' '+c.statusChance+'%'; else if(c.statusId) t+=esc(STNAME(c.statusId))+(c.statusChance<100?' '+c.statusChance+'%':"");
+    if(!c.heal&&sk.pow===0&&!c.statusId) t+=esc(sk.desc||"effetto"); h+=t+'</span>'; });
+  if(rows.length>4) h+='<span class="row2 s">… e altri '+(rows.length-4)+'</span>';
+  if(!rows.length&&pv.dest) h+='<span class="row2">Destinazione: cella scelta</span>';
+  return h+'<span class="row2 s">Tocca ancora la cella o CONFERMA</span></div>';
+}
+function showArea(){
+  const a=actor(), sk=M.sk; if(!M.pend||!sk) return;
+  const pv=C.tacPreviewSkill(M.st,a,sk,M.pend.x,M.pend.y); M.pv=pv; const hostile=C.tacIsHostile(sk), hl=new Map();
+  M.tcells.forEach((ck,k)=>hl.set(k,ck.ok?(hostile?3:7):2));
+  if(pv.ok){ (pv.cells||[]).forEach(c=>hl.set(c[0]+","+c[1],hostile?4:7)); (pv.rows||[]).forEach(r=>hl.set(r.unit.x+","+r.unit.y,3)); }
+  M.R.setHL(hl); M.R.setCursor({x:M.pend.x,y:M.pend.y});
+}
+function pickSkill(sk){ const a=actor(); const why=C.tacSkillUsable(M.st,a,sk); if(why){ toast(why); return; } M.sk=sk; setMode("skill"); }
+function doSkills(){ if(!isMine()) return; if(M.st.turn.acted){ toast("Hai già agito"); return; } if(!skillList(actor()).length){ toast("Nessuna abilità equipaggiata"); return; } setMode("skills"); }
+
+/* ---------- terreno e stato ---------- */
+function terrainLines(st,x,y){
+  const c=C.tacCell(C.tacMapOf(st.mapId),x,y), t=C.tacTer(st,x,y); if(!c||!t) return null; const L=[];
+  L.push("Costo di movimento: "+(t.block?"invalicabile":t.cost)); L.push("Quota: "+c.z);
+  if(t.cover==="light") L.push("Copertura leggera: -10% di precisione ai colpi a distanza.");
+  if(t.cover==="full") L.push("Copertura totale: blocca la linea di tiro.");
+  if(t.evaMod) L.push("Schivata "+(t.evaMod>0?"+":"")+t.evaMod+" per chi vi sta sopra.");
+  if(t.conductive) L.push("Conduttore: i fulmini fanno +25% e saltano agli adiacenti.");
+  if(t.flammable) L.push("Infiammabile: il fuoco lo incendia.");
+  if(t.fire) L.push("In fiamme: 5% PF massimi a fine attivazione.");
+  if(t.slide) L.push("Ghiaccio: si scivola di una cella in più.");
+  if(t.burn&&!t.fire) L.push("Brucia: "+Math.round(t.burn*100)+"% PF massimi a fine attivazione.");
+  if(t.trap) L.push("Trappola: 10% PF e Immobilizzato la prima volta.");
+  if(t.gas) L.push("Gas di palude: esplode al fuoco.");
+  return {name:t.name,lines:L};
+}
+function openTerrain(x,y){
+  const info=terrainLines(M.st,x,y); if(!info) return; const card=$("div","tac-card"); card.innerHTML="<h3>"+esc(info.name)+"</h3><ul>"+info.lines.map(l=>"<li>"+esc(l)+"</li>").join("")+"</ul>";
+  const row=$("div","row"); row.append(btn("Chiudi","Chiudi",closeModal,"tac-btn cx")); card.appendChild(row); openModal(card);
+}
+function chipsOf(u){
+  const out=[]; for(const k in (u.status||{})){ const d=C.TAC_STATUS[k]; out.push('<span class="tac-chip'+(d&&d.good?" g":"")+'">'+esc(d?d.name:k)+" "+u.status[k].dur+"</span>"); }
+  if(u.shield>0) out.push('<span class="tac-chip g">Scudo '+u.shield+"</span>"); (u.buffs||[]).forEach(b=>out.push('<span class="tac-chip g">'+esc(b.name||"Potenziamento")+" "+b.dur+"</span>"));
+  if(u.furia) out.push('<span class="tac-chip g">Furia</span>'); if(u.immune>0) out.push('<span class="tac-chip">Immune '+u.immune+"</span>");
+  return out.length?'<div class="tac-chips">'+out.join("")+"</div>":"";
+}
+function openStatus(tab){
+  const st=M.st, u=C.tacUnit(st,M.sel||st.active); tab=tab||M.tab||"stato"; M.tab=tab; const card=$("div","tac-card");
+  const E=C.tacEff(st,u);
+  const tabs=$("div","tac-tabs"); [["stato","Stato"],["abil","Abilità"],["eff","Effetti"],["terr","Terreno"]].forEach(([k,t])=>{ const b=btn(t,t,()=>openStatus(k),"tac-tab"+(k===tab?" on":"")); tabs.appendChild(b); });
+  let body="";
+  if(tab==="stato"){
+    body='<table>'+[["PF",u.hp+"/"+u.maxHp],["PM / PT",u.pm+"/"+u.maxPm+" · "+u.pt+"/"+u.maxPt],["Attacco",Math.round(E.atk)],["Magia",Math.round(E.mat)],["Difesa",Math.round(E.def)],["Resistenza",Math.round(E.rsd)],["Velocità",u.spd],["Movimento / Salto",u.mov+" / "+u.jmp],["Critico",Math.round(u.crit)+"%"],["Arma",u.kind==="melee"?"mischia":"portata "+u.rmin+"-"+(u.rmax+(u.rangeAdd||0))],["Famiglia",u.family],["Carica (CT)",Math.round(u.ct)+"/100"]].map(r=>"<tr><td>"+r[0]+"</td><td>"+r[1]+"</td></tr>").join("")+"</table>";
+  } else if(tab==="abil"){
+    const L=skillList(u); body="<ul>"+L.map(sk=>"<li><b>"+esc(sk.name)+"</b> · "+esc(costText(u,sk))+"<small>"+esc([rangeText(sk),areaText(sk)].filter(Boolean).join(" · "))+" · "+esc(sk.desc||"")+"</small></li>").join("");
+    const rea=u.rea&&C.TAC_REA_BY_ID[u.rea]; if(rea) body+="<li><b>Reazione: "+esc(rea.name)+"</b><small>"+esc(rea.desc||"")+"</small></li>";
+    (u.pas||[]).forEach(id=>{ const p=C.TAC_PAS_BY_ID[id]; if(p) body+="<li><b>Passiva: "+esc(p.name)+"</b><small>"+esc(p.desc||"")+"</small></li>"; });
+    body+="</ul>"; if(!L.length&&!rea) body="<p>Nessuna abilità equipaggiata.</p>";
+  } else if(tab==="eff"){
+    const ks=Object.keys(u.status||{}); body=ks.length||u.shield>0||(u.buffs||[]).length?"<ul>"+ks.map(k=>{ const d=C.TAC_STATUS[k]||{}; return "<li><b>"+esc(d.name||k)+"</b> · "+u.status[k].dur+" attivazioni<small>"+esc(statusDesc(k))+"</small></li>"; }).join("")+(u.shield>0?"<li><b>Scudo</b> · "+u.shield+" PF assorbiti</li>":"")+(u.buffs||[]).map(b=>"<li><b>"+esc(b.name||"Potenziamento")+"</b> · "+b.dur+" attivazioni</li>").join("")+"</ul>":"<p>Nessun effetto attivo.</p>";
+  } else {
+    const info=terrainLines(st,u.x,u.y); body=info?"<p><b>"+esc(info.name)+"</b></p><ul>"+info.lines.map(l=>"<li>"+esc(l)+"</li>").join("")+"</ul>":"<p>-</p>";
+  }
+  card.innerHTML='<h3>'+esc(u.name)+'</h3><p>'+esc(jobName(u))+" · Liv. "+u.level+(u.alive?"":" · KO")+'</p>';
+  card.appendChild(tabs); const bd=$("div",null,body); card.appendChild(bd);
+  const row=$("div","row"); row.append(btn("Chiudi","Chiudi",closeModal,"tac-btn cx")); card.appendChild(row); openModal(card);
+}
+function statusDesc(k){ return ({bruciatura:"5% PF massimi a fine attivazione.",veleno:"4% PF massimi a fine attivazione.",sanguinamento:"5% PF massimi dopo ogni movimento.",congelamento:"Salta l'attivazione, poi 2 attivazioni di immunità.",paralisi:"50% di fallire l'azione.",cecita:"-20 precisione.",silenzio:"Niente magie (costo PM).",paura:"Non può avvicinarsi ai nemici.",prono:"Si rialza all'inizio dell'attivazione; -20 schivata.",rallentato:"-3 velocità.",debolezza:"-25% attacco.",fragilita:"-20% difesa.",immobile:"Non può muoversi.",marchio:"+20% danni subiti.",provocato:"Deve attaccare chi lo ha provocato.",rigenerazione:"+5% PF massimi a ogni attivazione.",benedizione:"+15% a danni e cure."})[k]||""; }
 
 /* ---------- aggiornamento interfaccia ---------- */
 function bars(u,pred){ const f=Math.max(0,u.hp/u.maxHp); let h='<div class="tac-bar"><i style="width:'+Math.round(f*100)+'%"></i>'; if(pred!=null){ const nf=Math.max(0,(u.hp-pred)/u.maxHp); h='<div class="tac-bar"><i style="width:'+Math.round(nf*100)+'%"></i><u style="left:'+Math.round(nf*100)+'%;width:'+Math.round((f-nf)*100)+'%"></u>'; } return h+"</div>"; }
 function jobName(u){ return u.ally?((C.TAC_JOBS[u.job]||{}).name||u.job):(u.boss?"Guardiano":u.elite?"Elite":u.family); }
+function actChips(u){ const st=M.st; if(!st||st.active!==u.id||!st.turn) return ""; const T=st.turn; return '<div class="tac-act"><span class="'+(T.moved?"sp":"rd")+'">'+(T.moved?"✕ Mov. usato":"✓ Mov. libero")+'</span><span class="'+(T.acted?"sp":"rd")+'">'+(T.acted?"✕ Azione usata":"✓ Azione libera")+'</span></div>'; }
 function unitCard(u,extra){
   const a=actor(); const p=$("div","tac-pt"); p.appendChild(portraitOf(u));
-  const ii=$("div","tac-ii"); ii.innerHTML='<div class="n">'+esc(u.name)+'</div><div class="s">'+esc(jobName(u))+" · Liv. "+u.level+(u.alive?"":" · KO")+" · "+DIRN[u.f]+"</div>"+bars(u)+'<div class="s">PF '+u.hp+"/"+u.maxHp+(extra||"")+"</div>";
+  const ii=$("div","tac-ii"); ii.innerHTML='<div class="n">'+esc(u.name)+'</div><div class="s">'+esc(jobName(u))+" · Liv. "+u.level+(u.alive?"":" · KO")+" · "+DIRN[u.f]+"</div>"+bars(u)+'<div class="s">PF '+u.hp+"/"+u.maxHp+(extra||"")+'</div><div class="tac-res"><span class="pm">PM '+u.pm+"/"+u.maxPm+'</span><span class="pt">PT '+u.pt+"/"+u.maxPt+"</span></div>"+actChips(u)+chipsOf(u);
   return [p,ii];
 }
 function portraitOf(u){ const c=document.createElement("canvas"); c.width=40; c.height=40; const g=c.getContext("2d"); g.imageSmoothingEnabled=false; const p=M.portraits[u.id]||(M.portraits[u.id]=MRTAC_SPR.portrait(u,40)); g.drawImage(p,0,0); return c; }
@@ -35942,46 +36880,52 @@ function refresh(){
     M.ct.appendChild(mk()); const l=mk(); const sp=$("span",null,esc(u.name)); l.appendChild(sp); M.left.appendChild(l); });
   /* pannello unita' / anteprima */
   const target=M.sel?C.tacUnit(st,M.sel):a;
-  const mk=()=>{ if(M.mode==="attack"&&M.pend&&a){ const d=C.tacUnit(st,M.pend.id), c=C.tacCalc(st,a,d), x=unitCard(d); x[1].innerHTML='<div class="n">'+esc(d.name)+"</div>"+bars(d,c.lethal?d.hp:Math.round((c.min+c.max)/2))+previewHtml(a,d,c); return x; }
-    return target?unitCard(target,target.id===st.active&&st.turn?(" · "+(st.turn.moved?"mosso ":"")+(st.turn.acted?"agito":"")):""):[]; };
+  const mk=()=>{ if(M.mode==="skill"&&M.sk&&a){ const x=unitCard(a); x[1].innerHTML=skillPanel(a); return x; }
+    if(M.mode==="attack"&&M.pend&&a){ const d=C.tacUnit(st,M.pend.id), c=C.tacCalc(st,a,d), x=unitCard(d); x[1].innerHTML='<div class="n">'+esc(d.name)+"</div>"+bars(d,c.lethal?d.hp:Math.round((c.min+c.max)/2))+previewHtml(a,d,c); return x; }
+    return target?unitCard(target,target.id===st.active&&st.turn&&(st.turn.moved||st.turn.acted)?(" · "+(st.turn.moved?"mosso ":"")+(st.turn.acted?"agito":"")):""):[]; };
   [M.info,M.info2].forEach(i=>{ i.innerHTML=""; i.append(...mk()); });
   M.log.innerHTML=(M.logs||[]).map(esc).join("<br>");
   /* comandi */
   const cm=M.cmd; cm.innerHTML=""; const T=st.turn;
   const B=(t,sub,fn,o)=>{ const b=btn(t+(sub?"<span>"+sub+"</span>":""),t.replace(/<[^>]+>/g,""),fn,"tac-btn"+(o&&o.cls?" "+o.cls:"")); if(o&&o.dis) b.disabled=true; if(o&&o.on) b.classList.add("on"); cm.appendChild(b); return b; };
   if(st.over){ const m=$("div","tac-msg",st.over==="victory"?"Vittoria!":"Sconfitta..."); cm.appendChild(m); }
-  else if(!mine||busy){ cm.appendChild($("div","tac-msg",busy?"…":(a&&!a.ally?"Turno nemico: "+esc(a.name):"…"))); const b=btn("Salta","Salta",()=>M.R.skip(),"tac-btn cx"); b.style.gridColumn="span 4"; b.style.minHeight="44px"; if(!busy) b.style.display="none"; cm.appendChild(b); }
+  else if(!mine||busy){ cm.appendChild($("div","tac-msg",busy?"…":(a&&!a.ally?"Turno nemico: "+esc(a.name):"…"))); const b=btn("Salta","Salta",()=>M.R.skip(),"tac-btn cx"); b.style.gridColumn="1/-1"; b.style.minHeight="44px"; if(!busy) b.style.display="none"; cm.appendChild(b); }
   else if(M.mode==="face"){
     cm.appendChild($("div","tac-msg","Scegli la direzione verso cui terminare il turno (Q/E per ruotare)"));
     [0,1,2,3].forEach(f=>{ const b=B(DIRARW[f],DIRN[f],()=>exec({c:"wait",f}),{on:a.f===f}); b.style.minHeight="56px"; b.style.fontSize="22px"; });
-    const c=B("Annulla","",()=>setMode("idle"),{cls:"cx"}); c.style.gridColumn="1/-1"; c.style.minHeight="44px";
+    B("Annulla","",()=>setMode("idle"),{cls:"cx"});
+  }
+  else if(M.mode==="skills"){
+    cm.appendChild($("div","tac-msg","Scegli un'abilità (tasti 1-3)")); const box=$("div","tac-sks"); const L=skillList(a);
+    L.forEach((sk,i)=>{ const why=C.tacSkillUsable(st,a,sk); box.appendChild(skillRow(a,sk,i,why,()=>pickSkill(sk))); }); cm.appendChild(box);
+    const c=B("Indietro","",()=>setMode("idle"),{cls:"cx"}); c.style.gridColumn="1/-1"; c.style.minHeight="48px";
+  }
+  else if(M.mode==="skill"){
+    const mg=$("div","tac-msg"); mg.innerHTML=M.pend?"<b>"+esc(M.sk.name)+"</b>: conferma o scegli un'altra cella":"<b>"+esc(M.sk.name)+"</b>: tocca una cella evidenziata"; cm.appendChild(mg);
+    B("Indietro","",()=>setMode("skills"),{cls:"cx wide"}); B("CONFERMA","",()=>confirm(),{cls:"ok",dis:!M.pend});
   }
   else if(M.mode==="move"||M.mode==="attack"){
     const msg=M.mode==="move"?(M.pend?"Percorso mostrato: conferma o scegli un'altra cella":"Tocca una cella azzurra per muoverti"):(M.pend?"Conferma l'attacco o scegli un altro bersaglio":(M.tgts&&M.tgts.length?"Tocca un nemico evidenziato":"Nessun nemico a portata: muoviti o attendi"));
     cm.appendChild($("div","tac-msg",msg));
-    B("Annulla","",()=>setMode("idle"),{cls:"cx"}); B("CONFERMA","",()=>confirm(),{cls:"ok",dis:!M.pend});
+    B("Annulla","",()=>setMode("idle"),{cls:"cx wide"}); B("CONFERMA","",()=>confirm(),{cls:"ok",dis:!M.pend});
   }
   else {
     const canUndo=T.moved&&!T.acted;
     B(canUndo?"↩ Annulla":"Muovi",canUndo?"movimento":"MOV "+a.mov+" · SAL "+a.jmp,doMove,{dis:T.moved&&T.acted||(T.moved&&!canUndo)});
-    B("Attacca",a.kind==="melee"?"mischia":"portata "+a.rmin+"-"+a.rmax,doAttack,{dis:T.acted});
-    B("Attendi","fine turno"+((!T.moved&&!T.acted)?" · anticipato":""),()=>setMode("face"));
+    B("Attacca",a.kind==="melee"?"mischia":"portata "+(a.rmin)+"-"+(a.rmax+(a.rangeAdd||0)),doAttack,{dis:T.acted});
+    const nu=skillList(a).filter(sk=>!C.tacSkillUsable(st,a,sk)).length;
+    B("Abilità",T.acted?"":(nu+"/"+skillList(a).length+" usabili"),doSkills,{dis:T.acted||!skillList(a).length});
+    B("Attendi","fine turno"+((!T.moved&&!T.acted)?" · +PT/PM":""),()=>setMode("face"));
     B("Stato","",()=>openStatus(),{cls:"cx"});
-    if(T.moved&&T.acted){ /* tutto fatto: invita a scegliere la direzione */ cm.children[2].classList.add("on"); }
+    if(T.moved&&T.acted){ /* tutto fatto: invita a scegliere la direzione */ cm.children[3].classList.add("on"); }
   }
 }
 
 /* ---------- finestre ---------- */
 function openModal(card){ closeModal(); const m=$("div","tac-modal"); m.appendChild(card); m.addEventListener("pointerdown",e=>{ if(e.target===m) closeModal(); }); M.root.appendChild(m); M.modal=m; }
 function closeModal(){ if(M&&M.modal){ M.modal.remove(); M.modal=null; } }
-function openStatus(){
-  const st=M.st, u=C.tacUnit(st,M.sel||st.active), card=$("div","tac-card");
-  card.innerHTML='<h3>'+esc(u.name)+'</h3><p>'+esc(jobName(u))+" · Liv. "+u.level+'</p><table>'+
-   [["PF",u.hp+"/"+u.maxHp],["Attacco",u.atk],["Magia",u.mat],["Difesa",u.def],["Resistenza",u.rsd],["Velocità",u.spd],["Movimento / Salto",u.mov+" / "+u.jmp],["Critico",Math.round(u.crit)+"%"],["Arma",u.kind==="melee"?"mischia":"portata "+u.rmin+"-"+u.rmax],["Famiglia",u.family],["Carica (CT)",Math.round(u.ct)+"/100"]].map(r=>"<tr><td>"+r[0]+"</td><td>"+r[1]+"</td></tr>").join("")+"</table>";
-  const row=$("div","row"); row.append(btn("Chiudi","Chiudi",closeModal,"tac-btn cx")); card.appendChild(row); openModal(card);
-}
 function openMenu(){
-  const card=$("div","tac-card"); card.innerHTML="<h3>Battaglia Tattica</h3><p>Muovi (1), Attacca (2), Attendi (3), Stato (4). Dai fianchi +10 precisione, alle spalle +25% danno e +20 precisione, dall'alto fino a +15%. Tocca due volte la stessa cella o usa CONFERMA. Rotella/pizzica per lo zoom, trascina per spostare la vista.</p>";
+  const card=$("div","tac-card"); card.innerHTML="<h3>Battaglia Tattica</h3><p>Muovi (1), Attacca (2), Abilità (3), Attendi (4), Stato (5). Tieni premuto su una cella per leggere il terreno. Dai fianchi +10 precisione, alle spalle +25% danno e +20 precisione, dall'alto fino a +15%. Tocca due volte la stessa cella o usa CONFERMA. Rotella/pizzica per lo zoom, trascina per spostare la vista.</p>";
   const row=$("div","row");
   row.append(btn("Auto (questa unità)","Auto",()=>{closeModal();auto();},"tac-btn cx"),
     btn(rpgSfxOn()?"Audio: sì":"Audio: no","Audio",()=>{rpgSfxToggle?0:0; STATE.rpg.sfxOn=!rpgSfxOn(); persist(); closeModal();},"tac-btn cx"),
@@ -35994,7 +36938,7 @@ function openMenu(){
 function bindInput(){
   const el=M.stage, P=new Map(); let down=null, pan=false, lp=0, pinch=0;
   const rel=e=>{ const r=el.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top}; };
-  el.addEventListener("pointerdown",e=>{ if(M.modal) return; el.setPointerCapture&&el.setPointerCapture(e.pointerId); P.set(e.pointerId,rel(e)); if(P.size===1){ down={p:rel(e),t:Date.now(),moved:false}; pan=false; clearTimeout(lp); lp=setTimeout(()=>{ if(down&&!down.moved){ down.long=true; const h=M.R.hit(down.p.x,down.p.y); if(h&&h.unit){ M.sel=h.unit.id; refresh(); openStatus(); } } },450); } else if(P.size===2){ const v=[...P.values()]; pinch=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y); down=null; clearTimeout(lp); } });
+  el.addEventListener("pointerdown",e=>{ if(M.modal) return; el.setPointerCapture&&el.setPointerCapture(e.pointerId); P.set(e.pointerId,rel(e)); if(P.size===1){ down={p:rel(e),t:Date.now(),moved:false}; pan=false; clearTimeout(lp); lp=setTimeout(()=>{ if(down&&!down.moved){ down.long=true; const h=M.R.hit(down.p.x,down.p.y); if(h&&h.unit){ M.sel=h.unit.id; refresh(); openStatus(); } else if(h){ openTerrain(h.x,h.y); } } },450); } else if(P.size===2){ const v=[...P.values()]; pinch=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y); down=null; clearTimeout(lp); } });
   el.addEventListener("pointermove",e=>{ const p=rel(e); if(!P.has(e.pointerId)){ if(e.pointerType==="mouse"&&M&&!M.R.busy()){ const h=M.R.hit(p.x,p.y); if(h){ M.hover=h; if(M.mode==="idle"&&!M.pend) M.R.setCursor({x:h.x,y:h.y}); if(M.hoverU!==(h.unit&&h.unit.id)){ M.hoverU=h.unit&&h.unit.id; } } } return; }
     const prev=P.get(e.pointerId); P.set(e.pointerId,p);
     if(P.size===2&&pinch){ const v=[...P.values()], d=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y); if(d/pinch>1.35){ pinch=d; M.R.setZoom(Math.min(3,M.R.getS()+1)); } else if(d/pinch<0.74){ pinch=d; M.R.setZoom(Math.max(1,M.R.getS()-1)); } return; }
@@ -36004,6 +36948,99 @@ function bindInput(){
   el.addEventListener("wheel",e=>{ e.preventDefault(); if(e.deltaY<0) M.R.setZoom(Math.min(3,M.R.getS()+1)); else M.R.setZoom(Math.max(1,M.R.getS()-1)); },{passive:false});
   el.addEventListener("contextmenu",e=>e.preventDefault());
 }
+
+/* ---------- Compagnia, Mestieri, Reclute (schermata «company») ---------- */
+const gtoast=t=>{ try{ if(typeof window.toast==="function") window.toast(t); }catch(e){} };
+let coTab="compagnia", coSel="hero", coPick=null, coRoot=null, coTimer=0;
+function comp(){ const h=rpgHero(); if(!h.company) h.company={m:[],dep:[]}; return h.company; }
+function deployed(){ const c=comp(); return (c.dep||[]).map(id=>c.m.find(m=>m.id===id)).filter(Boolean).slice(0,3); }
+function charOf(id){ if(id==="hero") return rpgHero(); return comp().m.find(m=>m.id===id)||null; }
+function jobOfChar(ch){ return (ch.tac&&ch.tac.job)||C.TAC_CLASS_TO_JOB[ch.klass]||"guerriero"; }
+function jobLvOf(ch){ return (ch.tac&&ch.tac.jobLv&&ch.tac.jobLv[jobOfChar(ch)])||1; }
+function recruitCost(n,lv){ const base=C.TAC_RECRUIT_COSTS[Math.min(n,C.TAC_RECRUIT_COSTS.length-1)]; return Math.round(base*(1+Math.max(0,lv-1)*0.04)); }
+function recruitPool(){
+  const h=rpgHero(), now=Date.now(); let p=h.recruits; const ms=(typeof RPG_SHOP_RESTOCK_MS!=="undefined")?RPG_SHOP_RESTOCK_MS:15*60*1000;
+  if(!p||!p.list||!p.list.length||now-p.ts>=ms){ const seed=(Math.random()*4294967296)>>>0; p={ts:now,seed,list:[0,1,2].map(i=>C.tacGenRecruit(seed+i*7919,Math.max(1,h.level-1),null))}; h.recruits=p; try{persist();}catch(e){} }
+  return p;
+}
+function healCompany(){ try{ const c=rpgHero().company; if(c) c.m.forEach(m=>{ m.hp=0; }); }catch(e){} }
+function portraitFor(ch){ try{ return MRTAC_SPR.portrait({sprite:"hero",klass:ch.klass,race:ch.race,name:ch.name,gregario:false},44); }catch(e){ return document.createElement("canvas"); } }
+function abName(id){ const a=C.tacAbility(id); return a?a.name:id; }
+function coBtn(t,fn,cls,dis){ const b=$("button","b"+(cls?" "+cls:""),t); b.type="button"; if(dis) b.disabled=true; b.onclick=fn; return b; }
+function coRedraw(){ if(!coRoot) return; const keep=coRoot.parentNode&&coRoot.parentNode.scrollTop; coRoot.innerHTML=""; coBuild(coRoot); }
+function coHead(ch,sub){ const hd=$("div","head"); hd.appendChild(portraitFor(ch)); const t=$("div","t"); t.innerHTML='<div class="n">'+esc(ch.name)+'</div><div class="s">'+esc(sub)+'</div>'; hd.appendChild(t); return hd; }
+function xpBar(cur,need,cls){ const b=$("div","bar"+(cls?" "+cls:"")); const i=$("i"); i.style.width=Math.max(2,Math.min(100,Math.round(100*cur/Math.max(1,need))))+"%"; b.appendChild(i); return b; }
+function coTabs(root){
+  const t=$("div","tac-tabs"); [["compagnia","Compagnia"],["mestieri","Mestieri"],["reclute","Reclute"]].forEach(([k,n])=>{ const b=$("button","tac-tab"+(k===coTab?" on":""),n); b.type="button"; b.onclick=()=>{ coTab=k; coPick=null; coRedraw(); }; t.appendChild(b); }); root.appendChild(t);
+}
+function coCompagnia(root){
+  const h=rpgHero(), c=comp(), jn=j=>C.TAC_JOBS[j].name;
+  root.appendChild($("h3",null,"Il tuo eroe"));
+  { const card=$("div","card"); card.appendChild(coHead(h,jn(jobOfChar(h))+" liv. "+jobLvOf(h)+" · Liv. "+h.level+" · "+C.TAC_JOBS[jobOfChar(h)].role));
+    const tac=h.tac; if(tac){ const j=jobOfChar(h), lv=jobLvOf(h), x0=C.tacJobXpToReach(lv), x1=C.tacJobXpToReach(lv+1); const p=$("div","muted","Mestiere: "+(lv>=20?"massimo":(((tac.jobXp[j]||0)-x0)+"/"+(x1-x0)+" PA"))); card.appendChild(p); if(lv<20) card.appendChild(xpBar((tac.jobXp[j]||0)-x0,x1-x0,"x")); }
+    const a=$("div","acts"); a.appendChild(coBtn("Mestiere e abilità",()=>{ coSel="hero"; coTab="mestieri"; coPick=null; coRedraw(); })); card.appendChild(a); root.appendChild(card); }
+  root.appendChild($("h3",null,"Reclute ("+c.m.length+"/"+C.TAC_COMPANY_MAX+")"));
+  root.appendChild($("p","muted","In battaglia scendono l'eroe e fino a 3 reclute schierate. Se sono meno di 3 unità, i Gregari del villaggio completano la squadra."));
+  if(!c.m.length) root.appendChild($("div","card muted","Nessuna recluta. In Locanda trovi nuovi candidati ogni 15 minuti."));
+  c.m.forEach(m=>{ const on=c.dep.indexOf(m.id)>=0, card=$("div","card"); card.appendChild(coHead(m,jn(jobOfChar(m))+" liv. "+jobLvOf(m)+" · Liv. "+m.level+" · "+(C.TAC_JOBS[jobOfChar(m)].role)));
+    const hp=m.hp>0?Math.round(m.hp*100):100; card.appendChild($("div","muted","PF "+hp+"%"+(on?" · schierata":" · a riposo")));
+    const x0=C.tacMemberXpForLevel(m.level), x1=C.tacMemberXpForLevel(m.level+1); card.appendChild(xpBar((m.xp||0)-x0,x1-x0));
+    const a=$("div","acts");
+    a.appendChild(coBtn(on?"Schierata (tocca per riposo)":"Schiera in battaglia",()=>{ if(on) c.dep=c.dep.filter(x=>x!==m.id); else if(c.dep.length<3) c.dep.push(m.id); else { gtoast("Puoi schierare al massimo 3 reclute."); return; } try{persist();}catch(e){} coRedraw(); },on?"g on":""));
+    a.appendChild(coBtn("Mestiere e abilità",()=>{ coSel=m.id; coTab="mestieri"; coPick=null; coRedraw(); }));
+    a.appendChild(coBtn("Congeda",()=>{ if(!window.confirm("Congedare "+m.name+"? Non potrai riaverla se non assumendola di nuovo.")) return; c.m=c.m.filter(x=>x!==m); c.dep=c.dep.filter(x=>x!==m.id); try{persist();}catch(e){} coRedraw(); }));
+    card.appendChild(a); root.appendChild(card); });
+}
+function coMestieri(root){
+  const h=rpgHero(), c=comp(), all=[["hero",h]].concat(c.m.map(m=>[m.id,m]));
+  if(!all.some(x=>x[0]===coSel)) coSel="hero"; const ch=charOf(coSel), tac=ch.tac;
+  const pick=$("div","sl"); all.forEach(([id,x])=>{ const b=coBtn(x.name,()=>{ coSel=id; coPick=null; coRedraw(); },id===coSel?"on":""); b.style.minWidth="30%"; pick.appendChild(b); }); root.appendChild(pick);
+  const job=jobOfChar(ch); root.appendChild($("h3",null,"Mestiere di "+ch.name));
+  const g=$("div","jobs"); Object.keys(C.TAC_JOBS).forEach(j=>{ const J=C.TAC_JOBS[j]; if(!J.from) return; const card=$("div","card"); card.style.margin="0";
+    card.innerHTML='<div class="n" style="font:700 14px Cinzel,serif">'+esc(J.name)+'</div><div class="muted">'+esc(J.role)+'<br>Liv. mestiere '+((tac.jobLv&&tac.jobLv[j])||0)+' · MOV '+J.mov+' SAL '+J.jmp+'</div>';
+    const a=$("div","acts"); a.appendChild(coBtn(j===job?"In uso":"Scegli",()=>{ C.tacSetJob(tac,j); try{persist();}catch(e){} coPick=null; coRedraw(); },j===job?"g on":"",j===job)); card.appendChild(a); g.appendChild(card); }); root.appendChild(g);
+  const sl=C.tacCleanSlots(tac); root.appendChild($("h3",null,"Abilità equipaggiate"));
+  [["act","Azioni",3],["rea","Reazione",1],["pas","Passive",2]].forEach(([k,label,n])=>{ root.appendChild($("div","muted",label+" ("+n+")")); const row=$("div","sl");
+    for(let i=0;i<n;i++){ const id=sl[k][i], b=coBtn("",()=>{ coPick=(coPick&&coPick.k===k&&coPick.i===i)?null:{k,i}; coRedraw(); },(coPick&&coPick.k===k&&coPick.i===i)?"on":""); const a=id&&C.tacAbility(id); b.innerHTML=id?(esc(a?a.name:id)+"<small>"+esc(k==="act"?costLabel(a):(a&&a.desc)||"")+"</small>"):"<small>vuoto</small>"; row.appendChild(b); }
+    root.appendChild(row); });
+  if(coPick){ const k=coPick.k; const opts=tac.mastered.filter(id=>C.tacAbilityKind(id)===k); root.appendChild($("h3",null,"Scegli per lo slot"));
+    const box=$("div","tac-sks"); box.style.maxHeight="none";
+    opts.forEach(id=>{ const a=C.tacAbility(id), b=$("button","tac-sk"); b.type="button"; const eq=sl[k].indexOf(id)>=0;
+      b.innerHTML="<b>"+esc(a.name)+"</b><span class='c'>"+esc(k==="act"?costLabel(a):(eq?"equipaggiata":""))+"</span><span class='d'>"+esc(k==="act"?[rangeText(a),areaText(a)].filter(Boolean).join(" · ")+" · "+(a.desc||""):(a.desc||""))+"</span>";
+      b.onclick=()=>{ C.tacSetSlot(tac,k,coPick.i,id); coPick=null; try{persist();}catch(e){} coRedraw(); }; box.appendChild(b); });
+    if(sl[k][coPick.i]){ const b=$("button","tac-sk"); b.type="button"; b.innerHTML="<b>Svuota lo slot</b>"; b.onclick=()=>{ C.tacSetSlot(tac,k,coPick.i,null); coPick=null; try{persist();}catch(e){} coRedraw(); }; box.appendChild(b); }
+    if(!opts.length) box.appendChild($("div","muted","Nessuna abilità di questo tipo ancora padroneggiata."));
+    root.appendChild(box); }
+  /* abilita' del mestiere corrente */
+  root.appendChild($("h3",null,"Abilità di "+C.TAC_JOBS[job].name));
+  const lst=$("ul"); lst.style.cssText="margin:0;padding:0;list-style:none";
+  const U=C.TAC_JOBLV_UNLOCK; C.tacJobSkills(job).forEach((sk,i)=>{ const ok=tac.mastered.indexOf(sk.id)>=0, li=$("li"); li.style.cssText="padding:6px 0;border-bottom:1px solid #2e1a12;font-size:13px"; li.innerHTML="<b style='color:"+(ok?"#9be8a8":"#b8a888")+"'>"+esc(sk.name)+"</b> · "+(ok?"padroneggiata":"mestiere liv. "+U[i])+"<br><span class='muted'>"+esc(costLabel(sk))+" · "+esc([rangeText(sk),areaText(sk)].filter(Boolean).join(" · "))+" · "+esc(sk.desc||"")+"</span>"; lst.appendChild(li); });
+  const rea=C.TAC_REACTIONS.find(x=>x.job===job), pas=C.TAC_PASSIVES.find(x=>x.job===job);
+  [[rea,C.TAC_JOBLV_REA,"Reazione"],[pas,C.TAC_JOBLV_PAS,"Passiva"]].forEach(([a,lv,t])=>{ if(!a) return; const ok=tac.mastered.indexOf(a.id)>=0, li=$("li"); li.style.cssText="padding:6px 0;border-bottom:1px solid #2e1a12;font-size:13px"; li.innerHTML="<b style='color:"+(ok?"#9be8a8":"#b8a888")+"'>"+t+": "+esc(a.name)+"</b> · "+(ok?"padroneggiata":"mestiere liv. "+lv)+"<br><span class='muted'>"+esc(a.desc||"")+"</span>"; lst.appendChild(li); });
+  root.appendChild(lst);
+}
+function costLabel(a){ if(!a) return ""; const c=a.cost||{}, t=[]; if(c.pt) t.push("PT "+c.pt); if(c.pm) t.push("PM "+c.pm); return t.length?t.join(" · "):"gratis"; }
+function coReclute(root){
+  const h=rpgHero(), c=comp(), p=recruitPool(), ms=(typeof RPG_SHOP_RESTOCK_MS!=="undefined")?RPG_SHOP_RESTOCK_MS:15*60*1000;
+  root.appendChild($("h3",null,"Locanda: candidati"));
+  const left=Math.max(0,ms-(Date.now()-p.ts)); root.appendChild($("p","muted","Oro: "+h.gold+" · Compagnia "+c.m.length+"/"+C.TAC_COMPANY_MAX+" · nuovi candidati tra "+Math.ceil(left/60000)+" min."));
+  const cost=recruitCost(c.m.length,h.level);
+  if(!p.list.length) root.appendChild($("div","card muted","Per ora nessun candidato: torna fra poco."));
+  p.list.forEach(r=>{ const card=$("div","card"); card.appendChild(coHead(r,C.TAC_JOBS[jobOfChar(r)].name+" · Liv. "+r.level+" · "+(C.TAC_JOBS[jobOfChar(r)].role)));
+    card.appendChild($("div","muted","FOR "+r.str+" DES "+r.dex+" COS "+r.con+" INT "+r.int+" SAG "+r.wis+" CAR "+r.cha));
+    const a=$("div","acts"); const full=c.m.length>=C.TAC_COMPANY_MAX, poor=h.gold<cost;
+    a.appendChild(coBtn(full?"Compagnia al completo":("Assumi · "+cost+" oro"),()=>{ hire(r,cost); },"",full||poor)); card.appendChild(a);
+    if(!full&&poor) card.appendChild($("div","muted","Servono altre "+(cost-h.gold)+" monete.")); root.appendChild(card); });
+  const a=$("div","acts"); a.appendChild(coBtn("Fai riposare la Compagnia",()=>{ healCompany(); try{persist();}catch(e){} gtoast("La Compagnia è riposata."); coRedraw(); })); root.appendChild(a);
+}
+function hire(r,cost){
+  const h=rpgHero(), c=comp(), p=h.recruits; if(c.m.length>=C.TAC_COMPANY_MAX||h.gold<cost) return;
+  const i=p.list.indexOf(r); if(i<0) return; p.list.splice(i,1); h.gold-=cost; r.hired=Date.now(); r.hp=0; c.m.push(r); if(c.dep.length<3) c.dep.push(r.id);
+  try{ rpgLog(r.name+" si unisce alla Compagnia."); persist(); }catch(e){} gtoast(r.name+" si unisce alla Compagnia."); coRedraw();
+}
+function coBuild(root){ coTabs(root); if(coTab==="mestieri") coMestieri(root); else if(coTab==="reclute") coReclute(root); else coCompagnia(root); }
+function companyView(tab){ ensureCss(); migrate(); if(tab) coTab=tab; coPick=null; const root=$("div","tac-co"); coRoot=root; coBuild(root); return root; }
+function setCompanyTab(t){ coTab=t; }
 
 /* ---------- fine battaglia ---------- */
 function frac(){ const h=C.tacAlive(M.st).concat(M.st.units).find(u=>u.main); return h?Math.max(0,h.hp/h.maxHp):0; }
@@ -36017,21 +37054,35 @@ function finish(){
 function applyVictory(hero,meta,fr){
   const r=STATE.rpg, dungeon=rpgDungeon(hero.dungeonId), foes=M.st.units.filter(u=>!u.ally);
   const tot={xp:0,gold:0,herbs:0,ore:0,loot:[]}; let boss=false,elite=false;
-  foes.forEach(u=>{ const en=u.ref||{xp:10,name:u.name}; const rw=rpgVictoryRewards(hero,en,dungeon); tot.xp+=rw.xp;tot.gold+=rw.gold;tot.herbs+=rw.herbs;tot.ore+=rw.ore;tot.loot.push(...rw.loot);
+  r._tdone=r._tdone||[]; const again=!!(meta&&meta.id&&r._tdone.indexOf(meta.id)>=0);   // premi idempotenti: un solo pagamento per battaglia
+  foes.forEach(u=>{ if(u.summoned) return; const en=u.ref||{xp:10,name:u.name}; const rw=rpgVictoryRewards(hero,en,dungeon); tot.xp+=rw.xp;tot.gold+=rw.gold;tot.herbs+=rw.herbs;tot.ore+=rw.ore;tot.loot.push(...rw.loot);
     if(en.boss) boss=true; if(en.elite) elite=true; hero.kills=(hero.kills||0)+1;
     const baseName=en.baseName||en.name; const c=r.codex[baseName]||{creature:baseName,family:(rpgMonsterData(baseName).family),kills:0,encounters:0,first_depth:hero.depth}; c.kills++;c.encounters++; r.codex[baseName]=c;
     rpgHeroQuests(hero).forEach(q=>{ if(q.target===baseName&&q.count<q.needed) q.count++; }); });
+  if(again){ tot.xp=0;tot.gold=0;tot.herbs=0;tot.ore=0;tot.loot=[]; }
   hero.xp+=tot.xp; hero.gold+=tot.gold; hero.herbs+=tot.herbs; hero.ore+=tot.ore;
   if(boss){ hero.bossesSlain=(hero.bossesSlain||0)+1; if(hero.dungeonId==="godsdungeon") hero.godsDungeonCleared=true; }
   tot.loot.forEach(it=>r.inventory.push(it));
   const dm=rpgDerivedHero(hero,rpgInv()); hero.hp=Math.max(1,Math.round(fr*dm.maxHp));
+  /* Compagnia: XP, PA di mestiere, ferite */
+  const pa=again?0:(boss?25:elite?15:10), notes=[], co=comp();
+  M.st.units.filter(u=>u.ally&&!u.summoned).forEach(u=>{
+    const acted=(u.acts||0)>0;
+    if(u.main){ if(hero.tac&&pa){ const g=C.tacGainJobXp(hero.tac,pa+(acted?5:0)); if(g.up) notes.push(hero.name+": mestiere al livello "+g.lv); if(g.added&&g.added.length) notes.push(hero.name+" padroneggia: "+g.added.map(id=>{const a=C.tacAbility(id);return a?a.name:id;}).join(", ")); } return; }
+    const m=u.member&&co.m.find(x=>x.id===u.member); if(!m) return;
+    m.hp=u.alive?Math.max(0.05,Math.min(1,u.hp/u.maxHp)):0.05;
+    if(again) return;
+    m.xp=(m.xp||0)+Math.round(tot.xp*(acted?0.9:0.5)); const up=C.tacMemberLevelUp(m); if(up>0) notes.push(m.name+" sale al livello "+m.level);
+    if(m.tac&&pa){ const g=C.tacGainJobXp(m.tac,pa+(acted?5:0)); if(g.up) notes.push(m.name+": mestiere al livello "+g.lv); if(g.added&&g.added.length) notes.push(m.name+" padroneggia: "+g.added.map(id=>{const a=C.tacAbility(id);return a?a.name:id;}).join(", ")); }
+  });
+  if(meta&&meta.id){ r._tdone.push(meta.id); if(r._tdone.length>20) r._tdone.shift(); }
   r.battleLog.unshift({battle_key:uid(),enemy:foes[0].name+(foes.length>1?" +"+(foes.length-1):""),boss,elite,depth:hero.depth,outcome:"win",xp:tot.xp,gold:tot.gold,loot:tot.loot.map(l=>l.name),ts:Date.now(),tactical:true});
   if(r.battleLog.length>200) r.battleLog.length=200;
   if(r.dungeonMap) (meta.keys||[]).forEach(k=>{ delete r.dungeonMap.monsters[k]; });
-  r._combatCellKey=null; r.combat=null; r.tbattle=null; r._spoils=tot;
+  r._combatCellKey=null; r.combat=null; r.tbattle=null; tot.notes=notes; r._spoils=tot;
   const leveled=rpgApplyLevelUps(hero);
   rpgSfxPlay(tot.gold>0?"rpg-coin":"rpg-victory"); if(leveled>0) setTimeout(()=>rpgSfxPlay("rpg-levelup"),450);
-  r._pendingLevelUp=leveled>0; rpgLog("Battaglia vinta contro "+foes.map(u=>u.name).join(", ")+".");
+  r._pendingLevelUp=leveled>0; rpgLog("Battaglia vinta contro "+foes.map(u=>u.name).join(", ")+"."); notes.forEach(n=>rpgLog(n));
   teardown(); rpgGo("spoils");
 }
 function applyDefeat(hero,meta){
@@ -36052,9 +37103,9 @@ function abort(){ if(M) teardown(); }
 
 function toggleCard(){ const on=enabled(); return el("div",{class:"pixel-stat-box",style:"padding:12px;margin-bottom:10px;border:1px solid var(--rpg-bronze)"},
   el("div",{class:"rpg-dungeon-name"},"⚔ Battaglia Tattica: "+(on?"attiva":"spenta")),
-  el("div",{class:"muted small"},"Combattimento a griglia isometrica con Charge Time, direzione, quote e due Gregari al tuo fianco. Spegnila per tornare al combattimento classico 1 contro 1."),
+  el("div",{class:"muted small"},"Combattimento a griglia isometrica con Charge Time, direzione, quote, mestieri e abilità. Con la tua Compagnia di reclute (e i Gregari se serve) scendi in 3 o 4. Spegnila per tornare al combattimento classico 1 contro 1."),
   el("button",{class:"pixel-btn"+(on?" ghost":""),style:"margin-top:8px",onclick:()=>{setEnabled(!on);rpgGo("dungeonSelect");}},on?"Passa al combattimento classico":"Attiva la Battaglia Tattica")); }
-return {view,startFromDungeon,enabled,setEnabled,abort,settings,toggleCard,
+return {view,startFromDungeon,enabled,setEnabled,abort,settings,toggleCard,companyView,setCompanyTab,migrate,healCompany,deployed,needsMigration,
   get M(){return M;}, dbg:{auto:()=>M&&auto(),clone,exec:c=>M&&exec(c),pump:()=>pump(),setMode:m=>M&&setMode(m),tap:(x,y)=>M&&onTap({x,y,unit:C.tacAt(M.st,x,y)}),finish:()=>finish(),confirm:()=>confirm()}};
 })();
 
@@ -53059,7 +54110,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.145.0";
+    var __me="1.146.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -53090,7 +54141,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.141.1";
 //var ROLLONE_CONTENT_VERSION = "1.141.2";
 //var ROLLONE_CONTENT_VERSION = "1.141.6"; // 2026-12-16: miniature nelle liste del Compendio
-var ROLLONE_CONTENT_VERSION = "1.145.0"; // 2026-12-16: Battaglia Tattica (combattimento a griglia isometrica nel Dungeon della Discesa: Charge Time, direzione, quote, anteprima danno, 3 mappe, Gregari, salvataggio a meta battaglia; il combattimento classico resta come ripiego)
+//var ROLLONE_CONTENT_VERSION = "1.145.0"; // 2026-12-16: Battaglia Tattica (combattimento a griglia isometrica nel Dungeon della Discesa: Charge Time, direzione, quote, anteprima danno, 3 mappe, Gregari, salvataggio a meta battaglia; il combattimento classico resta come ripiego)
+var ROLLONE_CONTENT_VERSION = "1.146.0"; // 2026-12-16: Compagnia e Mestieri (reclute in Locanda, 6 mestieri con 30 abilita, reazioni e passive, aree e portate, stati, 13 terreni, IA a 5 profili, migrazione dei salvataggi)
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
