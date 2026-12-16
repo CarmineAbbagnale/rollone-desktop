@@ -6267,7 +6267,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.144.0"; // versione scritta nei backup (la var __me non e' globale)
+const MR_APP_VERSION="1.145.0"; // versione scritta nei backup (la var __me non e' globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -8326,7 +8326,7 @@ function rpgRosterLoad(idx){
   const slot = STATE.rpg.roster[idx]; if(!slot) return;
   STATE.rpg.hero=slot.hero; STATE.rpg.inventory=slot.inventory||[]; STATE.rpg.codex=slot.codex||{};
   STATE.rpg.battleLog=slot.battleLog||[]; STATE.rpg.log=slot.log||[]; STATE.rpg.shopStock=slot.shopStock||null;
-  STATE.rpg.dungeonMap=slot.dungeonMap||null; STATE.rpg.combat=null;
+  STATE.rpg.dungeonMap=slot.dungeonMap||null; STATE.rpg.combat=null; STATE.rpg.tbattle=null; if(typeof MRTAC!=="undefined") MRTAC.abort();
   STATE.rpg.activeIndex = idx;
 }
 function rpgViewRoster(){
@@ -8354,7 +8354,7 @@ function rpgViewRoster(){
                   rpgRosterLoad(0); rpgGo("town");
                 } else {
                   STATE.rpg.activeIndex=null; STATE.rpg.hero=null; STATE.rpg.inventory=[]; STATE.rpg.codex={};
-                  STATE.rpg.battleLog=[]; STATE.rpg.log=[]; STATE.rpg.shopStock=null; STATE.rpg.dungeonMap=null; STATE.rpg.combat=null;
+                  STATE.rpg.battleLog=[]; STATE.rpg.log=[]; STATE.rpg.shopStock=null; STATE.rpg.dungeonMap=null; STATE.rpg.combat=null; STATE.rpg.tbattle=null;
                   rpgGo("home");
                 }
               } else {
@@ -9369,7 +9369,7 @@ function rpgViewDungeonSelect(){
                }}, "Scendi a profondità "+ (hero.checkpointDepth||1)));
   });
   const content = el("div",{class:"pixel-panel frame-ornate rpg-panel"},
-    el("div",{class:"rpg-panel-title"}, el("h3",{class:"rpg-title"},"Scegli la discesa")), ...rows,
+    el("div",{class:"rpg-panel-title"}, el("h3",{class:"rpg-title"},"Scegli la discesa")), (typeof MRTAC!=="undefined"?MRTAC.toggleCard():null), ...rows,
     el("button",{class:"pixel-btn ghost", onclick:()=>rpgGo("town")}, "← Torna a Hollowmark"));
   return rpgScreen(hero, content, {active:"dungeonSelect"});
 }
@@ -9384,6 +9384,7 @@ function rpgViewDungeonSelect(){
    tick in tempo reale (monsterInitiated=true, vedi rpgTickMonsters). */
 function rpgEngageMonster(key, enemy, monsterInitiated){
   STATE.rpg._combatCellKey = key;
+  if(typeof MRTAC!=="undefined" && MRTAC.enabled() && !STATE.rpg.tbattle){ try{ MRTAC.startFromDungeon(key, enemy); return; }catch(e){ console.error("[Mythrender] Battaglia Tattica non avviata, ripiego sul combattimento classico:", e); STATE.rpg.tbattle=null; } }
   const verb = monsterInitiated ? " ti assale!" : " ti blocca il passo.";
   // "heroSelfDebuff" (FIX v1.98.0, vedi commento esteso su playerAction in rpgViewCombat) vive solo
   // per la durata di QUESTO scontro, mai persistito sull'eroe - azzerato qui ad ogni nuovo scontro.
@@ -9881,6 +9882,7 @@ function rpgViewDungeon(){
 
 /* ================= COMBATTIMENTO ================= */
 function rpgViewCombat(){
+  if(STATE.rpg.tbattle) return MRTAC.view();
   const combat = STATE.rpg.combat;
   const hero = rpgDerivedHero(rpgHero(), rpgInv());
   const enemy = combat.enemy;
@@ -10526,7 +10528,7 @@ function rpgViewCharacter(){
               rpgRosterLoad(0); rpgGo("town");
             } else {
               STATE.rpg.activeIndex=null; STATE.rpg.hero=null; STATE.rpg.inventory=[]; STATE.rpg.codex={};
-              STATE.rpg.battleLog=[]; STATE.rpg.log=[]; STATE.rpg.shopStock=null; STATE.rpg.dungeonMap=null; STATE.rpg.combat=null;
+              STATE.rpg.battleLog=[]; STATE.rpg.log=[]; STATE.rpg.shopStock=null; STATE.rpg.dungeonMap=null; STATE.rpg.combat=null; STATE.rpg.tbattle=null;
               rpgGo("home");
             }
             if(typeof mpScheduleAccountStatePush==="function") mpScheduleAccountStatePush();
@@ -34561,6 +34563,1503 @@ function classFeaturesUpTo(clsName,level){
 }
 </script>
 
+<script id="mr-tactics">
+/*TAC_CORE_BEGIN*/
+var MRTAC_CORE=(function(){
+"use strict";
+const TAC_VERSION = 1;
+
+/* ---------- RNG deterministico (mulberry32): una sola fonte di casualita' ---------- */
+function tacRng(seed){
+  let a = seed >>> 0;
+  const f = function(){
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+  f.get = () => a;                 // stato interno: si salva nel salvataggio per riprendere a meta' battaglia
+  f.set = v => { a = v >>> 0; };
+  return f;
+}
+
+/* ---------- Scala di potenza (regge fino a livello 1000) ---------- */
+const tacP = L => Math.pow((Math.max(1, L) + 15) / 20, 0.7);          // P(5)=1
+const tacC = S => Math.sqrt(10 * Math.max(1, S));                      // rendimenti decrescenti: C(10)=10
+
+/* ---------- Elementi, famiglie, terreni, stati ---------- */
+const TAC_ELEMENTS = ["fisico","fiamma","gelo","fulmine","marea","radice","morte","luce","ombra"];
+/* affinita': 1.5 debolezza, 0.5 resistenza, 0 immune, -0.5 assorbe (cura meta' del danno) */
+const TAC_FAMILY_AFFINITY = {
+  "Umanoidi":   {},
+  "Bestie":     {fiamma:1.5, radice:0.5},
+  "Non Morti":  {luce:1.5, fiamma:1.5, morte:-0.5, ombra:0.5, gelo:0.5},
+  "Demoni":     {luce:1.5, marea:1.5, fiamma:0, ombra:0.5},
+  "Costrutti":  {fulmine:1.5, marea:0.5, morte:0, radice:0.5},
+  "Elementali": {marea:1.5, gelo:1.5, fiamma:-0.5, fulmine:0.5},
+  "Draghi":     {gelo:1.5, fiamma:0.5, fulmine:0.5}
+};
+
+/* costo = punti movimento per entrare; block = invalicabile; effetti letti dal motore */
+const TAC_TERRAINS = {
+  s:{id:"pietra",       name:"Pietra",         cost:1},
+  g:{id:"erba",         name:"Erba",           cost:1},
+  a:{id:"sabbia",       name:"Sabbia",         cost:2},
+  r:{id:"rovine",       name:"Rovine",         cost:1, cover:"light"},
+  f:{id:"bosco",        name:"Bosco",          cost:2, cover:"light", flammable:true},
+  w:{id:"acqua_bassa",  name:"Acqua bassa",    cost:2, conductive:true, evaMod:-10},
+  d:{id:"acqua_profonda",name:"Acqua profonda",cost:99, block:true, swim:true, conductive:true},
+  p:{id:"palude",       name:"Palude",         cost:3, evaMod:-10, gas:true},
+  i:{id:"ghiaccio",     name:"Ghiaccio",       cost:1, slide:1},
+  b:{id:"brace",        name:"Brace",          cost:2, burn:0.04},          // 4% PF max a fine attivazione
+  l:{id:"lava",         name:"Lava",           cost:99, block:true, burn:0.25},
+  t:{id:"trappola",     name:"Trappola",       cost:1, trap:true},
+  c:{id:"colonna",      name:"Colonna",        cost:99, block:true, cover:"full", solid:true}
+};
+
+/* stati alterati: dur in attivazioni della VITTIMA; dot in % PF massimi */
+const TAC_STATUS = {
+  bruciatura:  {name:"Bruciatura",  dur:3, dot:0.05, cure:"acqua"},
+  veleno:      {name:"Veleno",      dur:4, dot:0.04, cure:"antidoto"},
+  sanguinamento:{name:"Sanguinamento",dur:3, dotOnMove:0.05, cure:"balsamo"},
+  congelamento:{name:"Congelamento",dur:1, noAct:true, noMove:true, stun:true},
+  paralisi:    {name:"Paralisi",    dur:2, failAct:0.5, stun:true},
+  cecita:      {name:"Cecita'",     dur:3, hit:-20},
+  silenzio:    {name:"Silenzio",    dur:2, noMagic:true},
+  paura:       {name:"Paura",       dur:2, noApproach:true},
+  prono:       {name:"Prono",       dur:1, hit:-20, eva:-20, standUp:true},
+  rallentato:  {name:"Rallentato",  dur:3, spd:-3},
+  debolezza:   {name:"Debolezza",   dur:3, atkMul:0.75},
+  fragilita:   {name:"Fragilita'",  dur:3, defMul:0.8},
+  benedizione: {name:"Benedizione", dur:3, dmgAdd:0.15, healAdd:0.15, good:true},
+  rigenerazione:{name:"Rigenerazione",dur:3, hot:0.05, good:true}
+};
+/* anti stun-lock: dopo congelamento/paralisi, immune agli stun per 2 attivazioni */
+const TAC_STUN_IMMUNITY = 2;
+
+/* ---------- Job di base (tappa 2): mappati sulle 6 classi esistenti ---------- */
+const TAC_CLASS_TO_JOB = {Fighter:"guerriero", Wizard:"mago", Rogue:"ladro", Cleric:"chierico", Ranger:"ranger", Barbarian:"barbaro"};
+const TAC_JOBS = {
+  guerriero:{name:"Guerriero", from:"Fighter",   role:"Tank/offensivo", res:"pt", mov:4,jmp:2,spd:0,  hp:1.15,atk:1.00,mat:0.55,def:1.15,rsd:0.85, weapons:["spada","ascia","lancia"],  armor:["media","pesante"]},
+  mago:     {name:"Mago",      from:"Wizard",    role:"Danni magici",   res:"pm", mov:4,jmp:2,spd:0,  hp:0.80,atk:0.55,mat:1.15,def:0.80,rsd:1.20, weapons:["bastone","pugnale"],       armor:["stoffa"]},
+  ladro:    {name:"Ladro",     from:"Rogue",     role:"Mobilita'/critici",res:"pt",mov:5,jmp:3,spd:2, hp:0.90,atk:1.00,mat:0.60,def:0.90,rsd:0.90, weapons:["pugnale","arco","spada"],  armor:["leggera"]},
+  chierico: {name:"Chierico",  from:"Cleric",    role:"Cura/protezione",res:"pm", mov:4,jmp:2,spd:0,  hp:1.00,atk:0.70,mat:1.00,def:0.95,rsd:1.15, weapons:["mazza","bastone"],         armor:["leggera","media"]},
+  ranger:   {name:"Ranger",    from:"Ranger",    role:"Distanza/controllo",res:"pt",mov:5,jmp:3,spd:1, hp:0.95,atk:1.00,mat:0.70,def:0.95,rsd:0.95, weapons:["arco","lancia","spada"],   armor:["leggera","media"]},
+  barbaro:  {name:"Barbaro",   from:"Barbarian", role:"Danni/resistenza",res:"pt",mov:4,jmp:2,spd:0,  hp:1.25,atk:1.10,mat:0.45,def:1.00,rsd:0.80, weapons:["ascia","martello"],        armor:["media","pesante"]}
+};
+
+/* ---------- Abilita' (5 per job + 1 reazione + 1 passiva). apCost = PA per padroneggiarla ----------
+   range: {k:"mischia"|"bersaglio"|"linea"|"arco"|"se", min,max, v:portata verticale}
+   area : {k:"singolo"|"cerchio"|"croce"|"cono"|"linea", r}
+   pow  : moltiplicatore sul valore ATK (o MAT) dell'attaccante
+   fam  : "fis"|"mag"|"dist"|"cura"|"supp" ; cost:{pt,pm} */
+function S(id,job,name,ap,fam,cost,range,area,pow,extra,desc){
+  return Object.assign({id,job,name,ap,fam,cost,range,area,pow,desc,elem:"fisico"}, extra||{});
+}
+const R=(k,min,max,v)=>({k,min,max,v}), A=(k,r)=>({k,r:r||0});
+const TAC_SKILLS = [
+ /* Guerriero */
+ S("fendente","guerriero","Fendente",30,"fis",{pt:0},R("mischia",1,1,2),A("singolo"),1.2,{},"Colpo di spada al 120%."),
+ S("scudo_acciaio","guerriero","Scudo d'Acciaio",30,"supp",{pt:2},R("se",0,0,0),A("singolo"),0,{buff:{def:0.3,dur:2}},"+30% difesa per 2 attivazioni."),
+ S("affondo","guerriero","Affondo",60,"fis",{pt:2},R("linea",1,2,2),A("linea",2),1.1,{push:1},"Colpisce in linea fino a 2 celle e spinge di 1."),
+ S("provocazione","guerriero","Provocazione",60,"supp",{pt:2},R("bersaglio",1,3,2),A("singolo"),0,{taunt:2},"Il nemico deve attaccarti per 2 attivazioni."),
+ S("spezzaguardia","guerriero","Spezzaguardia",100,"fis",{pt:4},R("mischia",1,1,2),A("singolo"),1.0,{status:{id:"fragilita",chance:90}},"Danno 100% e Fragilita'."),
+ /* Mago */
+ S("dardo_arcano","mago","Dardo Arcano",30,"mag",{pm:3},R("bersaglio",1,5,4),A("singolo"),1.1,{elem:"ombra",never_miss:true},"Dardo che non manca mai."),
+ S("fiamma","mago","Fiamma",30,"mag",{pm:5},R("bersaglio",1,4,4),A("cerchio",1),1.0,{elem:"fiamma",status:{id:"bruciatura",chance:30}},"Esplosione di fuoco, raggio 1."),
+ S("gelo","mago","Gelo",60,"mag",{pm:5},R("bersaglio",1,4,4),A("singolo"),1.1,{elem:"gelo",status:{id:"rallentato",chance:60}},"Lancia di ghiaccio, Rallenta."),
+ S("scossa","mago","Scossa",60,"mag",{pm:6},R("bersaglio",1,4,4),A("croce",2),1.0,{elem:"fulmine",conductive_bonus:0.25},"Fulmine a croce; +25% su bersagli in acqua."),
+ S("barriera","mago","Barriera",100,"supp",{pm:6},R("bersaglio",0,3,3),A("singolo"),0,{buff:{shield:0.25,dur:3}},"Assorbe danni pari al 25% dei PF massimi."),
+ /* Ladro */
+ S("pugnalata","ladro","Pugnalata",30,"fis",{pt:0},R("mischia",1,1,2),A("singolo"),1.3,{backBonus:0.15},"130%; +15% se alle spalle."),
+ S("passo_ombra","ladro","Passo Ombra",30,"supp",{pt:2},R("bersaglio",1,3,3),A("singolo"),0,{teleport:true},"Ti sposti in una cella libera entro 3."),
+ S("taglio_preciso","ladro","Taglio Preciso",60,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),1.0,{critAdd:25},"+25% probabilita' di critico."),
+ S("veleno_lama","ladro","Lama Avvelenata",60,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),0.8,{status:{id:"veleno",chance:80}},"80% di Veleno."),
+ S("ritirata","ladro","Ritirata",100,"supp",{pt:3},R("se",0,0,0),A("singolo"),0,{retreat:3},"Arretri di 3 celle senza reazioni."),
+ /* Chierico */
+ S("luce_curativa","chierico","Luce Curativa",30,"cura",{pm:4},R("bersaglio",0,4,4),A("singolo"),1.0,{elem:"luce"},"Cura un alleato."),
+ S("benedizione","chierico","Benedizione",30,"supp",{pm:4},R("bersaglio",0,3,3),A("cerchio",1),0,{status:{id:"benedizione",chance:100}},"Benedizione ad area raggio 1."),
+ S("scudo_sacro","chierico","Scudo Sacro",60,"supp",{pm:5},R("bersaglio",0,3,3),A("singolo"),0,{buff:{def:0.25,rsd:0.25,dur:3}},"+25% difesa e resistenza."),
+ S("luce_purificatrice","chierico","Luce Purificatrice",60,"mag",{pm:5},R("bersaglio",1,3,3),A("cerchio",1),0.9,{elem:"luce",cleanse:true},"Danno sacro, rimuove stati negativi agli alleati nell'area."),
+ S("rinascita","chierico","Rinascita",100,"cura",{pm:10},R("bersaglio",1,3,3),A("singolo"),0,{revive:0.25},"Rianima un KO con il 25% dei PF."),
+ /* Ranger */
+ S("freccia_precisa","ranger","Freccia Precisa",30,"dist",{pt:0},R("arco",2,6,5),A("singolo"),1.1,{},"Tiro da 2 a 6 celle."),
+ S("trappola","ranger","Trappola",30,"supp",{pt:3},R("bersaglio",1,3,2),A("singolo"),0,{placeTrap:true},"Posa una trappola che immobilizza (1 attivazione)."),
+ S("raffica","ranger","Raffica",60,"dist",{pt:4},R("arco",2,4,5),A("singolo"),0.55,{hits:3},"Tre frecce al 55%."),
+ S("marchio","ranger","Marchio",60,"supp",{pt:2},R("arco",1,6,5),A("singolo"),0,{mark:{dmgTaken:0.2,dur:3}},"Il bersaglio subisce +20% danni per 3 attivazioni."),
+ S("freccia_esplosiva","ranger","Freccia Esplosiva",100,"dist",{pt:5},R("arco",2,5,5),A("cerchio",1),0.9,{elem:"fiamma"},"Freccia che esplode, raggio 1."),
+ /* Barbaro */
+ S("ira","barbaro","Ira",30,"supp",{pt:2},R("se",0,0,0),A("singolo"),0,{buff:{atk:0.25,def:-0.15,dur:3}},"+25% attacco, -15% difesa per 3 attivazioni."),
+ S("frantumaossa","barbaro","Frantumaossa",30,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),1.4,{},"Colpo al 140%."),
+ S("balzo_brutale","barbaro","Balzo Brutale",60,"fis",{pt:4},R("bersaglio",2,3,3),A("singolo"),1.2,{leapTo:true},"Salti accanto al bersaglio e colpisci al 120%."),
+ S("ruggito","barbaro","Ruggito",60,"supp",{pt:3},R("bersaglio",1,2,2),A("cerchio",1),0,{status:{id:"paura",chance:70}},"Paura ad area raggio 1."),
+ S("terremoto","barbaro","Terremoto",100,"fis",{pt:6},R("se",0,0,0),A("cerchio",2),0.9,{ignoreFacing:true,status:{id:"prono",chance:40}},"Colpisce tutti entro 2 celle, 40% Prono.")
+];
+/* reazioni (1 PT, una per attivazione nemica) e passive */
+const TAC_REACTIONS = [
+  {id:"contrattacco",job:"guerriero",name:"Contrattacco",ap:100,chance:35,pow:0.65,desc:"35% di rispondere a un colpo in mischia al 65%."},
+  {id:"scudo_magico",job:"mago",name:"Scudo Magico",ap:100,chance:25,magReduce:0.3,desc:"25%: -30% danno magico subito."},
+  {id:"schivata",job:"ladro",name:"Schivata",ap:100,chance:30,dodge:true,desc:"30% di evitare del tutto un colpo fisico."},
+  {id:"intercessione",job:"chierico",name:"Intercessione",ap:100,chance:25,heal:0.1,desc:"25%: curi un alleato colpito del 10% PF."},
+  {id:"mira_reattiva",job:"ranger",name:"Mira Reattiva",ap:100,chance:30,pow:0.65,range:true,desc:"30% di rispondere con un tiro."},
+  {id:"furia_reattiva",job:"barbaro",name:"Furia Reattiva",ap:100,chance:100,atkBuff:0.2,desc:"Sotto il 30% PF: +20% attacco fino a fine battaglia."}
+];
+const TAC_PASSIVES = [
+  {id:"disciplina",job:"guerriero",name:"Disciplina",ap:60,def:0.10,desc:"+10% difesa."},
+  {id:"concentrazione",job:"mago",name:"Concentrazione",ap:60,mat:0.10,desc:"+10% potenza magica."},
+  {id:"opportunista",job:"ladro",name:"Opportunista",ap:60,flankCrit:15,desc:"+15% critico su fianco e spalle."},
+  {id:"fede",job:"chierico",name:"Fede",ap:60,heal:0.10,desc:"+10% cure."},
+  {id:"occhio_cacciatore",job:"ranger",name:"Occhio del Cacciatore",ap:100,range:1,desc:"+1 portata agli attacchi a distanza."},
+  {id:"sangue_selvaggio",job:"barbaro",name:"Sangue Selvaggio",ap:60,lowHpDef:0.15,desc:"+15% difesa fisica sotto meta' PF."}
+];
+const TAC_SKILL_BY_ID = {}; TAC_SKILLS.forEach(s=>TAC_SKILL_BY_ID[s.id]=s);
+
+/* ---------- Statistiche di combattimento di un'unita' ----------
+   src: {level, str,dex,con,int,wis,cha, weaponTier, weaponPlus, atkGear, defGear, hpGear, dmgGear, job}
+   Il mini gioco esistente fornisce gia' tutto questo da rpgDerivedHero. */
+function tacDerive(src, jobId){
+  const j = TAC_JOBS[jobId || src.job || "guerriero"];
+  const P = tacP(src.level);
+  const cFor=tacC(src.str), cAgi=tacC(src.dex), cVig=tacC(src.con), cInt=tacC(src.int), cSag=tacC(src.wis), cPre=tacC(src.cha);
+  const wMul = 1 + 0.10*(src.weaponTier||0) + 0.03*(src.weaponPlus||0) + 0.012*(src.atkGear||0);
+  const u = {
+    P, cAgi, cInt, cSag, cPre,
+    maxHp: Math.round(P*(120 + 2*(cVig-10))*j.hp) + Math.round(P*1.5*(src.hpGear||0)),
+    atk:   Math.round(P*(18 + 0.45*(cFor-10))*j.atk*wMul + P*0.8*(src.dmgGear||0)),
+    mat:   Math.round(P*(18 + 0.45*(cInt-10))*j.mat),
+    def:   Math.round(P*(6  + 0.30*(cVig-10))*j.def + P*0.5*(src.defGear||0)),
+    rsd:   Math.round(P*(6  + 0.30*(cSag-10))*j.rsd),
+    spd:   Math.max(6, Math.min(16, Math.round((8 + j.spd + 0.35*(cAgi-10))*100)/100)),
+    mov:j.mov, jmp:j.jmp,
+    maxPm: Math.round(20 + 3*cInt + 2*cSag),
+    maxPt: 6,
+    crit:  Math.max(5, Math.min(25, 5 + cPre/4))
+  };
+  return u;
+}
+
+/* ---------- Facing a 4 direzioni (0=N,1=E,2=S,3=O). Il facing e' del difensore ---------- */
+const TAC_DIRS = [[0,-1],[1,0],[0,1],[-1,0]];
+function tacFacingClass(att, def){               // def.f = 0..3
+  const d = TAC_DIRS[def.f];
+  const dot = Math.sign((att.x-def.x))*d[0] + Math.sign((att.y-def.y))*d[1];
+  return dot>0 ? "fronte" : dot===0 ? "fianco" : "retro";
+}
+const TAC_FACING = { fronte:{hit:0, add:0}, fianco:{hit:10, add:0}, retro:{hit:20, add:0.25} };
+
+/* ---------- Altezza ---------- */
+function tacHeightBonus(zAtt, zDef){ const d = zAtt - zDef; return d<=0 ? {hit:0,add:0} : {hit:5*Math.min(3,d), add:0.05*Math.min(3,d)}; }
+function tacCanStep(zFrom, zTo, jmp){ const d=zTo-zFrom; return d<=jmp && -d<=jmp+3; }
+function tacStepCost(terrainCost, zFrom, zTo){ return terrainCost + (zTo-zFrom>=2 ? 1 : 0); }
+
+/* ---------- Colpire e danno (tutte le percentuali sono intere) ---------- */
+function tacHitChance(att, def, sk, ctx){            // ctx:{facing,hh,cover,law}
+  if(sk && sk.never_miss) return 100;
+  const mag = sk && sk.fam==="mag";
+  let h = mag ? 90 + Math.round(att.cInt - def.cSag) : 85 + Math.round(2*(att.cAgi - def.cAgi));
+  h += ctx.facing.hit + ctx.hh.hit + (att.hitMod||0) + (def.evaMod||0) + (ctx.coverHit||0);
+  return Math.max(5, Math.min(95, h));
+}
+const TAC_MULT_CAP = 1.75;
+function tacDamage(att, def, sk, ctx){               // restituisce {min,max,mult}
+  const base = (sk && (sk.fam==="mag"||sk.fam==="cura")) ? att.mat : att.atk;
+  const pow = sk ? sk.pow : 1;
+  let M = 1 + ctx.facing.add + ctx.hh.add + (att.dmgAdd||0) + (def.dmgTaken||0) + (ctx.extra||0);
+  M = Math.max(0.25, Math.min(TAC_MULT_CAP, M));
+  const aff = ctx.aff==null ? 1 : ctx.aff;           // 1 neutro, 1.5, 0.5, 0, -0.5
+  const defv = (sk && sk.fam==="mag") ? def.rsd*(def.rsdMul||1) : def.def*(def.defMul||1);
+  const raw = base*pow*M;
+  const flat = Math.max(raw*0.15, raw - defv);
+  const mid = flat * aff;
+  return {min:Math.floor(mid*0.9), max:Math.ceil(mid*1.1), mult:M, aff};
+}
+function tacRoll(rng, dmg){ return dmg.min + Math.floor(rng()*(dmg.max-dmg.min+1)); }
+
+/* ---------- Charge Time deterministico, senza tick ---------- */
+function tacNextActor(units){                        // units vivi: {id,ct,spd,cAgi,ally}
+  let best=null;
+  for(const u of units){
+    const t = (100 - u.ct) / u.spd;
+    if(!best || t<best.t-1e-9 || (Math.abs(t-best.t)<1e-9 &&
+        (u.spd>best.u.spd || (u.spd===best.u.spd && (u.cAgi>best.u.cAgi ||
+        (u.cAgi===best.u.cAgi && ((u.ally&&!best.u.ally) || (u.ally===best.u.ally && u.id<best.u.id)))))))) best={u,t};
+  }
+  for(const u of units) u.ct += best.t*u.spd;        // tutti avanzano dello stesso tempo
+  best.u.ct = best.u.ct; return best.u;              // dopo l'azione: ct -= 100 (chi chiama)
+}
+function tacForecast(units, n){                      // anteprima dei prossimi n turni, senza modificare lo stato
+  const c = units.map(u=>({id:u.id,ct:u.ct,spd:u.spd,cAgi:u.cAgi,ally:u.ally,ref:u}));
+  const out=[]; for(let i=0;i<n;i++){ const a=tacNextActor(c); out.push(a.ref); a.ct-=100; } return out;
+}
+
+/* ---------- Mappe (formato compatto) ----------
+   h: una stringa per riga con le quote 0-5; t: una stringa per riga con le lettere terreno
+   a: schieramento alleati [x,y]; e: nemici [x,y,"famiglia/ruolo",lvDelta] */
+const TAC_MAPS = {
+  cripta_01:{ name:"Cripta Sommersa", biome:"cripta", w:9,h:9, obj:{k:"annienta"}, law:null,
+    z:["000000000","001111100","012222210","012111210","012100210","012111210","012222210","001111100","000000000"],
+    t:["sssssssss","srrrrrrrs","srwwwwwrs","srwwswwrs","srwsswwrs","srwwswwrs","srwwwwwrs","srrrrrrrs","sssssssss"],
+    a:[[1,7],[2,7],[1,6],[2,6]],
+    e:[[6,1,"umanoide/mischia",0],[7,1,"non_morto/mischia",0],[6,2,"non_morto/distanza",-1],[7,2,"non_morto/mago",0]] },
+  bosco_02:{ name:"Boschi Corrotti", biome:"bosco", w:9,h:9, obj:{k:"annienta"}, law:null,
+    z:["000011000","000112100","001222100","011232110","012333210","011232110","001222100","000121000","000011000"],
+    t:["ggfggfggg","gfggfggfg","ggfgrgfgg","gggggfggg","fgrggggrf","gggfgggfg","ggfgrgfgg","gfggggggf","ggggfgggg"],
+    a:[[3,8],[4,8],[5,8],[4,7]],
+    e:[[4,1,"bestia/mischia",0],[3,2,"bestia/mischia",0],[5,2,"umanoide/distanza",0],[4,3,"umanoide/supporto",0]] },
+  fogne_03:{ name:"Fogne di Hollowmark", biome:"fogne", w:9,h:9, obj:{k:"sopravvivi",n:6}, law:"nessuna_magia",
+    z:["000000000","000000000","000000000","111111111","000000000","000000000","000000000","000000000","000000000"],
+    t:["sssssssss","sppsssspp","sssssssss","wwwwswwww","sssssssss","sssspssss","sppsssspp","sssssssss","sssssssss"],
+    a:[[3,7],[4,7],[5,7],[4,8]],
+    e:[[1,1,"bestia/mischia",0],[7,1,"umanoide/mischia",0],[4,0,"umanoide/distanza",0],[2,2,"bestia/mischia",0],[6,2,"umanoide/mago",0]] }
+};
+function tacParseMap(m){
+  const g = [];
+  for(let y=0;y<m.h;y++){ const row=[]; for(let x=0;x<m.w;x++){
+    const ch = m.t[y][x]; const T = TAC_TERRAINS[ch];
+    row.push({x,y,z:+m.z[y][x],ch,terrain:T}); } g.push(row); }
+  return {w:m.w,h:m.h,cells:g};
+}
+
+/* ---------- Raggio di movimento (Dijkstra) con quote, terreno, unita' ---------- */
+function tacReach(map, unit, occupied){              // occupied: Set "x,y" (nemici bloccano, alleati attraversabili)
+  const key=(x,y)=>x+","+y, best=new Map(), open=[{x:unit.x,y:unit.y,c:0}]; best.set(key(unit.x,unit.y),0);
+  while(open.length){
+    open.sort((a,b)=>a.c-b.c); const cur=open.shift();
+    if(cur.c>best.get(key(cur.x,cur.y))) continue;
+    for(const d of TAC_DIRS){
+      const nx=cur.x+d[0], ny=cur.y+d[1];
+      if(nx<0||ny<0||nx>=map.w||ny>=map.h) continue;
+      const a=map.cells[cur.y][cur.x], b=map.cells[ny][nx];
+      if(b.terrain.block) continue;
+      if(occupied.has(key(nx,ny))) continue;
+      if(!tacCanStep(a.z,b.z,unit.jmp)) continue;
+      const c = cur.c + tacStepCost(b.terrain.cost,a.z,b.z);
+      if(c>unit.mov) continue;
+      const k=key(nx,ny); if(best.has(k) && best.get(k)<=c) continue;
+      best.set(k,c); open.push({x:nx,y:ny,c});
+    }
+  }
+  return best;                                        // Map "x,y" -> costo
+}
+/* Nota: gli alleati NON bloccano il transito ma non si puo' fermarsi su una cella occupata:
+   il chiamante filtra le celle di arrivo. Il facing a fine movimento = direzione dell'ultimo passo. */
+
+
+/* =====================  TAPPA 1: motore di battaglia (puro, senza DOM)  ===================== */
+const TAC_ROLES = {
+  /* ruoli nemici: moltiplicatori sulle stesse formule del giocatore (DESIGN 4.6) */
+  e_mischia:{hp:1.0, atk:1.0, mat:0.5, def:1.0, rsd:0.8, spd:0, mov:4, jmp:2},
+  e_distanza:{hp:0.75,atk:1.05,mat:0.6, def:0.8, rsd:0.9, spd:0, mov:4, jmp:3},
+  e_mago:    {hp:0.7, atk:0.5, mat:1.15,def:0.7, rsd:1.2, spd:0, mov:4, jmp:2}
+};
+Object.keys(TAC_ROLES).forEach(k=>{TAC_JOBS[k]=TAC_ROLES[k];});
+/* mostro esistente -> [ruolo, mov, jmp, spd, elemento, portata min, portata max, profilo] */
+const TAC_MONSTER_TABLE = {
+  "Goblin":[ "e_mischia",4,2, 1,"fisico",1,1],
+  "Skeleton":["e_mischia",3,2, 0,"fisico",1,1],
+  "Dire Wolf":["e_mischia",5,3, 2,"fisico",1,1],
+  "Giant Spider":["e_distanza",4,3, 1,"fisico",2,4],
+  "Gnoll":["e_mischia",4,2, 0,"fisico",1,1],
+  "Orc":["e_mischia",4,2, 0,"fisico",1,1],
+  "Hellhound":["e_distanza",5,3, 1,"fiamma",2,4],
+  "Wraith":["e_mago",4,4, 1,"ombra",1,4],
+  "Stone Golem":["e_mischia",3,1, -2,"fisico",1,1],
+  "Troll":["e_mischia",4,2, -1,"fisico",1,1],
+  "Ember Elemental":["e_mago",4,2, 0,"fiamma",1,3],
+  "Basilisk":["e_distanza",4,2, 0,"fisico",2,4],
+  "Dragon Whelp":["e_distanza",5,5, 1,"fiamma",2,5],
+  "Lich":["e_mago",3,2, -1,"ombra",1,4],
+  "Mimic":["e_mischia",3,1, 0,"fisico",1,1]
+};
+const TAC_TIER_MUL = {"Comune":1.0,"Non comune":1.08,"Raro":1.18,"Epico":1.32,"Leggendario":1.5};
+const TAC_HP_ENEMY = 0.85;
+
+function tacEnemyLevel(heroLevel, depth){ return Math.max(1, Math.round(0.75*heroLevel + 1.5*depth)); }
+
+/* enemy: oggetto di rpgScaleMonster/rpgRollBoss; mon: riga di RPG_MONSTERS (o null per i boss) */
+function tacEnemyOpts(enemy, mon, heroLevel, depth){
+  const nm = enemy.baseName || enemy.name;
+  const row = TAC_MONSTER_TABLE[nm] || (enemy.boss ? ["e_mischia",4,2,0,"fisico",1,1] : ["e_mischia",4,2,0,"fisico",1,1]);
+  const tier = mon ? (TAC_TIER_MUL[mon.tier]||1) : 1.3;
+  const elite = !!enemy.elite, boss = !!enemy.boss;
+  return {
+    name: enemy.name, team:"e", job:row[0], level:tacEnemyLevel(heroLevel, depth),
+    str:10,dex:10,con:10,int:10,wis:10,cha:10,
+    kind: row[0]==="e_mago" ? "magic" : (row[5]>1 ? "ranged" : "melee"),
+    rmin:row[5], rmax:row[6], mov:row[1], jmp:row[2], spdAdd:row[3], elem:row[4],
+    hpMul: TAC_HP_ENEMY*tier*(elite?1.6:1)*(boss?4:1), atkMul: (elite?1.2:1)*(boss?1.15:1)*(0.9+0.1*tier),
+    sprite: enemy.sprite||"goblin", family: (mon&&mon.family)||"Umanoidi", elite, boss, ref:enemy
+  };
+}
+/* eroe: d = rpgDerivedHero(...); gregario: stats base */
+const TAC_JOB_KIND = {guerriero:["melee",1,1], mago:["magic",1,4], ladro:["melee",1,1], chierico:["melee",1,1], ranger:["ranged",2,5], barbaro:["melee",1,1]};
+function tacHeroOpts(d, role){
+  const job = TAC_CLASS_TO_JOB[d.klass] || "guerriero";
+  const ki = TAC_JOB_KIND[job];
+  return {
+    name:d.name, team:"a", job, level:d.level, str:d.str,dex:d.dex,con:d.con,int:d.int,wis:d.wis,cha:d.cha,
+    weaponTier:d.weaponTier||0, weaponPlus:d.weaponPlus||0, atkGear:d.atkBonus||0, dmgGear:d.dmgBonus||0,
+    defGear:Math.max(0,(d.ac||10)-10-Math.floor(((d.dex||10)-10)/2)), hpGear:d.hpBonus||0,
+    kind:ki[0], rmin:ki[1], rmax:ki[2], elem:"fisico", sprite:"hero", klass:d.klass, race:d.race, gender:d.gender,
+    hpFrac: d.maxHp>0 ? Math.max(0.05, Math.min(1, d.hp/d.maxHp)) : 1, main:true, family:"Umanoidi", hpMul:1, atkMul:1
+  };
+}
+function tacGregarioOpts(job, name, level){
+  const ki = TAC_JOB_KIND[job];
+  const st = job==="ranger" ? {str:11,dex:15,con:12,int:10,wis:12,cha:10} : {str:15,dex:11,con:14,int:8,wis:10,cha:10};
+  return Object.assign({name, team:"a", job, level, kind:ki[0], rmin:ki[1], rmax:ki[2], elem:"fisico", sprite:"hero",
+    klass: job==="ranger"?"Ranger":"Fighter", race:"Human", gender: name==="Ilda"?"F":"M", family:"Umanoidi", hpFrac:1, hpMul:1, atkMul:1, gregario:true}, st);
+}
+
+function tacMapOf(id){ if(!tacMapOf.c) tacMapOf.c={}; return tacMapOf.c[id]||(tacMapOf.c[id]=tacParseMap(TAC_MAPS[id])); }
+function tacCell(map,x,y){ return (x<0||y<0||x>=map.w||y>=map.h) ? null : map.cells[y][x]; }
+function tacKey(x,y){ return x+","+y; }
+
+function tacMakeUnit(o, id){
+  const d = tacDerive(o, o.job);
+  const j = TAC_JOBS[o.job];
+  const maxHp = Math.max(1, Math.round(d.maxHp*(o.hpMul||1)));
+  const spd = Math.max(6, Math.min(16, Math.round((d.spd + (o.spdAdd||0))*100)/100));
+  return {
+    id, name:o.name, team:o.team, ally:o.team==="a", job:o.job, level:o.level, kind:o.kind, rmin:o.rmin, rmax:o.rmax, elem:o.elem||"fisico",
+    sprite:o.sprite, family:o.family||"Umanoidi", boss:!!o.boss, elite:!!o.elite, main:!!o.main, gregario:!!o.gregario,
+    klass:o.klass||null, race:o.race||null, gender:o.gender||null,
+    maxHp, hp: Math.max(1, Math.round(maxHp*(o.hpFrac==null?1:o.hpFrac))),
+    atk:Math.round(d.atk*(o.atkMul||1)), mat:Math.round(d.mat*(o.atkMul||1)), def:d.def, rsd:d.rsd, spd,
+    mov:o.mov||j.mov, jmp:o.jmp||j.jmp, cAgi:d.cAgi, cInt:d.cInt, cSag:d.cSag, cPre:d.cPre, crit:d.crit,
+    x:0,y:0,f:0, ct:0, alive:true, ref:o.ref||null
+  };
+}
+
+/* Crea la battaglia. opt: {seed,mapId,allies:[opts],enemies:[opts],depth,meta} */
+function tacCreateBattle(opt){
+  const map = tacMapOf(opt.mapId), M = TAC_MAPS[opt.mapId];
+  const rng = tacRng(opt.seed);
+  const units = []; let n=0;
+  opt.allies.forEach((o,i)=>{ const u=tacMakeUnit(o,"a"+(++n)); const s=M.a[i%M.a.length]; u.x=s[0]; u.y=s[1]; u.f=0; units.push(u); });
+  n=0;
+  opt.enemies.forEach((o,i)=>{ const u=tacMakeUnit(o,"e"+(++n)); const s=M.e[i%M.e.length]; u.x=s[0]; u.y=s[1]; u.f=2; units.push(u); });
+  units.forEach(u=>{ u.ct = rng()*25; });
+  return { v:1, seed:opt.seed, rng:rng.get(), mapId:opt.mapId, units, turnNo:0, active:null, turn:null, over:null,
+           depth:opt.depth||1, meta:opt.meta||null, log:[] };
+}
+function tacUnit(st,id){ return st.units.find(u=>u.id===id)||null; }
+function tacAlive(st,team){ return st.units.filter(u=>u.alive && (!team || u.team===team)); }
+function tacAt(st,x,y){ return st.units.find(u=>u.alive && u.x===x && u.y===y)||null; }
+function tacRngOf(st){ const r=tacRng(0); r.set(st.rng); return r; }
+
+/* ---- movimento ---- */
+function tacMoveArea(st, u){
+  const map=tacMapOf(st.mapId), best=new Map(), prev=new Map(), open=[{x:u.x,y:u.y,c:0}];
+  best.set(tacKey(u.x,u.y),0);
+  while(open.length){
+    let bi=0; for(let i=1;i<open.length;i++) if(open[i].c<open[bi].c) bi=i;
+    const cur=open.splice(bi,1)[0];
+    if(cur.c>best.get(tacKey(cur.x,cur.y))) continue;
+    for(const d of TAC_DIRS){
+      const nx=cur.x+d[0], ny=cur.y+d[1], b=tacCell(map,nx,ny); if(!b) continue;
+      if(b.terrain.block) continue;
+      const oc=tacAt(st,nx,ny); if(oc && oc.team!==u.team) continue;      // i nemici bloccano, gli alleati si attraversano
+      const a=map.cells[cur.y][cur.x];
+      if(!tacCanStep(a.z,b.z,u.jmp)) continue;
+      const c=cur.c+tacStepCost(b.terrain.cost,a.z,b.z); if(c>u.mov) continue;
+      const k=tacKey(nx,ny); if(best.has(k)&&best.get(k)<=c) continue;
+      best.set(k,c); prev.set(k,tacKey(cur.x,cur.y)); open.push({x:nx,y:ny,c});
+    }
+  }
+  /* si puo' fermarsi solo su celle libere (o sulla propria) */
+  const stops=new Map();
+  best.forEach((c,k)=>{ const p=k.split(",").map(Number); const o=tacAt(st,p[0],p[1]); if(!o||o===u) stops.set(k,c); });
+  return {cost:best, prev, stops};
+}
+function tacPathTo(area, u, x, y){
+  const out=[]; let k=tacKey(x,y); if(!area.cost.has(k)) return null;
+  while(k!==tacKey(u.x,u.y)){ out.unshift(k.split(",").map(Number)); k=area.prev.get(k); if(!k) return null; }
+  return out;
+}
+
+/* ---- facing, linea di tiro, portate ---- */
+function tacDirTo(ax,ay,bx,by){            // direzione cardinale dominante da a verso b
+  const dx=bx-ax, dy=by-ay;
+  if(Math.abs(dx)>=Math.abs(dy)) return dx>0?1:3; return dy>0?2:0;
+}
+function tacLos(map, a, b, arc){            // a,b:{x,y}; Bresenham, quota occhio = z+1
+  const ca=tacCell(map,a.x,a.y), cb=tacCell(map,b.x,b.y);
+  let x0=a.x,y0=a.y; const x1=b.x,y1=b.y, dx=Math.abs(x1-x0), dy=Math.abs(y1-y0), sx=x0<x1?1:-1, sy=y0<y1?1:-1;
+  let err=dx-dy; const total=Math.max(1,dx+dy); let step=0;
+  while(!(x0===x1&&y0===y1)){
+    const e2=2*err; if(e2>-dy){err-=dy;x0+=sx;} if(e2<dx){err+=dx;y0+=sy;} step++;
+    if(x0===x1&&y0===y1) break;
+    const c=tacCell(map,x0,y0); if(!c) return false;
+    const t=step/total, lineZ=(ca.z+1)+((cb.z+1)-(ca.z+1))*t;
+    if(c.terrain.cover==="full") return false;
+    if(c.z > lineZ + (arc?1:0)) return false;
+  }
+  return true;
+}
+function tacAttackInfo(st, a, d, fromX, fromY){   // a attacca d, eventualmente da una cella ipotetica
+  const map=tacMapOf(st.mapId), ax=fromX==null?a.x:fromX, ay=fromY==null?a.y:fromY;
+  if(!d||!d.alive||d.team===a.team) return {ok:false,reason:"Bersaglio non valido"};
+  const dist=Math.abs(ax-d.x)+Math.abs(ay-d.y), ca=tacCell(map,ax,ay), cd=tacCell(map,d.x,d.y), dz=Math.abs(ca.z-cd.z);
+  if(a.kind==="melee"){
+    if(dist!==1) return {ok:false,reason:"Troppo lontano (mischia)"};
+    if(dz>2) return {ok:false,reason:"Dislivello troppo alto"};
+    return {ok:true,dist};
+  }
+  const rmax=a.rmax+((a.rangeAdd)||0);
+  if(dist<a.rmin) return {ok:false,reason:"Troppo vicino"};
+  if(dist>rmax) return {ok:false,reason:"Fuori portata"};
+  if(dz>(a.kind==="ranged"?5:4)) return {ok:false,reason:"Dislivello troppo alto"};
+  if(!tacLos(map,{x:ax,y:ay},{x:d.x,y:d.y}, a.kind==="ranged")) return {ok:false,reason:"Linea di tiro bloccata"};
+  return {ok:true,dist};
+}
+function tacTargetsFrom(st,a,x,y){ return tacAlive(st, a.team==="a"?"e":"a").filter(d=>tacAttackInfo(st,a,d,x,y).ok); }
+
+/* ---- anteprima e risoluzione ---- */
+function tacCalc(st, a, d, fromX, fromY){
+  const map=tacMapOf(st.mapId), ax=fromX==null?a.x:fromX, ay=fromY==null?a.y:fromY;
+  const ca=tacCell(map,ax,ay), cd=tacCell(map,d.x,d.y);
+  const info=tacAttackInfo(st,a,d,fromX,fromY);
+  if(!info.ok) return Object.assign({ok:false},info);
+  const fc = tacFacingClass({x:ax,y:ay}, d.f==null?{x:d.x,y:d.y,f:2}:{x:d.x,y:d.y,f:d.f});
+  const facing = TAC_FACING[fc], hh = tacHeightBonus(ca.z, cd.z);
+  const mag = a.kind==="magic";
+  const sk = {fam: mag?"mag":(a.kind==="ranged"?"dist":"fis"), pow:1};
+  const cover = (a.kind!=="melee" && cd.terrain.cover==="light") ? -10 : 0;
+  const A = {cAgi:a.cAgi,cInt:a.cInt,atk:a.atk,mat:a.mat,hitMod:0,dmgAdd:0};
+  const D = {cAgi:d.cAgi,cSag:d.cSag,def:d.def,rsd:d.rsd,evaMod:cd.terrain.evaMod||0,dmgTaken:0};
+  const hit = tacHitChance(A,D,sk,{facing,hh,coverHit:cover});
+  const aff = ((TAC_FAMILY_AFFINITY[d.family]||{})[a.elem]); 
+  const dm = tacDamage(A,D,sk,{facing,hh,aff:aff==null?1:aff});
+  return {ok:true, hit, min:Math.max(0,dm.min), max:Math.max(0,dm.max), mult:dm.mult, aff:dm.aff, facing:fc, hh, cover, crit:Math.round(a.crit),
+          critMin:Math.floor(dm.min*1.5), critMax:Math.floor(dm.max*1.5), lethal: d.hp<=dm.min, mayKill: d.hp<=dm.max, dist:info.dist};
+}
+
+/* ---- comandi (reducer): ritorna {ok,err,events} ---- */
+function tacBeginTurn(st){
+  const ev=[];
+  if(st.over) return ev;
+  const live=tacAlive(st);
+  const a=tacNextActor(live);
+  st.active=a.id; st.turnNo++; st.turn={moved:false,acted:false,sx:a.x,sy:a.y,sf:a.f};
+  ev.push({t:"turn",id:a.id,n:st.turnNo});
+  return ev;
+}
+function tacCheckEnd(st, ev){
+  if(st.over) return;
+  if(!tacAlive(st,"e").length){ st.over="victory"; ev.push({t:"end",r:"victory"}); }
+  else if(!tacAlive(st,"a").length){ st.over="defeat"; ev.push({t:"end",r:"defeat"}); }
+}
+function tacDispatch(st, cmd){
+  const ev=[]; if(st.over) return {ok:false,err:"Battaglia finita",events:ev};
+  const u=tacUnit(st,st.active); if(!u||!u.alive) return {ok:false,err:"Nessun attore",events:ev};
+  const T=st.turn;
+  if(cmd.c==="move"){
+    if(T.moved) return {ok:false,err:"Hai gia' mosso",events:ev};
+    const area=tacMoveArea(st,u), k=tacKey(cmd.x,cmd.y);
+    if(!area.stops.has(k)) return {ok:false,err:"Cella non raggiungibile",events:ev};
+    if(cmd.x===u.x&&cmd.y===u.y) return {ok:false,err:"Sei gia' li'",events:ev};
+    const path=tacPathTo(area,u,cmd.x,cmd.y);
+    const from=[u.x,u.y]; const last=path[path.length-1], pre=path.length>1?path[path.length-2]:from;
+    u.x=cmd.x; u.y=cmd.y; u.f=tacDirTo(pre[0],pre[1],last[0],last[1]); T.moved=true;
+    ev.push({t:"move",id:u.id,from,path,f:u.f});
+    return {ok:true,events:ev};
+  }
+  if(cmd.c==="undo"){
+    if(!T.moved||T.acted) return {ok:false,err:"Niente da annullare",events:ev};
+    ev.push({t:"undo",id:u.id,from:[u.x,u.y],to:[T.sx,T.sy]});
+    u.x=T.sx;u.y=T.sy;u.f=T.sf;T.moved=false; return {ok:true,events:ev};
+  }
+  if(cmd.c==="attack"){
+    if(T.acted) return {ok:false,err:"Hai gia' agito",events:ev};
+    const d=tacUnit(st,cmd.target); const c=d&&tacCalc(st,u,d);
+    if(!c||!c.ok) return {ok:false,err:(c&&c.reason)||"Bersaglio non valido",events:ev};
+    const r=tacRngOf(st);
+    u.f=tacDirTo(u.x,u.y,d.x,d.y);
+    const hit=r()*100<c.hit; let dmg=0,crit=false;
+    if(hit){ dmg=tacRoll(r,{min:c.min,max:c.max}); crit=r()*100<c.crit; if(crit) dmg=Math.floor(dmg*1.5); }
+    st.rng=r.get(); T.acted=true;
+    ev.push({t:"attack",id:u.id,target:d.id,hit,dmg,crit,facing:c.facing,f:u.f,kind:u.kind,elem:u.elem});
+    if(hit){ d.hp=Math.max(0,d.hp-dmg); if(d.hp<=0){ d.alive=false; d.hp=0; ev.push({t:"ko",id:d.id}); } }
+    tacCheckEnd(st,ev); return {ok:true,events:ev};
+  }
+  if(cmd.c==="wait"){
+    const f=cmd.f==null?u.f:((cmd.f%4)+4)%4; u.f=f;
+    const idle=!T.moved&&!T.acted; u.ct-= idle?70:100;
+    ev.push({t:"wait",id:u.id,f,idle});
+    st.active=null; st.turn=null;
+    return {ok:true,events:ev.concat(tacBeginTurn(st))};
+  }
+  return {ok:false,err:"Comando sconosciuto",events:ev};
+}
+
+/* ---- IA (profilo aggressivo, DESIGN R24 ridotto) ---- */
+function tacDistMap(st, u, tx, ty){          // costo di cammino da (tx,ty) verso ogni cella, ignorando unita' e limiti di movimento
+  const map=tacMapOf(st.mapId), best=new Map(); best.set(tacKey(tx,ty),0); const open=[{x:tx,y:ty,c:0}];
+  while(open.length){
+    let bi=0; for(let i=1;i<open.length;i++) if(open[i].c<open[bi].c) bi=i;
+    const cur=open.splice(bi,1)[0]; if(cur.c>best.get(tacKey(cur.x,cur.y))) continue;
+    for(const d of TAC_DIRS){ const nx=cur.x+d[0], ny=cur.y+d[1], b=tacCell(map,nx,ny); if(!b||b.terrain.block) continue;
+      const c=cur.c+b.terrain.cost; const k=tacKey(nx,ny); if(best.has(k)&&best.get(k)<=c) continue; best.set(k,c); open.push({x:nx,y:ny,c}); }
+  }
+  return best;
+}
+function tacAiPlan(st, uid){
+  const u=tacUnit(st,uid), map=tacMapOf(st.mapId), rn=tacRng((st.seed^(st.turnNo*2654435761))>>>0);
+  const foes=tacAlive(st,u.team==="a"?"e":"a"); const area=tacMoveArea(st,u);
+  let best=null;
+  area.stops.forEach((cost,k)=>{
+    const p=k.split(",").map(Number), cell=tacCell(map,p[0],p[1]);
+    for(const d of foes){
+      const info=tacAttackInfo(st,u,d,p[0],p[1]); if(!info.ok) continue;
+      const c=tacCalc(st,u,d,p[0],p[1]); if(!c.ok) continue;
+      const exp=c.hit/100*(c.min+c.max)/2;
+      let s=exp/Math.max(1,d.hp)*100 + (c.lethal?50:(c.mayKill?25:0));
+      if(c.facing==="retro") s+=25; else if(c.facing==="fianco") s+=8;
+      s+= c.hh.hit?10:0; if(cell.terrain.cover==="light") s+=6;
+      if(d.kind!=="melee"||d.main) s+=4;                      // preferisce chi fa piu' male o l'eroe
+      if(u.kind!=="melee") s+= info.dist>=2?6:0;
+      let risk=0; for(const f of foes){ if(f===d) continue; const dd=Math.abs(f.x-p[0])+Math.abs(f.y-p[1]); if(dd<=f.mov+f.rmax) risk+=6; }
+      s-=risk+cell.terrain.cost*0.5; s+=(rn()-0.5)*10;
+      if(!best||s>best.s) best={s,x:p[0],y:p[1],target:d.id};
+    }
+  });
+  const cmds=[];
+  if(best){ if(best.x!==u.x||best.y!==u.y) cmds.push({c:"move",x:best.x,y:best.y}); cmds.push({c:"attack",target:best.target}); return cmds; }
+  /* nessun attacco possibile: avvicinati al nemico piu' vicino (per costo di cammino) */
+  let tgt=null,td=1e9; for(const f of foes){ const dm=tacDistMap(st,u,f.x,f.y); const dd=dm.get(tacKey(u.x,u.y)); if(dd!=null&&dd<td){td=dd;tgt={f,dm};} }
+  if(tgt){ let bk=null,bv=1e9; area.stops.forEach((cost,k)=>{ const v=tgt.dm.get(k); if(v!=null&&v<bv){bv=v;bk=k;} });
+    if(bk && bk!==tacKey(u.x,u.y)){ const p=bk.split(",").map(Number); cmds.push({c:"move",x:p[0],y:p[1]}); } }
+  return cmds;
+}
+function tacRunAiTurn(st){                    // esegue un intero turno dell'IA: restituisce tutti gli eventi
+  const u=tacUnit(st,st.active), out=[]; if(!u||st.over) return out;
+  const plan=tacAiPlan(st,u.id);
+  for(const c of plan){ const r=tacDispatch(st,c); if(r.ok) out.push(...r.events); if(st.over) return out; }
+  const foes=tacAlive(st,u.team==="a"?"e":"a"); let f=u.f;
+  if(foes.length){ let b=foes[0],bd=1e9; foes.forEach(o=>{const dd=Math.abs(o.x-u.x)+Math.abs(o.y-u.y); if(dd<bd){bd=dd;b=o;}}); f=tacDirTo(u.x,u.y,b.x,b.y); }
+  const r=tacDispatch(st,{c:"wait",f}); out.push(...r.events); return out;
+}
+function tacStart(st){ return tacBeginTurn(st); }
+/* simulazione completa (test e taratura): policy per la squadra alleata = stessa IA */
+function tacSimulate(st, maxTurns){
+  tacStart(st); let n=0;
+  while(!st.over && n++<(maxTurns||600)) tacRunAiTurn(st);
+  return st.over||"timeout";
+}
+function tacMapCheck(id){                      // verifiche strutturali di una mappa (usate dai test)
+  const M=TAC_MAPS[id], map=tacMapOf(id), errs=[];
+  if(M.z.length!==M.h||M.t.length!==M.h) errs.push("righe");
+  M.z.forEach((r,i)=>{ if(r.length!==M.w||M.t[i].length!==M.w) errs.push("colonne riga "+i); });
+  const seen={}; [].concat(M.a,M.e).forEach(p=>{ const c=tacCell(map,p[0],p[1]); const k=p.join(","); if(!c||c.terrain.block) errs.push("spawn bloccato "+k); if(seen[k]) errs.push("spawn doppio "+k); seen[k]=1; });
+  /* connettivita' alleati -> nemici con JMP 2 */
+  const st={mapId:id,units:[]}, u={x:M.a[0][0],y:M.a[0][1],mov:99,jmp:2,team:"a"}; const area=tacMoveArea(st,u);
+  M.e.forEach(p=>{ if(!area.cost.has(tacKey(p[0],p[1]))) errs.push("nemico irraggiungibile "+p.join(",")); });
+  return errs;
+}
+
+return {tacRng,tacP,tacC,TAC_JOBS,TAC_SKILLS,TAC_REACTIONS,TAC_PASSIVES,TAC_SKILL_BY_ID,TAC_MAPS,TAC_TERRAINS,TAC_STATUS,TAC_FAMILY_AFFINITY,TAC_FACING,TAC_DIRS,TAC_MONSTER_TABLE,TAC_ROLES,TAC_CLASS_TO_JOB,TAC_ELEMENTS,tacDerive,tacFacingClass,tacHeightBonus,tacHitChance,tacDamage,tacRoll,tacNextActor,tacForecast,tacParseMap,tacReach,tacEnemyOpts,tacEnemyLevel,tacHeroOpts,tacGregarioOpts,tacMapOf,tacCell,tacKey,tacMakeUnit,tacCreateBattle,tacUnit,tacAlive,tacAt,tacMoveArea,tacPathTo,tacDirTo,tacLos,tacAttackInfo,tacTargetsFrom,tacCalc,tacBeginTurn,tacDispatch,tacAiPlan,tacRunAiTurn,tacStart,tacSimulate,tacMapCheck,TAC_VERSION};
+})();
+if(typeof module!=="undefined") module.exports=MRTAC_CORE;
+/*TAC_CORE_END*/
+
+/* =====================  SPRITE procedurali 24x28 (pixel art da codice)  ===================== */
+var MRTAC_SPR=(function(){
+"use strict";
+const SW=24, SH=28, cache={}, flashC=new WeakMap();
+const C=(g,x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+function adj(r,g,b,d){return [Math.max(0,Math.min(255,r+d)),Math.max(0,Math.min(255,g+d)),Math.max(0,Math.min(255,b+d))];}
+/* outline 1px + luce di bordo (alto-sinistra) + ombra (basso-destra), relative al colore del pixel */
+function post(g, outline){
+  const im=g.getImageData(0,0,SW,SH), d=im.data, s=new Uint8ClampedArray(d), ix=(x,y)=>(y*SW+x)*4, ol=outline||[22,12,16];
+  for(let y=0;y<SH;y++) for(let x=0;x<SW;x++){
+    const i=ix(x,y);
+    if(s[i+3]===0){
+      let e=false;
+      if(x>0&&s[ix(x-1,y)+3]>0) e=true; else if(x<SW-1&&s[ix(x+1,y)+3]>0) e=true; else if(y>0&&s[ix(x,y-1)+3]>0) e=true; else if(y<SH-1&&s[ix(x,y+1)+3]>0) e=true;
+      if(e){ d[i]=ol[0];d[i+1]=ol[1];d[i+2]=ol[2];d[i+3]=255; }
+      continue;
+    }
+    const tl=(x===0||y===0||s[ix(x-1,y-1)+3]===0), tl2=(x===0||s[ix(x-1,y)+3]===0||y===0||s[ix(x,y-1)+3]===0), br=(x===SW-1||y===SH-1||s[ix(x+1,y+1)+3]===0);
+    if(tl2){ const c=adj(s[i],s[i+1],s[i+2],38); d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2]; }
+    else if(br){ const c=adj(s[i],s[i+1],s[i+2],-38); d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2]; }
+    else if(((x+y)&1)===0 && ((x>>1)+(y>>1))%3===0){ const c=adj(s[i],s[i+1],s[i+2],-9); d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2]; }
+  }
+  g.putImageData(im,0,0);
+}
+const PAL0={skin:"#bd8063",hair:"#38232a",cloth1:"#762f3d",cloth2:"#40232e",metal:"#a77b51",accent:"#ed974b",eye:"#ffd27a"};
+function humanoid(g,view,f,pal,o){
+  const p=Object.assign({},PAL0,pal), back=view==="back";
+  o=Object.assign({tall:0,bulk:0,weapon:"sword",shield:false,hood:false,cape:false,robe:false,helm:false,horns:false,skull:false},o);
+  const H=Math.max(-2,Math.min(3,o.tall|0)), B=Math.max(0,Math.min(4,o.bulk|0)), cx=12;
+  const legA=f===1?-2:f===2?2:0, legB=-legA, armA=-legA, armB=legA;
+  const skin=p.skin,c1=p.cloth1,c2=p.cloth2,metal=p.metal,accent=p.accent;
+  const left=cx-3-(B>>1), right=cx+1;
+  if(o.cape||back){ C(g,cx-5,9+H,10+B,12,c2); C(g,cx-6,12+H,2,8,c1); C(g,cx+5+B,12+H,2,8,c1); if(f) C(g,cx-5,21+H,10+B,2,c1); }
+  const legY=19+H;
+  C(g,left,legY+Math.max(0,legA),4,6,c2); C(g,left+legA,legY+5+Math.max(0,legA),5,2,metal);
+  C(g,right,legY+Math.max(0,legB),4,6,c2); C(g,right+legB,legY+5+Math.max(0,legB),5,2,metal);
+  const tw=8+B; C(g,cx-(tw>>1),10+H,tw,10,c1); C(g,cx-3,11+H,6,6,c2); C(g,cx-1,11+H,2,7,accent);
+  if(o.robe){ C(g,cx-6-(B>>1),14+H,12+B,7,c1); C(g,cx-7-(B>>1),20+H,14+B,2,c2); C(g,cx-1,14+H,2,7,accent); }
+  C(g,cx-6-(B>>1),11+H+armA,3,7,c1); C(g,cx+4,11+H+armB,3,7,c1);
+  C(g,cx-6-(B>>1),16+H+armA,3,2,skin); C(g,cx+4,16+H+armB,3,2,skin);
+  C(g,cx-7-(B>>1),10+H,4,3,metal); C(g,cx+4,10+H,4,3,metal);
+  const hy=3+H;
+  C(g,cx-4,hy,8,7,skin); C(g,cx-5,hy+2,2,3,skin); C(g,cx+3,hy+2,2,3,skin);
+  if(o.hood){ C(g,cx-5,hy-1,10,5,c2); C(g,cx-4,hy+3,8,2,c1); if(back) C(g,cx-5,hy+1,10,7,c2); }
+  else if(o.helm){ C(g,cx-5,hy-1,10,4,metal); C(g,cx-5,hy+2,10,2,c2); C(g,cx-2,hy-3,4,2,accent); }
+  else if(o.skull){ /* niente capelli */ }
+  else { C(g,cx-5,hy-1,10,3,p.hair); C(g,cx-5,hy+1,2,4,p.hair); }
+  if(o.horns){ C(g,cx-5,hy-4,2,4,metal); C(g,cx+3,hy-4,2,4,metal); }
+  if(!back){ C(g,cx-3,hy+3,2,1,p.eye); C(g,cx+1,hy+3,2,1,p.eye); C(g,cx-1,hy+5,2,1,o.skull?"#1c1214":c2); if(o.skull){C(g,cx-3,hy+2,2,2,"#1c1214");C(g,cx+1,hy+2,2,2,"#1c1214");C(g,cx-3,hy+3,1,1,p.eye);C(g,cx+1,hy+3,1,1,p.eye);} }
+  else if(!o.hood) C(g,cx-4,hy+2,8,2,o.skull?skin:p.hair);
+  const wx=back?2:17, wy=10+H;
+  if(o.weapon==="sword"){ C(g,wx,wy+1,2,8,"#cfc6b4"); C(g,wx,wy,1,2,"#e8e0cc"); C(g,wx-1,wy+7,4,2,accent); C(g,wx,wy+9,2,3,c2); }
+  else if(o.weapon==="dagger"){ C(g,wx,wy+5,2,5,"#cfc6b4"); C(g,wx-1,wy+9,4,1,accent); C(g,wx,wy+10,2,2,c2); }
+  else if(o.weapon==="bow"){ C(g,wx,wy,1,11,accent); C(g,wx+1,wy-1,1,2,accent); C(g,wx+1,wy+10,1,2,accent); C(g,wx+2,wy+1,1,9,"#e8e0cc"); }
+  else if(o.weapon==="staff"){ C(g,wx,wy-4,2,17,c2); C(g,wx-1,wy-6,4,3,accent); C(g,wx,wy-7,2,2,p.eye); }
+  else if(o.weapon==="axe"){ C(g,wx,wy+2,2,11,c2); C(g,wx-3,wy,5,5,"#b9b2a2"); C(g,wx-3,wy,2,2,"#e8e0cc"); }
+  else if(o.weapon==="club"){ C(g,wx,wy+3,3,9,c2); C(g,wx-1,wy,5,5,metal); }
+  if(o.shield){ C(g,back?18:2,12+H,4,7,metal); C(g,back?19:3,13+H,2,5,c1); C(g,back?19:3,14+H,2,1,accent); }
+}
+function quad(g,p,view,f,o){
+  const c=Object.assign({},PAL0,p), back=view==="back", fo=f===1?1:f===2?-1:0;
+  const R=(a,b,w,h,col)=>C(g,a,b,w,h,col);
+  R(5,12,14,7,c.cloth2); R(7,10,11,8,c.cloth1); R(9,15,8,3,c.skin);
+  R(6+fo,17,3,6,c.cloth2); R(15-fo,17,3,6,c.cloth2); R(9-fo,17,3,6,c.cloth2); R(18+fo,17,3,6,c.cloth2);
+  R(5+fo,22,4,2,c.metal); R(14-fo,22,4,2,c.metal); R(8-fo,22,4,2,c.metal); R(17+fo,22,4,2,c.metal);
+  R(back?3:16,8,6,6,c.cloth2); R(back?2:16,5,7,6,c.skin); R(back?3:17,4,5,2,c.cloth1);
+  if(!back){ R(18,7,1,1,c.eye); R(20,7,1,1,c.eye); R(21,9,1,2,"#f0e8d8"); }
+  R(back?16:1,14,5,2,c.cloth2); R(back?19:0,13,3,2,c.cloth1);
+  if(o&&o.hell){ R(8,9,2,2,c.accent); R(12,8,2,2,c.accent); R(16,10,2,2,c.accent); R(20,3,2,3,c.accent); }
+  if(o&&o.dragon){ R(5,8,5,5,c.cloth2);R(3,6,4,4,c.cloth1);R(2,5,2,3,c.accent);R(14,8,5,5,c.cloth2);R(18,6,4,4,c.cloth1);R(21,5,2,3,c.accent);R(16,3,2,3,c.metal);R(21,3,2,3,c.metal);R(9,12,2,2,c.accent);R(13,13,2,2,c.accent); }
+  if(o&&o.basil){ R(14,4,7,3,c.cloth1);R(17,3,3,2,c.accent);R(8,10,3,2,c.metal);R(6,11,2,2,c.accent); }
+}
+function spider(g,p,view,f){ const c=Object.assign({},PAL0,p), fo=f===1?2:f===2?-2:0, R=(a,b,w,h,col)=>C(g,a,b,w,h,col);
+  R(4,9,5,1,c.cloth2);R(3,10+fo,2,7,c.cloth2);R(7,15+fo,5,1,c.cloth2);R(15,9,5,1,c.cloth2);R(19,10-fo,2,7,c.cloth2);R(12,15-fo,5,1,c.cloth2);
+  R(2,12,3,1,c.cloth2);R(19,13,3,1,c.cloth2);R(6,18,3,1,c.cloth2);R(15,18,3,1,c.cloth2);
+  R(8,11,9,8,c.cloth2);R(9,10,7,2,c.cloth1);R(10,17,5,2,c.metal);R(10,6,6,6,c.cloth1);R(11,5,4,2,c.cloth2);
+  if(view!=="back"){R(11,8,1,2,c.eye);R(14,8,1,2,c.eye);R(12,10,2,2,"#f0e8d8");} else { R(10,13,5,3,c.accent); } }
+function wraith(g,p,view,f){ const c=Object.assign({},PAL0,p), fo=f===1?1:f===2?-1:0, R=(a,b,w,h,col)=>C(g,a,b,w,h,col);
+  R(7,2,10,3,c.cloth2);R(5,4,14,6,c.cloth1);R(7,8,10,7,c.cloth2);
+  if(view!=="back"){R(9,7,6,5,"#160f1c");R(10,9,2,1,c.eye);R(14,9,2,1,c.eye);}
+  R(4,10,4,5,c.cloth1);R(16,10,4,5,c.cloth1);R(7,15,3,3,c.cloth1);R(10,16+fo,3,4,c.cloth2);R(13,15-fo,3,3,c.cloth1);R(16,16,2,2,c.cloth2);R(8,18,2,3,c.cloth2);R(15,18,2,2,c.cloth1); }
+function golem(g,p,view,f){ const c=Object.assign({},PAL0,p), fo=f===1?1:f===2?-1:0, R=(a,b,w,h,col)=>C(g,a,b,w,h,col);
+  R(6,3,12,5,c.metal);R(4,8,16,11,c.cloth2);R(5,9,14,9,c.metal);R(2,9+fo,5,8,c.cloth2);R(17,9-fo,5,8,c.cloth2);R(1,16+fo,6,3,c.metal);R(17,16-fo,6,3,c.metal);R(7,19,4,6,c.cloth2);R(14,19,4,6,c.cloth2);R(6,24,6,2,c.metal);R(13,24,6,2,c.metal);
+  if(view!=="back"){R(8,5,2,2,c.accent);R(14,5,2,2,c.accent);R(10,11,2,3,c.accent);R(13,15,2,2,c.accent);} else {R(9,11,6,2,c.cloth2);} }
+function ember(g,p,view,f){ const c=Object.assign({},PAL0,p), fo=f===1?1:f===2?-1:0, R=(a,b,w,h,col)=>C(g,a,b,w,h,col);
+  R(8,19,8,5,c.cloth2);R(6,14,12,7,c.cloth1);R(8,8,9,9,c.accent);R(10,4,6,7,"#ffbd55");R(7,7,3,7,c.accent);R(15,6,4,8,c.accent);R(10,2+fo,3,4,"#ffe09a");R(5,18,3,3,c.accent);R(16,17,4,3,c.accent);R(14,1-fo,2,3,"#ffbd55");
+  if(view!=="back"){R(9,11,2,2,c.eye);R(14,11,2,2,c.eye);} }
+function mimic(g,p,view,f){ const c=Object.assign({},PAL0,p), R=(a,b,w,h,col)=>C(g,a,b,w,h,col), fo=f===1?1:0;
+  R(4,12,16,10,c.cloth2);R(3,10,18,4,c.metal);R(5,13,14,7,c.cloth1);R(10,14,4,5,c.accent);
+  R(5,6-fo,14,5,c.cloth2);R(6,7-fo,12,2,c.cloth1);
+  if(view!=="back"){ for(let i=0;i<6;i++){R(7+i*2,9,1,2,"#f4ecd8");R(8+i*2,7-fo,1,2,"#f4ecd8");} R(8,5-fo,2,2,c.eye);R(14,5-fo,2,2,c.eye); R(11,11,2,3,"#c0392b"); }
+  R(5,22,4,2,c.cloth2);R(15,22,4,2,c.cloth2); }
+/* palette e opzioni per creatura */
+const SK={skin:"#c89070"};
+const RACE_SKIN={Human:"#c89070",Elf:"#dcb896",Dwarf:"#b87a5a",Halfling:"#d0a07a",Gnome:"#e0b896",Orc:"#7a9a58",Tiefling:"#a86088",Dragonborn:"#5a9a78",HalfElf:"#d0a888","Half-Elf":"#d0a888","Half-Orc":"#8a9a60"};
+function heroLook(u){
+  const k=u.klass||"Fighter", skin=RACE_SKIN[u.race]||"#c89070", greg=u.gregario;
+  const hairs=["#38232a","#6a3b1e","#c9a35a","#2a2a30","#8a3a22"]; let h=0; for(const ch of u.name) h=(h*31+ch.charCodeAt(0))|0; const hair=hairs[Math.abs(h)%hairs.length];
+  const blue=greg?{cloth1:"#3b4f7a",cloth2:"#232c44"}:{};
+  const M={
+   Fighter:[Object.assign({skin,hair,cloth1:"#762f3d",cloth2:"#40232e",metal:"#b68b57",accent:"#e5a05c"},blue),{weapon:"sword",shield:true,helm:true,bulk:1}],
+   Barbarian:[{skin,hair:"#6a3b1e",cloth1:"#7a4a2a",cloth2:"#3a261a",metal:"#a27a4d",accent:"#d39a55"},{weapon:"axe",bulk:3,tall:1}],
+   Wizard:[{skin,hair,cloth1:"#51334e",cloth2:"#241e32",metal:"#ad8457",accent:"#d18b53",eye:"#f4c778"},{weapon:"staff",robe:true,hood:true,tall:1}],
+   Rogue:[{skin,hair,cloth1:"#3a3a48",cloth2:"#1e1e28",metal:"#8a8a98",accent:"#c58c50"},{weapon:"dagger",hood:true,cape:true}],
+   Cleric:[{skin,hair,cloth1:"#c9bfa6",cloth2:"#6a5a3a",metal:"#d3a85a",accent:"#e8c46a"},{weapon:"club",shield:true,robe:true,bulk:1}],
+   Ranger:[Object.assign({skin,hair,cloth1:"#46503a",cloth2:"#252e28",metal:"#94704c",accent:"#c58c50",eye:"#d9bd79"},greg?{cloth1:"#4e6a3a"}:{}),{weapon:"bow",hood:true,cape:true}]
+  }[k]||[{},{}];
+  return M;
+}
+const ENEMY={
+  goblin:["h",{skin:"#8eaa59",hair:"#342b22",cloth1:"#60402d",cloth2:"#30251f",metal:"#98764a",accent:"#cf9950",eye:"#f6c44c"},{weapon:"dagger",tall:-2}],
+  skeleton:["h",{skin:"#d9ccac",hair:"#b9aa89",cloth1:"#55404a",cloth2:"#30262d",metal:"#aa895e",accent:"#d6a25d",eye:"#ff9a4c"},{weapon:"sword",skull:true}],
+  gnoll:["h",{skin:"#ad8756",hair:"#47352b",cloth1:"#755038",cloth2:"#35272a",metal:"#a27a4d",accent:"#d39a55",eye:"#ffbb55"},{weapon:"axe",bulk:2,tall:1}],
+  orc:["h",{skin:"#64834b",hair:"#29231d",cloth1:"#59333a",cloth2:"#29232a",metal:"#aa7950",accent:"#d78b4e",eye:"#ffcf66"},{weapon:"axe",bulk:4,tall:1,horns:true}],
+  troll:["h",{skin:"#65816c",hair:"#353a30",cloth1:"#485746",cloth2:"#29352e",metal:"#89734e",accent:"#d18c4f",eye:"#f4c56a"},{weapon:"club",bulk:4,tall:2}],
+  lich:["h",{skin:"#c9c2a8",hair:"#222",cloth1:"#3a2a5a",cloth2:"#1e1630",metal:"#a58ad0",accent:"#9b6bff",eye:"#7dffd2"},{weapon:"staff",robe:true,hood:true,tall:1,skull:true,cape:true}],
+  beast:["q",{skin:"#a08060",cloth1:"#6a5236",cloth2:"#3b2d1e",metal:"#cdbfa0",accent:"#c58c50",eye:"#ffd27a"},{}],
+  demon:["q",{skin:"#7a2a22",cloth1:"#5a1a16",cloth2:"#2a0e0c",metal:"#c9a35a",accent:"#ff6a2c",eye:"#ffd24c"},{hell:true}],
+  basilisk:["q",{skin:"#6a8a52",cloth1:"#3f5a3a",cloth2:"#243a26",metal:"#b9a050",accent:"#d9c04a",eye:"#ff5a3c"},{basil:true}],
+  dragon:["q",{skin:"#8a2a2a",cloth1:"#6a1a1a",cloth2:"#3a0e10",metal:"#e0c880",accent:"#ff7a2a",eye:"#ffe27a"},{dragon:true}],
+  spider:["s",{cloth1:"#3a2a40",cloth2:"#1e1426",metal:"#6a5a70",accent:"#b03a5a",eye:"#ff4a5a"},{}],
+  wraith:["w",{cloth1:"#3b3652",cloth2:"#1e1a2e",accent:"#8a7ad0",eye:"#9dfcff"},{}],
+  golem:["g",{metal:"#7a7468",cloth2:"#3e3a34",accent:"#ff9a3c"},{}],
+  elemental:["e",{cloth1:"#7a1a12",cloth2:"#3a0c08",accent:"#ff6a2c",eye:"#fff2a8"},{}],
+  mimic:["m",{cloth1:"#6a4326",cloth2:"#35200f",metal:"#c9a35a",accent:"#e8c46a",eye:"#ff5a3c"},{}]
+};
+function keyOf(u){ if(u.sprite==="hero") return "hero|"+(u.klass||"")+"|"+(u.race||"")+"|"+(u.gregario?"g":"m")+"|"+u.name; const b=u.ref&&u.ref.baseName; if(b==="Mimic") return "mimic"; return u.sprite||"goblin"; }
+function build(u,view,f){
+  const cv=document.createElement("canvas"); cv.width=SW; cv.height=SH; const g=cv.getContext("2d",{willReadFrequently:true});
+  let outline=null;
+  if(u.sprite==="hero"){ const L=heroLook(u); humanoid(g,view,f,L[0],L[1]); }
+  else { const key=keyOf(u), E=ENEMY[key]||ENEMY.goblin; let pal=E[1];
+    if(u.elite) pal=Object.assign({},pal,{accent:"#ffd24c",metal:"#e8c46a"});
+    if(E[0]==="h") humanoid(g,view,f,pal,Object.assign({},E[2],u.boss?{bulk:Math.min(4,(E[2].bulk||0)+2),tall:Math.min(3,(E[2].tall||0)+1),horns:true}:{}));
+    else if(E[0]==="q") quad(g,pal,view,f,E[2]); else if(E[0]==="s") spider(g,pal,view,f); else if(E[0]==="w") wraith(g,pal,view,f);
+    else if(E[0]==="g") golem(g,pal,view,f); else if(E[0]==="e") ember(g,pal,view,f); else mimic(g,pal,view,f);
+    if(u.elite||u.boss) outline=[120,84,20]; }
+  post(g,outline); return cv;
+}
+function get(u,facing,walk){
+  const view=(facing===0||facing===3)?"back":"front", k=keyOf(u)+(u.elite?"E":"")+(u.boss?"B":"")+"|"+view+"|"+(walk|0);
+  return cache[k]||(cache[k]=build(u,view,walk|0));
+}
+function flash(cv){ let f=flashC.get(cv); if(f) return f; f=document.createElement("canvas"); f.width=cv.width; f.height=cv.height; const g=f.getContext("2d"); g.drawImage(cv,0,0); g.globalCompositeOperation="source-atop"; g.fillStyle="#fff"; g.fillRect(0,0,f.width,f.height); flashC.set(cv,f); return f; }
+function portrait(u,px){ const cv=document.createElement("canvas"); cv.width=px; cv.height=px; const g=cv.getContext("2d"); g.imageSmoothingEnabled=false; const s=get(u,1,0); const sc=Math.max(1,Math.floor(px/20)); g.drawImage(s,4,2,16,14,0,0,px,px); return cv; }
+return {get,flash,portrait,SW,SH};
+})();
+
+/* =====================  RENDER isometrico (canvas 2D, pixel art procedurale)  ===================== */
+var MRTAC_R=(function(){
+"use strict";
+const C=MRTAC_CORE, ZH=8, OBJ_UP=30;
+const COL={bg:"#070504",ivory:"#e9dcc2",ember:"#ff5a3c",bronze:"#b98a52",blood:"#7a1a12"};
+
+/* ---------- palette di bioma ---------- */
+const BIOME={
+  cripta:{stone:["#5b5662","#6f6979","#46424f","#2c2933","#3b3744"], grass:["#4c5a44","#5f7054","#3b4636","#262b22","#343b2d"], tint:"rgba(40,50,110,.16)"},
+  bosco: {stone:["#6a6558","#7d7767","#524e44","#2e2a24","#3d382f"], grass:["#4d6a35","#628845","#3b5228","#2d2417","#3d301f"], tint:"rgba(30,60,20,.13)"},
+  fogne: {stone:["#5a5a49","#6c6c58","#454538","#26261d","#34342a"], grass:["#4a5a38","#5d6f45","#38442a","#25251a","#33331f"], tint:"rgba(60,70,20,.15)"}
+};
+const TERR={ /* base: [top,hi,lo,wallLeft,wallRight] oppure chiave di bioma */
+  pietra:"stone", erba:"grass", rovine:"stone", bosco:"grass", colonna:"stone",
+  sabbia:["#a8895c","#bd9d6d","#8a6f48","#5c4a30","#6e5a3b"],
+  acqua_bassa:["#2f6670","#4d8d94","#245059","#173a42","#1e4650"],
+  acqua_profonda:["#17323f","#214657","#102530","#0b1b24","#10242f"],
+  palude:["#4b5436","#617043","#3a4229","#252b1b","#2f3722"],
+  ghiaccio:["#7aa4b5","#a5ccd9","#5d8798","#385c6c","#456b7c"],
+  brace:["#5a2a1a","#a8441e","#3a190f","#241008","#2e140b"],
+  lava:["#b53b12","#ff7a2a","#7a1f08","#3a0f05","#4d1407"],
+  trappola:"stone"
+};
+function colorsFor(biome,tid){ let t=TERR[tid]||"stone"; if(typeof t==="string") t=(BIOME[biome]||BIOME.cripta)[t]; return t; }
+function hsh(a,b,s){ let n=Math.imul(a+(s|0)*131,374761393)^Math.imul(b+7,668265263); n=Math.imul(n^(n>>>13),1274126177); return ((n^(n>>>16))>>>0)/4294967296; }
+
+/* ---------- tile ---------- */
+function px(g,x,y,w,h,c){ g.fillStyle=c; g.fillRect(x,y,w,h); }
+function drawDiamond(g,cx,cy,cols,seed,opt){            // cx,cy: vertice sinistro->centro; diamante 32x16 con origine (0,cy-8)
+  const top=cols[0],hi=cols[1],lo=cols[2], oy=cy-8;
+  for(let r=0;r<16;r++){
+    const w=4*(Math.min(r,15-r)+1), x0=16-(w>>1);
+    for(let i=0;i<w;i+=2){
+      const n=hsh(x0+i,r,seed); let c=top; if(n>0.86)c=hi; else if(n<0.14)c=lo;
+      px(g,cx-16+x0+i,oy+r,2,1,c);
+    }
+    /* bevel: bordo alto-sinistro chiaro, basso-destro scuro */
+    if(r<8){ px(g,cx-16+x0,oy+r,2,1,hi); px(g,cx-16+x0+w-2,oy+r,2,1,(opt&&opt.rim)||hi); }
+    else { px(g,cx-16+x0,oy+r,2,1,top); px(g,cx-16+x0+w-2,oy+r,2,1,lo); }
+  }
+  if(opt&&opt.shore){ /* riva scura */
+    for(let r=0;r<16;r++){ const w=4*(Math.min(r,15-r)+1), x0=16-(w>>1); px(g,cx-16+x0,oy+r,2,1,lo); px(g,cx-16+x0+w-2,oy+r,2,1,lo); }
+  }
+}
+function wallCol(g,ox,oy,x,D,cLight,cDark,seed,flip){        // una colonna di parete (x in 0..15 da sinistra della faccia)
+  const gx=flip?31-x:x, rb=Math.min(15,(x+16)>>1), y0=oy+rb+1;
+  for(let j=0;j<D;j++){
+    let c=cLight; const course=((y0+j)>>2);
+    if(((y0+j)&3)===3) c=cDark;                                     // giunto orizzontale
+    else if((((x+(course&1)*5)%10)===9)) c=cDark;                    // giunto verticale sfalsato
+    else if(hsh(gx,j,seed)>0.9) c=cDark;
+    px(g,ox+gx,y0+j,1,1,c);
+  }
+  px(g,ox+gx,y0+D-1,1,1,cDark);
+}
+const _tiles={};
+function tileKey(map,biome,c){
+  const n=(x,y)=>{const q=C.tacCell(map,x,y);return q?q.z:-1;};
+  return biome+"|"+c.ch+"|"+c.z+"|"+n(c.x,c.y+1)+"|"+n(c.x+1,c.y)+"|"+((c.x*7+c.y*13)%5);
+}
+function buildTile(map,biome,c){
+  const tid=c.terrain.id, cols=colorsFor(biome,tid);
+  const nS=C.tacCell(map,c.x,c.y+1), nE=C.tacCell(map,c.x+1,c.y);
+  const DL=Math.max(0,(c.z-(nS?nS.z:-1))*ZH), DR=Math.max(0,(c.z-(nE?nE.z:-1))*ZH);
+  const D=Math.max(DL,DR,0), cv=document.createElement("canvas"); cv.width=32; cv.height=OBJ_UP+17+D+2;
+  const g=cv.getContext("2d",{willReadFrequently:true}), seed=c.x*53+c.y*17+c.z*3;
+  /* il terreno di un tile elevato mostra pietra/terra anche se sopra c'e' erba */
+  const wcols=(tid==="erba"||tid==="bosco")?cols:cols;
+  for(let x=0;x<16;x++){ if(DL) wallCol(g,0,OBJ_UP,x,DL,wcols[3],wcols[3]==="#000"?"#000":shade(wcols[3],-18),seed,false); }
+  for(let x=0;x<16;x++){ if(DR) wallCol(g,0,OBJ_UP,x,DR,wcols[4],shade(wcols[4],-20),seed+9,true); }
+  drawDiamond(g,16,OBJ_UP+8,cols,seed,{shore:tid==="acqua_bassa"||tid==="acqua_profonda"||tid==="palude"});
+  if(tid==="rovine") drawRuin(g,16,OBJ_UP+8,seed);
+  else if(tid==="bosco") drawTree(g,16,OBJ_UP+7,seed);
+  else if(tid==="colonna") drawColumn(g,16,OBJ_UP+9,seed);
+  else if(tid==="palude") drawMarsh(g,16,OBJ_UP+8,seed);
+  else if(tid==="trappola"){ px(g,12,OBJ_UP+7,8,2,"#7a1a12"); px(g,14,OBJ_UP+6,4,1,"#ff5a3c"); }
+  else if(tid==="pietra" && hsh(c.x,c.y,5)>0.82) drawCrack(g,16,OBJ_UP+8,seed);
+  else if(tid==="erba" && hsh(c.x,c.y,6)>0.5) drawTuft(g,16,OBJ_UP+8,seed);
+  return {cv, up:OBJ_UP+8};
+}
+function shade(hex,d){ const n=parseInt(hex.slice(1),16); let r=(n>>16)+d,g=((n>>8)&255)+d,b=(n&255)+d; r=Math.max(0,Math.min(255,r));g=Math.max(0,Math.min(255,g));b=Math.max(0,Math.min(255,b)); return "#"+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1); }
+function drawTree(g,cx,by,seed){
+  px(g,cx-1,by-8,3,9,"#2a1d12"); px(g,cx,by-8,1,9,"#3d2a18");
+  const L=[["#17301b",9,7,-26],["#244a26",11,8,-22],["#2f6232",9,7,-17],["#3d7a3d",7,5,-14]];
+  L.forEach(([c,w,h,y])=>{ px(g,cx-(w>>1),by+y,w,h,c); px(g,cx-(w>>1)+1,by+y-1,w-2,1,c); });
+  px(g,cx-5,by-16,10,5,"#244a26"); px(g,cx-3,by-27,6,3,"#2f6232"); px(g,cx-4,by-22,2,1,"#5a9a4a"); px(g,cx+1,by-19,2,1,"#5a9a4a"); px(g,cx-3,by-13,2,1,"#5a9a4a");
+  px(g,cx+3,by-15,3,2,"#17301b");
+}
+function drawRuin(g,cx,cy,seed){
+  px(g,cx-9,cy-9,8,9,"#2e2a26"); px(g,cx-8,cy-10,7,9,"#7c7468"); px(g,cx-8,cy-10,7,2,"#9d9486"); px(g,cx-4,cy-7,2,4,"#4f483f");
+  px(g,cx+2,cy-6,6,6,"#2e2a26"); px(g,cx+3,cy-7,5,6,"#6d665b"); px(g,cx+3,cy-7,5,1,"#8b8374");
+  px(g,cx-2,cy-2,3,2,"#8b8374"); px(g,cx-1,cy-1,1,1,"#4f483f");
+}
+function drawColumn(g,cx,by,seed){
+  px(g,cx-6,by-2,12,3,"#2a2622"); px(g,cx-5,by-3,10,3,"#8a8272"); px(g,cx-5,by-3,10,1,"#a69d8b");
+  px(g,cx-4,by-27,8,25,"#2a2622"); px(g,cx-3,by-27,6,25,"#9a917f"); px(g,cx-3,by-27,2,25,"#b9b09c"); px(g,cx+1,by-27,2,25,"#6f685a");
+  for(let y=by-24;y<by-5;y+=5) px(g,cx-3,y,6,1,"#6f685a");
+  px(g,cx-6,by-30,12,3,"#2a2622"); px(g,cx-5,by-30,10,2,"#b9b09c"); px(g,cx-4,by-29,8,1,"#d3cab4");
+}
+function drawMarsh(g,cx,cy,seed){ for(let i=0;i<5;i++){ const x=cx-10+Math.floor(hsh(i,seed,1)*20), y=cy-4+Math.floor(hsh(i,seed,2)*8); px(g,x,y,2,1,"#7d8a4c"); px(g,x+1,y-1,1,1,"#a9b86a"); } px(g,cx-1,cy-2,1,4,"#8a7a3a"); }
+function drawCrack(g,cx,cy,seed){ px(g,cx-4,cy-2,2,1,"#2a2730"); px(g,cx-2,cy-1,2,1,"#2a2730"); px(g,cx,cy,3,1,"#2a2730"); }
+function drawTuft(g,cx,cy,seed){ const x=cx-8+Math.floor(hsh(seed,1,1)*14); px(g,x,cy-2,1,3,"#7aa04a"); px(g,x+1,cy-3,1,3,"#8ab85a"); px(g,x+2,cy-1,1,2,"#7aa04a"); }
+
+/* ---------- pattern di evidenziazione (evidenziazioni per forme, non solo colore) ---------- */
+const HLK={move:1,range:2,target:3,area:4,danger:5,sel:6,ally:7};
+function mkHL(kind){
+  const cv=document.createElement("canvas"); cv.width=32; cv.height=16; const g=cv.getContext("2d",{willReadFrequently:true});
+  const cols={1:["rgba(70,170,255,.30)","#8fd0ff"],2:["rgba(255,184,70,.28)","#ffc860"],3:["rgba(255,70,50,.38)","#ff7a5c"],4:["rgba(255,60,40,.26)","#ff5a3c"],5:["rgba(160,30,40,.34)","#c84b4b"],6:["rgba(255,255,255,.16)","#ffffff"],7:["rgba(90,220,140,.24)","#8fe8b0"]}[kind];
+  for(let r=0;r<16;r++){ const w=4*(Math.min(r,15-r)+1), x0=16-(w>>1);
+    g.fillStyle=cols[0]; g.fillRect(x0,r,w,1);
+    g.fillStyle=cols[1]; g.fillRect(x0,r,2,1); g.fillRect(x0+w-2,r,2,1);
+    for(let i=2;i<w-2;i++){ const X=x0+i; let on=false;
+      if(kind===1) on=((X+r)%4===0)&&(r%2===0);            // punti
+      else if(kind===2) on=(r%4===1)&&((X>>2)%2===0);        // tratti
+      else if(kind===3||kind===4) on=((X-r)%6===0&&r%2===1) ; // croci
+      else if(kind===5) on=((X+r)%5===0);                    // diagonali
+      else if(kind===7) on=((X%4===0)&&(r%4===2));           // losanghe
+      if(on){ g.fillStyle=cols[1]; g.fillRect(X,r,1,1); } } }
+  if(kind===3||kind===4){ g.fillStyle=cols[1]; g.fillRect(14,7,4,2); g.fillRect(15,6,2,4); }
+  return cv;
+}
+let HLS=null;
+
+/* ---------- font bitmap 3x5 ---------- */
+const GL={"0":"111101101101111","1":"010110010010111","2":"111001111100111","3":"111001111001111","4":"101101111001001","5":"111100111001111","6":"111100111101111","7":"111001010010010","8":"111101111101111","9":"111101111001111","-":"000000111000000","+":"000010111010000",
+ "M":"101111111101101","I":"111010010010111","S":"111100111001111","C":"111100100100111","R":"110101110101101","T":"111010010010010","K":"101101110101101","O":"111101101101111","!":"010010010000010","P":"111101111100100","F":"111100110100100","A":"010101111101101","E":"111100110100111","V":"101101101101010","L":"100100100100111","D":"110101101101110","H":"101101111101101","N":"111101101101101","U":"101101101101111","B":"110101110101110","G":"111100101101111","Y":"101101010010010","/":"001001010100100"," ":"000000000000000"};
+function text(g,s,x,y,col,sc){ sc=sc||1; for(let n=0;n<s.length;n++){ const gl=GL[s[n].toUpperCase()]; if(!gl) continue; g.fillStyle=col; for(let i=0;i<15;i++) if(gl[i]==="1") g.fillRect(x+(n*4+(i%3))*sc,y+((i/3)|0)*sc,sc,sc); } }
+function textO(g,s,x,y,col,sc){ sc=sc||1; const o="#0b0706"; text(g,s,x-sc,y,o,sc);text(g,s,x+sc,y,o,sc);text(g,s,x,y-sc,o,sc);text(g,s,x,y+sc,o,sc);text(g,s,x+sc,y+sc,o,sc);text(g,s,x-sc,y-sc,o,sc); text(g,s,x,y,col,sc); }
+
+/* ---------- istanza del renderer ---------- */
+function create(host, opt){
+  opt=opt||{};
+  const R={}, wrap=host;
+  const cv=document.createElement("canvas"), ov=document.createElement("canvas");
+  cv.className="tac-cv"; ov.className="tac-ov"; wrap.appendChild(cv); wrap.appendChild(ov);
+  const g=cv.getContext("2d",{alpha:false,willReadFrequently:true}), og=ov.getContext("2d");
+  g.imageSmoothingEnabled=false;
+  let st=null,map=null,biome="cripta",tiles=null,S=2,W=195,H=235,cssW=390,cssH=470,dpr=1;
+  const cam={x:0,y:0,tx:0,ty:0}; let raf=0,last=0,userS=0;
+  const vis=new Map();                     // id -> stato visivo {x,y,z,f,hp,alpha,flash,off,ox,oy,walk}
+  const hl=new Map();                      // "x,y" -> kind
+  let cursor=null, marker=null, pathLine=null, facingArrows=null, shake=0, shakeT=0, bannerT=null;
+  const q=[]; let cur=null, speed=1, idleCb=null, notify=false;
+  const parts={n:128,x:new Float32Array(128),y:new Float32Array(128),vx:new Float32Array(128),vy:new Float32Array(128),life:new Float32Array(128),max:new Float32Array(128),sz:new Uint8Array(128),col:new Array(128).fill("#fff"),on:new Uint8Array(128)};
+  const floats=[]; for(let i=0;i<16;i++) floats.push({on:0,s:"",x:0,y:0,t:0,col:"#fff",sc:1});
+  const proj=(x,y,z)=>({x:(x-y)*16,y:(x+y)*8-z*ZH});
+  const cellZ=(x,y)=>{const c=C.tacCell(map,Math.round(x),Math.round(y));return c?c.z:0;};
+
+  R.setBattle=function(state){
+    st=state; map=C.tacMapOf(st.mapId); biome=C.TAC_MAPS[st.mapId].biome||"cripta";
+    HLS=HLS||{}; [1,2,3,4,5,6,7].forEach(k=>{ if(!HLS[k]) HLS[k]=mkHL(k); });
+    tiles=[]; for(let y=0;y<map.h;y++){ for(let x=0;x<map.w;x++){ const c=map.cells[y][x], k=tileKey(map,biome,c); tiles.push(_tiles[k]||(_tiles[k]=buildTile(map,biome,c))); } }
+    vis.clear(); st.units.forEach(u=>R.syncUnit(u));
+    hl.clear(); q.length=0; cur=null; floats.forEach(f=>f.on=0); parts.on.fill(0);
+    const a=st.units.find(u=>u.id===st.active)||st.units[0]; R.centerOn(a.x,a.y,true); wake();
+  };
+  R.syncUnit=function(u){ const z=cellZ(u.x,u.y); vis.set(u.id,{x:u.x,y:u.y,z:z,f:u.f,hp:u.hp,alpha:u.alive?1:0,flash:0,ox:0,oy:0,walk:0,jump:0}); };
+  R.syncAll=function(){ st.units.forEach(u=>R.syncUnit(u)); wake(); };
+  R.vis=vis;
+  R.size=function(w,h){
+    cssW=Math.max(100,w|0); cssH=Math.max(100,h|0);
+    const big=cssW>=720&&cssH>=420; S=userS||(big?3:2);
+    if(!userS && big && (cssW/3<200)) S=2;
+    W=Math.max(60,Math.floor(cssW/S)); H=Math.max(60,Math.floor(cssH/S));
+    dpr=Math.min(2,window.devicePixelRatio||1);
+    cv.width=W; cv.height=H; cv.style.width=(W*S)+"px"; cv.style.height=(H*S)+"px";
+    cv.style.left=Math.floor((cssW-W*S)/2)+"px"; cv.style.top=Math.floor((cssH-H*S)/2)+"px";
+    ov.width=Math.round(cssW*dpr); ov.height=Math.round(cssH*dpr); ov.style.width=cssW+"px"; ov.style.height=cssH+"px";
+    g.imageSmoothingEnabled=false; if(map){ clamp(); wake(); }
+  };
+  R.getS=()=>S; R.setZoom=function(z){ userS=z|0; R.size(cssW,cssH); };
+  R.cycleZoom=function(){ const order=[1,2,3]; const i=order.indexOf(S); userS=order[(i+1)%3]; R.size(cssW,cssH); return userS; };
+  function bounds(){ const zm=4; return {x0:-(map.h)*16-8,x1:(map.w)*16+8,y0:-zm*ZH-6,y1:(map.w+map.h)*8+zm*ZH+18}; }
+  function clamp(){ const b=bounds(); const cl=(v,a,bb,half)=>{ if(bb-a<=half*2) return (a+bb)/2; return Math.max(a+half-12,Math.min(bb-half+12,v)); };
+    cam.tx=cl(cam.tx,b.x0,b.x1,W/2); cam.ty=cl(cam.ty,b.y0,b.y1,H/2); }
+  R.centerOn=function(x,y,snap){ const z=cellZ(x,y), p=proj(x,y,z); cam.tx=p.x; cam.ty=p.y-6; clamp(); if(snap){cam.x=cam.tx;cam.y=cam.ty;} wake(); };
+  R.panBy=function(dxCss,dyCss){ cam.tx-=dxCss/S; cam.ty-=dyCss/S; clamp(); cam.x=cam.tx; cam.y=cam.ty; wake(); };
+  R.setHL=function(m){ hl.clear(); if(m) m.forEach((v,k)=>hl.set(k,v)); wake(); };
+  R.addHL=function(k,v){ hl.set(k,v); wake(); };
+  R.setCursor=function(c){ cursor=c; wake(); };
+  R.setMarker=function(id){ marker=id; wake(); };
+  R.setPath=function(p){ pathLine=p; wake(); };
+  R.setFacingArrows=function(a){ facingArrows=a; wake(); };
+  R.setSpeed=function(s){ speed=s; };
+  R.setIdle=function(f){ idleCb=f; };
+  R.busy=()=>!!cur||q.length>0;
+  /* conversione schermo: css (relativo al contenitore) -> cella */
+  function s2w(cx,cy){ const lx=cx/S-(W-W)/2, ly=cy/S; return {x:lx-W/2+Math.round(cam.x),y:ly-H/2+Math.round(cam.y)}; }
+  R.hit=function(cssX,cssY){
+    const p=s2w(cssX-parseFloat(cv.style.left),cssY-parseFloat(cv.style.top));
+    /* prima le unita' (sprite 16x24 sopra i piedi) */
+    let bu=null,bd=-1;
+    st.units.forEach(u=>{ if(!u.alive) return; const v=vis.get(u.id); const q2=proj(v.x,v.y,v.z); const dx=p.x-q2.x, dy=p.y-(q2.y+2);
+      if(Math.abs(dx)<=8+2 && dy>=-26 && dy<=6){ const d=v.x+v.y; if(d>bd){bd=d;bu=u;} } });
+    if(bu) return {x:bu.x,y:bu.y,unit:bu};
+    let best=null,bk=-1; const tol=0.12;
+    for(let y=0;y<map.h;y++) for(let x=0;x<map.w;x++){
+      const c=map.cells[y][x], q2=proj(x,y,c.z), dx=Math.abs(p.x-q2.x), dy=p.y-q2.y;
+      const D=(c.z+1)*ZH; let ay=dy<=0?-dy:Math.max(0,dy-D)*1; if(dy>0&&dy<=D) ay=0;
+      if(dx/16+ay/8<=1+tol){ const k=(x+y)*100+c.z; if(k>bk){bk=k;best=c;} } }
+    if(!best) return null;
+    return {x:best.x,y:best.y,unit:C.tacAt(st,best.x,best.y)};
+  };
+  R.cellCss=function(x,y){ const z=cellZ(x,y), q2=proj(x,y,z); return {x:(W/2+q2.x-Math.round(cam.x))*S+parseFloat(cv.style.left), y:(H/2+q2.y-Math.round(cam.y))*S+parseFloat(cv.style.top)}; };
+
+  /* ---------- particelle e testi ---------- */
+  function emit(x,y,n,col,spd,up){
+    for(let i=0;i<parts.n&&n>0;i++){ if(parts.on[i]) continue; parts.on[i]=1; parts.x[i]=x; parts.y[i]=y;
+      const a=Math.random()*6.283, s=(0.2+Math.random())*(spd||1); parts.vx[i]=Math.cos(a)*s; parts.vy[i]=Math.sin(a)*s-(up||0.6);
+      parts.life[i]=parts.max[i]=260+Math.random()*260; parts.col[i]=col; parts.sz[i]=Math.random()<0.3?2:1; n--; } wake();
+  }
+  function addFloat(s,x,y,col,sc){ for(const f of floats){ if(f.on) continue; f.on=1; f.s=s; f.x=x; f.y=y; f.t=0; f.col=col; f.sc=sc||1; break; } wake(); }
+
+  /* ---------- coda di animazioni ---------- */
+  const DUR={move:150,atk:260,hit:300,ko:520,turn:260,float:700,banner:900};
+  R.play=function(events){
+    notify=true;
+    for(const e of events){
+      if(e.t==="move") q.push({k:"move",e,t:0,d:DUR.move*e.path.length});
+      else if(e.t==="undo") q.push({k:"snap",e,t:0,d:1});
+      else if(e.t==="attack") q.push({k:"atk",e,t:0,d:DUR.atk+(e.kind!=="melee"?140:0),done:0});
+      else if(e.t==="ko") q.push({k:"ko",e,t:0,d:DUR.ko});
+      else if(e.t==="turn") q.push({k:"turn",e,t:0,d:DUR.turn});
+      else if(e.t==="wait") q.push({k:"face",e,t:0,d:1});
+      else if(e.t==="end") q.push({k:"banner",e,t:0,d:DUR.banner});
+    }
+    wake();
+  };
+  R.skip=function(){ speed=0; };
+  function sp(){ return speed===0?0.0001:speed; }
+  function stepAnim(dt){
+    if(!cur&&q.length){ cur=q.shift(); start(cur); }
+    if(!cur) return;
+    if(speed===0){ finish(cur); cur=null; while(q.length){ const n=q.shift(); start(n); finish(n);} speed=R._lastSpeed||1; return; }
+    cur.t+=dt*speed; const u=cur.t/cur.d, e=cur.e;
+    if(cur.k==="move"){ const v=vis.get(e.id), path=[e.from].concat(e.path), n=path.length-1; const f=Math.min(n-0.0001,u*n), i=Math.floor(f), t=f-i;
+      const a=path[i], b=path[i+1], za=cellZ(a[0],a[1]), zb=cellZ(b[0],b[1]);
+      v.x=a[0]+(b[0]-a[0])*t; v.y=a[1]+(b[1]-a[1])*t; v.z=za+(zb-za)*t; v.jump=Math.abs(zb-za)>0?Math.sin(t*Math.PI)*5:Math.abs(Math.sin(t*Math.PI))*1.5;
+      v.f=C.tacDirTo(a[0],a[1],b[0],b[1]); v.walk=(Math.floor(f*2)%2)+1; R.centerOn(v.x,v.y); }
+    else if(cur.k==="atk"){ const v=vis.get(e.id), tv=vis.get(e.target);
+      v.f=e.f; const total=cur.d, tt=cur.t;
+      const dx=Math.sign(tv.x-v.x), dy=Math.sign(tv.y-v.y);
+      const lunge=e.kind==="melee"? Math.sin(Math.min(1,tt/150)*Math.PI)*0.35 : 0; v.ox=(dx-dy)*16*lunge*0.6; v.oy=(dx+dy)*8*lunge*0.6;
+      if(e.kind!=="melee" && tt<140){ const p0=proj(v.x,v.y,v.z), p1=proj(tv.x,tv.y,tv.z), k2=tt/140; cur.px=p0.x+(p1.x-p0.x)*k2; cur.py=p0.y+(p1.y-p0.y)*k2-10; cur.proj=1; } else cur.proj=0;
+      const hitT=e.kind==="melee"?120:150;
+      if(!cur.done && tt>=hitT){ cur.done=1; impact(e,tv); }
+      if(tv.off!=null){} }
+    else if(cur.k==="ko"){ const v=vis.get(e.id); v.alpha=Math.max(0,1-u); v.oy=u*4; }
+    else if(cur.k==="turn"){ const a=st.units.find(x=>x.id===e.id); if(a) R.centerOn(vis.get(a.id).x,vis.get(a.id).y); }
+    if(cur.t>=cur.d){ finish(cur); cur=null; }
+  }
+  function start(a){ const e=a.e; if(a.k==="snap"){ const v=vis.get(e.id); v.x=e.to[0];v.y=e.to[1];v.z=cellZ(e.to[0],e.to[1]); } if(a.k==="turn") R.centerOn(vis.get(e.id).x,vis.get(e.id).y); if(a.k==="banner") bannerT=e.r; }
+  function finish(a){ const e=a.e;
+    if(a.k==="move"){ const v=vis.get(e.id), l=e.path[e.path.length-1]; v.x=l[0];v.y=l[1];v.z=cellZ(l[0],l[1]);v.jump=0;v.walk=0;v.f=e.f; }
+    if(a.k==="atk"){ const v=vis.get(e.id); v.ox=0;v.oy=0; if(!a.done){ a.done=1; impact(e,vis.get(e.target)); } }
+    if(a.k==="ko"){ const v=vis.get(e.id); v.alpha=0; }
+    if(a.k==="face"){ const v=vis.get(e.id); v.f=e.f; }
+    if(a.k==="banner"){ bannerT=e.r; }
+  }
+  function impact(e,tv){
+    const p=proj(tv.x,tv.y,tv.z), lx=W/2+p.x-Math.round(cam.x), ly=H/2+p.y-Math.round(cam.y);
+    if(e.hit){ tv.hp=Math.max(0,tv.hp-e.dmg); tv.flash=1;
+      const ec=e.elem==="fiamma"?"#ff7a2a":e.elem==="ombra"?"#8a5bd0":"#ffe2a8";
+      emit(p.x,p.y-10,e.crit?16:8,e.crit?"#ff5a3c":ec,e.crit?1.8:1.1,0.6);
+      addFloat((e.crit?"":"-")+e.dmg+(e.crit?"!":""),p.x,p.y-24,e.crit?"#ff7a4a":"#f3ead4",e.crit?2:1);
+      if(e.crit){ shake=4; shakeT=140; }
+      else { shake=1.5; shakeT=80; } }
+    else { addFloat("MISS",p.x,p.y-22,"#b8b2a4",1); tv.ox=0; }
+  }
+
+  /* ---------- disegno ---------- */
+  const SPR=()=>window.MRTAC_SPR;
+  function drawUnit(u,v,now){
+    const sprite=SPR().get(u,v.f,v.walk), p=proj(v.x,v.y,v.z);
+    const sx=Math.round(W/2+p.x-Math.round(cam.x)+v.ox), sy=Math.round(H/2+p.y-Math.round(cam.y)+v.oy-v.jump);
+    /* ombra ellittica + anello squadra */
+    g.globalAlpha=v.alpha*0.55; g.fillStyle="#000"; g.fillRect(sx-7,sy-1,14,3); g.fillRect(sx-5,sy-2,10,1); g.fillRect(sx-5,sy+2,10,1);
+    g.globalAlpha=v.alpha; g.fillStyle=u.ally?"#5aa0e8":"#e0553c"; g.fillRect(sx-6,sy+3,12,1);
+    if(marker===u.id){ g.fillStyle="#fff"; g.fillRect(sx-8,sy,1,1);g.fillRect(sx+7,sy,1,1); g.fillStyle="#ffd36a"; g.fillRect(sx-7,sy+3,14,1); g.fillRect(sx-6,sy-2,12,1); }
+    const flip=(v.f===2||v.f===3)!==false && (v.f===2||v.f===3);
+    const w=sprite.width,h=sprite.height, dx=sx-(w>>1), dy=sy-h+4;
+    g.globalAlpha=v.alpha;
+    if(flip){ g.save(); g.translate(dx+w,dy); g.scale(-1,1); g.drawImage(v.flash>0?SPR().flash(sprite):sprite,0,0); g.restore(); }
+    else g.drawImage(v.flash>0?SPR().flash(sprite):sprite,dx,dy);
+    g.globalAlpha=1;
+    /* barra PF */
+    if(v.alpha>0.2){ const bw=14,bx=sx-7,by=sy-h+1; g.fillStyle="#0b0706"; g.fillRect(bx-1,by-1,bw+2,4);
+      g.fillStyle="#3a1a14"; g.fillRect(bx,by,bw,2); const f=Math.max(0,v.hp/u.maxHp); g.fillStyle=f>0.5?"#7fd06a":f>0.25?"#e8b84a":"#e0553c"; g.fillRect(bx,by,Math.round(bw*f),2); }
+    if(marker===u.id){ const bob=0; g.fillStyle="#ffd36a"; const ay=sy-h-3; g.fillRect(sx-2,ay,5,1); g.fillRect(sx-1,ay+1,3,1); g.fillRect(sx,ay+2,1,1); }
+  }
+  function frame(now){
+    raf=0; now=performance.now(); if(last&&now-last<14){ raf=requestAnimationFrame(frame); return; } const dt=Math.min(50,now-(last||now)); last=now;
+    stepAnim(dt);
+    cam.x+=(cam.tx-cam.x)*Math.min(1,dt/110); cam.y+=(cam.ty-cam.y)*Math.min(1,dt/110);
+    if(Math.abs(cam.tx-cam.x)<0.3) cam.x=cam.tx; if(Math.abs(cam.ty-cam.y)<0.3) cam.y=cam.ty;
+    for(const v of vis.values()) if(v.flash>0) v.flash=Math.max(0,v.flash-dt/110);
+    if(shakeT>0){ shakeT-=dt; if(shakeT<=0) shake=0; }
+    for(let i=0;i<parts.n;i++){ if(!parts.on[i]) continue; parts.x[i]+=parts.vx[i]*dt/16; parts.y[i]+=parts.vy[i]*dt/16; parts.vy[i]+=0.03*dt/16; parts.life[i]-=dt; if(parts.life[i]<=0) parts.on[i]=0; }
+    for(const f of floats) if(f.on){ f.t+=dt; if(f.t>DUR.float) f.on=0; }
+    draw(now); drawOv();
+    if(need()) raf=requestAnimationFrame(frame); else { last=0; if(idleCb&&notify) { notify=false; const cb=idleCb; setTimeout(cb,0); } }
+  }
+  function need(){
+    if(cur||q.length||shakeT>0) return true;
+    if(Math.abs(cam.tx-cam.x)>0.01||Math.abs(cam.ty-cam.y)>0.01) return true;
+    for(let i=0;i<parts.n;i++) if(parts.on[i]) return true;
+    for(const f of floats) if(f.on) return true;
+    for(const v of vis.values()) if(v.flash>0) return true;
+    return false;
+  }
+  function wake(){ if(!raf && cv.isConnected!==false && st){ raf=requestAnimationFrame(frame);} }
+  R.wake=wake; R.redraw=function(){ if(st&&map){ draw(0); drawOv(); } };
+  const order=[];
+  function draw(now){
+    const sxo=shake?Math.round((Math.random()-0.5)*2*shake):0, syo=shake?Math.round((Math.random()-0.5)*2*shake):0;
+    g.fillStyle=COL.bg; g.fillRect(0,0,W,H);
+    const ccx=Math.round(cam.x)-sxo, ccy=Math.round(cam.y)-syo, ox=W/2-ccx, oy=H/2-ccy;
+    order.length=0; st.units.forEach(u=>{ const v=vis.get(u.id); if(v.alpha>0.01) order.push(u); });
+    order.sort((a,b)=>{const va=vis.get(a.id),vb=vis.get(b.id);return (va.x+va.y)-(vb.x+vb.y)||va.z-vb.z;});
+    let ui=0; const nd=map.w+map.h-1;
+    for(let d=0;d<nd;d++){
+      for(let x=Math.max(0,d-map.h+1);x<=Math.min(map.w-1,d);x++){
+        const y=d-x, c=map.cells[y][x], t=tiles[y*map.w+x], p=proj(x,y,c.z);
+        const tx=Math.round(ox+p.x)-16, ty=Math.round(oy+p.y)-t.up;
+        if(tx>W||tx<-40||ty>H||ty<-80-OBJ_UP) continue;
+        g.drawImage(t.cv,tx,ty);
+        const k=hl.get(x+","+y); if(k) g.drawImage(HLS[k],tx,ty+t.up-8);
+        if(cursor&&cursor.x===x&&cursor.y===y){ g.drawImage(HLS[6],tx,ty+t.up-8); }
+      }
+      while(ui<order.length){ const v=vis.get(order[ui].id); if(Math.round(v.x+v.y)>d && !(d===nd-1)) break; if(Math.round(v.x+v.y)>d) break; drawUnit(order[ui],v,now); ui++; }
+    }
+    while(ui<order.length){ drawUnit(order[ui],vis.get(order[ui].id),now); ui++; }
+    /* proiettile */
+    if(cur&&cur.proj){ const X=Math.round(ox+cur.px), Y=Math.round(oy+cur.py); g.fillStyle=cur.e.elem==="fiamma"?"#ff7a2a":cur.e.elem==="ombra"?"#a070e8":"#f3ead4"; g.fillRect(X-1,Y,3,1); g.fillRect(X,Y-1,1,3); if(cur.e.kind==="magic"){g.fillStyle="#fff";g.fillRect(X,Y,1,1);} }
+    /* particelle */
+    for(let i=0;i<parts.n;i++){ if(!parts.on[i]) continue; g.globalAlpha=Math.max(0,parts.life[i]/parts.max[i]); g.fillStyle=parts.col[i]; g.fillRect(Math.round(ox+parts.x[i]),Math.round(oy+parts.y[i]),parts.sz[i],parts.sz[i]); }
+    g.globalAlpha=1;
+    for(const f of floats){ if(!f.on) continue; const k=f.t/DUR.float, yy=Math.round(oy+f.y-k*12), xx=Math.round(ox+f.x-(f.s.length*2*f.sc)); textO(g,f.s,xx,yy,f.col,f.sc); }
+    /* grading di bioma + vignetta */
+    const b=BIOME[biome]; if(b&&b.tint){ g.globalCompositeOperation="multiply"; g.fillStyle="#fff"; g.globalCompositeOperation="source-over"; g.fillStyle=b.tint; g.fillRect(0,0,W,H); }
+    const vg=g.createRadialGradient(W/2,H/2,Math.min(W,H)*0.45,W/2,H/2,Math.max(W,H)*0.75); vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(7,5,4,.55)"); g.fillStyle=vg; g.fillRect(0,0,W,H);
+  }
+  function drawOv(){
+    og.setTransform(dpr,0,0,dpr,0,0); og.clearRect(0,0,cssW,cssH);
+    const L=parseFloat(cv.style.left)||0,T=parseFloat(cv.style.top)||0;
+    const toCss=(wx,wy)=>({x:L+(W/2+wx-Math.round(cam.x))*S,y:T+(H/2+wy-Math.round(cam.y))*S});
+    if(pathLine&&pathLine.length){ const pts=pathLine.map(c=>{ const q2=proj(c[0],c[1],cellZ(c[0],c[1])); return toCss(q2.x,q2.y); });
+      og.lineJoin="round"; og.lineCap="round";
+      og.strokeStyle="rgba(8,4,3,.9)"; og.lineWidth=Math.max(4,S*2+1); og.beginPath(); pts.forEach((c,i)=>i?og.lineTo(c.x,c.y):og.moveTo(c.x,c.y)); og.stroke();
+      og.strokeStyle="#bfe6ff"; og.lineWidth=Math.max(2,S); og.setLineDash([S*3,S*2]); og.beginPath(); pts.forEach((c,i)=>i?og.lineTo(c.x,c.y):og.moveTo(c.x,c.y)); og.stroke(); og.setLineDash([]);
+      pts.forEach((c,i)=>{ if(i===0) return; og.fillStyle=i===pts.length-1?"#fff":"#8fd0ff"; og.strokeStyle="#0b0706"; og.lineWidth=2; og.beginPath(); og.arc(c.x,c.y,i===pts.length-1?S*2.4:S*1.2,0,6.283); og.fill(); og.stroke(); }); }
+    if(facingArrows){ facingArrows.forEach(a=>{ const q2=proj(a.x,a.y,cellZ(a.x,a.y)), cc=toCss(q2.x,q2.y); og.save(); og.translate(cc.x,cc.y); og.fillStyle=a.on?"#ffd36a":"rgba(233,220,194,.85)"; og.strokeStyle="#0b0706"; og.lineWidth=2; const s=7*S/2; og.beginPath(); og.moveTo(a.dx*s*1.6,a.dy*s*1.6*0.5); og.lineTo(a.dx*s*0.4-a.dy*s*0.6,(a.dy*s*0.4+a.dx*s*0.6)*0.5); og.lineTo(a.dx*s*0.4+a.dy*s*0.6,(a.dy*s*0.4-a.dx*s*0.6)*0.5); og.closePath(); og.fill(); og.stroke(); og.restore(); }); }
+    if(bannerT){ const t=bannerT==="victory"?"VITTORIA":"SCONFITTA"; og.fillStyle="rgba(7,5,4,.72)"; og.fillRect(0,cssH/2-34,cssW,68); og.fillStyle=bannerT==="victory"?"#e0b46a":"#e0553c"; og.font="700 "+Math.round(Math.min(34,cssW/11))+"px Cinzel, serif"; og.textAlign="center"; og.textBaseline="middle"; og.fillText(t,cssW/2,cssH/2); og.strokeStyle="#8a6638"; og.lineWidth=2; og.strokeRect(8,cssH/2-30,cssW-16,60); }
+  }
+  R.clearBanner=function(){ bannerT=null; };
+  R.destroy=function(){ if(raf) cancelAnimationFrame(raf); raf=0; st=null; try{cv.remove();ov.remove();}catch(e){} };
+  R.cv=cv; R.ov=ov; R.proj=proj; R.cam=cam; R.stats=function(){return {S,W,H,raf:!!raf,q:q.length,cur:!!cur};};
+  return R;
+}
+return {create, GL};
+})();
+
+/* =====================  UI + integrazione: Battaglia Tattica  ===================== */
+var MRTAC=(function(){
+"use strict";
+const C=MRTAC_CORE, R0=MRTAC_R, DIRN=["N","E","S","O"], DIRARW=["↗","↘","↙","↖"], DIRDXY=[[1,-1],[1,1],[-1,1],[-1,-1]];
+let M=null;                         // battaglia attiva (controller)
+const CSS=`
+.tac-root{position:fixed;inset:0;z-index:600;background:#070504;color:#e9dcc2;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:48px 54px minmax(0,1fr) auto auto;font-family:"Work Sans",system-ui,sans-serif;font-size:14px;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0);box-sizing:border-box}
+.tac-root *{box-sizing:border-box}
+.view:has(>.tac-root){animation:none!important;transform:none!important}
+.tac-top{display:flex;align-items:center;gap:6px;padding:0 6px;background:linear-gradient(#1a0f0b,#0e0807);border-bottom:2px solid #8a6638;min-height:48px}
+.tac-top h2{flex:1;margin:0;font:700 15px/1.15 Cinzel,serif;color:#e0b46a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tac-top small{display:block;font:500 11px "Work Sans",sans-serif;color:#b8a888;letter-spacing:0}
+.tac-ib{min-width:44px;height:44px;border:2px solid #8a6638;background:#1a100c;color:#e9dcc2;font:600 15px "Work Sans",sans-serif;border-radius:3px;cursor:pointer;padding:0 8px}
+.tac-ib:active,.tac-btn:active{transform:translateY(1px);filter:brightness(1.25)}
+.tac-ct{display:flex;align-items:center;gap:4px;padding:4px 6px;background:#0d0807;border-bottom:1px solid #3a1c14;overflow:hidden}
+.tac-ctu{color:#e9dcc2;font-family:inherit;position:relative;width:44px;height:44px;flex:0 0 44px;border:2px solid #8a6638;background:#120a08;border-radius:2px;overflow:hidden;cursor:pointer;padding:0}
+.tac-ctu.e{border-color:#a8321f}.tac-ctu.first{width:48px;height:48px;flex-basis:48px;box-shadow:0 0 0 2px #ffd36a;z-index:2}
+.tac-ctu canvas{width:100%;height:100%;image-rendering:pixelated;display:block}
+.tac-ctu i{position:absolute;left:0;bottom:0;height:3px;background:#7fd06a}
+.tac-ctu b{position:absolute;right:1px;top:0;font:700 9px "Work Sans";color:#ffd36a;text-shadow:0 0 2px #000}
+.tac-stage{position:relative;min-height:0;overflow:hidden;background:#070504;touch-action:none}
+.tac-stage canvas{position:absolute;image-rendering:pixelated;image-rendering:crisp-edges}
+.tac-ov{pointer-events:none}
+.tac-float{position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:6px;z-index:3}.tac-float .tac-ib{background:rgba(26,16,12,.82);width:44px;padding:0}
+.tac-info{padding:6px 8px;background:linear-gradient(#150c09,#0c0706);border-top:2px solid #8a6638;min-height:64px;display:flex;gap:8px;align-items:center}
+.tac-pt{width:44px;height:44px;flex:0 0 44px;border:2px solid #8a6638;background:#120a08;image-rendering:pixelated}
+.tac-pt canvas{width:100%;height:100%;image-rendering:pixelated;display:block}
+.tac-ii{flex:1;min-width:0;line-height:1.25}
+.tac-ii .n{font:700 14px Cinzel,serif;color:#e9dcc2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tac-ii .s{font-size:12px;color:#b8a888}
+.tac-bar{height:9px;background:#2a130e;border:1px solid #000;margin-top:3px;position:relative;overflow:hidden}
+.tac-bar i{position:absolute;left:0;top:0;bottom:0;background:#7fd06a}.tac-bar u{position:absolute;top:0;bottom:0;background:rgba(255,80,50,.75)}
+.tac-prev{font-size:12.5px;color:#e9dcc2}
+.tac-prev .big{font:700 15px "Work Sans",sans-serif;color:#ffd36a}
+.tac-prev .tag{display:inline-block;margin:1px 3px 0 0;padding:0 5px;border:1px solid #8a6638;border-radius:2px;font-size:11px;color:#e9dcc2;background:#2a160f}
+.tac-prev .tag.g{color:#9be8a8;border-color:#3d7a4a}.tac-prev .tag.r{color:#ff9a86;border-color:#a8321f}
+.tac-cmd{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 8px 8px;background:#0c0706}
+.tac-btn{min-height:56px;border:2px solid #8a6638;border-radius:3px;background:linear-gradient(#3a1710,#220d09);color:#f1e4c6;font:700 14px Cinzel,serif;letter-spacing:.03em;cursor:pointer;padding:4px 6px;box-shadow:inset 0 0 0 1px #000,inset 0 1px 0 #b98a52}
+.tac-btn[disabled]{opacity:.38;cursor:default;filter:grayscale(.6)}
+.tac-btn.ok{background:linear-gradient(#a8421f,#6a2410);border-color:#e0b46a;grid-column:span 2}
+.tac-btn.cx{background:linear-gradient(#2a2420,#171210)}
+.tac-btn.on{outline:3px solid #ffd36a;outline-offset:-5px}
+.tac-btn span{display:block;font:500 11px "Work Sans",sans-serif;color:#d8c8a0;letter-spacing:0}
+.tac-msg{grid-column:1/-1;text-align:center;font-size:12.5px;color:#d8c8a0;min-height:18px;line-height:1.3}
+.tac-modal{position:absolute;inset:0;background:rgba(5,3,2,.86);display:flex;align-items:center;justify-content:center;z-index:20;padding:12px}
+.tac-card{width:min(440px,100%);max-height:100%;overflow:auto;background:#150c09;border:3px double #b98a52;border-radius:3px;padding:12px 14px;color:#e9dcc2}
+.tac-card h3{margin:0 0 8px;font:700 17px Cinzel,serif;color:#e0b46a}
+.tac-card table{width:100%;border-collapse:collapse;font-size:13px}.tac-card td{padding:3px 4px;border-bottom:1px solid #2e1a12}.tac-card td:last-child{text-align:right;font-weight:600}
+.tac-card .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.tac-card .row .tac-btn{flex:1;min-width:120px}
+.tac-card p{margin:6px 0;line-height:1.4;font-size:13px;color:#d8c8a0}
+.tac-left,.tac-right{display:none}
+@media (min-width:900px){
+ .tac-root{grid-template-columns:230px minmax(0,1fr) 320px;grid-template-rows:48px minmax(0,1fr) auto;grid-template-areas:"top top top" "left stage right" "left cmd right"}
+ .tac-top{grid-area:top}.tac-stage{grid-area:stage}.tac-cmd{grid-area:cmd}
+ .tac-ct{display:none}.tac-info{display:none}
+ .tac-left{display:flex;grid-area:left;flex-direction:column;gap:4px;padding:8px;background:#0d0807;border-right:2px solid #8a6638;overflow:auto}
+ .tac-right{display:flex;grid-area:right;flex-direction:column;gap:8px;padding:8px;background:#0d0807;border-left:2px solid #8a6638;overflow:auto}
+ .tac-left .tac-ctu{width:100%;height:46px;flex-basis:46px;display:flex;align-items:center;gap:8px;padding:2px 6px 2px 2px}
+ .tac-left .tac-ctu canvas{width:40px;height:40px;flex:0 0 40px}.tac-left .tac-ctu span{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+ .tac-left .tac-ctu.first{width:100%;height:50px}
+ .tac-right .tac-info{display:flex;border:2px solid #8a6638;border-radius:3px}
+ .tac-log{font-size:12px;color:#b8a888;line-height:1.5;overflow:auto;flex:1;border-top:1px solid #3a1c14;padding-top:6px}
+}
+@media (max-height:520px) and (orientation:landscape){
+ .tac-root{grid-template-columns:minmax(0,1fr) 270px;grid-template-rows:44px minmax(0,1fr);grid-template-areas:"top top" "stage side"}
+ .tac-ct{display:none}.tac-info{display:none}
+ .tac-top{grid-area:top;min-height:44px}.tac-stage{grid-area:stage}
+ .tac-right{display:flex;grid-area:side;flex-direction:column;gap:6px;padding:6px;background:#0d0807;border-left:2px solid #8a6638;overflow:auto}
+ .tac-right .tac-info{display:flex;border:2px solid #8a6638}.tac-cmd{grid-area:auto;display:grid;padding:0}
+ .tac-btn{min-height:46px;font-size:13px}
+}
+.tac-toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(20,10,8,.95);border:2px solid #b98a52;color:#f1e4c6;padding:6px 12px;border-radius:3px;font-size:13px;z-index:15;max-width:90%;text-align:center;pointer-events:none}
+`;
+function ensureCss(){ if(document.getElementById("mr-tac-css")) return; const s=document.createElement("style"); s.id="mr-tac-css"; s.textContent=CSS; document.head.appendChild(s); }
+const $=(tag,cls,html)=>{const e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e;};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* ---------- impostazioni e integrazione con lo stato esistente ---------- */
+function settings(){ const r=STATE.rpg; if(!r.tsettings) r.tsettings={enabled:true,speed:1}; return r.tsettings; }
+function enabled(){ const r=STATE&&STATE.rpg; return !r||!r.tsettings||r.tsettings.enabled!==false; }
+function setEnabled(v){ settings().enabled=!!v; persist(); }
+const MAPS_BY_DUNGEON={crypt:"cripta_01",grove:"bosco_02",sewers:"fogne_03"};
+function mapFor(dungeonId,depth){ if(MAPS_BY_DUNGEON[dungeonId]) return MAPS_BY_DUNGEON[dungeonId]; const ids=Object.keys(C.TAC_MAPS); return ids[(depth+(dungeonId||"x").length)%ids.length]; }
+const NAMES_G=["Brenno","Ilda","Osric","Mara","Tobia","Sira"];
+
+function startFromDungeon(key, enemy){
+  const r=STATE.rpg, hero=rpgHero(), dg=rpgDungeon(hero.dungeonId), derived=rpgDerivedHero(hero,rpgInv()), map=r.dungeonMap;
+  const depth=hero.depth||1, mapId=mapFor(hero.dungeonId,depth), slots=C.TAC_MAPS[mapId].e.length;
+  const keys=[key], list=[enemy];
+  if(map&&map.monsters&&!enemy.boss){
+    const [tx,ty]=key.split(",").map(Number);
+    Object.keys(map.monsters).forEach(k=>{ if(k===key||list.length>=slots-1) return; const m=map.monsters[k]; if(!m||m.boss||!m.alert) return; const [x,y]=k.split(",").map(Number); if(Math.abs(x-tx)+Math.abs(y-ty)<=3){ keys.push(k); list.push(m); } });
+  }
+  const want=enemy.boss?3:3;
+  const pool=(dg&&dg.pool&&dg.pool.length)?dg.pool:["Goblin"];
+  while(list.length<want){ const nm=pool[Math.floor(Math.random()*pool.length)]; const e=rpgScaleMonster(rpgMonsterData(nm),depth,dg,false); list.push(e); }
+  const seed=(Math.random()*4294967296)>>>0;
+  const lv=hero.level;
+  const allies=[C.tacHeroOpts(derived),C.tacGregarioOpts("guerriero",NAMES_G[seed%3],lv),C.tacGregarioOpts("ranger",NAMES_G[3+seed%3],lv)];
+  const enemies=list.map(e=>C.tacEnemyOpts(e,e.boss?null:rpgMonsterData(e.baseName||e.name),lv,depth));
+  enemies.sort((a,b)=>(a.kind==="melee"?0:1)-(b.kind==="melee"?0:1));
+  const st=C.tacCreateBattle({seed,mapId,allies,enemies,depth,meta:null});
+  C.tacStart(st);
+  r.tbattle={v:1,st:clone(st),meta:{keys:keys.slice(0,list.length),killedKeys:keys,dungeonId:hero.dungeonId,depth,startedAt:Date.now()}};
+  M=null;
+  rpgLog((enemy.boss?"Il guardiano ":"Un ")+enemy.name+" ti sbarra la strada: la battaglia ha inizio.");
+  if(enemy.boss) rpgSfxPlay("rpg-boss");
+  rpgGo("combat");
+}
+
+/* ---------- vista ---------- */
+function view(){
+  ensureCss();
+  const tb=STATE.rpg.tbattle; if(!tb) return $("div");
+  if(!M || M.tb!==tb) build(tb);
+  return M.root;
+}
+function build(tb){
+  if(M) teardown();
+  const st=clone(tb.st); M={tb,st,meta:tb.meta,mode:"idle",sel:null,pend:null,toastT:0,speed:settings().speed||1,savedTurn:-1,aiBusy:false,portraits:{},ended:false};
+  const root=$("div","tac-root"); M.root=root;
+  root.setAttribute("role","application"); root.setAttribute("aria-label","Battaglia Tattica");
+  const top=$("div","tac-top"); M.title=$("h2"); top.append(btn("☰","Menu",openMenu,"tac-ib"),M.title);
+  M.bSpeed=btn("1×","Velocità",cycleSpeed,"tac-ib"); M.bZoom=btn("🔍","Zoom",()=>{M.R.cycleZoom();M.R.centerOn(...actorXY());},"tac-ib"); M.bSkip=btn("⏩","Salta animazioni",()=>M.R.skip(),"tac-ib");
+  M.ct=$("div","tac-ct"); M.ct.setAttribute("aria-label","Ordine dei turni");
+  M.stage=$("div","tac-stage"); M.stage.tabIndex=0;
+  M.info=$("div","tac-info"); M.cmd=$("div","tac-cmd");
+  M.left=$("div","tac-left"); M.right=$("div","tac-right"); M.info2=$("div","tac-info"); M.log=$("div","tac-log"); M.right.append(M.info2,M.log);
+  root.append(top,M.ct,M.stage,M.info,M.cmd,M.left,M.right);
+  const R=R0.create(M.stage); M.R=R; M.fl=$("div","tac-float"); M.fl.append(M.bSpeed,M.bZoom,btn("◎","Centra",()=>M.R.centerOn(...actorXY()),"tac-ib"),M.bSkip); M.stage.appendChild(M.fl); R.setSpeed(M.speed); R.setBattle(st); R.setIdle(()=>pump());
+  window.MRTAC_SPR_READY=1;
+  bindInput(); sizeNow();
+  if(typeof ResizeObserver!=="undefined"){ M.ro=new ResizeObserver(()=>sizeNow()); M.ro.observe(M.stage); }
+  M.kd=e=>onKey(e); document.addEventListener("keydown",M.kd);
+  M.vis=()=>{ if(document.hidden) {} };
+  setTimeout(()=>{ sizeNow(); R.centerOn(...actorXY(),true); pump(); },30);
+  refresh();
+}
+function teardown(){ if(!M) return; try{ M.ro&&M.ro.disconnect(); document.removeEventListener("keydown",M.kd); M.R.destroy(); M.root.remove(); }catch(e){} M=null; }
+function sizeNow(){ if(!M) return; const r=M.stage.getBoundingClientRect(); if(r.width>50&&r.height>50) M.R.size(r.width,r.height); }
+function btn(t,label,fn,cls){ const b=$("button",cls||"tac-btn",t); b.type="button"; if(label) b.setAttribute("aria-label",label); b.onclick=fn; return b; }
+function actor(){ return C.tacUnit(M.st,M.st.active); }
+function actorXY(){ const a=actor(); return a?[a.x,a.y]:[0,0]; }
+function isMine(){ const a=actor(); return a&&a.ally&&!M.st.over; }
+function toast(t){ const e=$("div","tac-toast",esc(t)); M.stage.appendChild(e); clearTimeout(M.toastT); M.toastT=setTimeout(()=>e.remove(),1800); setTimeout(()=>e.remove(),1800); }
+function cycleSpeed(){ M.speed=M.speed===1?2:1; settings().speed=M.speed; M.R.setSpeed(M.speed); M.bSpeed.textContent=M.speed+"×"; persist(); }
+
+/* ---------- coordinatore di turno ---------- */
+function exec(cmd){
+  if(M.R.busy()||M.ended) return false;
+  const r=C.tacDispatch(M.st,cmd);
+  if(!r.ok){ toast(r.err||"Azione non valida"); return false; }
+  M.R.play(r.events); sfxFor(r.events);
+  M.mode="idle"; M.pend=null; clearHL(); M.sel=null;
+  r.events.forEach(logEv);
+  refresh(); M.R.wake();
+  if(!M.R.busy()) setTimeout(pump,0);
+  return true;
+}
+function sfxFor(ev){ ev.forEach(e=>{ if(e.t==="attack"&&e.hit){ try{rpgSfxPlay("rpg-hit");}catch(x){} if(navigator.vibrate&&e.crit) try{navigator.vibrate(40);}catch(x){} } }); }
+function nameOf(id){ const u=C.tacUnit(M.st,id); return u?u.name:"?"; }
+function logEv(e){
+  let t=null;
+  if(e.t==="attack"){ t=nameOf(e.id)+" attacca "+nameOf(e.target)+": "+(e.hit?(e.crit?"CRITICO ":"")+e.dmg+" danni"+(e.facing==="retro"?" (alle spalle)":e.facing==="fianco"?" (di fianco)":""):"mancato"); }
+  else if(e.t==="ko") t=nameOf(e.id)+" cade.";
+  else if(e.t==="turn") t="— Turno di "+nameOf(e.id)+" —";
+  if(t){ M.logs=(M.logs||[]); M.logs.unshift(t); if(M.logs.length>40) M.logs.length=40; }
+}
+function pump(){
+  if(!M||M.ended) return;
+  if(M.R.busy()) return;
+  const st=M.st;
+  if(st.over){ M.ended=true; setTimeout(finish,250); return; }
+  const a=actor(); if(!a) return;
+  if(!a.ally){
+    if(M.aiBusy) return; M.aiBusy=true;
+    const ev=C.tacRunAiTurn(st); ev.forEach(logEv); M.R.play(ev); sfxFor(ev); M.aiBusy=false; refresh(); M.R.wake(); setTimeout(()=>{ if(!M.R.busy()) pump(); },0); return;
+  }
+  if(M.savedTurn!==st.turnNo){ M.savedTurn=st.turnNo; snapshot(); if(!M.firstTurn){ M.firstTurn=1; } }
+  if(M.mode==="busy") M.mode="idle";
+  refresh();
+  if(M.stage) { const need=[...document.querySelectorAll(".tac-root")]; }
+}
+function snapshot(){ STATE.rpg.tbattle={v:1,st:clone(M.st),meta:M.meta}; M.tb=STATE.rpg.tbattle; try{persist();}catch(e){} }
+function auto(){ if(!isMine()||M.R.busy()) return; const ev=C.tacRunAiTurn(M.st); ev.forEach(logEv); M.R.play(ev); sfxFor(ev); M.mode="idle"; M.pend=null; clearHL(); refresh(); M.R.wake(); }
+
+/* ---------- modalita' di comando ---------- */
+function clearHL(){ M.R.setHL(null); M.R.setPath(null); M.R.setCursor(null); M.R.setFacingArrows(null); }
+function setMode(m){
+  M.mode=m; M.pend=null; clearHL(); const a=actor(), R=M.R;
+  if(m==="move"&&a){ const area=C.tacMoveArea(M.st,a), hl=new Map(); area.stops.forEach((c,k)=>{ if(k!==C.tacKey(a.x,a.y)) hl.set(k,1); }); M.area=area; R.setHL(hl); R.centerOn(a.x,a.y); }
+  else if(m==="attack"&&a){ const hl=new Map(), map=C.tacMapOf(M.st.mapId); for(let y=0;y<map.h;y++)for(let x=0;x<map.w;x++){ const info=C.tacAttackInfo(M.st,a,{alive:true,team:"?",x,y}); if(info.ok&&!(x===a.x&&y===a.y)) hl.set(x+","+y,2); }
+    C.tacAlive(M.st,"e").forEach(d=>{ if(C.tacAttackInfo(M.st,a,d).ok) hl.set(d.x+","+d.y,3); }); M.tgts=C.tacTargetsFrom(M.st,a,a.x,a.y).map(d=>d.id); R.setHL(hl); }
+  else if(m==="face"&&a){ const arr=[0,1,2,3].map(f=>({x:a.x,y:a.y,dx:DIRDXY[f][0],dy:DIRDXY[f][1],on:a.f===f})); R.setFacingArrows(arr); }
+  refresh();
+}
+function cancelMode(){ if(M.mode==="idle") return; setMode("idle"); }
+function onTap(h){
+  if(!M||M.ended||M.R.busy()) return;
+  const a=actor();
+  if(M.mode==="move"&&isMine()&&h){
+    const k=h.x+","+h.y; if(!M.area||!M.area.stops.has(k)||k===C.tacKey(a.x,a.y)){ toast("Cella non raggiungibile"); return; }
+    if(M.pend&&M.pend.x===h.x&&M.pend.y===h.y){ exec({c:"move",x:h.x,y:h.y}); return; }
+    M.pend={x:h.x,y:h.y}; const path=C.tacPathTo(M.area,a,h.x,h.y); M.R.setPath([[a.x,a.y]].concat(path)); M.R.setCursor(h); refresh(); return;
+  }
+  if(M.mode==="attack"&&isMine()){
+    const d=h&&h.unit; if(!d||d.team===a.team){ if(h) toast("Scegli un nemico"); return; }
+    const c=C.tacCalc(M.st,a,d); if(!c.ok){ toast(c.reason); return; }
+    if(M.pend&&M.pend.id===d.id){ exec({c:"attack",target:d.id}); return; }
+    M.pend={id:d.id}; M.R.setCursor({x:d.x,y:d.y}); refresh(); return;
+  }
+  /* ispezione */
+  M.sel=h&&h.unit?h.unit.id:null; clearHL();
+  if(h&&h.unit){ const u=h.unit, area=C.tacMoveArea(M.st,u), hl=new Map(); area.stops.forEach((c,k)=>hl.set(k,u.ally?1:5)); M.R.setHL(hl); M.R.setCursor({x:u.x,y:u.y}); }
+  refresh();
+}
+function onKey(e){
+  if(!M||e.ctrlKey||e.metaKey||e.altKey) return; if(M.modal) { if(e.key==="Escape") closeModal(); return; }
+  const k=e.key; const mine=isMine()&&!M.R.busy();
+  if(k==="Escape"){ cancelMode(); return; }
+  if(!mine) return;
+  if(k==="1"){ doMove(); } else if(k==="2"){ doAttack(); } else if(k==="3"){ setMode("face"); } else if(k==="4"){ openStatus(); }
+  else if(k==="Enter"||k===" "){ e.preventDefault(); confirm(); }
+  else if(k==="q"||k==="Q"||k==="e"||k==="E"){ if(M.mode==="face"){ const a=actor(); const f=(a.f+(k.toLowerCase()==="e"?1:3))%4; a.f=f; M.R.vis.get(a.id).f=f; setMode("face"); M.R.wake(); } }
+  else if(k.startsWith("Arrow")||"wasdWASD".includes(k)){ e.preventDefault(); moveCursor(k); }
+  else if(k==="Tab"){ e.preventDefault(); const l=C.tacAlive(M.st); const i=l.findIndex(u=>u.id===M.sel); M.sel=l[(i+1)%l.length].id; M.R.centerOn(C.tacUnit(M.st,M.sel).x,C.tacUnit(M.st,M.sel).y); refresh(); }
+}
+function moveCursor(k){
+  const a=actor(); const cur=M.kcur||{x:a.x,y:a.y}; const m={ArrowUp:[0,-1],w:[0,-1],W:[0,-1],ArrowDown:[0,1],s:[0,1],S:[0,1],ArrowLeft:[-1,0],a:[-1,0],A:[-1,0],ArrowRight:[1,0],d:[1,0],D:[1,0]}[k]; if(!m) return;
+  if(M.mode==="face"){ const f=k.toLowerCase().includes("up")||k.toLowerCase()==="w"?0:(k.toLowerCase().includes("right")||k.toLowerCase()==="d")?1:(k.toLowerCase().includes("down")||k.toLowerCase()==="s")?2:3; exec({c:"wait",f}); return; }
+  const map=C.tacMapOf(M.st.mapId), nx=Math.max(0,Math.min(map.w-1,cur.x+m[0])), ny=Math.max(0,Math.min(map.h-1,cur.y+m[1])); M.kcur={x:nx,y:ny};
+  M.R.setCursor(M.kcur); M.R.centerOn(nx,ny); onTap({x:nx,y:ny,unit:C.tacAt(M.st,nx,ny)});
+}
+function confirm(){
+  if(M.mode==="move"&&M.pend) exec({c:"move",x:M.pend.x,y:M.pend.y});
+  else if(M.mode==="attack"&&M.pend) exec({c:"attack",target:M.pend.id});
+}
+function doMove(){ const a=actor(); if(!isMine()) return; if(M.st.turn.moved&&!M.st.turn.acted){ exec({c:"undo"}); return; } if(M.st.turn.moved){ toast("Hai gia' mosso"); return; } setMode("move"); }
+function doAttack(){ if(!isMine()) return; if(M.st.turn.acted){ toast("Hai gia' agito"); return; } setMode("attack"); }
+
+/* ---------- aggiornamento interfaccia ---------- */
+function bars(u,pred){ const f=Math.max(0,u.hp/u.maxHp); let h='<div class="tac-bar"><i style="width:'+Math.round(f*100)+'%"></i>'; if(pred!=null){ const nf=Math.max(0,(u.hp-pred)/u.maxHp); h='<div class="tac-bar"><i style="width:'+Math.round(nf*100)+'%"></i><u style="left:'+Math.round(nf*100)+'%;width:'+Math.round((f-nf)*100)+'%"></u>'; } return h+"</div>"; }
+function jobName(u){ return u.ally?((C.TAC_JOBS[u.job]||{}).name||u.job):(u.boss?"Guardiano":u.elite?"Elite":u.family); }
+function unitCard(u,extra){
+  const a=actor(); const p=$("div","tac-pt"); p.appendChild(portraitOf(u));
+  const ii=$("div","tac-ii"); ii.innerHTML='<div class="n">'+esc(u.name)+'</div><div class="s">'+esc(jobName(u))+" · Liv. "+u.level+(u.alive?"":" · KO")+" · "+DIRN[u.f]+"</div>"+bars(u)+'<div class="s">PF '+u.hp+"/"+u.maxHp+(extra||"")+"</div>";
+  return [p,ii];
+}
+function portraitOf(u){ const c=document.createElement("canvas"); c.width=40; c.height=40; const g=c.getContext("2d"); g.imageSmoothingEnabled=false; const p=M.portraits[u.id]||(M.portraits[u.id]=MRTAC_SPR.portrait(u,40)); g.drawImage(p,0,0); return c; }
+function previewHtml(a,d,c){
+  const tags=[]; if(c.facing==="retro") tags.push('<span class="tag g">Alle spalle +25% danno, +20 prec.</span>'); else if(c.facing==="fianco") tags.push('<span class="tag g">Fianco +10 prec.</span>');
+  if(c.hh.hit) tags.push('<span class="tag g">Quota +'+c.hh.hit+'%</span>'); if(c.cover) tags.push('<span class="tag r">Copertura '+c.cover+'</span>'); if(c.aff!=null&&c.aff!==1) tags.push('<span class="tag '+(c.aff>1?"g":"r")+'">Elemento x'+c.aff+'</span>');
+  return '<div class="tac-prev"><span class="big">Colpisci '+c.hit+'%</span> · Danno <span class="big">'+c.min+"-"+c.max+"</span>"+(c.lethal?' · <b style="color:#ff7a5c">Sconfitto!</b>':c.mayKill?' · <b style="color:#e8b84a">Forse letale</b>':"")+'<br><span class="s" style="color:#b8a888">Critico '+c.crit+"% ("+c.critMin+"-"+c.critMax+")</span><br>"+tags.join("")+"</div>";
+}
+function refresh(){ 
+  if(!M) return; const st=M.st, a=actor(), mine=isMine(), busy=M.R.busy();
+  const map=C.TAC_MAPS[st.mapId];
+  M.title.innerHTML="Battaglia Tattica<small>"+esc(map.name)+" · Turno "+st.turnNo+" · Annienta i nemici</small>";
+  M.bSpeed.textContent=M.speed+"×";
+  /* barra CT */
+  const fc=C.tacForecast(C.tacAlive(st).map(u=>Object.assign({},u,{ct:u.id===st.active?u.ct-100:u.ct})),7);
+  const seq=a?[a].concat(fc.map(x=>C.tacUnit(st,x.id))):fc.map(x=>C.tacUnit(st,x.id));
+  M.ct.innerHTML=""; M.left.innerHTML="";
+  seq.forEach((u,i)=>{ if(!u) return; const mk=()=>{ const b=$("button","tac-ctu"+(u.ally?"":" e")+(i===0?" first":"")); b.type="button"; b.setAttribute("aria-label",u.name+" "+u.hp+"/"+u.maxHp); b.appendChild(portraitOf(u)); const bar=$("i"); bar.style.width=Math.round(100*u.hp/u.maxHp)+"%"; b.appendChild(bar); b.onclick=()=>{ M.sel=u.id; M.R.centerOn(u.x,u.y); refresh(); }; return b; };
+    M.ct.appendChild(mk()); const l=mk(); const sp=$("span",null,esc(u.name)); l.appendChild(sp); M.left.appendChild(l); });
+  /* pannello unita' / anteprima */
+  const target=M.sel?C.tacUnit(st,M.sel):a;
+  const mk=()=>{ if(M.mode==="attack"&&M.pend&&a){ const d=C.tacUnit(st,M.pend.id), c=C.tacCalc(st,a,d), x=unitCard(d); x[1].innerHTML='<div class="n">'+esc(d.name)+"</div>"+bars(d,c.lethal?d.hp:Math.round((c.min+c.max)/2))+previewHtml(a,d,c); return x; }
+    return target?unitCard(target,target.id===st.active&&st.turn?(" · "+(st.turn.moved?"mosso ":"")+(st.turn.acted?"agito":"")):""):[]; };
+  [M.info,M.info2].forEach(i=>{ i.innerHTML=""; i.append(...mk()); });
+  M.log.innerHTML=(M.logs||[]).map(esc).join("<br>");
+  /* comandi */
+  const cm=M.cmd; cm.innerHTML=""; const T=st.turn;
+  const B=(t,sub,fn,o)=>{ const b=btn(t+(sub?"<span>"+sub+"</span>":""),t.replace(/<[^>]+>/g,""),fn,"tac-btn"+(o&&o.cls?" "+o.cls:"")); if(o&&o.dis) b.disabled=true; if(o&&o.on) b.classList.add("on"); cm.appendChild(b); return b; };
+  if(st.over){ const m=$("div","tac-msg",st.over==="victory"?"Vittoria!":"Sconfitta..."); cm.appendChild(m); }
+  else if(!mine||busy){ cm.appendChild($("div","tac-msg",busy?"…":(a&&!a.ally?"Turno nemico: "+esc(a.name):"…"))); const b=btn("Salta","Salta",()=>M.R.skip(),"tac-btn cx"); b.style.gridColumn="span 4"; b.style.minHeight="44px"; if(!busy) b.style.display="none"; cm.appendChild(b); }
+  else if(M.mode==="face"){
+    cm.appendChild($("div","tac-msg","Scegli la direzione verso cui terminare il turno (Q/E per ruotare)"));
+    [0,1,2,3].forEach(f=>{ const b=B(DIRARW[f],DIRN[f],()=>exec({c:"wait",f}),{on:a.f===f}); b.style.minHeight="56px"; b.style.fontSize="22px"; });
+    const c=B("Annulla","",()=>setMode("idle"),{cls:"cx"}); c.style.gridColumn="1/-1"; c.style.minHeight="44px";
+  }
+  else if(M.mode==="move"||M.mode==="attack"){
+    const msg=M.mode==="move"?(M.pend?"Percorso mostrato: conferma o scegli un'altra cella":"Tocca una cella azzurra per muoverti"):(M.pend?"Conferma l'attacco o scegli un altro bersaglio":(M.tgts&&M.tgts.length?"Tocca un nemico evidenziato":"Nessun nemico a portata: muoviti o attendi"));
+    cm.appendChild($("div","tac-msg",msg));
+    B("Annulla","",()=>setMode("idle"),{cls:"cx"}); B("CONFERMA","",()=>confirm(),{cls:"ok",dis:!M.pend});
+  }
+  else {
+    const canUndo=T.moved&&!T.acted;
+    B(canUndo?"↩ Annulla":"Muovi",canUndo?"movimento":"MOV "+a.mov+" · SAL "+a.jmp,doMove,{dis:T.moved&&T.acted||(T.moved&&!canUndo)});
+    B("Attacca",a.kind==="melee"?"mischia":"portata "+a.rmin+"-"+a.rmax,doAttack,{dis:T.acted});
+    B("Attendi","fine turno"+((!T.moved&&!T.acted)?" · anticipato":""),()=>setMode("face"));
+    B("Stato","",()=>openStatus(),{cls:"cx"});
+    if(T.moved&&T.acted){ /* tutto fatto: invita a scegliere la direzione */ cm.children[2].classList.add("on"); }
+  }
+}
+
+/* ---------- finestre ---------- */
+function openModal(card){ closeModal(); const m=$("div","tac-modal"); m.appendChild(card); m.addEventListener("pointerdown",e=>{ if(e.target===m) closeModal(); }); M.root.appendChild(m); M.modal=m; }
+function closeModal(){ if(M&&M.modal){ M.modal.remove(); M.modal=null; } }
+function openStatus(){
+  const st=M.st, u=C.tacUnit(st,M.sel||st.active), card=$("div","tac-card");
+  card.innerHTML='<h3>'+esc(u.name)+'</h3><p>'+esc(jobName(u))+" · Liv. "+u.level+'</p><table>'+
+   [["PF",u.hp+"/"+u.maxHp],["Attacco",u.atk],["Magia",u.mat],["Difesa",u.def],["Resistenza",u.rsd],["Velocità",u.spd],["Movimento / Salto",u.mov+" / "+u.jmp],["Critico",Math.round(u.crit)+"%"],["Arma",u.kind==="melee"?"mischia":"portata "+u.rmin+"-"+u.rmax],["Famiglia",u.family],["Carica (CT)",Math.round(u.ct)+"/100"]].map(r=>"<tr><td>"+r[0]+"</td><td>"+r[1]+"</td></tr>").join("")+"</table>";
+  const row=$("div","row"); row.append(btn("Chiudi","Chiudi",closeModal,"tac-btn cx")); card.appendChild(row); openModal(card);
+}
+function openMenu(){
+  const card=$("div","tac-card"); card.innerHTML="<h3>Battaglia Tattica</h3><p>Muovi (1), Attacca (2), Attendi (3), Stato (4). Dai fianchi +10 precisione, alle spalle +25% danno e +20 precisione, dall'alto fino a +15%. Tocca due volte la stessa cella o usa CONFERMA. Rotella/pizzica per lo zoom, trascina per spostare la vista.</p>";
+  const row=$("div","row");
+  row.append(btn("Auto (questa unità)","Auto",()=>{closeModal();auto();},"tac-btn cx"),
+    btn(rpgSfxOn()?"Audio: sì":"Audio: no","Audio",()=>{rpgSfxToggle?0:0; STATE.rpg.sfxOn=!rpgSfxOn(); persist(); closeModal();},"tac-btn cx"),
+    btn("Ritirata","Ritirata",()=>{ if(!window.confirm("Ti ritiri dalla battaglia? I nemici restano sulla mappa.")) return; retreat(); },"tac-btn cx"),
+    btn("Continua","Continua",closeModal,"tac-btn"));
+  card.appendChild(row); openModal(card);
+}
+
+/* ---------- input (Pointer Events) ---------- */
+function bindInput(){
+  const el=M.stage, P=new Map(); let down=null, pan=false, lp=0, pinch=0;
+  const rel=e=>{ const r=el.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top}; };
+  el.addEventListener("pointerdown",e=>{ if(M.modal) return; el.setPointerCapture&&el.setPointerCapture(e.pointerId); P.set(e.pointerId,rel(e)); if(P.size===1){ down={p:rel(e),t:Date.now(),moved:false}; pan=false; clearTimeout(lp); lp=setTimeout(()=>{ if(down&&!down.moved){ down.long=true; const h=M.R.hit(down.p.x,down.p.y); if(h&&h.unit){ M.sel=h.unit.id; refresh(); openStatus(); } } },450); } else if(P.size===2){ const v=[...P.values()]; pinch=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y); down=null; clearTimeout(lp); } });
+  el.addEventListener("pointermove",e=>{ const p=rel(e); if(!P.has(e.pointerId)){ if(e.pointerType==="mouse"&&M&&!M.R.busy()){ const h=M.R.hit(p.x,p.y); if(h){ M.hover=h; if(M.mode==="idle"&&!M.pend) M.R.setCursor({x:h.x,y:h.y}); if(M.hoverU!==(h.unit&&h.unit.id)){ M.hoverU=h.unit&&h.unit.id; } } } return; }
+    const prev=P.get(e.pointerId); P.set(e.pointerId,p);
+    if(P.size===2&&pinch){ const v=[...P.values()], d=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y); if(d/pinch>1.35){ pinch=d; M.R.setZoom(Math.min(3,M.R.getS()+1)); } else if(d/pinch<0.74){ pinch=d; M.R.setZoom(Math.max(1,M.R.getS()-1)); } return; }
+    if(down){ const dx=p.x-down.p.x, dy=p.y-down.p.y; if(!pan&&Math.hypot(dx,dy)>8){ pan=true; down.moved=true; clearTimeout(lp); } if(pan){ M.R.panBy(p.x-prev.x,p.y-prev.y); } } });
+  const up=e=>{ const had=P.has(e.pointerId); P.delete(e.pointerId); clearTimeout(lp); if(!had) return; if(P.size===0){ pinch=0; if(down&&!down.moved&&!down.long&&e.type==="pointerup"){ const h=M.R.hit(down.p.x,down.p.y); onTap(h); } down=null; pan=false; } };
+  el.addEventListener("pointerup",up); el.addEventListener("pointercancel",up);
+  el.addEventListener("wheel",e=>{ e.preventDefault(); if(e.deltaY<0) M.R.setZoom(Math.min(3,M.R.getS()+1)); else M.R.setZoom(Math.max(1,M.R.getS()-1)); },{passive:false});
+  el.addEventListener("contextmenu",e=>e.preventDefault());
+}
+
+/* ---------- fine battaglia ---------- */
+function frac(){ const h=C.tacAlive(M.st).concat(M.st.units).find(u=>u.main); return h?Math.max(0,h.hp/h.maxHp):0; }
+function finish(){
+  if(!M) return; const st=M.st, r=STATE.rpg, hero=r.hero; if(!hero||!r.tbattle){ teardown(); return; }
+  const meta=M.meta, hu=st.units.find(u=>u.main), fr=hu?hu.hp/hu.maxHp:0;
+  hero.atkBonus=0; hero.acBonus=0;
+  if(st.over==="victory") applyVictory(hero,meta,fr);
+  else applyDefeat(hero,meta);
+}
+function applyVictory(hero,meta,fr){
+  const r=STATE.rpg, dungeon=rpgDungeon(hero.dungeonId), foes=M.st.units.filter(u=>!u.ally);
+  const tot={xp:0,gold:0,herbs:0,ore:0,loot:[]}; let boss=false,elite=false;
+  foes.forEach(u=>{ const en=u.ref||{xp:10,name:u.name}; const rw=rpgVictoryRewards(hero,en,dungeon); tot.xp+=rw.xp;tot.gold+=rw.gold;tot.herbs+=rw.herbs;tot.ore+=rw.ore;tot.loot.push(...rw.loot);
+    if(en.boss) boss=true; if(en.elite) elite=true; hero.kills=(hero.kills||0)+1;
+    const baseName=en.baseName||en.name; const c=r.codex[baseName]||{creature:baseName,family:(rpgMonsterData(baseName).family),kills:0,encounters:0,first_depth:hero.depth}; c.kills++;c.encounters++; r.codex[baseName]=c;
+    rpgHeroQuests(hero).forEach(q=>{ if(q.target===baseName&&q.count<q.needed) q.count++; }); });
+  hero.xp+=tot.xp; hero.gold+=tot.gold; hero.herbs+=tot.herbs; hero.ore+=tot.ore;
+  if(boss){ hero.bossesSlain=(hero.bossesSlain||0)+1; if(hero.dungeonId==="godsdungeon") hero.godsDungeonCleared=true; }
+  tot.loot.forEach(it=>r.inventory.push(it));
+  const dm=rpgDerivedHero(hero,rpgInv()); hero.hp=Math.max(1,Math.round(fr*dm.maxHp));
+  r.battleLog.unshift({battle_key:uid(),enemy:foes[0].name+(foes.length>1?" +"+(foes.length-1):""),boss,elite,depth:hero.depth,outcome:"win",xp:tot.xp,gold:tot.gold,loot:tot.loot.map(l=>l.name),ts:Date.now(),tactical:true});
+  if(r.battleLog.length>200) r.battleLog.length=200;
+  if(r.dungeonMap) (meta.keys||[]).forEach(k=>{ delete r.dungeonMap.monsters[k]; });
+  r._combatCellKey=null; r.combat=null; r.tbattle=null; r._spoils=tot;
+  const leveled=rpgApplyLevelUps(hero);
+  rpgSfxPlay(tot.gold>0?"rpg-coin":"rpg-victory"); if(leveled>0) setTimeout(()=>rpgSfxPlay("rpg-levelup"),450);
+  r._pendingLevelUp=leveled>0; rpgLog("Battaglia vinta contro "+foes.map(u=>u.name).join(", ")+".");
+  teardown(); rpgGo("spoils");
+}
+function applyDefeat(hero,meta){
+  const r=STATE.rpg; hero.deaths=(hero.deaths||0)+1; const dn=rpgDungeon(hero.dungeonId), depthNow=hero.depth;
+  r.tbattle=null; r.combat=null; r._combatCellKey=null; teardown();
+  if(dn&&dn.lethal){ hero.depth=1; hero._floorStack=[]; hero.hp=1; r.dungeonMap=null; rpgSfxPlay("rpg-defeat"); rpgLog("Il Dungeon delle Divinità non perdona: la discesa finisce qui. Torni a Hollowmark."); rpgGo("dead"); return; }
+  hero.depth=hero.checkpointDepth||1; hero.hp=Math.max(1,Math.floor(rpgDerivedHero(hero,rpgInv()).maxHp*0.5)); r.dungeonMap=null; hero._floorStack=[];
+  rpgSfxPlay("rpg-defeat"); const cost=20+depthNow*4;
+  if(hero.gold>=cost){ hero.gold-=cost; rpgLog("Sei caduto nell'oscurità. Il Tempio ti richiama in vita per 🪙"+cost+"; ti risvegli al checkpoint."); } else rpgLog("Sei caduto nell'oscurità. Ti risvegli a Hollowmark, al checkpoint.");
+  rpgGo("dead");
+}
+function retreat(){
+  const r=STATE.rpg, hero=r.hero, hu=M.st.units.find(u=>u.main), fr=hu?hu.hp/hu.maxHp:1;
+  hero.atkBonus=0; hero.acBonus=0; hero.hp=Math.max(1,Math.round(fr*rpgDerivedHero(hero,rpgInv()).maxHp));
+  r.tbattle=null; r.combat=null; r._combatCellKey=null; teardown(); rpgLog("Ti ritiri dalla battaglia."); rpgGo("dungeon");
+}
+function abort(){ if(M) teardown(); }
+
+function toggleCard(){ const on=enabled(); return el("div",{class:"pixel-stat-box",style:"padding:12px;margin-bottom:10px;border:1px solid var(--rpg-bronze)"},
+  el("div",{class:"rpg-dungeon-name"},"⚔ Battaglia Tattica: "+(on?"attiva":"spenta")),
+  el("div",{class:"muted small"},"Combattimento a griglia isometrica con Charge Time, direzione, quote e due Gregari al tuo fianco. Spegnila per tornare al combattimento classico 1 contro 1."),
+  el("button",{class:"pixel-btn"+(on?" ghost":""),style:"margin-top:8px",onclick:()=>{setEnabled(!on);rpgGo("dungeonSelect");}},on?"Passa al combattimento classico":"Attiva la Battaglia Tattica")); }
+return {view,startFromDungeon,enabled,setEnabled,abort,settings,toggleCard,
+  get M(){return M;}, dbg:{auto:()=>M&&auto(),clone,exec:c=>M&&exec(c),pump:()=>pump(),setMode:m=>M&&setMode(m),tap:(x,y)=>M&&onTap({x,y,unit:C.tacAt(M.st,x,y)}),finish:()=>finish(),confirm:()=>confirm()}};
+})();
+
+</script>
+
 <script>
 /* =========================================================================
    MODAL + DADO
@@ -51560,7 +53059,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.144.0";
+    var __me="1.145.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -51591,8 +53090,9 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.141.1";
 //var ROLLONE_CONTENT_VERSION = "1.141.2";
 //var ROLLONE_CONTENT_VERSION = "1.141.6"; // 2026-12-16: miniature nelle liste del Compendio
+var ROLLONE_CONTENT_VERSION = "1.145.0"; // 2026-12-16: Battaglia Tattica (combattimento a griglia isometrica nel Dungeon della Discesa: Charge Time, direzione, quote, anteprima danno, 3 mappe, Gregari, salvataggio a meta battaglia; il combattimento classico resta come ripiego)
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
-var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
+//var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
 //var ROLLONE_CONTENT_VERSION = "1.141.5"; // 2026-12-16: altre illustrazioni per incantesimi e talenti
 //var ROLLONE_CONTENT_VERSION = "1.141.4"; // 2026-12-16: altre illustrazioni per incantesimi e talenti
