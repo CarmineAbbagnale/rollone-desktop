@@ -6267,7 +6267,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.148.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.148.2"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7106,7 +7106,7 @@ const RPG_ABILITIES = {
     {id:"primal_fury", name:"Furia Primordiale", minLevel:18, uses:1, type:"attack", mult:3.5, desc:"350% del danno dell'arma"}
   ]
 };
-function rpgAbilitiesUnlocked(klass, level){ return (RPG_ABILITIES[klass]||[]).filter(a=>a.minLevel<=level); }
+function rpgAbilitiesUnlocked(klass, level){ const all=!!(typeof STATE!=="undefined"&&STATE&&STATE.rpg&&STATE.rpg.allAbilities); return (RPG_ABILITIES[klass]||[]).filter(a=>all||a.minLevel<=level); }
 function rpgNextAbility(klass, level){ return (RPG_ABILITIES[klass]||[]).find(a=>a.minLevel>level); }
 
 /* ---- Scorte del Mercante: assortimento casuale che si rinnova ogni 15 minuti reali (richiesta
@@ -7592,16 +7592,61 @@ const ART_SET=new Set(["classe_artificiere","classe_barbaro","classe_bardo","cla
 function artSlug(prefix,...parts){
   return prefix+parts.map(x=>"_"+String(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\([^)]*\)/g,"").replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"")).join("");
 }
+
+/* ILLUSTRAZIONI OFFLINE (1.148.1): le immagini stanno su GitHub; ogni illustrazione vista con la rete viene
+   copiata in IndexedDB (solo immagini pubbliche, nessun dato personale) e, se la rete manca o il caricamento
+   fallisce, viene riletta da lì. Nelle Impostazioni si possono scaricare tutte in anticipo. */
+const MRART=(function(){
+  const DB="mr_art_cache",ST="img";let dbp=null,q=[],busy=0,seen=new Set();
+  function open(){ if(dbp) return dbp; dbp=new Promise(function(res){ try{ const r=indexedDB.open(DB,1);
+      r.onupgradeneeded=function(){ r.result.createObjectStore(ST); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ res(null); }; r.onblocked=function(){ res(null); };
+    }catch(e){ res(null); } }); return dbp; }
+  function tx(mode,fn){ return open().then(function(db){ if(!db) return null; return new Promise(function(res){ try{ const t=db.transaction(ST,mode); const rq=fn(t.objectStore(ST)); if(rq){ rq.onsuccess=function(){ res(rq.result); }; rq.onerror=function(){ res(null); }; } else t.oncomplete=function(){ res(true); }; t.onabort=function(){ res(null); }; }catch(e){ res(null); } }); }); }
+  function isArt(u){ return typeof u==="string" && u.indexOf("raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/")>=0 && /\/assets\/(art|monsters_splash|portraits)\//.test(u); }
+  function get(u){ return tx("readonly",function(st){ return st.get(u); }); }
+  function has(u){ return tx("readonly",function(st){ return st.getKey(u); }).then(function(k){ return !!k; }); }
+  function put(u,b){ return tx("readwrite",function(st){ return st.put(b,u); }); }
+  function fetchStore(u){ return fetch(u,{mode:"cors"}).then(function(r){ if(!r.ok) throw 0; return r.blob(); }).then(function(b){ if(b&&b.size>1000) return put(u,b).then(function(){ return true; }); return false; }); }
+  function pump(){ while(busy<2&&q.length){ const u=q.shift(); busy++; has(u).then(function(h){ return h?true:fetchStore(u); }).catch(function(){}).then(function(){ busy--; setTimeout(pump,120); }); } }
+  function keep(u){ if(!isArt(u)||seen.has(u)||(typeof navigator!=="undefined"&&navigator.onLine===false)) return; seen.add(u); q.push(u); pump(); }
+  function recover(im){ const u=im.getAttribute("data-mrsrc")||im.src; if(!isArt(u)||im.__mrTried) return Promise.resolve(false); im.__mrTried=1;
+    return get(u).then(function(b){ if(!b) return false; im.setAttribute("data-mrsrc",u); im.src=URL.createObjectURL(b); return true; }); }
+  function blobUrl(u){ return get(u).then(function(b){ return b?URL.createObjectURL(b):null; }); }
+  document.addEventListener("load",function(e){ const t=e.target; if(t&&t.tagName==="IMG"&&isArt(t.src)) keep(t.src); },true);
+  document.addEventListener("error",function(e){ const t=e.target; if(t&&t.tagName==="IMG"&&!t.onerror&&isArt(t.src)) recover(t); },true);
+  async function count(urls){ let n=0; for(const u of urls){ if(await has(u)) n++; } return n; }
+  async function download(urls,onProg,ctl){ let done=0,fail=0; const list=urls.slice(); async function worker(){ while(list.length&&!ctl.stop){ const u=list.shift(); try{ if(!(await has(u))){ if(!(await fetchStore(u))) fail++; } }catch(e){ fail++; } done++; if(onProg) onProg(done,urls.length,fail); } } await Promise.all([worker(),worker(),worker()]); return {done:done,fail:fail}; }
+  return {isArt:isArt,get:get,has:has,keep:keep,recover:recover,blobUrl:blobUrl,count:count,download:download};
+})();
+function mrArtUrlsMain(){ return Array.from(ART_SET).map(function(s){ return ART_BASE+s+".jpg"; }); }
+function mrArtUrlsMonsters(){ return (typeof MONSTER_SPLASH_ART!=="undefined"?Array.from(MONSTER_SPLASH_ART):[]).map(function(n){ return MONSTER_SPLASH_BASE+monsterSplashSlug(n)+".jpg"; }); }
+function artOfflineCard(){
+  const card=el("div",{class:"card"});
+  card.append(el("h3",{style:"margin:0 0 6px"},"🖼 Illustrazioni offline"),
+    el("p",{class:"muted",style:"font-size:13px;margin:0 0 8px"},"Le illustrazioni che guardi con la rete vengono salvate da sole sul dispositivo e restano visibili anche senza connessione. Qui puoi scaricarle tutte in anticipo, con la rete Wi‑Fi."));
+  const mk=function(label,getUrls){
+    const row=el("div",{style:"margin-top:8px"}); const st=el("div",{class:"muted",style:"font-size:13px"},label+": controllo…");
+    const bar=el("div",{style:"height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0;display:none"},el("div",{style:"height:100%;width:0;background:var(--amber-d,#e0a83c)"}));
+    const btn=el("button",{class:"btn sm"},"Scarica"); const stop=el("button",{class:"btn ghost sm",style:"display:none;margin-left:6px"},"Ferma");
+    let ctl={stop:false};
+    const refresh=function(){ const urls=getUrls(); MRART.count(urls).then(function(n){ st.textContent=label+": "+n+" su "+urls.length+" salvate"+(n>=urls.length?" ✓":""); btn.disabled=(n>=urls.length); }); };
+    btn.onclick=function(){ if(navigator.onLine===false){ toast("Serve una connessione per scaricare"); return; } const urls=getUrls(); ctl={stop:false}; btn.disabled=true; stop.style.display=""; bar.style.display="";
+      MRART.download(urls,function(d,t,f){ bar.firstChild.style.width=Math.round(d*100/t)+"%"; st.textContent=label+": "+d+" / "+t+(f?" ("+f+" non riuscite)":""); },ctl).then(function(r){ stop.style.display="none"; bar.style.display="none"; refresh(); toast(ctl.stop?"Download fermato":"Illustrazioni salvate"+(r.fail?" ("+r.fail+" non riuscite)":"")); }); };
+    stop.onclick=function(){ ctl.stop=true; };
+    row.append(st,bar,btn,stop); refresh(); return row; };
+  card.append(mk("Illustrazioni di gioco (classi, specie, incantesimi, talenti, oggetti)",mrArtUrlsMain),mk("Illustrazioni dei mostri",mrArtUrlsMonsters));
+  return card;
+}
 function artImg(slug,size,extra){
   if(!ART_SET.has(slug)) return null;
   const im=el("img",{src:ART_BASE+slug+".jpg",alt:"",loading:"lazy",style:"width:"+size+"px;height:"+size+"px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block;"+(extra||"")});
-  im.onerror=()=>{im.remove();};
+  im.onerror=()=>{MRART.recover(im).then(ok=>{ if(!ok) im.remove(); });};
   return im;
 }
 function artThumb(slug){
   if(!ART_SET.has(slug)) return null;
   const im=el("img",{src:ART_BASE+slug+".jpg",alt:"",loading:"lazy",decoding:"async",class:"art-thumb"});
-  im.onerror=()=>{im.remove();};
+  im.onerror=()=>{MRART.recover(im).then(ok=>{ if(!ok) im.remove(); });};
   return im;
 }
 function speciesClassArtUrl(specieIt,classeIt,gender){
@@ -8472,10 +8517,10 @@ function rpgTopBar(hero){
       el("div",{class:"rpg-hud-name"}, hero.name+rpgChampionBadge(hero)),
       el("div",{class:"rpg-hud-sub"}, "Liv. "+hero.level+" · Profondità "+hero.depth),
       el("div",{class:"rpg-hud-bars"},
-        el("div",{class:"hud-bar hud-hp"}, el("span",{style:"width:"+hpPct+"%"})),
+        el("div",{class:"hud-bar hud-hp rpg-top-hp"}, el("span",{style:"width:"+hpPct+"%"})),
         el("div",{class:"hud-bar hud-xp"}, el("span",{style:"width:"+xpPct+"%"})))),
     el("div",{class:"rpg-hud-side"}, "🪙 "+hero.gold,
-      el("span",{class:"depth"}, hero.hp+"/"+hero.maxHp+" PF")),
+      el("span",{class:"depth rpg-top-pf"}, hero.hp+"/"+hero.maxHp+" PF")),
     exitBtn);
 }
 /* Navigazione inferiore fissa a 5 voci (equivalente mobile-first del bottom nav del prototipo,
@@ -9662,6 +9707,33 @@ if(typeof window!=="undefined" && !window.__rpgMonsterLoopBound){
     if(STATE.view!=="rpg" || STATE.rpg.screen!=="dungeon" || STATE.rpg.combat) return;
     rpgMoveDungeon(STATE.rpg._joyDir[0], STATE.rpg._joyDir[1]);
   }, 260);
+}
+
+/* 1.148.2: i talenti di recupero PF (Rigenerazione e il rango «Vigore Crescente») valgono anche fuori dal combattimento:
+   un turno dura 6 secondi, quindi ogni 6 secondi di gioco l'eroe recupera lo stesso valore che avrebbe a fine round.
+   Il conteggio usa l'orologio (non il numero di richiami), così resta giusto anche se la scheda va in secondo piano;
+   al ritorno si recuperano al massimo 10 tick per volta. */
+function rpgPassiveTick(now){
+  const r=(typeof STATE!=="undefined")&&STATE&&STATE.rpg; if(!r||!r.hero) return 0;
+  const h=r.hero; if(!(h.hp>0)||r.combat||r.tbattle){ r._regenAt=now; return 0; }
+  const bonus=rpgFeatBonuses(h); if(!bonus.regen){ r._regenAt=now; return 0; }
+  const max=rpgDerivedHero(h,r.inventory||[]).maxHp;
+  if(h.hp>=max){ r._regenAt=now; return 0; }
+  if(!r._regenAt){ r._regenAt=now; return 0; }
+  const n=Math.min(10,Math.floor((now-r._regenAt)/6000)); if(n<1) return 0;
+  r._regenAt+=n*6000; if(now-r._regenAt>6000) r._regenAt=now;
+  const before=h.hp; h.hp=Math.min(max,h.hp+bonus.regen*n); return h.hp-before;
+}
+if(typeof window!=="undefined" && !window.__rpgRegenBound){
+  window.__rpgRegenBound=true; let sv=0;
+  setInterval(()=>{ try{
+    const g=rpgPassiveTick(Date.now()); if(!g) return;
+    if(++sv%5===0) persist();
+    if(STATE.view!=="rpg"||STATE.rpg.combat) return;
+    const h=STATE.rpg.hero, max=rpgDerivedHero(h,STATE.rpg.inventory||[]).maxHp;
+    document.querySelectorAll(".rpg-top-hp span").forEach(e=>{ e.style.width=Math.max(2,Math.round(100*h.hp/Math.max(1,max)))+"%"; });
+    document.querySelectorAll(".rpg-top-pf").forEach(e=>{ e.textContent=h.hp+"/"+max+" PF"; });
+  }catch(e){} },1000);
 }
 /* Rotellina/joystick a 360° per il movimento da smartphone: qualunque angolo di tocco viene mappato
    su una delle 4 direzioni cardinali (la griglia del dungeon ha solo corridoi ortogonali, quindi le
@@ -16503,6 +16575,12 @@ function musicRenderPlayerModal(){
 function viewSettings(){
   const wrap=el("div",{class:"grid"});
   wrap.append(el("h2",{style:"color:var(--gold2)"},"⚙ Impostazioni"));
+  wrap.append(artOfflineCard());
+  { const card=el("div",{class:"card"}); const cb=el("input",{type:"checkbox",id:"mrAllAb"}); cb.checked=!!(STATE.rpg&&STATE.rpg.allAbilities);
+    cb.onchange=()=>{ STATE.rpg=STATE.rpg||{}; STATE.rpg.allAbilities=cb.checked; try{persist();}catch(e){} toast(cb.checked?"Tutte le abilità attive sono disponibili in combattimento":"Abilità sbloccate per livello"); };
+    card.append(el("h3",{style:"margin:0 0 6px"},"⚔ Mini gioco"),
+      el("label",{style:"display:flex;gap:10px;align-items:flex-start;cursor:pointer"},cb,el("span",{},"Tutte le abilità attive subito disponibili",el("br"),el("span",{class:"muted",style:"font-size:13px"},"In combattimento hai a disposizione tutte le abilità della tua classe, a qualunque livello. Gli usi per discesa restano quelli previsti. I talenti di recupero PF funzionano sempre: fuori dal combattimento recuperi ogni 6 secondi."))));
+    wrap.append(card); }
   const d=collectData();
   const stat=DATA_KEYS.map(x=>`${(d[x.k]||[]).length} ${x.label}`).join(" · ");
   const row="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px";
@@ -39020,8 +39098,8 @@ function monsterSplashIconReady(name,onReady){
   const img=new Image(); img.crossOrigin="anonymous";
   MONSTER_SPLASH_IMG_CACHE[url]=new Promise(res=>{
     img.onload=()=>{ MONSTER_SPLASH_IMG_CACHE[url]=img; if(onReady) onReady(); res(img); };
-    img.onerror=()=>{ delete MONSTER_SPLASH_IMG_CACHE[url]; res(null); };
-    img.src=url;
+    img.onerror=()=>{ if(!img.__mrTried){ img.__mrTried=1; MRART.blobUrl(url).then(bu=>{ if(bu) img.src=bu; else { delete MONSTER_SPLASH_IMG_CACHE[url]; res(null); } }); return; } delete MONSTER_SPLASH_IMG_CACHE[url]; res(null); };
+    img.src=url; MRART.keep(url);
   });
   return null;
 }
@@ -54931,7 +55009,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.148.0";
+    var __me="1.148.2";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -54965,7 +55043,9 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.145.0"; // 2026-12-16: Battaglia Tattica (combattimento a griglia isometrica nel Dungeon della Discesa: Charge Time, direzione, quote, anteprima danno, 3 mappe, Gregari, salvataggio a meta battaglia; il combattimento classico resta come ripiego)
 //var ROLLONE_CONTENT_VERSION = "1.146.0"; // 2026-12-16: Compagnia e Mestieri (reclute in Locanda, 6 mestieri con 30 abilita, reazioni e passive, aree e portate, stati, 13 terreni, IA a 5 profili, migrazione dei salvataggi)
 //var ROLLONE_CONTENT_VERSION = "1.147.0"; // 2026-12-16: Padronanza (PA in battaglia, 67 oggetti che insegnano abilita, Pietre di Studio, Emporio del Sapere, slot per livello, maestria dei mestieri, reclute fino a 8)
-var ROLLONE_CONTENT_VERSION = "1.148.0"; // 2026-12-16: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
+//var ROLLONE_CONTENT_VERSION = "1.148.1"; // 2026-12-16: illustrazioni offline
+var ROLLONE_CONTENT_VERSION = "1.148.2"; // 2026-12-16: illustrazioni offline, tutte le abilita attive, rigenerazione ogni 6 secondi fuori combattimento
+//var ROLLONE_CONTENT_VERSION = "1.148.0"; // 2026-12-16: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
