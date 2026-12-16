@@ -1506,10 +1506,17 @@ label.fld > span{display:block;font-size:12px;color:var(--muted);margin-bottom:6
   background:rgba(255,255,255,.03); border-right:1px solid var(--vtt-line); backdrop-filter:blur(2px);
 }
 .vtt-tool{
-  width:38px; height:38px; display:flex; align-items:center; justify-content:center; border-radius:9px;
+  width:44px; height:44px; min-width:44px; display:flex; flex-direction:column; gap:1px; align-items:center; justify-content:center; border-radius:9px; font-family:inherit;
   background:transparent; border:1px solid transparent; color:var(--vtt-muted); cursor:pointer; transition:.15s;
 }
-.vtt-tool svg{width:19px;height:19px}
+.vtt-tool svg{width:20px;height:20px;flex:0 0 auto}
+.vtt-tool-l{display:none;font-size:11px;line-height:1.1;white-space:nowrap}
+.vtt-tool:focus-visible,.vtt-btn:focus-visible{outline:2px solid var(--vtt-accent);outline-offset:2px}
+.vtt-conn{width:12px;height:12px;border-radius:50%;margin-top:6px;flex:0 0 auto;background:#4a9d5f;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+.vtt-conn[data-conn="busy"]{background:#e0a34c}
+.vtt-conn[data-conn="off"],.vtt-conn[data-conn="err"]{background:#c0392b}
+.vtt-badge{position:absolute;left:8px;bottom:8px;z-index:4;pointer-events:none;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:600;color:#f3e8d6;background:rgba(10,8,5,.82);border:1px solid var(--vtt-accent-d,#a98530)}
+.vtt-mapwrap{position:relative}
 .vtt-tool:hover{background:rgba(255,255,255,.06); color:var(--vtt-ink)}
 .vtt-tool.active{background:rgba(201,162,74,.16); border-color:var(--vtt-accent); color:var(--vtt-accent)}
 .vtt-tool.disabled{opacity:.4; cursor:not-allowed}
@@ -1543,7 +1550,7 @@ label.fld > span{display:block;font-size:12px;color:var(--muted);margin-bottom:6
 .vtt-btn.primary{background:var(--vtt-accent);color:#211705;border-color:var(--vtt-accent);font-weight:600}
 .vtt-btn.primary:hover{background:#d8b158}
 .vtt-btn:disabled{opacity:.45;cursor:not-allowed}
-@media (pointer:coarse){.vtt-tool,.vtt-btn{min-height:42px;min-width:42px}.vtt-btn.sm{min-height:38px;padding-left:10px;padding-right:10px}.vtt-sidebar{max-height:52vh}.vtt-stage{touch-action:none}}
+@media (pointer:coarse){.vtt-tool{min-height:48px;min-width:48px}.vtt-btn{min-height:44px;min-width:44px}.vtt-btn.sm{min-height:38px;padding-left:10px;padding-right:10px}.vtt-sidebar{max-height:52vh}.vtt-stage{touch-action:none}}
 .vtt-roster-row{padding:7px 9px;border-radius:7px;background:var(--vtt-panel2);border:1px solid var(--vtt-line);margin-bottom:6px;font-size:12px}
 .vtt-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
 .vtt-inspire{
@@ -1564,6 +1571,10 @@ label.fld > span{display:block;font-size:12px;color:var(--muted);margin-bottom:6
   .vtt{flex-direction:column;min-height:0}
   .vtt-toolbar{flex-direction:row;flex:0 0 auto;width:100%;border-right:none;border-bottom:1px solid var(--vtt-line);overflow-x:auto}
   .vtt-toolbar-sep{width:1px;height:26px;margin:0 4px}
+  .vtt-toolbar{align-items:center;padding:8px;gap:4px}
+  .vtt-tool{width:auto;min-width:50px;height:auto;min-height:52px;padding:4px 4px}
+  .vtt-tool-l{display:block}
+  .vtt-conn{margin:0 4px 0 auto}
   .vtt-stage{flex:0 0 auto;min-height:320px}
   .vtt-sidebar{flex:0 0 auto;max-width:none;border-left:none;border-top:1px solid var(--vtt-line);max-height:60vh}
 }
@@ -6100,7 +6111,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.141.6"; // versione scritta nei backup (la var __me non e' globale)
+const MR_APP_VERSION="1.142.0"; // versione scritta nei backup (la var __me non e' globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -13940,9 +13951,13 @@ function mpAddObjectTokenModal(c,map,hidden){
   body.append(el("p",{class:"muted",style:"font-size:12px"},"Pezzi d'arredo del dungeon come pedina: la miniatura 3D è la stessa libreria già usata per le stanze (KayKit). Utile per segnare forzieri, botti o altro arredo direttamente sul Tavolo."), list);
   modal("Aggiungi oggetto (3D)", body, el("button",{class:"btn",onclick:closeModal},"Annulla"));
 }
+/* 1.142.0: ritorna true/false. Il client Supabase NON lancia: l'errore sta in {error}; prima veniva
+   ignorato e la pedina restava spostata solo in locale. Chi chiama puo' ripristinare la posizione. */
 async function mpMoveToken(tokenId,col,row){
-  const sb=mpClient(); if(!sb) return;
-  try{ await sb.from("battle_tokens").update({col,row,updated_at:new Date().toISOString()}).eq("id",tokenId); }catch(e){}
+  const sb=mpClient(); if(!sb) return false;
+  const r=await vttTrack(sb.from("battle_tokens").update({col,row,updated_at:new Date().toISOString()}).eq("id",tokenId));
+  if(r&&r.error){ toast("Spostamento non salvato: la pedina torna dov'era ("+(r.error.message||"errore di rete")+")."); return false; }
+  return true;
 }
 async function mpDeleteToken(tokenId){
   const sb=mpClient(); if(!sb) return;
@@ -13953,25 +13968,29 @@ async function mpDeleteToken(tokenId){
    creazione, senza dover ricreare la pedina (3/11/2026, "tavolo come Roll20"). */
 async function mpSetTokenSize(tokenId,size){
   const sb=mpClient(); if(!sb) return;
-  try{ await sb.from("battle_tokens").update({size:size>1?size:null}).eq("id",tokenId); }catch(e){ toast("Errore dimensione pedina: "+(e.message||e)); }
+  const r=await vttTrack(sb.from("battle_tokens").update({size:size>1?size:null}).eq("id",tokenId));
+  if(r&&r.error) toast("Errore dimensione pedina: "+(r.error.message||r.error));
 }
 async function mpSetTokenControl(tokenId,playerId){
   const sb=mpClient(); if(!sb) return;
-  try{ await sb.from("battle_tokens").update({controlled_by:playerId}).eq("id",tokenId); }catch(e){}
+  const r=await vttTrack(sb.from("battle_tokens").update({controlled_by:playerId}).eq("id",tokenId));
+  if(r&&r.error) toast("Errore assegnazione pedina: "+(r.error.message||r.error));
 }
 /* Icone di stato sulle pedine (D&D 2024): lista condizioni per pedina, sincronizzata in tempo
    reale come le altre colonne di battle_tokens (stesse policy RLS: il DM può su tutte, chi
    controlla la pedina solo sulla propria — coerente col permesso già esistente per lo spostamento). */
 async function mpSetTokenConditions(tokenId,conditions){
   const sb=mpClient(); if(!sb) return;
-  try{ await sb.from("battle_tokens").update({conditions:conditions||[]}).eq("id",tokenId); }catch(e){ toast("Errore condizione pedina: "+(e.message||e)); }
+  const r=await vttTrack(sb.from("battle_tokens").update({conditions:conditions||[]}).eq("id",tokenId));
+  if(r&&r.error) toast("Errore condizione pedina: "+(r.error.message||r.error));
 }
 /* Livello del DM (mostri nascosti): "hidden" è protetto anche lato RLS (battle_tokens_select_member
    esclude le righe hidden=true per chi non è proprietario della campagna), quindi un giocatore non
    riceve MAI questi dati dal server, non solo "non li vede" nell'interfaccia. */
 async function mpSetTokenHidden(tokenId,hidden){
   const sb=mpClient(); if(!sb) return;
-  try{ await sb.from("battle_tokens").update({hidden:!!hidden}).eq("id",tokenId); }catch(e){ toast("Errore livello DM pedina: "+(e.message||e)); }
+  const r=await vttTrack(sb.from("battle_tokens").update({hidden:!!hidden}).eq("id",tokenId));
+  if(r&&r.error) toast("Errore livello DM pedina: "+(r.error.message||r.error));
 }
 
 /* =========================================================================
@@ -13999,15 +14018,38 @@ function fogNormalize(fog,rows,cols){
 }
 async function mpUpdateFog(map,fog){
   const sb=mpClient(); if(!sb) return;
-  try{ await sb.from("battle_maps").update({fog,updated_at:new Date().toISOString(),updated_by:MP_USER_ID}).eq("id",map.id); }
-  catch(e){ toast("Errore nebbia di guerra: "+(e.message||e)); }
+  const r=await vttTrack(sb.from("battle_maps").update({fog,updated_at:new Date().toISOString(),updated_by:MP_USER_ID}).eq("id",map.id));
+  if(r&&r.error) toast("Nebbia non salvata: "+(r.error.message||r.error));
 }
 async function mpToggleFogEnabled(map,enabled){
   const fog=fogNormalize(map.fog,map.rows,map.cols)||{enabled:false,revealed:fogDefaultGrid(map.rows,map.cols,false)};
   fog.enabled=!!enabled;
   map.fog=fog; await mpUpdateFog(map,fog); render();
 }
+/* 1.142.0: annulla del pennello nebbia. Prima di ogni gesto si salva una copia della griglia
+   «revealed» (max 20 per mappa); Ctrl+Z o il pulsante ripristinano e salvano come un normale ritocco. */
+let VTT_FOG_UNDO={mapId:null,stack:[]};
+function vttFogSnapshot(map){
+  if(!map||!map.fog||!map.fog.revealed) return;
+  if(VTT_FOG_UNDO.mapId!==map.id) VTT_FOG_UNDO={mapId:map.id,stack:[]};
+  VTT_FOG_UNDO.stack.push(map.fog.revealed.map(r=>r.slice()));
+  if(VTT_FOG_UNDO.stack.length>20) VTT_FOG_UNDO.stack.shift();
+}
+function vttFogDropSnapshot(){ VTT_FOG_UNDO.stack.pop(); }
+function vttSyncFogUndoUi(){
+  document.querySelectorAll("[data-vtt-fogundo]").forEach(b=>{ b.disabled=!VTT_FOG_UNDO.stack.length; });
+}
+async function vttFogUndo(){
+  const L=VTT_LIVE;
+  if(!L||!L.map||!L.map.fog||VTT_FOG_UNDO.mapId!==L.map.id||!VTT_FOG_UNDO.stack.length){ toast("Niente da annullare."); return false; }
+  L.map.fog.revealed=VTT_FOG_UNDO.stack.pop();
+  if(L.cv&&L.cv.mrRedraw) L.cv.mrRedraw();
+  vttSyncFogUndoUi();
+  await mpUpdateFog(L.map,L.map.fog);
+  return true;
+}
 async function mpFogRevealAll(map,revealed){
+  vttFogSnapshot(map);
   const fog=fogNormalize(map.fog,map.rows,map.cols)||{enabled:true,revealed:fogDefaultGrid(map.rows,map.cols,false)};
   fog.revealed=fogDefaultGrid(map.rows,map.cols,!!revealed);
   map.fog=fog; await mpUpdateFog(map,fog); render();
@@ -14029,8 +14071,8 @@ async function mpFogRevealAll(map,revealed){
 function drawingsNormalize(drawings){ return Array.isArray(drawings)?drawings:[]; }
 async function mpUpdateDrawings(map,drawings){
   const sb=mpClient(); if(!sb) return;
-  try{ await sb.from("battle_maps").update({drawings,updated_at:new Date().toISOString(),updated_by:MP_USER_ID}).eq("id",map.id); }
-  catch(e){ toast("Errore disegno: "+(e.message||e)); }
+  const r=await vttTrack(sb.from("battle_maps").update({drawings,updated_at:new Date().toISOString(),updated_by:MP_USER_ID}).eq("id",map.id));
+  if(r&&r.error) toast("Disegno non salvato: "+(r.error.message||r.error));
 }
 async function mpAddStroke(map,stroke){
   const drawings=drawingsNormalize(map.drawings).concat([stroke]);
@@ -14248,35 +14290,82 @@ function mpSubscribeMap(c){
         return;
       }
       if(payload.new&&payload.new.id===shownId){ MP_MAP_CACHE[c.cloudId]=Object.assign({tokens:[]},cached,{map:payload.new}); }
+      if(VTT_PROJ_REFRESH) VTT_PROJ_REFRESH();
       if(STATE.view==="tavolo"||(STATE.mode==="dm"&&DM_TAB==="Campagna AI")) render();
     })
     .on("postgres_changes",{event:"*",schema:"public",table:"battle_tokens",filter:"campaign_id=eq."+c.cloudId},()=>{
       const cached=MP_MAP_CACHE[c.cloudId];
-      if(cached&&cached.map) mpFetchTokens(c,cached.map.id).then(()=>{
+      if(cached&&cached.map) mpFetchTokens(c,cached.map.id).then(list=>{
+        if(VTT_PROJ_REFRESH) VTT_PROJ_REFRESH();
+        // 1.142.0 (intervento 3): se sono cambiate solo le posizioni, si aggiorna il canvas in sito:
+        // niente "Carico la mappa...", niente perdita di scroll o di un tratto in corso.
+        const L=VTT_LIVE;
+        if(L&&L.cv&&L.cv.isConnected&&L.map&&L.map.id===cached.map.id&&L.c&&L.c.cloudId===c.cloudId&&vttOnlyMoved(L.tokens,list)){
+          L.tokens.splice(0,L.tokens.length,...list); L.cv.mrSetTokens(L.tokens); return;
+        }
         if(STATE.view==="tavolo"||(STATE.mode==="dm"&&DM_TAB==="Campagna AI")) render();
       });
     })
-    .subscribe();
+    .subscribe(st=>{ VTT_STATE.channel=String(st||""); vttRefreshConn(); });
   MP_MAP_CHANNEL_CAMPAIGN_ID=c.cloudId;
+}
+function vttOnlyMoved(oldT,newT){
+  if(!Array.isArray(oldT)||!Array.isArray(newT)||oldT.length!==newT.length) return false;
+  const sig=t=>JSON.stringify([t.label,t.color,t.size,t.icon,t.hidden,t.controlled_by,t.conditions]);
+  const m=new Map(oldT.map(t=>[t.id,sig(t)]));
+  return newT.every(t=>m.has(t.id)&&m.get(t.id)===sig(t));
 }
 function mpUnsubscribeMap(){
   if(MP_MAP_CHANNEL){ try{ MP_MAP_CHANNEL.unsubscribe(); }catch(e){} MP_MAP_CHANNEL=null; MP_MAP_CHANNEL_CAMPAIGN_ID=null; }
 }
 
+/* 1.142.0 (intervento 9): ogni condizione ha sigla di 2 lettere, colore e FORMA propri (non solo
+   colore): prima il segnalino mostrava la sola iniziale e Stordito/Spaventato erano entrambi «S». */
+const VTT_COND_GLYPH={
+  "Accecato":["Ac","#6b6b7d","c"],"Affascinato":["Fa","#d05fa0","d"],"Assordato":["As","#8c6d3f","c"],"Avvelenato":["Av","#4f9a3a","t"],
+  "Prono":["Pr","#a0522d","c"],"Afferrato":["Af","#c26a1a","s"],"Incapacitato":["In","#9a3a3a","s"],"Invisibile":["Iv","#4f7fc4","c"],
+  "Paralizzato":["Pa","#b8962a","s"],"Pietrificato":["Pi","#7d7d7d","c"],"Spaventato":["Sp","#8e44ad","d"],"Trattenuto":["Tr","#b8731f","s"],
+  "Stordito":["St","#e08a2c","s"],"Privo di sensi":["Ps","#34495e","s"],"Sfinimento":["Sf","#5d4a3a","c"],"Concentrazione":["Co","#2e86c1","d"],
+  "Sanguinamento":["Sa","#b71c1c","t"],"In fiamme":["Fi","#e65100","t"],"Malato":["Ma","#6a8f2a","c"],"Rallentato":["Ra","#3a8c8c","c"],"Marchiato":["Mc","#c0398a","d"]
+};
+function vttCondInfo(name){
+  const n=String(name||"?");
+  if(VTT_COND_GLYPH[n]) return {g:VTT_COND_GLYPH[n][0],color:VTT_COND_GLYPH[n][1],shape:VTT_COND_GLYPH[n][2],name:n};
+  // condizioni di altri sistemi (Pathfinder): prime due lettere, colore e forma dal nome (stabili)
+  let h=0; for(let i=0;i<n.length;i++) h=(h*31+n.charCodeAt(i))>>>0;
+  const g=n.charAt(0).toUpperCase()+(n.charAt(1)||"").toLowerCase();
+  return {g,color:"hsl("+(h%360)+",45%,38%)",shape:"cstd"[h%4],name:n};
+}
 /* ---- Disegno + interazione della mappa (canvas condiviso da vista DM e vista Tavolo) ---- */
 function mapCanvasWidget(c,map,tokens,opts){
   opts=opts||{};
   const isDm=c.mpRole==="dm";
   const cell=map.cell_px||48;
   const w=map.cols*cell, h=map.rows*cell;
-  const cv=el("canvas",{width:String(w),height:String(h),style:"width:100%;max-width:"+w+"px;height:auto;display:block;border-radius:8px;border:1px solid var(--line);touch-action:none;cursor:"+(isDm?"grab":"default")});
+  // 1.142.0 (intervento 6): con opts.fit (Proiezione) il canvas si adatta a larghezza E altezza dello
+  // schermo mantenendo le proporzioni, senza barre di scorrimento.
+  const sizeCss=opts.fit?"width:min(100vw,calc(100vh*"+(w/h).toFixed(5)+"));height:auto;display:block;margin:0 auto;":"width:100%;max-width:"+w+"px;height:auto;display:block;border-radius:8px;border:1px solid var(--line);";
+  const cv=el("canvas",{width:String(w),height:String(h),style:sizeCss+"touch-action:"+(opts.readOnly?"auto":"pan-x pan-y")+";cursor:"+(isDm?"grab":"default")});
   const ctx=cv.getContext("2d");
+  // 1.142.0: scala schermo/canvas (pixel CSS per pixel canvas). Serve per bersagli tocco e testi
+  // leggibili a ogni zoom: sul telefono il canvas da 1344 px viene ridotto a ~300 px.
+  function sc(){ const rw=cv.getBoundingClientRect().width; return rw>0?rw/w:1; }
   const img=map.image_path?new Image():null;
   let imgReady=false;
   if(img){ img.crossOrigin="anonymous"; img.onload=()=>{imgReady=true;draw();};
     img.onerror=()=>{ const u0=mpMapImageUrl(map); awMirrorUrl(u0).then(u=>{ if(!u) return; img.onerror=null; img.removeAttribute("crossorigin"); img.crossOrigin=null; img.src=u; }); };
     img.src=mpMapImageUrl(map); }
   function draw(){
+    const k=1/sc(); // 1 pixel schermo espresso in pixel canvas: testi e segnalini restano leggibili a ogni dimensione
+    const pill=(txt,x,y,fs,col)=>{ // etichetta con sfondo scuro, y = bordo alto
+      ctx.font="bold "+fs+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      const tw=ctx.measureText(txt).width, ph=fs*1.4, pw=tw+fs*0.9;
+      x=Math.max(pw/2+2,Math.min(w-pw/2-2,x)); // l'etichetta resta dentro il canvas
+      ctx.fillStyle="rgba(10,8,5,.82)";
+      if(ctx.roundRect){ ctx.beginPath(); ctx.roundRect(x-pw/2,y,pw,ph,ph/2); ctx.fill(); } else ctx.fillRect(x-pw/2,y,pw,ph);
+      ctx.fillStyle=col||"#f3e8d6"; ctx.fillText(txt,x,y+ph/2+fs*0.04);
+      return ph;
+    };
     ctx.clearRect(0,0,w,h);
     if(img&&imgReady){ ctx.drawImage(img,0,0,w,h); }
     else if(map.layout){
@@ -14299,7 +14388,7 @@ function mapCanvasWidget(c,map,tokens,opts){
       ctx.save();
       if(isHiddenToDm) ctx.globalAlpha=0.45;
       const cx=(dragState.id===t.id?dragState.col:t.col)*cell+cell/2, cy=(dragState.id===t.id?dragState.row:t.row)*cell+cell/2;
-      const r=cell*0.38*(t.size||1);
+      const r=tokR(t);
       // Miniatura 3D (v1.71.0): solo se la pedina porta un archetipo reale in "icon" (assegnato
       // esclusivamente da mpAddMonsterTokenModal, mai indovinato da un'etichetta libera). Mentre
       // il modello carica (prima volta per quell'archetipo in questa sessione) resta il cerchio
@@ -14327,37 +14416,48 @@ function mapCanvasWidget(c,map,tokens,opts){
       ctx.strokeStyle=isHiddenToDm?"#f3d16a":(t.controlled_by&&t.controlled_by===MP_USER_ID)?"#f3d16a":"#1c150c"; ctx.stroke();
       ctx.setLineDash([]);
       if(!icon3d){
-        ctx.fillStyle="#fff"; ctx.font=(cell*0.28)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+        ctx.fillStyle="#fff"; ctx.font=Math.max(cell*0.28,8*k)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
         ctx.fillText((t.label||"?").slice(0,2).toUpperCase(),cx,cy);
       } else {
         // Con la miniatura 3D il nome non ci sta più dentro al cerchio: resta leggibile come
         // sigla in un piccolo distintivo in basso a destra, stesso stile del badge-numero già
         // usato per le miniature della Griglia tattica locale (v1.69.0).
-        const bR=Math.max(7,r*0.3);
+        const bR=Math.max(8*k,r*0.3);
         ctx.beginPath(); ctx.arc(cx+r*0.74,cy+r*0.74,bR,0,Math.PI*2);
         ctx.fillStyle="#1c150c"; ctx.fill(); ctx.lineWidth=1.5; ctx.strokeStyle="#f3e8d6"; ctx.stroke();
         ctx.fillStyle="#f3e8d6"; ctx.font="bold "+Math.round(bR*1.15)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
         ctx.fillText((t.label||"?").slice(0,2).toUpperCase(),cx+r*0.74,cy+r*0.74+1);
       }
       if(isHiddenToDm){
-        ctx.font="bold "+(cell*0.22)+"px sans-serif"; ctx.fillStyle="#f3d16a";
-        ctx.fillText("👁",cx,cy-r-cell*0.16);
+        ctx.font="bold "+Math.max(cell*0.22,10*k)+"px sans-serif"; ctx.fillStyle="#f3d16a"; ctx.textAlign="center"; ctx.textBaseline="middle";
+        ctx.fillText("👁",cx,cy-r-Math.max(cell*0.16,6*k));
       }
-      // Icone di stato (condizioni 2024): piccoli segnalini lungo il bordo superiore della pedina.
+      // Icone di stato (condizioni 2024), 1.142.0: segnalini in fila sopra la pedina, ognuno con
+      // sigla, colore e forma propri; oltre 4 compare un quinto segnalino «+N».
       const conds=t.conditions||[];
       if(conds.length){
-        const badgeR=Math.max(6,cell*0.14);
-        conds.slice(0,4).forEach((cn,bi)=>{
-          const angle=-Math.PI/2 + (bi-(Math.min(conds.length,4)-1)/2)*0.62;
-          const bx=cx+Math.cos(angle)*r, by=cy+Math.sin(angle)*r;
-          ctx.beginPath(); ctx.arc(bx,by,badgeR,0,Math.PI*2);
-          ctx.fillStyle="#c0392b"; ctx.fill(); ctx.lineWidth=1.5; ctx.strokeStyle="#1c150c"; ctx.stroke();
-          ctx.fillStyle="#fff"; ctx.font="bold "+(badgeR*1.15)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
-          ctx.fillText((cn||"?").slice(0,1).toUpperCase(),bx,by);
+        const badgeR=Math.max(8*k,cell*0.14);
+        const shown=conds.slice(0,4).map(vttCondInfo);
+        if(conds.length>4) shown.push({g:"+"+(conds.length-4),color:"#555",shape:"c",name:(conds.length-4)+" altre condizioni"});
+        const gap=badgeR*2.15, x0=cx-gap*(shown.length-1)/2;
+        const by=Math.max(badgeR+1,cy-r-badgeR-2*k);
+        shown.forEach((ci,bi)=>{
+          const bx=x0+bi*gap;
+          ctx.beginPath();
+          if(ci.shape==="s") ctx.rect(bx-badgeR*0.9,by-badgeR*0.9,badgeR*1.8,badgeR*1.8);
+          else if(ci.shape==="d"){ ctx.moveTo(bx,by-badgeR*1.15); ctx.lineTo(bx+badgeR*1.15,by); ctx.lineTo(bx,by+badgeR*1.15); ctx.lineTo(bx-badgeR*1.15,by); ctx.closePath(); }
+          else if(ci.shape==="t"){ ctx.moveTo(bx,by-badgeR*1.1); ctx.lineTo(bx+badgeR*1.05,by+badgeR*0.9); ctx.lineTo(bx-badgeR*1.05,by+badgeR*0.9); ctx.closePath(); }
+          else ctx.arc(bx,by,badgeR,0,Math.PI*2);
+          ctx.fillStyle=ci.color; ctx.fill(); ctx.lineWidth=Math.max(1.5,1.2*k); ctx.strokeStyle="#f3e8d6"; ctx.stroke();
+          ctx.fillStyle="#fff"; ctx.font="bold "+(badgeR*0.95)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+          ctx.fillText(ci.g,bx,by+(ci.shape==="t"?badgeR*0.2:0));
         });
       }
+      if(t.id===selId){ ctx.beginPath(); ctx.arc(cx,cy,r+Math.max(3*k,cell*0.06),0,Math.PI*2); ctx.lineWidth=Math.max(2,1.5*k); ctx.strokeStyle="rgba(255,255,255,.85)"; ctx.setLineDash([6*k/2,4*k/2]); ctx.stroke(); ctx.setLineDash([]); }
       // 1.122.0 (consulenza UX 8/12): turno attivo evidenziato con anello dorato + barra PF sulle
       // pedine dei giocatori (PF dalla scheda condivisa del roster) e nome sotto la pedina.
+      // 1.142.0: barra PF alta almeno 5 px schermo, nome in pillola scura con minimo 11 px schermo,
+      // troncato con «…», nascosto quando la cella e' troppo piccola (salvo pedina toccata o in hover).
       try{
         const cmb=c.cloudId?MP_COMBAT_CACHE[c.cloudId]:null;
         if(cmb&&cmb.active&&Array.isArray(cmb.combatants)){
@@ -14367,30 +14467,37 @@ function mapCanvasWidget(c,map,tokens,opts){
             ctx.lineWidth=Math.max(3,cell*0.07); ctx.strokeStyle="#f3d16a"; ctx.shadowColor="#f3d16a"; ctx.shadowBlur=14; ctx.stroke(); ctx.shadowBlur=0;
           }
         }
+        let hpPct=null;
         if(t.controlled_by){
           const rr=mpRosterCached(c).find(x=>x.playerId===t.controlled_by);
           const chd=rr&&rr.character;
-          if(chd&&chd.hpMax>0){
-            const pct=Math.max(0,Math.min(1,(chd.hpCur||0)/chd.hpMax));
-            const bw=r*2, bh=Math.max(4,cell*0.1), bx=cx-r, by=cy+r+Math.max(2,cell*0.05);
-            ctx.fillStyle="rgba(10,8,5,.85)"; ctx.fillRect(bx-1,by-1,bw+2,bh+2);
-            ctx.fillStyle=pct>0.6?"#5a8f4a":pct>0.3?"#d0a43a":"#c0392b"; ctx.fillRect(bx,by,bw*pct,bh);
-          }
+          if(chd&&chd.hpMax>0) hpPct=Math.max(0,Math.min(1,(chd.hpCur||0)/chd.hpMax));
         }
-        if(isDm&&!opts.simulatePlayerView&&!t.controlled_by&&cmb&&Array.isArray(cmb.combatants)){
+        if(hpPct==null&&isDm&&!opts.simulatePlayerView&&!t.controlled_by&&cmb&&Array.isArray(cmb.combatants)){
           const mc=cmb.combatants.find(x=>!x.is_pc&&x.hpMax>0&&((x.token_id&&x.token_id===t.id)||(!x.token_id&&x.name===t.label)));
-          if(mc){
-            const pct=Math.max(0,Math.min(1,(mc.hp==null?mc.hpMax:mc.hp)/mc.hpMax));
-            const bw=r*2, bh=Math.max(4,cell*0.1), bx=cx-r, by=cy+r+Math.max(2,cell*0.05);
-            ctx.fillStyle="rgba(10,8,5,.85)"; ctx.fillRect(bx-1,by-1,bw+2,bh+2);
-            ctx.fillStyle=pct>0.6?"#5a8f4a":pct>0.3?"#d0a43a":"#c0392b"; ctx.fillRect(bx,by,bw*pct,bh);
-          }
+          if(mc) hpPct=Math.max(0,Math.min(1,(mc.hp==null?mc.hpMax:mc.hp)/mc.hpMax));
         }
-        if(t.label&&cell>=36){
-          ctx.font="bold "+Math.max(9,Math.round(cell*0.2))+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="top";
-          ctx.lineWidth=3; ctx.strokeStyle="rgba(10,8,5,.9)"; ctx.fillStyle="#f3e8d6";
-          const ny=cy+r+(t.controlled_by?Math.max(8,cell*0.18):Math.max(2,cell*0.04));
-          const nm=String(t.label).slice(0,14); ctx.strokeText(nm,cx,ny); ctx.fillText(nm,cx,ny);
+        let belowY=cy+r+Math.max(2*k,cell*0.04);
+        if(hpPct!=null){
+          const bw=Math.max(r*2,22*k), bh=Math.max(5*k,cell*0.1), bx=cx-bw/2, by=cy+r+Math.max(2*k,cell*0.05);
+          ctx.fillStyle="rgba(10,8,5,.9)"; ctx.fillRect(bx-1,by-1,bw+2,bh+2);
+          ctx.fillStyle=hpPct>0.6?"#5a8f4a":hpPct>0.3?"#d0a43a":"#c0392b"; ctx.fillRect(bx,by,bw*hpPct,bh);
+          belowY=by+bh+Math.max(2*k,cell*0.04);
+        }
+        const focus=(t.id===hoverId||t.id===selId);
+        if(t.label&&(cell/k>=18||focus)){
+          const fs=Math.max(11*k,cell*0.2);
+          const full=String(t.label); const nm=full.length>14?full.slice(0,13)+"…":full;
+          const ph=pill(nm,cx,belowY,fs);
+          if(focus&&conds.length){
+            // nomi completi delle condizioni, andando a capo per restare dentro il canvas (max 3 righe)
+            const fs2=Math.max(10*k,fs*0.85); ctx.font="bold "+fs2+"px sans-serif";
+            const lines=[]; let cur="";
+            conds.forEach(cn=>{ const tryS=cur?cur+", "+cn:cn; if(cur&&ctx.measureText(tryS).width+fs2>w*0.9){ lines.push(cur); cur=cn; } else cur=tryS; });
+            if(cur) lines.push(cur);
+            let yy=belowY+ph+2*k;
+            lines.slice(0,3).forEach(l=>{ yy+=pill(l,cx,yy,fs2,"#f0b8b0")+2*k; });
+          }
         }
       }catch(e){}
       ctx.restore();
@@ -14456,26 +14563,60 @@ function mapCanvasWidget(c,map,tokens,opts){
       const metersDist=cellsDist*1.5; // 1 cella = 1,5 m (5 piedi), stessa convenzione già usata altrove nell'app
       const label=cellsDist+(cellsDist===1?" cella":" celle")+" · "+(metersDist%1===0?metersDist:metersDist.toFixed(1))+" m";
       const mx=(fx+tx)/2, my=(fy+ty)/2;
-      ctx.font="bold "+Math.max(12,cell*0.26)+"px sans-serif"; ctx.textAlign="center";
+      ctx.font="bold "+Math.max(12*k,cell*0.26)+"px sans-serif"; ctx.textAlign="center";
       const tw=ctx.measureText(label).width;
-      ctx.fillStyle="rgba(10,8,5,.82)"; ctx.fillRect(mx-tw/2-6,my-cell*0.22-10,tw+12,20);
+      const lh=Math.max(12*k,cell*0.26)*1.5;
+      ctx.fillStyle="rgba(10,8,5,.82)"; ctx.fillRect(mx-tw/2-6,my-cell*0.22-lh/2,tw+12,lh);
       ctx.fillStyle="#f3d16a"; ctx.textBaseline="middle"; ctx.fillText(label,mx,my-cell*0.22);
       ctx.restore();
     }
+    if(dragState.id!=null&&(dragState.col!==dragState.oc||dragState.row!==dragState.or)){
+      // 1.142.0 (intervento 11): fantasma all'origine, linea e distanza percorsa mentre si trascina
+      const dt=tokens.find(x=>x.id===dragState.id);
+      if(dt){
+        const ox=dragState.oc*cell+cell/2, oy=dragState.or*cell+cell/2, nx=dragState.col*cell+cell/2, ny=dragState.row*cell+cell/2;
+        ctx.save(); ctx.globalAlpha=0.5;
+        ctx.beginPath(); ctx.arc(ox,oy,tokR(dt),0,Math.PI*2); ctx.fillStyle=dt.color||"#c0392b"; ctx.fill();
+        ctx.setLineDash([6*k,5*k]); ctx.lineWidth=Math.max(2,1.5*k); ctx.strokeStyle="#f3d16a"; ctx.stroke(); ctx.setLineDash([]);
+        ctx.globalAlpha=0.9; ctx.beginPath(); ctx.moveTo(ox,oy); ctx.lineTo(nx,ny); ctx.stroke();
+        ctx.globalAlpha=1;
+        const dc=Math.max(Math.abs(dragState.col-dragState.oc),Math.abs(dragState.row-dragState.or)), dm=dc*1.5;
+        pill(dc+(dc===1?" cella":" celle")+" · "+(dm%1===0?dm:dm.toFixed(1))+" m",(ox+nx)/2,(oy+ny)/2-Math.max(11*k,cell*0.2)*0.7,Math.max(11*k,cell*0.2),"#f3d16a");
+        ctx.restore();
+      }
+    }
+    if(fogPaintable()&&fogHover){
+      const n=VTT_FOG_SIZE, a=Math.floor((n-1)/2);
+      ctx.save(); ctx.lineWidth=Math.max(2,2*k); ctx.strokeStyle=VTT_FOG_MODE==="hide"?"#e07060":"#6ad08a"; ctx.fillStyle=VTT_FOG_MODE==="hide"?"rgba(224,112,96,.18)":"rgba(106,208,138,.18)";
+      const bx=(fogHover.col-a)*cell, by=(fogHover.row-a)*cell; ctx.fillRect(bx,by,n*cell,n*cell); ctx.strokeRect(bx,by,n*cell,n*cell); ctx.restore();
+    }
   }
-  const dragState={id:null,col:0,row:0};
+  let hoverId=null, selId=null;
+  if(typeof ResizeObserver!=="undefined"){
+    let lastW=0; const ro=new ResizeObserver(()=>{ const rw=Math.round(cv.getBoundingClientRect().width); if(rw&&rw!==lastW){ lastW=rw; draw(); } });
+    ro.observe(cv);
+  }
+  cv.mrRedraw=()=>draw();
+  cv.mrSetTokens=(arr)=>{ tokens=arr; draw(); };
+  const dragState={id:null,col:0,row:0,oc:0,or:0};
   const rulerState={active:false,from:null,to:null};
   function localPoint(e){
     const rect=cv.getBoundingClientRect();
     const cx=(e.touches?e.touches[0].clientX:e.clientX)-rect.left, cy=(e.touches?e.touches[0].clientY:e.clientY)-rect.top;
     return {x:cx*(w/rect.width), y:cy*(h/rect.height)};
   }
-  function hitToken(pt){
+  // 1.142.0: raggio di disegno e di tocco allineati (0.38) e area minima di 22 px schermo di raggio
+  // (44 px di diametro) sul tocco, 14 col mouse; se piu' pedine si sovrappongono vince la piu' vicina.
+  function tokR(t){ return cell*0.38*(t.size||1); }
+  function hitToken(pt,ptype){
+    const rMin=((ptype==="touch"||ptype==="pen")?22:14)/sc();
+    let best=null,bd=Infinity;
     for(let i=tokens.length-1;i>=0;i--){
-      const t=tokens[i]; const tx=t.col*cell+cell/2, ty=t.row*cell+cell/2, r=cell*0.4*(t.size||1);
-      if(Math.hypot(pt.x-tx,pt.y-ty)<=r) return t;
+      const t=tokens[i]; const tx=t.col*cell+cell/2, ty=t.row*cell+cell/2;
+      const r=Math.max(tokR(t)*1.1,rMin), d=Math.hypot(pt.x-tx,pt.y-ty);
+      if(d<=r&&d<bd){ best=t; bd=d; }
     }
-    return null;
+    return best;
   }
   function canControl(t){ return isDm || (t.controlled_by&&t.controlled_by===MP_USER_ID); }
   // Pennello nebbia: solo il DM, solo con lo strumento "fog" attivo, solo se la nebbia è già
@@ -14491,34 +14632,61 @@ function mapCanvasWidget(c,map,tokens,opts){
   function drawPaintable(){ return isDm && VTT_TOOL==="draw" && !opts.readOnly; }
   let currentStroke=null;
   let painting=false;
+  // 1.142.0 (intervento 5): il pennello percorre TUTTE le celle fra due eventi (Bresenham) e dipinge un
+  // quadrato di VTT_FOG_SIZE celle; prima si dipingeva solo la cella dell'ultimo evento e un gesto
+  // veloce lasciava buchi. Anteprima del pennello sotto il puntatore.
+  let fogLast=null, fogChanged=false, fogHover=null;
+  function fogStamp(col,row){
+    const n=VTT_FOG_SIZE, a=Math.floor((n-1)/2), b=Math.floor(n/2), val=(VTT_FOG_MODE!=="hide");
+    for(let r=row-a;r<=row+b;r++) for(let q=col-a;q<=col+b;q++){
+      if(r<0||q<0||r>=map.rows||q>=map.cols||!map.fog.revealed[r]) continue;
+      if(map.fog.revealed[r][q]!==val){ map.fog.revealed[r][q]=val; fogChanged=true; }
+    }
+  }
   function paintFogAt(e){
-    const pt=localPoint(e);
-    const colIdx=Math.max(0,Math.min(map.cols-1,Math.floor(pt.x/cell)));
-    const rowIdx=Math.max(0,Math.min(map.rows-1,Math.floor(pt.y/cell)));
-    if(map.fog.revealed[rowIdx]) map.fog.revealed[rowIdx][colIdx]=(VTT_FOG_MODE!=="hide");
-    draw();
+    const cc=cellOf(localPoint(e));
+    fogHover=cc;
+    let from=fogLast||cc;
+    let x0=from.col,y0=from.row; const x1=cc.col,y1=cc.row;
+    const dx=Math.abs(x1-x0), dy=Math.abs(y1-y0), sx=x0<x1?1:-1, sy=y0<y1?1:-1; let err=dx-dy;
+    for(;;){
+      fogStamp(x0,y0);
+      if(x0===x1&&y0===y1) break;
+      const e2=2*err; if(e2>-dy){ err-=dy; x0+=sx; } if(e2<dx){ err+=dx; y0+=sy; }
+    }
+    fogLast=cc; draw();
   }
   if(!opts.readOnly){
     cv.addEventListener("pointerdown",e=>{
-      if(fogPaintable()){ painting=true; cv.setPointerCapture(e.pointerId); paintFogAt(e); return; }
+      if(fogPaintable()){ vttFogSnapshot(map); fogLast=null; fogChanged=false; painting=true; try{cv.setPointerCapture(e.pointerId);}catch(_){} paintFogAt(e); return; }
       if(drawPaintable()){
         currentStroke={id:uid(),color:VTT_DRAW_COLOR,width:VTT_DRAW_WIDTH,points:[localPoint(e)]};
-        cv.setPointerCapture(e.pointerId); draw(); return;
+        try{cv.setPointerCapture(e.pointerId);}catch(_){} draw(); return;
       }
       if(rulerActive()){
         const start=cellOf(localPoint(e));
         rulerState.active=true; rulerState.from=start; rulerState.to=start;
-        cv.setPointerCapture(e.pointerId); draw(); return;
+        try{cv.setPointerCapture(e.pointerId);}catch(_){} draw(); return;
       }
-      const pt=localPoint(e); const t=hitToken(pt); if(!t||!canControl(t)) return;
-      dragState.id=t.id; dragState.col=t.col; dragState.row=t.row;
-      cv.setPointerCapture(e.pointerId); draw();
+      const pt=localPoint(e); const t=hitToken(pt,e.pointerType);
+      if((t?t.id:null)!==selId){ selId=t?t.id:null; draw(); }
+      if(!t||!canControl(t)) return;
+      dragState.id=t.id; dragState.col=t.col; dragState.row=t.row; dragState.oc=t.col; dragState.or=t.row;
+      document.addEventListener("keydown",escDrag);
+      try{cv.setPointerCapture(e.pointerId);}catch(_){} draw();
     });
     cv.addEventListener("pointermove",e=>{
       if(painting){ paintFogAt(e); return; }
+      if(fogPaintable()&&e.pointerType==="mouse"){ const hc=cellOf(localPoint(e)); if(!fogHover||hc.col!==fogHover.col||hc.row!==fogHover.row){ fogHover=hc; draw(); } }
       if(currentStroke){ currentStroke.points.push(localPoint(e)); draw(); return; }
       if(rulerState.active){ rulerState.to=cellOf(localPoint(e)); draw(); return; }
-      if(dragState.id==null) return;
+      if(dragState.id==null){
+        if(e.pointerType==="mouse"){
+          const ht=hitToken(localPoint(e),"mouse"); const nid=ht?ht.id:null;
+          if(nid!==hoverId){ hoverId=nid; cv.title=ht?((ht.label||"Pedina")+((ht.conditions||[]).length?": "+ht.conditions.join(", "):"")):""; draw(); }
+        }
+        return;
+      }
       const pt=localPoint(e);
       dragState.col=Math.max(0,Math.min(map.cols-1,Math.floor(pt.x/cell)));
       dragState.row=Math.max(0,Math.min(map.rows-1,Math.floor(pt.y/cell)));
@@ -14526,19 +14694,54 @@ function mapCanvasWidget(c,map,tokens,opts){
     });
     const endDrag=()=>{
       if(rulerState.active){ rulerState.active=false; rulerState.from=null; rulerState.to=null; draw(); return; }
-      if(painting){ painting=false; mpUpdateFog(map,map.fog); return; }
+      if(painting){
+        painting=false; fogLast=null;
+        if(fogChanged){ mpUpdateFog(map,map.fog); vttSyncFogUndoUi(); }
+        else vttFogDropSnapshot(); // gesto che non ha cambiato nulla: niente scrittura, niente voce di annullamento
+        return;
+      }
       if(currentStroke){
         const s=currentStroke; currentStroke=null;
         if(s.points.length>1) mpAddStroke(map,s).then(draw); else draw();
         return;
       }
       if(dragState.id==null) return;
+      document.removeEventListener("keydown",escDrag);
       const t=tokens.find(x=>x.id===dragState.id);
-      if(t){ t.col=dragState.col; t.row=dragState.row; mpMoveToken(t.id,dragState.col,dragState.row); }
+      if(t&&(dragState.col!==dragState.oc||dragState.row!==dragState.or)){
+        const oc=dragState.oc, orow=dragState.or;
+        t.col=dragState.col; t.row=dragState.row;
+        // se la scrittura fallisce la pedina torna alla cella di partenza (e mpMoveToken avvisa con un toast)
+        Promise.resolve(mpMoveToken(t.id,t.col,t.row)).then(ok=>{ if(ok===false){ t.col=oc; t.row=orow; draw(); } });
+      }
       dragState.id=null; draw();
     };
+    function escDrag(ev){ if(ev.key==="Escape"&&dragState.id!=null){ abortGesture(); toast("Spostamento annullato."); } }
+    // 1.142.0 (intervento 15): il canvas NON ruba piu' lo scroll della pagina. touch-action e' pan-x pan-y
+    // e solo quando il dito parte su una pedina controllabile, o con uno strumento di pittura/righello
+    // attivo, il touchstart viene bloccato (non cancellabile dopo). Con due dita decide il browser.
+    cv.addEventListener("touchstart",e=>{
+      if(!e.touches||e.touches.length!==1||!e.cancelable) return;
+      let need=fogPaintable()||drawPaintable()||rulerActive();
+      if(!need){ const t=hitToken(localPoint(e),"touch"); need=!!(t&&canControl(t)); }
+      if(need) e.preventDefault();
+    },{passive:false});
+    // pointercancel (il browser ha annullato il gesto, es. e' partito lo scroll): si torna allo stato di
+    // prima SENZA salvare. Prima endDrag confermava comunque lo spostamento/la pennellata.
+    function abortGesture(){
+      if(rulerState.active){ rulerState.active=false; rulerState.from=null; rulerState.to=null; }
+      if(painting){
+        painting=false; fogLast=null;
+        if(fogChanged){ const prev=VTT_FOG_UNDO.stack.pop(); if(prev) map.fog.revealed=prev; vttSyncFogUndoUi(); } else vttFogDropSnapshot();
+      }
+      currentStroke=null;
+      document.removeEventListener("keydown",escDrag);
+      dragState.id=null;
+      draw();
+    }
+    cv.mrAbort=abortGesture;
     cv.addEventListener("pointerup",endDrag);
-    cv.addEventListener("pointercancel",endDrag);
+    cv.addEventListener("pointercancel",abortGesture);
   }
   draw();
   return cv;
@@ -14592,7 +14795,11 @@ function mapPanel(c,opts){
     map.drawings=drawingsNormalize(map.drawings);
     map.lighting=lightingNormalize(map.lighting);
     const simView=!!VTT_PLAYER_VIEW_SIM[c.cloudId];
-    body.append(mapCanvasWidget(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView}));
+    const mapOpts={readOnly:opts.readOnly,simulatePlayerView:simView};
+    const mapCv=mapCanvasWidget(c,map,tokens,mapOpts);
+    VTT_LIVE={c,map,tokens,cv:mapCv,opts:mapOpts};
+    const mapBadge=el("div",{class:"vtt-badge","aria-live":"polite"},vttBadgeText()); if(!vttBadgeText()) mapBadge.style.display="none";
+    body.append(el("div",{class:"vtt-mapwrap"},mapCv,mapBadge));
     body.append(el("div",{style:"margin-top:6px"},
       el("button",{class:"btn ghost sm",onclick:()=>openTable3DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"👁 Vista 3D del Tavolo"),
       isDm?el("button",{class:"btn ghost sm",style:"margin-left:6px",title:"Schermo pieno senza controlli né segreti: da trascinare su TV o secondo monitor",onclick:()=>openProjectionView(c,map)},"📺 Proiezione"):""));
@@ -14641,13 +14848,16 @@ function mapPanel(c,opts){
       const fogControls=el("div",{style:"display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:8px;border-radius:8px;background:rgba(0,0,0,.12)"},
         el("label",{style:"display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"},fogToggle,"🌫 Nebbia di guerra"));
       if(fogOn){
-        const modeReveal=el("button",{class:"btn ghost sm"+(VTT_FOG_MODE!=="hide"?" active":""),onclick:()=>{VTT_FOG_MODE="reveal";render();}},"🖌 Rivela");
-        const modeHide=el("button",{class:"btn ghost sm"+(VTT_FOG_MODE==="hide"?" active":""),onclick:()=>{VTT_FOG_MODE="hide";render();}},"🖌 Nascondi");
+        const modeReveal=el("button",{class:"btn ghost sm"+(VTT_FOG_MODE!=="hide"?" active":""),"data-vtt-fogmode":"reveal",onclick:()=>{VTT_FOG_MODE="reveal";vttSyncToolUi();}},"🖌 Rivela");
+        const modeHide=el("button",{class:"btn ghost sm"+(VTT_FOG_MODE==="hide"?" active":""),"data-vtt-fogmode":"hide",onclick:()=>{VTT_FOG_MODE="hide";vttSyncToolUi();}},"🖌 Nascondi");
         fogControls.append(
-          el("span",{class:"muted",style:"font-size:12px"},"Strumento "+(VTT_TOOL==="fog"?"attivo":"non attivo (seleziona 🌫 nella barra)")+" · pennello:"),
+          el("span",{class:"muted","data-vtt-toolstate":"fog",style:"font-size:12px"},vttToolStateText("fog")),el("span",{class:"muted",style:"font-size:12px"},"· pennello:"),
           modeReveal,modeHide,
+          el("span",{class:"muted",style:"font-size:12px"},"dimensione:"),
+          ...[1,2,3,5].map(n=>el("button",{class:"btn ghost sm"+(VTT_FOG_SIZE===n?" active":""),"data-vtt-fogsize":String(n),"aria-pressed":VTT_FOG_SIZE===n?"true":"false","aria-label":"Pennello "+n+" per "+n+" celle",onclick:()=>{VTT_FOG_SIZE=n;vttSyncToolUi();}},n+"x"+n)),
+          el("button",{class:"btn ghost sm","data-vtt-fogundo":"1",disabled:(VTT_FOG_UNDO.mapId===map.id&&VTT_FOG_UNDO.stack.length)?null:"disabled",title:"Annulla l'ultimo gesto del pennello (Ctrl+Z)",onclick:()=>vttFogUndo()},"↺ Annulla"),
           el("button",{class:"btn ghost sm",onclick:()=>mpFogRevealAll(map,true)},"Rivela tutta la mappa"),
-          el("button",{class:"btn ghost sm",onclick:()=>mpFogRevealAll(map,false)},"Nascondi tutta la mappa"),
+          el("button",{class:"btn ghost sm",onclick:()=>confirmModal("Nascondere tutta la mappa?","Tutta la mappa torna sotto la nebbia: i giocatori non vedranno più nulla. Puoi annullare con Ctrl+Z subito dopo.",()=>mpFogRevealAll(map,false))},"Nascondi tutta la mappa"),
           el("label",{style:"display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;margin-left:auto"},
             el("input",{type:"checkbox",checked:simView,onchange:(e)=>{ VTT_PLAYER_VIEW_SIM[c.cloudId]=e.target.checked; render(); }}),"👁 Vista giocatore"));
       }
@@ -14655,10 +14865,10 @@ function mapPanel(c,opts){
       const drawColorIn=el("input",{type:"color",value:VTT_DRAW_COLOR});
       drawColorIn.onchange=()=>{ VTT_DRAW_COLOR=drawColorIn.value; };
       const drawWidthIn=el("input",{type:"range",min:"2",max:"12",value:String(VTT_DRAW_WIDTH),style:"width:80px"});
-      drawWidthIn.oninput=()=>{ VTT_DRAW_WIDTH=parseInt(drawWidthIn.value,10)||4; };
+      drawWidthIn.oninput=()=>{ VTT_DRAW_WIDTH=parseInt(drawWidthIn.value,10)||4; vttSyncToolUi(); };
       const drawings=drawingsNormalize(map.drawings);
       const drawControls=el("div",{style:"display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:8px;border-radius:8px;background:rgba(0,0,0,.12)"},
-        el("span",{style:"font-size:12px"},"✏ Disegno libero"+(VTT_TOOL==="draw"?" (attivo — disegna sulla mappa)":" (seleziona ✏ nella barra per disegnare)")),
+        el("span",{style:"font-size:12px","data-vtt-toolstate":"draw"},vttToolStateText("draw")),
         el("label",{style:"display:flex;align-items:center;gap:5px;font-size:12px"},"colore",drawColorIn),
         el("label",{style:"display:flex;align-items:center;gap:5px;font-size:12px"},"spessore",drawWidthIn),
         el("button",{class:"btn ghost sm",disabled:drawings.length?null:"disabled",onclick:()=>mpUndoLastStroke(map)},"↺ Annulla ultimo tratto"),
@@ -44157,25 +44367,44 @@ function wmThumbGrid(){
 }
 
 /* Proiezione pulita (1.126.0): vista giocatore a schermo intero, senza controlli del DM, per TV/secondo monitor. */
+/* 1.142.0 (intervento 6): la Proiezione si adatta a larghezza e altezza dello schermo (niente
+   scorrimento, riga di fondo sempre visibile), NON ricostruisce piu' il canvas a ogni giro: ogni 4 s
+   (ripiego) o a ogni evento Realtime si leggono le pedine e si ridisegna solo se qualcosa e' cambiato. */
+let VTT_PROJ_REFRESH=null;
 function openProjectionView(c,map){
-  const ov=el("div",{style:"position:fixed;inset:0;z-index:99999;background:#0a0805;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:auto"});
-  const box=el("div",{style:"max-width:100%;max-height:100%"});
-  let alive=true;
-  const close=()=>{alive=false;ov.remove();document.removeEventListener("keydown",onKey);};
+  const ov=el("div",{style:"position:fixed;inset:0;z-index:99999;background:#0a0805;display:flex;align-items:center;justify-content:center;overflow:hidden"});
+  const box=el("div",{style:"display:flex;align-items:center;justify-content:center;width:100vw;height:100vh;overflow:hidden"});
+  let alive=true, widget=null, lastSig="", builtKey="", timer=null, idle=null, busy=false;
+  const exitBtn=el("button",{class:"btn ghost sm",style:"position:fixed;top:10px;right:10px;opacity:.8;transition:opacity .4s",onclick:()=>close()},"✕ Esci (Esc)");
+  const close=()=>{alive=false;clearTimeout(timer);clearTimeout(idle);if(VTT_PROJ_REFRESH===refresh) VTT_PROJ_REFRESH=null;ov.remove();document.removeEventListener("keydown",onKey);};
   const onKey=e=>{if(e.key==="Escape")close();};
   document.addEventListener("keydown",onKey);
-  ov.append(box,el("button",{class:"btn ghost sm",style:"position:fixed;top:10px;right:10px;opacity:.35",onclick:close},"✕ Esci (Esc)"));
+  // cursore e pulsante di uscita spariscono dopo 3 s di inattivita': sullo schermo proiettato non restano segni
+  const wake=()=>{ ov.style.cursor=""; exitBtn.style.opacity=".8"; clearTimeout(idle); idle=setTimeout(()=>{ ov.style.cursor="none"; exitBtn.style.opacity="0"; },3000); };
+  ov.addEventListener("mousemove",wake); exitBtn.addEventListener("focus",wake); wake();
+  ov.append(box,exitBtn);
   document.body.append(ov);
-  const draw=async()=>{
-    if(!alive)return;
+  const refresh=async()=>{
+    if(!alive||busy) return; busy=true;
     try{
       const tk=await mpFetchTokens(c,map.id);
-      const w=mapCanvasWidget(c,map,tk.filter(t=>!t.hidden),{readOnly:true,simulatePlayerView:true});
-      box.innerHTML="";box.append(w);
+      const cached=(MP_MAP_CACHE[c.cloudId]||{}).map;
+      if(cached&&cached!==map&&cached.id===map.id) Object.assign(map,cached);
+      const vis=tk.filter(t=>!t.hidden);
+      const key=[map.id,map.cols,map.rows,map.cell_px,map.image_path].join("|");
+      const sig=JSON.stringify([key,map.grid_visible,map.fog,map.drawings,map.lighting,vis.map(t=>[t.id,t.col,t.row,t.label,t.size,t.icon,t.color,t.controlled_by,t.conditions])]);
+      if(!widget||key!==builtKey){
+        widget=mapCanvasWidget(c,map,vis,{readOnly:true,simulatePlayerView:true,fit:true});
+        box.innerHTML=""; box.append(widget); builtKey=key; lastSig=sig;
+      } else if(sig!==lastSig){
+        lastSig=sig; widget.mrSetTokens(vis);
+      }
     }catch(e){}
-    if(alive)setTimeout(draw,4000);
+    busy=false;
   };
-  draw();
+  VTT_PROJ_REFRESH=refresh;
+  const loop=async()=>{ if(!alive) return; await refresh(); if(alive) timer=setTimeout(loop,4000); };
+  loop();
   if(ov.requestFullscreen)ov.requestFullscreen().catch(()=>{});
 }
 function wmViewerCard(m){
@@ -47621,42 +47850,121 @@ function scrollChatBottom(){ const b=$("#aiChatScroll"); if(b) b.scrollTop=b.scr
    a parte, riservato al tavolo multiplayer con mappa condivisa.
    ========================================================================= */
 let VTT_TOOL="select";
+let VTT_CONN="ok"; // "ok" | "busy" | "off" | "err": stato sincronizzazione mostrato nella barra (intervento 21)
+function vttConnText(){ return VTT_CONN==="ok"?"Sincronizzato":VTT_CONN==="busy"?"Salvataggio in corso":VTT_CONN==="off"?"Offline: le modifiche non vengono salvate":"Errore di salvataggio o di collegamento"; }
+/* 1.142.0 (intervento 21): stato di sincronizzazione del Tavolo (verde/ambra/rosso nella barra), alimentato
+   dalle scritture (vttTrack) e dallo stato del canale Realtime. Nessun dato in piu' viene salvato. */
+const VTT_STATE={pending:0,lastErr:false,channel:""};
+function vttRefreshConn(){
+  const off=(typeof navigator!=="undefined"&&navigator.onLine===false);
+  const chBad=/CHANNEL_ERROR|TIMED_OUT|CLOSED/.test(VTT_STATE.channel||"");
+  VTT_CONN=off?"off":(VTT_STATE.lastErr||chBad)?"err":VTT_STATE.pending>0?"busy":"ok";
+  document.querySelectorAll(".vtt-conn").forEach(n=>{ n.dataset.conn=VTT_CONN; n.title=vttConnText(); n.setAttribute("aria-label",vttConnText()); });
+}
+async function vttTrack(p){
+  VTT_STATE.pending++; vttRefreshConn();
+  try{ const r=await p; VTT_STATE.lastErr=!!(r&&r.error); return r; }
+  catch(e){ VTT_STATE.lastErr=true; return {error:e}; }
+  finally{ VTT_STATE.pending--; vttRefreshConn(); }
+}
+if(typeof window!=="undefined"&&!window.__vttNetEv){ window.__vttNetEv=true; window.addEventListener("online",vttRefreshConn); window.addEventListener("offline",vttRefreshConn); }
 let VTT_FOG_MODE="reveal"; // "reveal" | "hide" — modalità del pennello nebbia, vedi mapCanvasWidget
 let VTT_DRAW_COLOR="#e0a83c", VTT_DRAW_WIDTH=4; // colore/spessore correnti del pennello disegno libero, vedi mapCanvasWidget
 const VTT_TOOL_ICONS={
   select:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l6 16 2.2-6.8L20 10 5 3z"/></svg>',
   ruler:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l5-5 12-12M8 11l2 2M11 8l2 2M14 5l2 2"/><path d="M3 16l5 5L21 8l-5-5-13 13z"/></svg>',
   fog:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16M2 13h16M6 17h14"/></svg>',
-  draw:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l2-6 12-12 4 4-12 12-6 2z"/><path d="M14 4l4 4"/></svg>'
+  draw:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l2-6 12-12 4 4-12 12-6 2z"/><path d="M14 4l4 4"/></svg>',
+  eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  cube:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7l9-5z"/><path d="M12 12l9-5M12 12v10M12 12L3 7"/></svg>'
 };
-function vttToolbar(){
-  const bar=el("div",{class:"vtt-toolbar"});
-  const defs=[
-    {id:"select",label:"Seleziona/Muovi pedina"},
-    {id:"ruler",label:"Righello (misura distanze)"},
-    {id:"fog",label:"Nebbia di guerra"},
-    {id:"draw",label:"Disegno libero"}
-  ];
-  defs.forEach((d,i)=>{
-    // "fog" e "draw" sono entrambi attivi ora (rendering + pennello): nessuno strumento resta
-    // più "in arrivo" in questa barra.
-    const soon=false;
-    const btn=el("button",{
-      class:"vtt-tool"+(VTT_TOOL===d.id?" active":"")+(soon?" disabled":""),
-      type:"button", title:d.label+(soon?" — in arrivo in un prossimo aggiornamento":""),
-      onclick:()=>{
-        if(soon){ toast("In arrivo in un prossimo aggiornamento."); return; }
-        VTT_TOOL=d.id; render();
-      }
-    });
-    btn.innerHTML=VTT_TOOL_ICONS[d.id];
+/* 1.142.0 (intervento 7 e 3): barra strumenti per ruolo (il giocatore non vede Nebbia e Disegno, che
+   non potrebbe usare), stato attivo con aria-pressed, etichetta sotto l'icona su tablet/telefono,
+   scorciatoie da tastiera (V, R, F, D) e cambio strumento SENZA render() globale: si aggiornano solo
+   classi e testi, il canvas legge VTT_TOOL a ogni gesto. */
+const VTT_TOOL_DEFS=[
+  {id:"select",label:"Seleziona",long:"Seleziona/Muovi pedina",key:"V",dm:false},
+  {id:"ruler",label:"Righello",long:"Righello (misura distanze)",key:"R",dm:false},
+  {id:"fog",label:"Nebbia",long:"Nebbia di guerra",key:"F",dm:true},
+  {id:"draw",label:"Disegno",long:"Disegno libero",key:"D",dm:true}
+];
+let VTT_IS_DM=false;
+let VTT_FOG_SIZE=1; // lato del pennello nebbia in celle: 1, 2, 3, 5
+let VTT_LIVE=null; // {c,map,tokens,cv,opts}: istanza del canvas attualmente mostrata (vedi mapPanel)
+function vttToolAllowed(id){ const d=VTT_TOOL_DEFS.find(x=>x.id===id); return !!d&&(!d.dm||VTT_IS_DM); }
+function vttBadgeText(){
+  if(VTT_TOOL==="ruler") return "Strumento: Righello";
+  if(VTT_TOOL==="fog") return "Strumento: Nebbia ("+(VTT_FOG_MODE==="hide"?"Nascondi":"Rivela")+", "+VTT_FOG_SIZE+"x"+VTT_FOG_SIZE+")";
+  if(VTT_TOOL==="draw") return "Strumento: Disegno ("+VTT_DRAW_WIDTH+" px)";
+  return "";
+}
+function vttToolStateText(id){
+  if(id==="fog") return "Strumento "+(VTT_TOOL==="fog"?"attivo":"non attivo (seleziona Nebbia nella barra o premi F)");
+  if(id==="draw") return "✏ Disegno libero"+(VTT_TOOL==="draw"?" (attivo: disegna sulla mappa)":" (seleziona Disegno nella barra o premi D)");
+  return "";
+}
+function vttSyncToolUi(){
+  document.querySelectorAll(".vtt-tool[data-tool]").forEach(btn=>{
+    const on=btn.dataset.tool===VTT_TOOL;
+    btn.classList.toggle("active",on); btn.setAttribute("aria-pressed",on?"true":"false");
+  });
+  document.querySelectorAll("[data-vtt-toolstate]").forEach(n=>{ n.textContent=vttToolStateText(n.dataset.vttToolstate); });
+  const bt=vttBadgeText();
+  document.querySelectorAll(".vtt-badge").forEach(n=>{ n.textContent=bt; n.style.display=bt?"":"none"; });
+  document.querySelectorAll("[data-vtt-fogmode]").forEach(n=>{ n.classList.toggle("active",(n.dataset.vttFogmode==="hide")===(VTT_FOG_MODE==="hide")); });
+  document.querySelectorAll("[data-vtt-fogsize]").forEach(n=>{ n.classList.toggle("active",parseInt(n.dataset.vttFogsize,10)===VTT_FOG_SIZE); n.setAttribute("aria-pressed",parseInt(n.dataset.vttFogsize,10)===VTT_FOG_SIZE?"true":"false"); });
+  if(VTT_LIVE&&VTT_LIVE.cv&&VTT_LIVE.cv.mrRedraw) VTT_LIVE.cv.mrRedraw();
+}
+function vttSetTool(id){
+  if(!vttToolAllowed(id)) return false;
+  VTT_TOOL=id; vttSyncToolUi(); return true;
+}
+function vttKey(e){
+  if(!document.querySelector(".vtt-toolbar")) return;
+  if(e.altKey||e.metaKey) return;
+  const tg=e.target; const tag=tg&&tg.tagName;
+  if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT"||(tg&&tg.isContentEditable)) return;
+  if(document.querySelector(".modal-back")) return;
+  if((e.ctrlKey)&&(e.key==="z"||e.key==="Z")){
+    if(VTT_TOOL==="fog"&&VTT_IS_DM&&typeof vttFogUndo==="function"){ e.preventDefault(); vttFogUndo(); }
+    return;
+  }
+  if(e.ctrlKey) return;
+  const d=VTT_TOOL_DEFS.find(x=>x.key.toLowerCase()===String(e.key).toLowerCase());
+  if(d&&vttSetTool(d.id)) e.preventDefault();
+}
+function vttToolbar(isDm,c){
+  VTT_IS_DM=!!isDm;
+  if(!vttToolAllowed(VTT_TOOL)) VTT_TOOL="select";
+  if(!window.__vttKeys){ window.__vttKeys=true; document.addEventListener("keydown",vttKey); }
+  const bar=el("div",{class:"vtt-toolbar",role:"toolbar","aria-label":"Strumenti del Tavolo"});
+  const mk=(attrs,svg,label)=>{
+    const btn=el("button",Object.assign({type:"button"},attrs));
+    btn.innerHTML=svg+'<span class="vtt-tool-l">'+label+'</span>';
+    return btn;
+  };
+  VTT_TOOL_DEFS.filter(d=>!d.dm||isDm).forEach((d,i)=>{
+    const btn=mk({class:"vtt-tool"+(VTT_TOOL===d.id?" active":""),"data-tool":d.id,"aria-label":d.long+" (tasto "+d.key+")","aria-pressed":VTT_TOOL===d.id?"true":"false",
+      title:d.long+" ("+d.key+")",onclick:()=>vttSetTool(d.id)},VTT_TOOL_ICONS[d.id],d.label);
     bar.append(btn);
     if(i===0) bar.append(el("div",{class:"vtt-toolbar-sep"}));
   });
+  if(isDm&&c){
+    bar.append(el("div",{class:"vtt-toolbar-sep"}));
+    const sim=!!VTT_PLAYER_VIEW_SIM[c.cloudId];
+    bar.append(mk({class:"vtt-tool"+(sim?" active":""),"data-vtt-toggle":"playerview","aria-label":"Vista giocatore: mostra la mappa come la vede il tavolo","aria-pressed":sim?"true":"false",
+      title:"Vista giocatore",onclick:()=>{ VTT_PLAYER_VIEW_SIM[c.cloudId]=!VTT_PLAYER_VIEW_SIM[c.cloudId]; render(); }},VTT_TOOL_ICONS.eye,"Vista PG"));
+  }
+  bar.append(mk({class:"vtt-tool","data-vtt-toggle":"view3d","aria-label":"Vista 3D del Tavolo",title:"Vista 3D",onclick:()=>{
+    const L=VTT_LIVE; if(!L){ toast("La mappa si sta ancora caricando."); return; }
+    openTable3DView(L.c,L.map,L.tokens,L.opts);
+  }},VTT_TOOL_ICONS.cube,"3D"));
+  bar.append(el("span",{class:"vtt-conn","data-conn":VTT_CONN,role:"status","aria-live":"polite","aria-label":vttConnText(),title:vttConnText()}));
+  vttRefreshConn();
   return bar;
 }
-function vttShell(stageEl,sidebarEl){
-  return el("div",{class:"vtt"},vttToolbar(),el("div",{class:"vtt-stage"},stageEl),el("div",{class:"vtt-sidebar"},sidebarEl));
+function vttShell(stageEl,sidebarEl,c){
+  return el("div",{class:"vtt"},vttToolbar(!!c&&c.mpRole==="dm",c),el("div",{class:"vtt-stage"},stageEl),el("div",{class:"vtt-sidebar"},sidebarEl));
 }
 function mpTablePanel(c){
   const isDm=c.mpRole==="dm";
@@ -47919,7 +48227,7 @@ function campaignChat(c){
   sidebar.append(el("div",{class:"vtt-sb-section"},el("h4",{},"Narrazione"),campaignChatLogAndInput(c,{vtt:true})));
   sidebar.append(el("div",{class:"vtt-sb-section"},el("h4",{},"💬 Chat del tavolo"),mpChatPanel(c)));
   sidebar.append(el("div",{class:"vtt-sb-section"},mpDiceLogPanel(c),mpMacroPanel()));
-  outer.append(vttShell(stage,sidebar));
+  outer.append(vttShell(stage,sidebar,c));
   return outer;
 }
 /* =========================================================================
@@ -48029,7 +48337,7 @@ function viewTavolo(){
   }
 
   sidebar.append(el("div",{class:"vtt-sb-section"},mpDiceLogPanel(c),mpMacroPanel()));
-  wrap.append(vttShell(stage,sidebar));
+  wrap.append(vttShell(stage,sidebar,c));
   return wrap;
 }
 function campaignInfoModal(c){
@@ -50353,7 +50661,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.141.6";
+    var __me="1.142.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -50383,7 +50691,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.141.0"; // risorse di classe, slot a caselle, riposi con annulla, lancio con Concentrazione, filtri incantesimi
 //var ROLLONE_CONTENT_VERSION = "1.141.1";
 //var ROLLONE_CONTENT_VERSION = "1.141.2";
-var ROLLONE_CONTENT_VERSION = "1.141.6"; // 2026-12-16: miniature nelle liste del Compendio
+//var ROLLONE_CONTENT_VERSION = "1.141.6"; // 2026-12-16: miniature nelle liste del Compendio
+var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
 //var ROLLONE_CONTENT_VERSION = "1.141.5"; // 2026-12-16: altre illustrazioni per incantesimi e talenti
 //var ROLLONE_CONTENT_VERSION = "1.141.4"; // 2026-12-16: altre illustrazioni per incantesimi e talenti
 //var ROLLONE_CONTENT_VERSION = "1.141.3"; // 2026-12-14: revisione tendine, finestre, telefono stretto e icona predefinita
