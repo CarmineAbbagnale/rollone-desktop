@@ -2699,6 +2699,97 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 @media(max-width:1100px){.companion-grid{grid-template-columns:minmax(0,1fr)}.companion-grid>*,.companion-center>*,.companion-rollcol>*{min-width:0}}
 @media(max-width:1040px){.twocol>*,.threecol>*{min-width:0}}
 @media(max-width:640px){.twocol,.threecol{grid-template-columns:minmax(0,1fr)}}
+/* ===== 1.144.0: Tavolo completo (layout con mappa al primo posto, schede, pannello a due livelli, camera) ===== */
+.vtt-sr{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.vtt-page{gap:8px}
+.vtt-h2{margin:0 0 2px;font-size:18px}
+.vtt-topbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--vtt-line,#333);border-radius:10px;background:rgba(0,0,0,.18)}
+.vtt-topbar select{max-width:200px;min-height:36px}
+.vtt-chip-pg{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.vtt-topstat{font-size:12px;margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:30%}
+.vtt{height:calc(100vh - 170px);min-height:560px}
+@supports(height:100dvh){.vtt{height:calc(100dvh - 170px)}}
+.vtt-stage{padding:10px;align-items:stretch;justify-content:flex-start}
+.vtt-stagebox,.vtt-mappanel{width:100%}
+.vtt-stage canvas:focus-visible{outline:3px solid var(--vtt-accent);outline-offset:2px}
+.vtt-mapwrap{position:relative;width:100%}
+.vtt-zoombar{position:absolute;right:8px;bottom:8px;z-index:5;display:flex;gap:4px}
+.vtt-zbtn{min-width:36px;height:36px;padding:0 8px;border-radius:8px;border:1px solid var(--vtt-line2,#3d3d3d);background:rgba(10,8,5,.82);color:#f3e8d6;font-size:15px;cursor:pointer;font-family:inherit}
+.vtt-zbtn:hover{border-color:var(--vtt-accent)}
+.vtt-zbtn[aria-pressed="true"]{background:var(--vtt-accent);color:#211705}
+.vtt-zbtn:focus-visible,.vtt-opt:focus-visible,.vtt-chip:focus-visible,.vtt-tab:focus-visible,.vtt-subtab:focus-visible,.vtt-swatch:focus-visible{outline:2px solid var(--vtt-accent);outline-offset:2px}
+.vtt-optbar{display:none;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 6px}
+.vtt-optbar-inline{display:flex;margin:0}
+.vtt-opt{min-height:34px;padding:2px 10px;border-radius:8px;border:1px solid var(--vtt-line2,#3d3d3d);background:var(--vtt-panel2,#262626);color:var(--vtt-ink,#e8e6e1);font-size:12px;cursor:pointer;font-family:inherit}
+.vtt-opt.active{background:rgba(201,162,74,.2);border-color:var(--vtt-accent);color:var(--vtt-accent)}
+.vtt-opt-hint{font-size:12px;color:var(--vtt-muted)}
+.vtt-swatch{width:30px;height:30px;border-radius:50%;border:2px solid var(--vtt-line2,#3d3d3d);cursor:pointer;padding:0}
+.vtt-swatch.active{border-color:#fff;box-shadow:0 0 0 2px var(--vtt-accent)}
+.vtt-init{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;overflow-x:auto;margin:0 0 6px;padding:4px 2px}
+.vtt-init-round{font-size:12px;font-weight:700;color:var(--vtt-accent);white-space:nowrap}
+.vtt-init-nav{display:flex;gap:4px;margin-left:auto}
+.vtt-chip{min-height:34px;padding:2px 10px;border-radius:999px;border:1px solid var(--vtt-line2,#3d3d3d);background:var(--vtt-panel2,#262626);color:var(--vtt-ink,#e8e6e1);font-size:12px;white-space:nowrap;cursor:pointer;font-family:inherit}
+.vtt-chip.turn{border-color:var(--vtt-accent);background:rgba(201,162,74,.22);color:#f3d16a;font-weight:700}
+.vtt-chip.primary{background:var(--vtt-accent);color:#211705;border-color:var(--vtt-accent)}
+.vtt-sheet{position:sticky;bottom:0;z-index:6;margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--vtt-accent-d,#9c7c34);background:rgba(18,15,10,.96);color:var(--vtt-ink,#e8e6e1);font-size:13px;display:grid;gap:6px;max-width:460px}
+.vtt-sheet[hidden]{display:none}
+.vtt-sheet-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
+.vtt-sheet-hp{display:flex;align-items:center;gap:8px}
+.vtt-hpbar{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;display:block}
+.vtt-hpbar i{display:block;height:100%}
+.vtt-sheet-info{color:var(--vtt-muted);font-size:12px}
+.vtt-sheet-conds{display:flex;flex-wrap:wrap;gap:4px}
+.vtt-cond{padding:1px 8px;border-radius:999px;border:1px solid;font-size:12px}
+.vtt-sheet-act,.vtt-sheet-dm,.vtt-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.vtt-row{margin-top:8px}
+.vtt-sheet-chk{display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer}
+.vtt-sbtabs{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+.vtt-sidebar{overflow:hidden}
+.vtt-tabbar{display:flex;gap:0;border-bottom:1px solid var(--vtt-line,#333);overflow-x:auto;flex:0 0 auto;background:var(--vtt-panel,#232323)}
+.vtt-tab{min-height:44px;padding:0 12px;background:none;border:0;border-bottom:2px solid transparent;color:var(--vtt-muted);cursor:pointer;font-size:13px;white-space:nowrap;font-family:inherit}
+.vtt-tab.active{color:var(--vtt-accent);border-bottom-color:var(--vtt-accent)}
+.vtt-tabpanel{flex:1 1 auto;overflow-y:auto;min-height:0}
+.vtt-tabpanel[hidden],.vtt-subpane[hidden]{display:none}
+.vtt-dmhost{padding:8px 12px}
+.vtt-subtabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.vtt-subtab{min-height:36px;padding:2px 12px;border-radius:8px;border:1px solid var(--vtt-line2,#3d3d3d);background:var(--vtt-panel2,#262626);color:var(--vtt-muted);font-size:12px;cursor:pointer;font-family:inherit}
+.vtt-subtab.active{background:rgba(201,162,74,.2);border-color:var(--vtt-accent);color:var(--vtt-accent)}
+.vtt-subpane .vtt-btn{min-height:36px}
+.vtt-sheet-handle{display:none}
+@media(max-width:1040px){
+  .vtt{height:calc(100dvh - 150px);min-height:480px}
+  .vtt-stage{flex:1 1 auto;min-height:0;overflow:auto;padding:6px}
+  .vtt-sidebar{flex:0 0 auto;max-height:none;max-width:none;width:100%;display:flex;flex-direction:column;transition:height .2s}
+  .vtt[data-sheet="compact"] .vtt-sidebar{height:calc(64px + env(safe-area-inset-bottom,0px))}
+  .vtt[data-sheet="mid"] .vtt-sidebar{height:40%}
+  .vtt[data-sheet="full"] .vtt-sidebar{height:90%}
+  .vtt-sheet-handle{display:block;width:100%;height:20px;min-height:20px;max-height:20px;line-height:0;padding:0;border:0;background:var(--vtt-panel,#232323);cursor:ns-resize;touch-action:none;flex:0 0 auto}
+  .vtt-sheet-handle::after{content:"";display:block;width:44px;height:4px;border-radius:2px;background:var(--vtt-muted);margin:8px auto 0}
+  .vtt-toolbar{padding:4px 6px}
+  .vtt-tool{min-height:44px}
+}
+@media(max-width:700px){
+  .vtt-h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .vtt-topstat,.vtt-top-ico{display:none}
+  .vtt-optbar{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
+  .vtt-optbar-inline{flex-wrap:wrap;overflow:visible}
+  .vtt-opt{flex:0 0 auto;white-space:nowrap}
+  select.vtt-opt{min-width:150px}
+  .vtt-topbar{flex-wrap:nowrap}
+  .vtt-topbar select{flex:1 1 0;min-width:0}
+  .vtt-topbar select{max-width:46vw}
+  .vtt-tool-l{font-size:10px}
+  .vtt{height:calc(100dvh - 255px)}
+}
+@media(pointer:coarse){
+  .vtt-opt,.vtt-chip,.vtt-zbtn,.vtt-subtab{min-height:44px;min-width:44px}
+  .vtt-swatch{width:40px;height:40px}
+  .vtt-subpane .vtt-btn,.vtt-sheet .vtt-btn{min-height:44px}
+  .vtt-topbar select{min-height:44px}
+  .vtt [style*="font-size:12px"],.vtt .vtt-opt,.vtt .vtt-chip,.vtt .vtt-subtab,.vtt .vtt-sheet-info,.vtt .vtt-cond{font-size:13px!important}
+  .vtt-sb-section h4,.vtt-msg .who{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.vtt-sidebar{transition:none}}
 </style>
 
 <!-- Multiplayer opzionale (Supabase): salvataggio cloud e sincronizzazione in tempo reale delle
@@ -6176,7 +6267,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.143.0"; // versione scritta nei backup (la var __me non e' globale)
+const MR_APP_VERSION="1.144.0"; // versione scritta nei backup (la var __me non e' globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -10660,6 +10751,7 @@ function rpgViewCompendio(){
    sul gioco stesso. Il testo delle novita' vive in RPG_NEWS qui sotto, aggiornato ad ogni rilascio
    importante (non ad ogni singola versione). */
 const RPG_NEWS = [
+  {v:"1.144.0", t:"Tavolo completo", body:"La mappa del Tavolo ha una camera vera: zoom con rotellina o pizzico, trascinamento con la Mano, tasto Adatta e Centra. Righello con diagonali 5-10-5, righello condiviso, sfera, cono, linea e cubo, segnalazioni per tutti, striscia dell'iniziativa sopra la mappa, scheda rapida della pedina, pannello a schede (su telefono si alza e si abbassa), nebbia dai bordi morbidi, disegno con forme e testo, calibrazione della griglia, tastiera completa."},
   {v:"1.143.0", t:"Mini gioco rivisto", body:"Niente più mostri addosso alla partenza di un piano, 1 e 20 naturali contano davvero, la mappa e il joystick restano sempre in vista sul telefono, il Compendio mostra miniature e silhouette, il combattimento mostra CA e attacco del nemico con numeri di danno."},
   {v:"1.103.0", t:"Trofeo Campione dei Campioni", body:"Trova ogni mostro, ogni pezzo di equipaggiamento, un Oggetto Leggendario di grado massimo e supera il Dungeon delle Divinità: il trofeo 🏆 comparirà accanto al tuo nome ovunque. Il progresso si segue dalla nuova scheda Trofei nel Compendio."},
   {v:"1.102.0", t:"Storia, Compendio, Bacheca e creazione a passi", body:"Ogni eroe ha ora una sua storia. Il Compendio raccoglie bestiario, leggendari trovati e mestieri in un solo posto. La creazione del personaggio è un percorso in 4 passi invece di un unico modulo."},
@@ -13798,7 +13890,7 @@ function mpCombatPanel(c){
     const activeId=ordered[cur.turn_index]&&ordered[cur.turn_index].id;
     body.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"},
       el("b",{style:"font-size:13px"},"⚔ Round "+cur.round),
-      isDm?el("span",{style:"display:flex;gap:4px"},el("button",{class:"vtt-btn sm",title:"Consenti ai giocatori di curare il proprio personaggio",onclick:()=>mpToggleSelfHeal(c)},(cur.player_self_heal?"✚ Auto-cura: sì":"✚ Auto-cura: no")),el("button",{class:"vtt-btn sm",onclick:()=>mpEndCombat(c)},"Termina")):null));
+      isDm?el("span",{style:"display:flex;gap:4px"},el("button",{class:"vtt-btn sm",title:"Consenti ai giocatori di curare il proprio personaggio",onclick:()=>mpToggleSelfHeal(c)},(cur.player_self_heal?"✚ Auto-cura: sì":"✚ Auto-cura: no")),el("button",{class:"vtt-btn sm",style:"margin-left:10px",onclick:()=>confirmModal("Terminare lo scontro?","L'iniziativa si chiude per tutti i giocatori. L'ordine dei turni andrà perso.",()=>mpEndCombat(c),"Termina")},"Termina")):null));
     visible.forEach(cb=>{
       const isTurn=cb.id===activeId;
       const row=el("div",{class:"vtt-roster-row",style:"display:flex;justify-content:space-between;align-items:center;gap:6px"+(isTurn?";border-color:var(--accent, #e0a83c);box-shadow:0 0 0 1px var(--accent, #e0a83c) inset":"")});
@@ -13825,7 +13917,7 @@ function mpCombatPanel(c){
         rowBtns.append(el("button",{class:"vtt-btn sm",style:"min-height:36px",title:"Auto-cura (se il DM l'ha abilitata)",onclick:()=>textPromptModal("Cura per "+cb.name,"5",(v)=>{const n=parseInt(v); if(n>0&&n<=1000) mpPlayerAction(c,cb,"self_heal",n);})},"✚ Cura"));
       }
       if(isDm&&(cb.is_pc||!cb.ref)) rowBtns.append(el("button",{class:"vtt-btn sm",title:"Assegna a un giocatore",onclick:()=>mpAssignOwnerModal(c,cb,ordered)},cb.owner_id?"👤✓":"👤"));
-      if(isDm) rowBtns.append(el("button",{class:"vtt-btn sm",onclick:()=>{ mpUpdateCombatants(c,ordered.filter(x=>x.id!==cb.id)); }},"✕"));
+      if(isDm) rowBtns.append(el("button",{class:"vtt-btn sm",title:"Rimuovi dall'iniziativa","aria-label":"Rimuovi "+cb.name+" dall'iniziativa",onclick:()=>confirmModal("Rimuovere «"+cb.name+"»?","Esce dall'ordine di iniziativa dello scontro.",()=>{ mpUpdateCombatants(c,ordered.filter(x=>x.id!==cb.id)); },"Rimuovi")},"✕"));
       row.append(rowBtns);
       body.append(row);
     });
@@ -13950,8 +14042,16 @@ async function mpFetchTokens(c,mapId){
   try{
     const {data,error}=await sb.from("battle_tokens").select("*").eq("map_id",mapId);
     if(error) throw error;
-    MP_MAP_CACHE[c.cloudId]=Object.assign({},MP_MAP_CACHE[c.cloudId],{tokens:data||[]});
-    return data||[];
+    let list=data||[];
+    // 1.144.0 (intervento 18, parte client): ai giocatori non si consegnano (ne' si elencano o si disegnano, ne' arrivano
+    // alla Vista 3D) le pedine sotto la nebbia. NON e' una protezione dei dati: il browser le ha comunque ricevute dal server;
+    // la difesa vera richiede una vista/funzione lato Supabase (vedi vtt_interventi.md).
+    if(c.mpRole!=="dm"){
+      const cm=MP_MAP_CACHE[c.cloudId]&&MP_MAP_CACHE[c.cloudId].map, f=cm&&cm.id===mapId?cm.fog:null;
+      if(f&&f.enabled&&f.revealed) list=list.filter(t=>(t.controlled_by&&t.controlled_by===MP_USER_ID)||!!(f.revealed[t.row]&&f.revealed[t.row][t.col]));
+    }
+    MP_MAP_CACHE[c.cloudId]=Object.assign({},MP_MAP_CACHE[c.cloudId],{tokens:list});
+    return list;
   }catch(e){ return (MP_MAP_CACHE[c.cloudId]&&MP_MAP_CACHE[c.cloudId].tokens)||[]; }
 }
 function mpMapImageUrl(map){
@@ -14211,6 +14311,10 @@ async function mpUndoLastStroke(map){
   const drawings=drawingsNormalize(map.drawings).slice(0,-1);
   map.drawings=drawings; await mpUpdateDrawings(map,drawings); render();
 }
+async function mpDeleteStroke(map,id){
+  const d=drawingsNormalize(map.drawings).filter(x=>x.id!==id);
+  map.drawings=d; await mpUpdateDrawings(map,d);
+}
 async function mpClearDrawings(map){
   map.drawings=[]; await mpUpdateDrawings(map,[]); render();
 }
@@ -14435,6 +14539,7 @@ function mpSubscribeMap(c){
         if(STATE.view==="tavolo"||(STATE.mode==="dm"&&DM_TAB==="Campagna AI")) render();
       });
     })
+    .on("broadcast",{event:"vtt"},msg=>{ vttRecv(msg&&msg.payload); })
     .subscribe(st=>{ VTT_STATE.channel=String(st||""); vttRefreshConn(); });
   MP_MAP_CHANNEL_CAMPAIGN_ID=c.cloudId;
 }
@@ -14465,6 +14570,111 @@ function vttCondInfo(name){
   const g=n.charAt(0).toUpperCase()+(n.charAt(1)||"").toLowerCase();
   return {g,color:"hsl("+(h%360)+",45%,38%)",shape:"cstd"[h%4],name:n};
 }
+/* =========================================================================
+   1.144.0 — Tavolo completo: camera, righello 5-10-5, aree d'effetto, ping, disegno, selezione.
+   Funzioni PURE (nessun accesso al DOM) per poterle provare in isolamento.
+   ========================================================================= */
+/* Distanza in celle fra due celle. mode: "111" (ogni diagonale vale 1), "5105" (diagonali alterne da 1 e 2),
+   "euclid" (distanza in linea retta, con un decimale). */
+function vttDistCells(a,b,mode){
+  const dx=Math.abs(b.col-a.col), dy=Math.abs(b.row-a.row), mx=Math.max(dx,dy), mn=Math.min(dx,dy);
+  if(mode==="5105") return mx+Math.floor(mn/2);
+  if(mode==="euclid") return Math.round(Math.hypot(dx,dy)*10)/10;
+  return mx;
+}
+const VTT_COS_CONE=Math.cos(Math.atan(0.5)); // cono 5e: larghezza = lunghezza, mezzo angolo ~26,57 gradi
+/* Celle colpite da un'area. shape: circle | cone | beam | cube. from/to: celle {col,row}.
+   Regola: una cella e' colpita se il suo CENTRO cade nell'area (con tolleranza 1e-9 per i bordi esatti).
+   L'origine e' esclusa da cono e linea (si parte dal bordo di chi lancia), inclusa da sfera e cubo. */
+function vttAreaCells(shape,from,to,cols,rows){
+  const out=[]; const dx=to.col-from.col, dy=to.row-from.row, len=Math.hypot(dx,dy), E=1e-9;
+  const push=(q,r)=>{ if(q>=0&&r>=0&&q<cols&&r<rows) out.push([q,r]); };
+  if(shape==="cube"){
+    const n=Math.max(Math.abs(dx),Math.abs(dy))+1, sx=dx<0?-1:1, sy=dy<0?-1:1;
+    for(let i=0;i<n;i++) for(let j=0;j<n;j++) push(from.col+sx*i,from.row+sy*j);
+    return out;
+  }
+  const R=Math.ceil(len)+1;
+  for(let r=from.row-R;r<=from.row+R;r++) for(let q=from.col-R;q<=from.col+R;q++){
+    const vx=q-from.col, vy=r-from.row, d=Math.hypot(vx,vy);
+    if(shape==="circle"){ if(d<=len+E) push(q,r); continue; }
+    if(d===0||len===0) continue;
+    const ux=dx/len, uy=dy/len, t=vx*ux+vy*uy;
+    if(shape==="cone"){ if(d<=len+E&&t/d>=VTT_COS_CONE-E) push(q,r); }
+    else if(shape==="beam"){ const perp=Math.abs(vx*uy-vy*ux); if(t>=-E&&t<=len+E&&perp<=0.5+E) push(q,r); }
+  }
+  return out;
+}
+const VTT_SHAPE_NAMES={line:"Misura",circle:"Sfera",cone:"Cono",beam:"Linea",cube:"Cubo"};
+/* Testo del righello: celle, piedi e metri (1 cella = 5 ft = 1,5 m) e, per le aree, quante celle sono colpite. */
+function vttRulerLabel(shape,from,to,mode,hit){
+  const cells=vttDistCells(from,to,mode), ft=Math.round(cells*5*10)/10, m=Math.round(cells*1.5*10)/10;
+  const num=v=>String(v).replace(".",",");
+  if(shape&&shape!=="line"){
+    const size=shape==="cube"?(Math.max(Math.abs(to.col-from.col),Math.abs(to.row-from.row))+1)*5:Math.round(Math.hypot(to.col-from.col,to.row-from.row)*5);
+    return VTT_SHAPE_NAMES[shape]+" "+size+" ft · "+(hit||0)+(hit===1?" cella":" celle")+" colpite";
+  }
+  return num(cells)+(cells===1?" cella":" celle")+" · "+num(ft)+" ft · "+num(m)+" m";
+}
+/* Douglas-Peucker: toglie i punti ridondanti di un tratto a mano libera prima di salvarlo (la riga drawings
+   cresceva a ogni pointermove). eps in unita' del canvas. */
+function vttSimplify(pts,eps){
+  if(!Array.isArray(pts)||pts.length<=2) return pts||[];
+  const keep=new Uint8Array(pts.length); keep[0]=keep[pts.length-1]=1;
+  const stack=[[0,pts.length-1]];
+  while(stack.length){
+    const [a,b]=stack.pop(); let md=0,mi=-1; const A=pts[a],B=pts[b];
+    const dx=B.x-A.x, dy=B.y-A.y, L=Math.hypot(dx,dy)||1e-9;
+    for(let i=a+1;i<b;i++){ const d=Math.abs((pts[i].x-A.x)*dy-(pts[i].y-A.y)*dx)/L; if(d>md){ md=d; mi=i; } }
+    if(md>eps&&mi>0){ keep[mi]=1; stack.push([a,mi],[mi,b]); }
+  }
+  return pts.filter((_,i)=>keep[i]);
+}
+/* Punti di una forma disegnata trascinando da a a b (coordinate canvas). Salvate come poligono: i client
+   piu' vecchi disegnano comunque la forma (polilinea). */
+function vttShapePoints(kind,a,b){
+  if(kind==="line") return [{x:a.x,y:a.y},{x:b.x,y:b.y}];
+  if(kind==="rect") return [{x:a.x,y:a.y},{x:b.x,y:a.y},{x:b.x,y:b.y},{x:a.x,y:b.y},{x:a.x,y:a.y}];
+  if(kind==="circle"){
+    const r=Math.hypot(b.x-a.x,b.y-a.y), pts=[];
+    for(let i=0;i<=32;i++){ const t=i/32*Math.PI*2; pts.push({x:Math.round((a.x+Math.cos(t)*r)*10)/10,y:Math.round((a.y+Math.sin(t)*r)*10)/10}); }
+    return pts;
+  }
+  return [{x:a.x,y:a.y},{x:b.x,y:b.y}];
+}
+/* Riproietta i disegni quando cambia la dimensione del canvas (invece di azzerarli). */
+function vttRescaleDrawings(list,ow,oh,nw,nh){
+  const fx=nw/ow, fy=nh/oh; if(!(fx>0)||!(fy>0)||(fx===1&&fy===1)) return list;
+  return (list||[]).map(s=>Object.assign({},s,{points:(s.points||[]).map(p=>({x:Math.round(p.x*fx*10)/10,y:Math.round(p.y*fy*10)/10}))}));
+}
+/* Colore del testo (bianco o scuro) con il miglior contrasto sullo sfondo #rgb/#rrggbb dato. */
+function vttTextOn(hex){
+  const m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex||"")); if(!m) return "#fff";
+  let h=m[1]; if(h.length===3) h=h.split("").map(x=>x+x).join("");
+  const v=[0,2,4].map(i=>{ const c=parseInt(h.substr(i,2),16)/255; return c<=0.03928?c/12.92:Math.pow((c+0.055)/1.055,2.4); });
+  const L=0.2126*v[0]+0.7152*v[1]+0.0722*v[2];
+  return L>0.4?"#1c150c":"#fff";
+}
+/* Coordinate «A1»: colonne in lettere (A..Z, AA..), righe in numeri da 1. */
+function vttColName(i){ let s=""; i=Math.floor(i); do{ s=String.fromCharCode(65+(i%26))+s; i=Math.floor(i/26)-1; }while(i>=0); return s; }
+function vttCellName(col,row){ return vttColName(col)+(row+1); }
+/* Messaggi Realtime (broadcast) del Tavolo: validazione rigorosa di tutto cio' che arriva dagli altri. */
+function vttCleanMsg(p,cols,rows){
+  if(!p||typeof p!=="object") return null;
+  const num=(v,lo,hi)=>{ v=Math.round(Number(v)); return isFinite(v)?Math.max(lo,Math.min(hi,v)):null; };
+  const str=(v,n)=>String(v==null?"":v).replace(/[\u0000-\u001f<>]/g,"").slice(0,n);
+  const k=p.k; const out={k,u:str(p.u,64),n:str(p.n,24)||"Giocatore",color:/^#[0-9a-f]{6}$/i.test(String(p.color||""))?p.color:"#f3d16a"};
+  if(k==="ping"){ out.col=num(p.col,0,cols-1); out.row=num(p.row,0,rows-1); return (out.col==null||out.row==null)?null:out; }
+  if(k==="ruler"){
+    out.end=!!p.end; if(out.end) return out;
+    out.fc=num(p.fc,0,cols-1); out.fr=num(p.fr,0,rows-1); out.tc=num(p.tc,0,cols-1); out.tr=num(p.tr,0,rows-1);
+    out.shape=["line","circle","cone","beam","cube"].includes(p.shape)?p.shape:"line";
+    out.mode=["111","5105","euclid"].includes(p.mode)?p.mode:"111";
+    return [out.fc,out.fr,out.tc,out.tr].some(v=>v==null)?null:out;
+  }
+  return null;
+}
+
 /* ---- Disegno + interazione della mappa (canvas condiviso da vista DM e vista Tavolo) ---- */
 function mapCanvasWidget(c,map,tokens,opts){
   opts=opts||{};
@@ -14474,8 +14684,59 @@ function mapCanvasWidget(c,map,tokens,opts){
   // 1.142.0 (intervento 6): con opts.fit (Proiezione) il canvas si adatta a larghezza E altezza dello
   // schermo mantenendo le proporzioni, senza barre di scorrimento.
   const sizeCss=opts.fit?"width:min(100vw,calc(100vh*"+(w/h).toFixed(5)+"));height:auto;display:block;margin:0 auto;":"width:100%;max-width:"+w+"px;height:auto;display:block;border-radius:8px;border:1px solid var(--line);";
-  const cv=el("canvas",{width:String(w),height:String(h),style:sizeCss+"touch-action:"+(opts.readOnly?"auto":"pan-x pan-y")+";cursor:"+(isDm?"grab":"default")});
+  const cv=el("canvas",Object.assign({width:String(w),height:String(h),style:sizeCss+"touch-action:"+(opts.readOnly?"auto":"pan-x pan-y")+";cursor:"+(isDm?"grab":"default")},
+    opts.readOnly?{}:{tabindex:"0",role:"application","aria-label":"Mappa tattica. Tab seleziona le tue pedine, le frecce le spostano di una cella (Maiusc cinque), Invio apre la scheda, più e meno ingrandiscono, zero adatta la mappa."}));
   const ctx=cv.getContext("2d");
+  // ---- 1.144.0: camera. Il canvas conserva dimensioni e proporzioni del mondo; zoom e pan sono una
+  // trasformazione del contesto (a zoom 1 e pan 0 il disegno e' identico a prima). cam.x/y = angolo in alto a sinistra
+  // della vista in coordinate del mondo. Stato per scena in VTT_CAMS: sopravvive a render().
+  const Z_MIN=1, Z_MAX=6;
+  const cam=opts.readOnly?{x:0,y:0,z:1}:(VTT_CAMS[map.id]||(VTT_CAMS[map.id]=vttCamLoad(map.id)));
+  const pings=[], remoteRulers=new Map(); let pulse=null, animOn=false, fogCache=null;
+  const reduceMotion=()=>{ try{ return !!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches); }catch(_){ return false; } };
+  function clampCam(){
+    cam.z=Math.max(Z_MIN,Math.min(Z_MAX,cam.z||1));
+    cam.x=Math.max(0,Math.min(w-w/cam.z,isFinite(cam.x)?cam.x:0)); cam.y=Math.max(0,Math.min(h-h/cam.z,isFinite(cam.y)?cam.y:0));
+  }
+  function applyTouchAction(){ cv.style.touchAction=opts.readOnly?"auto":((cam.z>1+1e-6||VTT_TOOL==="hand")?"none":"pan-x pan-y"); }
+  function camChanged(){ applyTouchAction(); if(!opts.readOnly) vttCamPersist(map.id,cam); if(cv.mrOnCam) try{ cv.mrOnCam(cam); }catch(_){} draw(); }
+  function zoomAtFrac(fx,fy,nz){
+    nz=Math.max(Z_MIN,Math.min(Z_MAX,nz)); const wx=cam.x+fx*w/cam.z, wy=cam.y+fy*h/cam.z;
+    cam.z=nz; cam.x=wx-fx*w/nz; cam.y=wy-fy*h/nz; clampCam(); camChanged();
+  }
+  function panByScreen(dx,dy){
+    const r=cv.getBoundingClientRect(); if(!r.width||!r.height) return;
+    cam.x-=dx*(w/r.width)/cam.z; cam.y-=dy*(h/r.height)/cam.z; clampCam(); camChanged();
+  }
+  cv.mrCam={
+    get:()=>({x:cam.x,y:cam.y,z:cam.z}),
+    zoomBy:(f)=>zoomAtFrac(0.5,0.5,cam.z*f),
+    fit:()=>{ cam.z=1; cam.x=0; cam.y=0; camChanged(); },
+    centerOn:(col,row,z)=>{ if(z) cam.z=Math.max(Z_MIN,Math.min(Z_MAX,z)); cam.x=(col+0.5)*cell-w/cam.z/2; cam.y=(row+0.5)*cell-h/cam.z/2; clampCam(); camChanged(); }
+  };
+  function animStart(){
+    if(animOn) return; animOn=true;
+    const tick=()=>{
+      if(!cv.isConnected){ animOn=false; return; }
+      const now=performance.now();
+      for(let i=pings.length-1;i>=0;i--) if(now-pings[i].t0>3000) pings.splice(i,1);
+      remoteRulers.forEach((r,u)=>{ if(now-r.t>4500) remoteRulers.delete(u); });
+      if(pulse&&now-pulse.t0>1300) pulse=null;
+      draw();
+      if(pings.length||remoteRulers.size||pulse){ if(reduceMotion()) setTimeout(tick,500); else requestAnimationFrame(tick); } else animOn=false;
+    };
+    if(reduceMotion()) setTimeout(tick,500); else requestAnimationFrame(tick);
+  }
+  // Pedine non visibili al giocatore: una pedina sotto la nebbia non si disegna, non si seleziona e non si elenca
+  // (il DM, salvo «Vista giocatore», vede tutto). Il server resta la sola difesa vera: vedi nota in mpFetchTokens.
+  function tokVisible(t){
+    if(!t) return false;
+    if(isDm&&!opts.simulatePlayerView) return true;
+    const f=map.fog; if(!(f&&f.enabled&&f.revealed)) return true;
+    if(t.controlled_by&&t.controlled_by===MP_USER_ID) return true;
+    const row=f.revealed[t.row]; return !!(row&&row[t.col]);
+  }
+  cv.mrVisibleTokens=()=>tokens.filter(tokVisible);
   // 1.142.0: scala schermo/canvas (pixel CSS per pixel canvas). Serve per bersagli tocco e testi
   // leggibili a ogni zoom: sul telefono il canvas da 1344 px viene ridotto a ~300 px.
   function sc(){ const rw=cv.getBoundingClientRect().width; return rw>0?rw/w:1; }
@@ -14485,17 +14746,18 @@ function mapCanvasWidget(c,map,tokens,opts){
     img.onerror=()=>{ const u0=mpMapImageUrl(map); awMirrorUrl(u0).then(u=>{ if(!u) return; img.onerror=null; img.removeAttribute("crossorigin"); img.crossOrigin=null; img.src=u; }); };
     img.src=mpMapImageUrl(map); }
   function draw(){
-    const k=1/sc(); // 1 pixel schermo espresso in pixel canvas: testi e segnalini restano leggibili a ogni dimensione
+    const k=1/(sc()*cam.z); // 1 pixel schermo espresso in unita' del mondo: testi e segnalini restano leggibili a ogni zoom
     const pill=(txt,x,y,fs,col)=>{ // etichetta con sfondo scuro, y = bordo alto
       ctx.font="bold "+fs+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
       const tw=ctx.measureText(txt).width, ph=fs*1.4, pw=tw+fs*0.9;
-      x=Math.max(pw/2+2,Math.min(w-pw/2-2,x)); // l'etichetta resta dentro il canvas
+      x=Math.max(cam.x+pw/2+2,Math.min(cam.x+w/cam.z-pw/2-2,x)); // l'etichetta resta dentro la vista
       ctx.fillStyle="rgba(10,8,5,.82)";
       if(ctx.roundRect){ ctx.beginPath(); ctx.roundRect(x-pw/2,y,pw,ph,ph/2); ctx.fill(); } else ctx.fillRect(x-pw/2,y,pw,ph);
       ctx.fillStyle=col||"#f3e8d6"; ctx.fillText(txt,x,y+ph/2+fs*0.04);
       return ph;
     };
-    ctx.clearRect(0,0,w,h);
+    ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,w,h);
+    ctx.setTransform(cam.z,0,0,cam.z,-cam.x*cam.z,-cam.y*cam.z);
     if(img&&imgReady){ ctx.drawImage(img,0,0,w,h); }
     else if(map.layout){
       for(let r=0;r<map.rows;r++) for(let cIdx=0;cIdx<map.cols;cIdx++){
@@ -14508,7 +14770,13 @@ function mapCanvasWidget(c,map,tokens,opts){
       for(let x=0;x<=map.cols;x++){ ctx.beginPath(); ctx.moveTo(x*cell,0); ctx.lineTo(x*cell,h); ctx.stroke(); }
       for(let y=0;y<=map.rows;y++){ ctx.beginPath(); ctx.moveTo(0,y*cell); ctx.lineTo(w,y*cell); ctx.stroke(); }
     }
-    tokens.forEach(t=>{
+    if(VTT_COORDS&&cell*cam.z*sc()>=14){
+      const fs=Math.max(10*k,cell*0.2); ctx.font="bold "+fs+"px sans-serif"; ctx.fillStyle="rgba(243,232,214,.75)"; ctx.textBaseline="top"; ctx.textAlign="center";
+      for(let q=0;q<map.cols;q++){ const x=q*cell+cell/2; if(x>=cam.x-cell&&x<=cam.x+w/cam.z+cell) ctx.fillText(vttColName(q),x,cam.y+2*k); }
+      ctx.textAlign="left";
+      for(let r=0;r<map.rows;r++){ const y=r*cell+cell/2-fs/2; if(y>=cam.y-cell&&y<=cam.y+h/cam.z+cell) ctx.fillText(String(r+1),cam.x+3*k,y); }
+    }
+    tokens.filter(tokVisible).forEach(t=>{
       // Livello del DM: le pedine "nascoste" (mostri/PNG segreti) arrivano dal server SOLO al
       // proprietario della campagna (RLS su battle_tokens.hidden) — i giocatori non ricevono
       // proprio questi dati. Sul canvas del DM, in più, le disegniamo semi-trasparenti e con
@@ -14545,7 +14813,7 @@ function mapCanvasWidget(c,map,tokens,opts){
       ctx.strokeStyle=isHiddenToDm?"#f3d16a":(t.controlled_by&&t.controlled_by===MP_USER_ID)?"#f3d16a":"#1c150c"; ctx.stroke();
       ctx.setLineDash([]);
       if(!icon3d){
-        ctx.fillStyle="#fff"; ctx.font=Math.max(cell*0.28,8*k)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+        ctx.fillStyle=vttTextOn(t.color||"#c0392b"); ctx.font=Math.max(cell*0.28,8*k)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
         ctx.fillText((t.label||"?").slice(0,2).toUpperCase(),cx,cy);
       } else {
         // Con la miniatura 3D il nome non ci sta più dentro al cerchio: resta leggibile come
@@ -14593,7 +14861,7 @@ function mapCanvasWidget(c,map,tokens,opts){
           const cur=cmb.combatants[cmb.turn_index||0];
           if(cur&&((cur.token_id&&cur.token_id===t.id)||(!cur.token_id&&cur.name&&cur.name===t.label))){
             ctx.beginPath(); ctx.arc(cx,cy,r+Math.max(4,cell*0.1),0,Math.PI*2);
-            ctx.lineWidth=Math.max(3,cell*0.07); ctx.strokeStyle="#f3d16a"; ctx.shadowColor="#f3d16a"; ctx.shadowBlur=14; ctx.stroke(); ctx.shadowBlur=0;
+            ctx.lineWidth=Math.max(3,cell*0.07); ctx.strokeStyle="#f3d16a"; ctx.shadowColor="#f3d16a"; ctx.shadowBlur=reduceMotion()?0:14; ctx.stroke(); ctx.shadowBlur=0;
           }
         }
         let hpPct=null;
@@ -14641,6 +14909,11 @@ function mapCanvasWidget(c,map,tokens,opts){
       ctx.save();
       ctx.strokeStyle=s.color||"#e0a83c"; ctx.lineWidth=s.width||4;
       ctx.lineCap="round"; ctx.lineJoin="round";
+      if(s.kind==="text"&&s.text){
+        const fs=Math.max(14,(s.width||4)*4+8); ctx.font="bold "+fs+"px sans-serif"; ctx.textAlign="left"; ctx.textBaseline="alphabetic";
+        ctx.lineWidth=Math.max(3,fs*0.18); ctx.strokeStyle="rgba(10,8,5,.9)"; ctx.strokeText(s.text,s.points[0].x,s.points[0].y);
+        ctx.fillStyle=s.color||"#e0a83c"; ctx.fillText(s.text,s.points[0].x,s.points[0].y); ctx.restore(); return;
+      }
       ctx.beginPath(); ctx.moveTo(s.points[0].x,s.points[0].y);
       for(let i=1;i<s.points.length;i++) ctx.lineTo(s.points[i].x,s.points[i].y);
       ctx.stroke();
@@ -14650,20 +14923,14 @@ function mapCanvasWidget(c,map,tokens,opts){
     // anche eventuali mostri/pedine lì sopra. Il DM vede sempre tutto, a meno che non stia usando
     // "Vista giocatore" per controllare cosa vede davvero il tavolo (opts.simulatePlayerView).
     const fogShown = map.fog && map.fog.enabled && map.fog.revealed && (!isDm || opts.simulatePlayerView);
-    if(fogShown){
-      const fog=map.fog;
-      ctx.fillStyle="#0a0805";
-      for(let r=0;r<map.rows;r++) for(let cIdx=0;cIdx<map.cols;cIdx++){
-        if(!(fog.revealed[r]&&fog.revealed[r][cIdx])) ctx.fillRect(cIdx*cell,r*cell,cell,cell);
-      }
-    } else if(isDm && map.fog && map.fog.enabled && map.fog.revealed && !opts.simulatePlayerView){
-      // Il DM vede la mappa scoperta, ma con un leggero velo giallo sulle celle non ancora
-      // rivelate ai giocatori: gli serve per sapere dove sta "dipingendo" senza restare al buio.
-      const fog=map.fog;
-      ctx.fillStyle="rgba(224,200,140,.16)";
-      for(let r=0;r<map.rows;r++) for(let cIdx=0;cIdx<map.cols;cIdx++){
-        if(!(fog.revealed[r]&&fog.revealed[r][cIdx])) ctx.fillRect(cIdx*cell,r*cell,cell,cell);
-      }
+    const fogDmVeil = !fogShown && isDm && map.fog && map.fog.enabled && map.fog.revealed && !opts.simulatePlayerView;
+    if(fogShown||fogDmVeil){
+      // 1.144.0 (intervento 16): la nebbia e' una maschera a bassa risoluzione (4 pixel per cella) con bordi sfumati,
+      // ricostruita SOLO quando cambia la griglia delle celle rivelate, poi disegnata con una sola drawImage.
+      const kind=fogShown?"p":"d";
+      const sig=kind+map.cols+"x"+map.rows+":"+map.fog.revealed.map(r=>(r||[]).map(v=>v?1:0).join("")).join("/");
+      if(!fogCache||fogCache.sig!==sig) fogCache={sig,cv:vttFogMask(map,kind)};
+      const S=4; ctx.drawImage(fogCache.cv,S,S,map.cols*S,map.rows*S,0,0,map.cols*cell,map.rows*cell);
     }
     // Illuminazione dinamica: mutuamente esclusiva con la nebbia (vedi mpToggleLighting), stessa
     // logica di "il DM vede sempre tutto, salvo Vista giocatore" già usata per la nebbia sopra.
@@ -14676,27 +14943,50 @@ function mapCanvasWidget(c,map,tokens,opts){
         if(!visibleSet.has(r+"_"+cIdx)) ctx.fillRect(cIdx*cell,r*cell,cell,cell);
       }
     }
-    // Righello (3/11/2026): il pulsante era già nella barra strumenti ma senza nessuna logica
-    // collegata — qui finalmente disegna la linea e la distanza mentre si trascina, SOPRA tutto
-    // il resto (nebbia/illuminazione comprese) così resta leggibile anche al buio. Mai persistito
-    // sul server: è solo un aiuto visivo momentaneo, sparisce al rilascio del dito/mouse.
-    if(rulerState.active&&rulerState.from){
-      const fx=rulerState.from.col*cell+cell/2, fy=rulerState.from.row*cell+cell/2;
-      const tx=rulerState.to.col*cell+cell/2, ty=rulerState.to.row*cell+cell/2;
+    // Righello (3/11/2026), 1.144.0: tre regole per le diagonali (1-1-1, 5-10-5, euclidea), aree d'effetto
+    // (sfera, cono, linea, cubo) con le celle colpite evidenziate e righelli degli altri giocatori (Realtime).
+    // Mai persistito: sparisce al rilascio (quelli remoti dopo 4 secondi senza aggiornamenti).
+    const drawRuler=(sh,fc,tc,mode,color,who)=>{
+      const fx=fc.col*cell+cell/2, fy=fc.row*cell+cell/2, tx=tc.col*cell+cell/2, ty=tc.row*cell+cell/2;
       ctx.save();
-      ctx.strokeStyle="#f3d16a"; ctx.lineWidth=2.5; ctx.setLineDash([6,5]);
+      let hit=0;
+      if(sh&&sh!=="line"){
+        const cells=vttAreaCells(sh,fc,tc,map.cols,map.rows); hit=cells.length;
+        ctx.fillStyle=vttRgba(color,0.3); ctx.strokeStyle=vttRgba(color,0.75); ctx.lineWidth=Math.max(1,k);
+        cells.forEach(([q,r])=>{ ctx.fillRect(q*cell,r*cell,cell,cell); ctx.strokeRect(q*cell,r*cell,cell,cell); });
+      }
+      ctx.strokeStyle=color; ctx.lineWidth=Math.max(2,2*k); ctx.setLineDash([6*k+2,5*k+2]);
       ctx.beginPath(); ctx.moveTo(fx,fy); ctx.lineTo(tx,ty); ctx.stroke();
       ctx.setLineDash([]);
-      [[fx,fy],[tx,ty]].forEach(([px,py])=>{ ctx.beginPath(); ctx.arc(px,py,5,0,Math.PI*2); ctx.fillStyle="#f3d16a"; ctx.fill(); });
-      const cellsDist=Math.max(Math.abs(rulerState.to.col-rulerState.from.col),Math.abs(rulerState.to.row-rulerState.from.row));
-      const metersDist=cellsDist*1.5; // 1 cella = 1,5 m (5 piedi), stessa convenzione già usata altrove nell'app
-      const label=cellsDist+(cellsDist===1?" cella":" celle")+" · "+(metersDist%1===0?metersDist:metersDist.toFixed(1))+" m";
-      const mx=(fx+tx)/2, my=(fy+ty)/2;
-      ctx.font="bold "+Math.max(12*k,cell*0.26)+"px sans-serif"; ctx.textAlign="center";
-      const tw=ctx.measureText(label).width;
-      const lh=Math.max(12*k,cell*0.26)*1.5;
-      ctx.fillStyle="rgba(10,8,5,.82)"; ctx.fillRect(mx-tw/2-6,my-cell*0.22-lh/2,tw+12,lh);
-      ctx.fillStyle="#f3d16a"; ctx.textBaseline="middle"; ctx.fillText(label,mx,my-cell*0.22);
+      [[fx,fy],[tx,ty]].forEach(([px,py])=>{ ctx.beginPath(); ctx.arc(px,py,Math.max(4,4*k),0,Math.PI*2); ctx.fillStyle=color; ctx.fill(); });
+      const label=(who?who+": ":"")+vttRulerLabel(sh,fc,tc,mode,hit);
+      const fs=Math.max(12*k,cell*0.26);
+      pill(label,(fx+tx)/2,(fy+ty)/2-cell*0.22-fs*0.7,fs,color);
+      ctx.restore();
+    };
+    remoteRulers.forEach(r=>drawRuler(r.shape,r.from,r.to,r.mode,r.color,r.name));
+    if(rulerState.active&&rulerState.from) drawRuler(VTT_RULER_SHAPE,rulerState.from,rulerState.to,VTT_RULER_MODE,"#f3d16a","");
+    // Segnalazioni (ping): anelli che si allargano per 3 secondi; con «riduci animazioni» un anello fermo.
+    if(pings.length){
+      const now=performance.now();
+      pings.forEach(p=>{
+        const age=(now-p.t0)/1000, cx=p.col*cell+cell/2, cy=p.row*cell+cell/2, fade=Math.max(0,1-age/3);
+        ctx.save(); ctx.strokeStyle=p.color||"#f3d16a"; ctx.lineWidth=Math.max(3,3*k);
+        if(reduceMotion()){ ctx.globalAlpha=fade; ctx.beginPath(); ctx.arc(cx,cy,cell*0.7,0,Math.PI*2); ctx.stroke(); }
+        else for(let j=0;j<3;j++){ const ph=((age*1.1)+j/3)%1; ctx.globalAlpha=(1-ph)*fade; ctx.beginPath(); ctx.arc(cx,cy,cell*(0.2+ph*1.3),0,Math.PI*2); ctx.stroke(); }
+        ctx.globalAlpha=fade; ctx.fillStyle=p.color||"#f3d16a"; ctx.beginPath(); ctx.arc(cx,cy,Math.max(4,4*k),0,Math.PI*2); ctx.fill();
+        if(p.name) pill(p.name,cx,cy-cell*0.9-Math.max(11*k,cell*0.2),Math.max(11*k,cell*0.2),p.color);
+        ctx.restore();
+      });
+    }
+    if(pulse){
+      const t=tokens.find(x=>x.id===pulse.id);
+      if(t){ const age=(performance.now()-pulse.t0)/1300; ctx.save(); ctx.globalAlpha=Math.max(0,1-age); ctx.strokeStyle="#fff"; ctx.lineWidth=Math.max(3,3*k);
+        ctx.beginPath(); ctx.arc(t.col*cell+cell/2,t.row*cell+cell/2,tokR(t)+cell*(0.1+age*0.9),0,Math.PI*2); ctx.stroke(); ctx.restore(); }
+    }
+    if(calibPts.length){
+      ctx.save(); ctx.strokeStyle="#6ad08a"; ctx.lineWidth=Math.max(2,2*k);
+      calibPts.forEach(p=>{ ctx.beginPath(); ctx.moveTo(p.x-12*k,p.y); ctx.lineTo(p.x+12*k,p.y); ctx.moveTo(p.x,p.y-12*k); ctx.lineTo(p.x,p.y+12*k); ctx.stroke(); });
       ctx.restore();
     }
     if(dragState.id!=null&&(dragState.col!==dragState.oc||dragState.row!==dragState.or)){
@@ -14720,28 +15010,31 @@ function mapCanvasWidget(c,map,tokens,opts){
       const bx=(fogHover.col-a)*cell, by=(fogHover.row-a)*cell; ctx.fillRect(bx,by,n*cell,n*cell); ctx.strokeRect(bx,by,n*cell,n*cell); ctx.restore();
     }
   }
-  let hoverId=null, selId=null;
+  let hoverId=null, selId=null, calibPts=[];
   if(typeof ResizeObserver!=="undefined"){
     let lastW=0; const ro=new ResizeObserver(()=>{ const rw=Math.round(cv.getBoundingClientRect().width); if(rw&&rw!==lastW){ lastW=rw; draw(); } });
     ro.observe(cv);
   }
-  cv.mrRedraw=()=>draw();
+  cv.mrRedraw=()=>{ applyTouchAction(); draw(); };
   cv.mrSetTokens=(arr)=>{ tokens=arr; draw(); };
+  cv.mrCenterOnToken=(id)=>{ const t=tokens.find(x=>x.id===id); if(!t||!tokVisible(t)) return false; cv.mrCam.centerOn(t.col,t.row,Math.max(cam.z,1.8)); pulse={id,t0:performance.now()}; animStart(); selectToken(t,{}); return true; };
+  cv.mrImageSize=()=>(img&&imgReady)?{w:img.naturalWidth,h:img.naturalHeight}:null;
+  cv.mrWorld=()=>({w,h,cell,cols:map.cols,rows:map.rows});
   const dragState={id:null,col:0,row:0,oc:0,or:0};
   const rulerState={active:false,from:null,to:null};
   function localPoint(e){
     const rect=cv.getBoundingClientRect();
     const cx=(e.touches?e.touches[0].clientX:e.clientX)-rect.left, cy=(e.touches?e.touches[0].clientY:e.clientY)-rect.top;
-    return {x:cx*(w/rect.width), y:cy*(h/rect.height)};
+    return {x:cam.x+cx*(w/rect.width)/cam.z, y:cam.y+cy*(h/rect.height)/cam.z};
   }
   // 1.142.0: raggio di disegno e di tocco allineati (0.38) e area minima di 22 px schermo di raggio
   // (44 px di diametro) sul tocco, 14 col mouse; se piu' pedine si sovrappongono vince la piu' vicina.
   function tokR(t){ return cell*0.38*(t.size||1); }
   function hitToken(pt,ptype){
-    const rMin=((ptype==="touch"||ptype==="pen")?22:14)/sc();
+    const rMin=((ptype==="touch"||ptype==="pen")?22:14)/(sc()*cam.z);
     let best=null,bd=Infinity;
     for(let i=tokens.length-1;i>=0;i--){
-      const t=tokens[i]; const tx=t.col*cell+cell/2, ty=t.row*cell+cell/2;
+      const t=tokens[i]; if(!tokVisible(t)) continue; const tx=t.col*cell+cell/2, ty=t.row*cell+cell/2;
       const r=Math.max(tokR(t)*1.1,rMin), d=Math.hypot(pt.x-tx,pt.y-ty);
       if(d<=r&&d<bd){ best=t; bd=d; }
     }
@@ -14785,30 +15078,155 @@ function mapCanvasWidget(c,map,tokens,opts){
     }
     fogLast=cc; draw();
   }
+  // ---- 1.144.0: disegno con forme, testo, gomma e semplificazione dei tratti; calibrazione della griglia ----
+  function strokeDist(s,p){
+    const pts=s.points||[]; if(!pts.length) return Infinity;
+    if(s.kind==="text"){ const fs=Math.max(14,(s.width||4)*4+8), tw=fs*0.55*String(s.text||"").length, x0=pts[0].x, y0=pts[0].y;
+      const dx=Math.max(x0-p.x,0,p.x-(x0+tw)), dy=Math.max((y0-fs)-p.y,0,p.y-y0); return Math.hypot(dx,dy); }
+    let best=Infinity;
+    for(let i=0;i<pts.length-1;i++){
+      const A=pts[i],B=pts[i+1],dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy||1e-9;
+      let t=((p.x-A.x)*dx+(p.y-A.y)*dy)/L2; t=Math.max(0,Math.min(1,t)); best=Math.min(best,Math.hypot(p.x-(A.x+t*dx),p.y-(A.y+t*dy)));
+    }
+    return best;
+  }
+  function eraseAt(p){
+    const tol=14/(sc()*cam.z); let best=null,bd=Infinity;
+    drawingsNormalize(map.drawings).forEach(st=>{ const d=strokeDist(st,p)-(st.width||4)/2; if(d<bd){ bd=d; best=st; } });
+    if(best&&bd<=tol) Promise.resolve(mpDeleteStroke(map,best.id)).then(()=>draw());
+  }
+  function beginDraw(e){
+    const p=localPoint(e), kind=VTT_DRAW_KIND;
+    if(kind==="erase"){ eraseAt(p); return; }
+    if(kind==="text"){
+      textPromptModal("Testo sulla mappa","",(txt)=>{
+        txt=String(txt||"").trim().slice(0,60); if(!txt) return;
+        mpAddStroke(map,{id:uid(),color:VTT_DRAW_COLOR,width:VTT_DRAW_WIDTH,kind:"text",text:txt,points:[{x:Math.round(p.x),y:Math.round(p.y)},{x:Math.round(p.x)+0.1,y:Math.round(p.y)}]}).then(()=>draw());
+      }); return;
+    }
+    currentStroke={id:uid(),color:VTT_DRAW_COLOR,width:VTT_DRAW_WIDTH,points:[p],a:p,kind:kind==="free"?null:kind};
+    try{cv.setPointerCapture(e.pointerId);}catch(_){} draw();
+  }
+  function moveDraw(e){
+    const p=localPoint(e), s=currentStroke; if(!s) return;
+    if(s.kind) s.points=vttShapePoints(s.kind,s.a,p);
+    else { const l=s.points[s.points.length-1]; if(Math.hypot(p.x-l.x,p.y-l.y)>=1.5) s.points.push(p); }
+    draw();
+  }
+  function finishDraw(){
+    const s=currentStroke; currentStroke=null; if(!s){ draw(); return; }
+    let pts=s.kind?s.points:vttSimplify(s.points,1.2);
+    pts=pts.map(q=>({x:Math.round(q.x*10)/10,y:Math.round(q.y*10)/10}));
+    if(pts.length<2){ draw(); return; }
+    if(s.kind&&Math.hypot(pts[pts.length-1].x-pts[0].x,pts[pts.length-1].y-pts[0].y)<2&&s.kind!=="rect"&&s.kind!=="circle"){ draw(); return; }
+    const out={id:s.id,color:s.color,width:s.width,points:pts}; if(s.kind) out.kind=s.kind;
+    mpAddStroke(map,out).then(()=>draw());
+  }
+  function calibClick(p){
+    calibPts.push({x:p.x,y:p.y});
+    if(calibPts.length<2){ draw(); say("Primo angolo segnato: tocca l'angolo opposto della stessa cella."); return; }
+    const a=calibPts[0], b=calibPts[1]; calibPts=[]; draw();
+    if(cv.mrCalibDone) cv.mrCalibDone(a,b);
+  }
+  // ---- 1.144.0: camera (zoom/pan), selezione, tastiera, ping e righello condiviso ----
+  const ptrs=new Map(); let pinch=null, panS=null, lpTimer=null, lastTap={id:null,t:0}, lastPingAt=0, lastRulerSent=0;
+  function say(m){ if(cv.mrAnnounce) try{ cv.mrAnnounce(m); }catch(_){} }
+  function clearLP(){ if(lpTimer){ clearTimeout(lpTimer); lpTimer=null; } }
+  function selectToken(t,info){
+    const nid=t?t.id:null;
+    if(nid!==selId){ selId=nid; draw(); }
+    if(cv.mrOnSelect) try{ cv.mrOnSelect(t||null,info||{}); }catch(_){}
+  }
+  cv.mrSelect=(id,info)=>{ const t=tokens.find(x=>x.id===id); selectToken(t&&tokVisible(t)?t:null,info); };
+  cv.mrSelected=()=>tokens.find(x=>x.id===selId)||null;
+  function startPan(e){ panS={id:e.pointerId,x:e.clientX,y:e.clientY}; try{cv.setPointerCapture(e.pointerId);}catch(_){} cv.style.cursor="grabbing"; }
+  function endPan(){ panS=null; cv.style.cursor=VTT_TOOL==="hand"?"grab":(isDm?"grab":"default"); }
+  function startPinch(){
+    const pts=[...ptrs.values()]; if(pts.length<2) return;
+    pinch={d:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)||1,mx:(pts[0].x+pts[1].x)/2,my:(pts[0].y+pts[1].y)/2}; panS=null; clearLP();
+  }
+  function doPinch(){
+    const pts=[...ptrs.values()]; if(pts.length<2||!pinch) return;
+    const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)||1, mx=(pts[0].x+pts[1].x)/2, my=(pts[0].y+pts[1].y)/2;
+    const rect=cv.getBoundingClientRect();
+    zoomAtFrac((mx-rect.left)/rect.width,(my-rect.top)/rect.height,cam.z*d/pinch.d,true);
+    panByScreen(mx-pinch.mx,my-pinch.my);
+    pinch.d=d; pinch.mx=mx; pinch.my=my;
+  }
+  function doPing(cc,send){
+    const now=performance.now(); if(send&&now-lastPingAt<600) return; if(send) lastPingAt=now;
+    pings.push({col:cc.col,row:cc.row,t0:now,color:"#f3d16a",name:send?"":"" ,own:!!send}); animStart(); draw();
+    if(send) vttSend({k:"ping",col:cc.col,row:cc.row,color:"#f3d16a"});
+    say("Segnalazione in "+vttCellName(cc.col,cc.row));
+  }
+  cv.mrRemote=(m)=>{
+    if(!m||!m.k) return;
+    if(m.k==="ping"){ pings.push({col:m.col,row:m.row,t0:performance.now(),color:m.color,name:m.n,own:false}); say(m.n+" segnala "+vttCellName(m.col,m.row)); }
+    else if(m.k==="ruler"){ if(m.end) remoteRulers.delete(m.u); else remoteRulers.set(m.u,{from:{col:m.fc,row:m.fr},to:{col:m.tc,row:m.tr},shape:m.shape,mode:m.mode,color:m.color,name:m.n,t:performance.now()}); }
+    animStart(); draw();
+  };
+  function sendRuler(end){
+    if(!VTT_RULER_SHARE) return;
+    const now=performance.now(); if(!end&&now-lastRulerSent<90) return; lastRulerSent=now;
+    if(end) vttSend({k:"ruler",end:true});
+    else if(rulerState.from&&rulerState.to) vttSend({k:"ruler",fc:rulerState.from.col,fr:rulerState.from.row,tc:rulerState.to.col,tr:rulerState.to.row,shape:VTT_RULER_SHAPE,mode:VTT_RULER_MODE,color:"#f3d16a"});
+  }
+  function moveTokenTo(t,col,row){
+    col=Math.max(0,Math.min(map.cols-1,col)); row=Math.max(0,Math.min(map.rows-1,row));
+    if(col===t.col&&row===t.row) return;
+    const oc=t.col, orow=t.row; t.col=col; t.row=row; draw();
+    Promise.resolve(mpMoveToken(t.id,col,row)).then(ok=>{
+      if(ok===false){ t.col=oc; t.row=orow; draw(); say((t.label||"Pedina")+": spostamento non salvato"); }
+      else say((t.label||"Pedina")+" spostato in "+vttCellName(col,row));
+    });
+  }
+  // la mappa (readOnly o no) risponde alla rotellina; il resto dei gesti solo se non e' in sola lettura
   if(!opts.readOnly){
+    cv.addEventListener("wheel",e=>{
+      const dy=e.deltaY*(e.deltaMode===1?18:1);
+      if(cam.z<=Z_MIN+1e-6&&dy>0) return; // a zoom 1 la rotellina in giu' lascia scorrere la pagina
+      e.preventDefault();
+      const rect=cv.getBoundingClientRect();
+      zoomAtFrac((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height,cam.z*Math.exp(-dy*0.0016));
+    },{passive:false});
     cv.addEventListener("pointerdown",e=>{
+      if(e.pointerType==="mouse"&&e.button>1) return;
+      ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(ptrs.size===2){ abortGesture(); startPinch(); return; }
+      if(ptrs.size>2) return;
+      if(VTT_TOOL==="hand"||e.button===1||VTT_SPACE){ startPan(e); e.preventDefault(); return; }
       if(fogPaintable()){ vttFogSnapshot(map); fogLast=null; fogChanged=false; painting=true; try{cv.setPointerCapture(e.pointerId);}catch(_){} paintFogAt(e); return; }
-      if(drawPaintable()){
-        currentStroke={id:uid(),color:VTT_DRAW_COLOR,width:VTT_DRAW_WIDTH,points:[localPoint(e)]};
-        try{cv.setPointerCapture(e.pointerId);}catch(_){} draw(); return;
-      }
+      if(drawPaintable()){ beginDraw(e); return; }
       if(rulerActive()){
         const start=cellOf(localPoint(e));
         rulerState.active=true; rulerState.from=start; rulerState.to=start;
-        try{cv.setPointerCapture(e.pointerId);}catch(_){} draw(); return;
+        try{cv.setPointerCapture(e.pointerId);}catch(_){} draw(); sendRuler(false); return;
       }
+      if(VTT_TOOL==="ping"){ doPing(cellOf(localPoint(e)),true); return; }
+      if(VTT_TOOL==="calib"){ calibClick(localPoint(e)); return; }
       const pt=localPoint(e); const t=hitToken(pt,e.pointerType);
-      if((t?t.id:null)!==selId){ selId=t?t.id:null; draw(); }
-      if(!t||!canControl(t)) return;
+      const now=Date.now();
+      const dbl=!!t&&lastTap.id===t.id&&now-lastTap.t<380; lastTap={id:t?t.id:null,t:now};
+      if((t?t.id:null)!==selId||dbl) selectToken(t,{dbl});
+      if(!t||!canControl(t)){
+        if(!t){
+          if(cam.z>1+1e-6) startPan(e);
+          else if(e.pointerType==="touch"||e.pointerType==="pen"){ const cc=cellOf(pt), sx=e.clientX, sy=e.clientY; clearLP(); lpTimer=setTimeout(()=>{ lpTimer=null; const p=ptrs.get(e.pointerId); if(p&&Math.hypot(p.x-sx,p.y-sy)<10) doPing(cc,true); },520); }
+        }
+        return;
+      }
       dragState.id=t.id; dragState.col=t.col; dragState.row=t.row; dragState.oc=t.col; dragState.or=t.row;
       document.addEventListener("keydown",escDrag);
       try{cv.setPointerCapture(e.pointerId);}catch(_){} draw();
     });
     cv.addEventListener("pointermove",e=>{
+      const pp=ptrs.get(e.pointerId); if(pp){ if(lpTimer&&Math.hypot(e.clientX-pp.x,e.clientY-pp.y)>10) clearLP(); pp.x=e.clientX; pp.y=e.clientY; }
+      if(pinch){ doPinch(); return; }
+      if(panS&&panS.id===e.pointerId){ panByScreen(e.clientX-panS.x,e.clientY-panS.y); panS.x=e.clientX; panS.y=e.clientY; return; }
       if(painting){ paintFogAt(e); return; }
       if(fogPaintable()&&e.pointerType==="mouse"){ const hc=cellOf(localPoint(e)); if(!fogHover||hc.col!==fogHover.col||hc.row!==fogHover.row){ fogHover=hc; draw(); } }
-      if(currentStroke){ currentStroke.points.push(localPoint(e)); draw(); return; }
-      if(rulerState.active){ rulerState.to=cellOf(localPoint(e)); draw(); return; }
+      if(currentStroke){ moveDraw(e); return; }
+      if(rulerState.active){ const nc=cellOf(localPoint(e)); if(nc.col!==rulerState.to.col||nc.row!==rulerState.to.row){ rulerState.to=nc; draw(); sendRuler(false); } return; }
       if(dragState.id==null){
         if(e.pointerType==="mouse"){
           const ht=hitToken(localPoint(e),"mouse"); const nid=ht?ht.id:null;
@@ -14822,18 +15240,14 @@ function mapCanvasWidget(c,map,tokens,opts){
       draw();
     });
     const endDrag=()=>{
-      if(rulerState.active){ rulerState.active=false; rulerState.from=null; rulerState.to=null; draw(); return; }
+      if(rulerState.active){ rulerState.active=false; rulerState.from=null; rulerState.to=null; sendRuler(true); draw(); return; }
       if(painting){
         painting=false; fogLast=null;
         if(fogChanged){ mpUpdateFog(map,map.fog); vttSyncFogUndoUi(); }
         else vttFogDropSnapshot(); // gesto che non ha cambiato nulla: niente scrittura, niente voce di annullamento
         return;
       }
-      if(currentStroke){
-        const s=currentStroke; currentStroke=null;
-        if(s.points.length>1) mpAddStroke(map,s).then(draw); else draw();
-        return;
-      }
+      if(currentStroke){ finishDraw(); return; }
       if(dragState.id==null) return;
       document.removeEventListener("keydown",escDrag);
       const t=tokens.find(x=>x.id===dragState.id);
@@ -14841,37 +15255,74 @@ function mapCanvasWidget(c,map,tokens,opts){
         const oc=dragState.oc, orow=dragState.or;
         t.col=dragState.col; t.row=dragState.row;
         // se la scrittura fallisce la pedina torna alla cella di partenza (e mpMoveToken avvisa con un toast)
-        Promise.resolve(mpMoveToken(t.id,t.col,t.row)).then(ok=>{ if(ok===false){ t.col=oc; t.row=orow; draw(); } });
+        Promise.resolve(mpMoveToken(t.id,t.col,t.row)).then(ok=>{ if(ok===false){ t.col=oc; t.row=orow; draw(); } else say((t.label||"Pedina")+" spostato in "+vttCellName(t.col,t.row)); });
       }
       dragState.id=null; draw();
     };
     function escDrag(ev){ if(ev.key==="Escape"&&dragState.id!=null){ abortGesture(); toast("Spostamento annullato."); } }
     // 1.142.0 (intervento 15): il canvas NON ruba piu' lo scroll della pagina. touch-action e' pan-x pan-y
     // e solo quando il dito parte su una pedina controllabile, o con uno strumento di pittura/righello
-    // attivo, il touchstart viene bloccato (non cancellabile dopo). Con due dita decide il browser.
+    // attivo, il touchstart viene bloccato (non cancellabile dopo). 1.144.0: con due dita si blocca il gesto
+    // del browser (pinch) per usarlo come zoom della mappa; con zoom > 1 o strumento Mano touch-action e' none.
     cv.addEventListener("touchstart",e=>{
-      if(!e.touches||e.touches.length!==1||!e.cancelable) return;
-      let need=fogPaintable()||drawPaintable()||rulerActive();
+      if(!e.touches||!e.cancelable) return;
+      if(e.touches.length===2){ e.preventDefault(); return; }
+      if(e.touches.length!==1) return;
+      let need=fogPaintable()||drawPaintable()||rulerActive()||VTT_TOOL==="ping"||VTT_TOOL==="calib";
       if(!need){ const t=hitToken(localPoint(e),"touch"); need=!!(t&&canControl(t)); }
       if(need) e.preventDefault();
     },{passive:false});
     // pointercancel (il browser ha annullato il gesto, es. e' partito lo scroll): si torna allo stato di
     // prima SENZA salvare. Prima endDrag confermava comunque lo spostamento/la pennellata.
     function abortGesture(){
-      if(rulerState.active){ rulerState.active=false; rulerState.from=null; rulerState.to=null; }
+      if(rulerState.active){ rulerState.active=false; rulerState.from=null; rulerState.to=null; sendRuler(true); }
       if(painting){
         painting=false; fogLast=null;
         if(fogChanged){ const prev=VTT_FOG_UNDO.stack.pop(); if(prev) map.fog.revealed=prev; vttSyncFogUndoUi(); } else vttFogDropSnapshot();
       }
-      currentStroke=null;
+      currentStroke=null; clearLP();
       document.removeEventListener("keydown",escDrag);
       dragState.id=null;
       draw();
     }
     cv.mrAbort=abortGesture;
-    cv.addEventListener("pointerup",endDrag);
-    cv.addEventListener("pointercancel",abortGesture);
+    cv.addEventListener("pointerup",e=>{
+      const wasPinch=!!pinch; ptrs.delete(e.pointerId); clearLP();
+      if(pinch&&ptrs.size<2){ pinch=null; }
+      if(panS&&panS.id===e.pointerId){ endPan(); return; }
+      if(wasPinch) return;
+      endDrag();
+    });
+    cv.addEventListener("pointercancel",e=>{
+      ptrs.delete(e.pointerId); if(pinch&&ptrs.size<2) pinch=null;
+      if(panS&&panS.id===e.pointerId){ endPan(); return; }
+      abortGesture();
+    });
+    cv.addEventListener("lostpointercapture",e=>{ ptrs.delete(e.pointerId); });
+    cv.addEventListener("keydown",e=>{
+      if(e.altKey||e.ctrlKey||e.metaKey) return;
+      const t=tokens.find(x=>x.id===selId);
+      if(/^Arrow(Left|Right|Up|Down)$/.test(e.key)){
+        e.preventDefault();
+        const st=e.shiftKey?5:1;
+        const dx=e.key==="ArrowRight"?st:e.key==="ArrowLeft"?-st:0, dy=e.key==="ArrowDown"?st:e.key==="ArrowUp"?-st:0;
+        if(t&&canControl(t)&&tokVisible(t)) moveTokenTo(t,t.col+dx,t.row+dy);
+        else if(cam.z>1+1e-6){ cam.x+=dx*cell*0.5; cam.y+=dy*cell*0.5; clampCam(); camChanged(); }
+        return;
+      }
+      if(e.key==="Tab"){
+        const list=tokens.filter(x=>tokVisible(x)&&canControl(x)); if(!list.length) return;
+        const i=list.findIndex(x=>x.id===selId); const ni=i===-1?(e.shiftKey?-1:0):(e.shiftKey?i-1:i+1);
+        if(ni<0||ni>=list.length) return; // oltre l'ultima pedina: il Tab esce dalla mappa come al solito
+        e.preventDefault(); selectToken(list[ni],{}); say((list[ni].label||"Pedina")+" selezionato, in "+vttCellName(list[ni].col,list[ni].row)); return;
+      }
+      if(e.key==="Enter"&&t){ e.preventDefault(); selectToken(t,{open:true}); return; }
+      if(e.key==="Escape"){ if(dragState.id!=null) abortGesture(); else if(selId!=null) selectToken(null,{}); }
+    });
+    cv.addEventListener("mouseenter",()=>{ cv.dataset.hover="1"; });
+    cv.addEventListener("mouseleave",()=>{ delete cv.dataset.hover; });
   }
+  applyTouchAction();
   draw();
   return cv;
 }
@@ -14887,17 +15338,108 @@ function vttConditionList(){
   if(STATE.rpgGame==="pathfinder") return Object.values(PF_CONDITIONS).map(x=>x.name).sort((a,b)=>a.localeCompare(b,"it"));
   return COND;
 }
+
+/* 1.144.0: schede del pannello DM (Scena, Nebbia e luci, Pedine, Disegno). La scheda segue lo strumento attivo. */
+function vttSubTabs(){
+  const root=el("div",{class:"vtt-dmtabs"});
+  const bar=el("div",{class:"vtt-subtabs",role:"tablist","aria-label":"Strumenti del DM"});
+  const defs=[["scena","Scena"],["nebbia","Nebbia e luci"],["pedine","Pedine"],["disegno","Disegno"]];
+  const panes={};
+  const show=(id)=>{
+    VTT_DM_SUB=id;
+    defs.forEach(([k])=>{ const on=k===id, b=bar.querySelector('[data-sub="'+k+'"]'); panes[k].hidden=!on; b.setAttribute("aria-selected",on?"true":"false"); b.tabIndex=on?0:-1; b.classList.toggle("active",on); });
+  };
+  defs.forEach(([id,label],i)=>{
+    const b=el("button",{type:"button",role:"tab",class:"vtt-subtab","data-sub":id,id:"vttsub-"+id,"aria-controls":"vttpane-"+id,onclick:()=>show(id),
+      onkeydown:(e)=>{ if(e.key==="ArrowRight"||e.key==="ArrowLeft"){ const n=defs[(i+(e.key==="ArrowRight"?1:defs.length-1))%defs.length][0]; show(n); bar.querySelector('[data-sub="'+n+'"]').focus(); e.preventDefault(); } }},label);
+    bar.append(b);
+    panes[id]=el("div",{class:"vtt-subpane",role:"tabpanel",id:"vttpane-"+id,"aria-labelledby":"vttsub-"+id});
+  });
+  root.append(bar); defs.forEach(([k])=>root.append(panes[k]));
+  show(VTT_DM_SUB&&panes[VTT_DM_SUB]?VTT_DM_SUB:"scena");
+  return {root,panes,show};
+}
+function vttDmSubForTool(){
+  const m={fog:"nebbia",draw:"disegno",calib:"scena"}[VTT_TOOL]; if(!m) return;
+  document.querySelectorAll(".vtt-dmtabs").forEach(r=>{ const b=r.querySelector('[data-sub="'+m+'"]'); if(b&&b.getAttribute("aria-selected")!=="true") b.click(); });
+}
+function vttFillOptBarForce(bar,tool){ const t0=VTT_TOOL; VTT_TOOL=tool; try{ vttFillOptBar(bar); }finally{ VTT_TOOL=t0; } bar.dataset.force=tool; }
+/* Barra opzioni sopra la mappa: cambia con lo strumento attivo (righello/aree, disegno, nebbia, calibrazione). */
+function vttFillOptBar(bar){
+  bar.innerHTML=""; const t=VTT_TOOL, dm=VTT_IS_DM;
+  const mkb=(label,on,fn,extra)=>{ const b=el("button",Object.assign({type:"button",class:"vtt-opt"+(on?" active":""),"aria-pressed":on?"true":"false",onclick:fn},extra||{}),label); return b; };
+  if(t==="ruler"){
+    ["line","circle","cone","beam","cube"].forEach(k=>bar.append(mkb(VTT_SHAPE_NAMES[k],VTT_RULER_SHAPE===k,()=>{ VTT_RULER_SHAPE=k; vttPrefSave(); vttSyncToolUi(); },{"data-shape":k})));
+    const sel=el("select",{class:"vtt-opt","aria-label":"Regola per le diagonali",onchange:()=>{ VTT_RULER_MODE=sel.value; vttPrefSave(); vttSyncToolUi(); }},
+      el("option",{value:"111"},"Diagonali 1-1-1"),el("option",{value:"5105"},"Diagonali 5-10-5"),el("option",{value:"euclid"},"Linea retta"));
+    sel.value=VTT_RULER_MODE; bar.append(sel);
+    bar.append(mkb(VTT_RULER_SHARE?"Condiviso":"Solo io",VTT_RULER_SHARE,()=>{ VTT_RULER_SHARE=!VTT_RULER_SHARE; vttPrefSave(); vttSyncToolUi(); },{title:"Gli altri vedono il tuo righello mentre lo trascini"}));
+  } else if(t==="draw"&&dm){
+    [["free","Libero"],["line","Linea"],["rect","Rettangolo"],["circle","Cerchio"],["text","Testo"],["erase","Gomma"]].forEach(([k,l])=>bar.append(mkb(l,VTT_DRAW_KIND===k,()=>{ VTT_DRAW_KIND=k; vttPrefSave(); vttSyncToolUi(); },{"data-drawkind":k})));
+    VTT_DRAW_PALETTE.forEach(col=>bar.append(el("button",{type:"button",class:"vtt-swatch"+(VTT_DRAW_COLOR.toLowerCase()===col?" active":""),style:"background:"+col,"aria-label":"Colore "+col,"aria-pressed":VTT_DRAW_COLOR.toLowerCase()===col?"true":"false","data-drawcolor":col,onclick:()=>{ VTT_DRAW_COLOR=col; vttPrefSave(); vttSyncToolUi(); }})));
+  } else if(t==="fog"&&dm){
+    bar.append(mkb("Rivela",VTT_FOG_MODE!=="hide",()=>{ VTT_FOG_MODE="reveal"; vttSyncToolUi(); }),mkb("Nascondi",VTT_FOG_MODE==="hide",()=>{ VTT_FOG_MODE="hide"; vttSyncToolUi(); }));
+    [1,2,3,5].forEach(n=>bar.append(mkb(n+"x"+n,VTT_FOG_SIZE===n,()=>{ VTT_FOG_SIZE=n; vttPrefSave(); vttSyncToolUi(); },{"aria-label":"Pennello "+n+" per "+n+" celle"})));
+    bar.append(mkb("↺ Annulla",false,()=>vttFogUndo(),{title:"Annulla l'ultimo gesto (Ctrl+Z)"}));
+  } else if(t==="calib"&&dm){
+    bar.append(el("span",{class:"vtt-opt-hint"},"Tocca due angoli opposti di una cella nota, poi conferma."),mkb("Esci",false,()=>vttSetTool("select")));
+  }
+  bar.style.display=bar.childNodes.length?"flex":"none";
+}
+async function mpApplyGrid(map,cols,rows,cellPx){
+  const sb=mpClient(); if(!sb) return false;
+  const ow=map.cols*(map.cell_px||48), oh=map.rows*(map.cell_px||48), nw=cols*cellPx, nh=rows*cellPx;
+  const fog=fogNormalize(map.fog,rows,cols);
+  const changed=(cols!==map.cols||rows!==map.rows||cellPx!==map.cell_px);
+  const old=drawingsNormalize(map.drawings);
+  // 1.144.0: i disegni vengono riproiettati sulla nuova misura invece di essere azzerati
+  const drawings=changed?vttRescaleDrawings(old,ow,oh,nw,nh):old;
+  const r=await vttTrack(sb.from("battle_maps").update({cols,rows,cell_px:cellPx,fog,drawings,updated_at:new Date().toISOString(),updated_by:MP_USER_ID}).eq("id",map.id));
+  if(r&&r.error){ toast("Griglia non salvata: "+(r.error.message||r.error)); return false; }
+  if(changed&&old.length) toast("Griglia cambiata: i disegni sono stati riproiettati sulla nuova misura.");
+  map.cols=cols; map.rows=rows; map.cell_px=cellPx; map.fog=fog; map.drawings=drawings; delete VTT_CAMS[map.id]; render(); return true;
+}
+/* Striscia dell'iniziativa sopra la mappa (round, combattenti in ordine, turno attivo in evidenza). */
+function vttInitStrip(c,isDm,getCv,getTokens){
+  const cur=MP_COMBAT_CACHE[c.cloudId]; if(!cur||!cur.active||!Array.isArray(cur.combatants)||!cur.combatants.length) return null;
+  const ordered=combatSort(cur.combatants), activeId=ordered[cur.turn_index||0]&&ordered[cur.turn_index||0].id;
+  const list=isDm?ordered:ordered.filter(x=>!x.hidden);
+  const strip=el("div",{class:"vtt-init",role:"list","aria-label":"Iniziativa"});
+  strip.append(el("span",{class:"vtt-init-round",role:"listitem"},"Round "+cur.round));
+  const status=(cb)=>{
+    if(!(cb.hpMax>0)) return "";
+    const hp=cb.hp==null?cb.hpMax:cb.hp;
+    if(isDm||cb.is_pc&&cb.owner_id===MP_USER_ID) return " "+hp+"/"+cb.hpMax;
+    return hp<=0?" · caduto":hp>=cb.hpMax?" · illeso":hp*2>cb.hpMax?" · ferito":" · grave";
+  };
+  list.forEach(cb=>{
+    const turn=cb.id===activeId;
+    const chip=el("button",{type:"button",role:"listitem",class:"vtt-chip"+(turn?" turn":""),"aria-current":turn?"true":null,title:"Mostra "+cb.name+" sulla mappa",
+      onclick:()=>{ const cv=getCv(); const tk=getTokens(); const t=tk.find(x=>x.id===cb.token_id)||tk.find(x=>x.label===cb.name); if(cv&&t&&cv.mrCenterOnToken) cv.mrCenterOnToken(t.id); else toast(cb.name+" non ha una pedina visibile sulla mappa."); }},
+      (turn?"▶ ":"")+cb.name+status(cb));
+    strip.append(chip);
+  });
+  if(isDm) strip.append(el("span",{class:"vtt-init-nav"},
+    el("button",{type:"button",class:"vtt-chip",title:"Turno precedente (B)","aria-label":"Turno precedente",onclick:()=>mpCombatTurn(c,-1)},"◀"),
+    el("button",{type:"button",class:"vtt-chip primary",title:"Turno successivo (N)","aria-label":"Turno successivo",onclick:()=>mpCombatTurn(c,1)},"▶")));
+  const cb0=ordered[cur.turn_index||0];
+  if(cb0){ const key=c.cloudId+":"+cur.round+":"+cb0.id; if(VTT_LAST_TURN!==key){ VTT_LAST_TURN=key; setTimeout(()=>{ const L=VTT_LIVE; if(L&&L.cv&&L.cv.mrAnnounce) L.cv.mrAnnounce("Turno di "+cb0.name); },200); } }
+  return strip;
+}
+let VTT_LAST_TURN="";
 function mapPanel(c,opts){
   opts=opts||{};
   const isDm=c.mpRole==="dm";
-  const box=el("div",{class:"card",style:"background:rgba(0,0,0,.15)"});
-  box.append(el("div",{class:"section-title",style:"font-size:13px"},"🗺 Mappa tattica",el("span",{class:"ln"})));
-  const body=el("div",{style:"margin-top:6px"},el("div",{class:"muted",style:"font-size:12px"},"Carico la mappa…"));
+  const box=opts.bare?el("div",{class:"vtt-mappanel"}):el("div",{class:"card",style:"background:rgba(0,0,0,.15)"});
+  if(!opts.bare) box.append(el("div",{class:"section-title",style:"font-size:13px"},"🗺 Mappa tattica",el("span",{class:"ln"})));
+  const body=el("div",{style:opts.bare?"":"margin-top:6px"},el("div",{class:"muted",style:"font-size:12px"},"Carico la mappa…"));
   box.append(body);
   (async()=>{
     const map=await mpEnsureMap(c);
     body.innerHTML="";
     if(!map){ body.append(el("div",{class:"muted",style:"font-size:12px"},isDm?"Errore nel creare la scena.":"Il DM non ha ancora aperto una mappa per questa campagna.")); return; }
+    const dmSub=(isDm&&!opts.readOnly)?vttSubTabs():null;
+    if(dmSub&&opts.dmHost){ opts.dmHost.innerHTML=""; opts.dmHost.append(dmSub.root); }
     if(isDm&&!opts.readOnly){
       const scenes=await mpListScenes(c);
       if(scenes.length){
@@ -14913,7 +15455,7 @@ function mapPanel(c,opts){
             mpRenameScene(map.id,name).then(ok=>{ if(ok){ map.name=name.trim(); render(); } });
           })},"✏ Rinomina"),
           el("button",{class:"btn ghost sm",onclick:()=>confirmModal("Eliminare questa scena?","La scena «"+(map.name||"")+"» e le sue pedine verranno eliminate. Irreversibile.",()=>mpDeleteScene(c,map.id,scenes))},"🗑 Elimina"));
-        body.append(sceneRow);
+        dmSub.panes.scena.append(sceneRow);
       }
     }
     const tokens=await mpFetchTokens(c,map.id);
@@ -14925,15 +15467,90 @@ function mapPanel(c,opts){
     map.lighting=lightingNormalize(map.lighting);
     const simView=!!VTT_PLAYER_VIEW_SIM[c.cloudId];
     const mapOpts={readOnly:opts.readOnly,simulatePlayerView:simView};
+    await mpFetchCombat(c); mpSubscribeCombat(c);
     const mapCv=mapCanvasWidget(c,map,tokens,mapOpts);
     VTT_LIVE={c,map,tokens,cv:mapCv,opts:mapOpts};
     const mapBadge=el("div",{class:"vtt-badge","aria-live":"polite"},vttBadgeText()); if(!vttBadgeText()) mapBadge.style.display="none";
-    body.append(el("div",{class:"vtt-mapwrap"},mapCv,mapBadge));
-    body.append(el("div",{style:"margin-top:6px"},
+    const strip=vttInitStrip(c,isDm,()=>mapCv,()=>tokens);
+    if(strip) body.append(strip);
+    const mapWrap=el("div",{class:"vtt-mapwrap","data-tool":VTT_TOOL},mapCv,mapBadge);
+    const live=el("div",{class:"vtt-sr",role:"status","aria-live":"polite"});
+    mapCv.mrAnnounce=(m)=>{ live.textContent=""; setTimeout(()=>{ live.textContent=m; },30); };
+    const srList=el("ul",{class:"vtt-sr","aria-label":"Pedine sulla mappa"});
+    const fillSr=()=>{ srList.innerHTML=""; mapCv.mrVisibleTokens().forEach(t=>srList.append(el("li",{},(t.label||"Pedina")+" in "+vttCellName(t.col,t.row)+((t.conditions||[]).length?", "+t.conditions.join(", "):"")))); };
+    fillSr();
+    const zb=(label,title,fn,extra)=>el("button",Object.assign({type:"button",class:"vtt-zbtn",title,"aria-label":title,onclick:fn},extra||{}),label);
+    const centerMine=()=>{
+      const mine=tokens.find(t=>t.controlled_by&&t.controlled_by===MP_USER_ID)||(()=>{ const cur=MP_COMBAT_CACHE[c.cloudId]; if(!cur||!cur.active) return null; const cb=combatSort(cur.combatants||[])[cur.turn_index||0]; return cb&&(tokens.find(t=>t.id===cb.token_id)||tokens.find(t=>t.label===cb.name)); })();
+      if(mine&&mapCv.mrCenterOnToken(mine.id)) return;
+      const wd=mapCv.mrWorld(); mapCv.mrCam.centerOn(wd.cols/2-0.5,wd.rows/2-0.5,Math.max(1.6,mapCv.mrCam.get().z));
+    };
+    const coordBtn=zb("A1","Mostra o nascondi le coordinate",()=>{ VTT_COORDS=!VTT_COORDS; vttPrefSave(); coordBtn.setAttribute("aria-pressed",VTT_COORDS?"true":"false"); mapCv.mrRedraw(); },{"aria-pressed":VTT_COORDS?"true":"false","data-vtt-coords":"1"});
+    mapWrap.append(el("div",{class:"vtt-zoombar",role:"group","aria-label":"Zoom della mappa"},
+      zb("＋","Ingrandisci (+)",()=>mapCv.mrCam.zoomBy(1.4),{"data-vtt-zoom":"in"}),zb("－","Riduci (-)",()=>mapCv.mrCam.zoomBy(1/1.4),{"data-vtt-zoom":"out"}),
+      zb("⤢","Adatta la mappa (0)",()=>mapCv.mrCam.fit(),{"data-vtt-zoom":"fit"}),zb("◎","Centra sulla tua pedina o sul turno attivo",centerMine,{"data-vtt-zoom":"center"}),coordBtn));
+    const optBar=el("div",{class:"vtt-optbar",role:"toolbar","aria-label":"Opzioni dello strumento"}); vttFillOptBar(optBar);
+    // scheda rapida della pedina selezionata (intervento 13): PF, condizioni, azioni; per il DM anche taglia, visibilita' e condizioni
+    const sheet=el("div",{class:"vtt-sheet",hidden:true,role:"dialog","aria-label":"Scheda della pedina"});
+    const combatantOf=(t)=>{ const cur=MP_COMBAT_CACHE[c.cloudId]; return cur&&Array.isArray(cur.combatants)?cur.combatants.find(x=>(x.token_id&&x.token_id===t.id)||(!x.token_id&&x.name===t.label)):null; };
+    const renderSheet=(t,info)=>{
+      sheet.innerHTML=""; sheet.hidden=false;
+      const cb=combatantOf(t), cur=MP_COMBAT_CACHE[c.cloudId];
+      sheet.append(el("div",{class:"vtt-sheet-head"},el("b",{},t.label||"Pedina"),el("button",{type:"button",class:"vtt-zbtn","aria-label":"Chiudi la scheda",onclick:()=>{ sheet.hidden=true; mapCv.mrSelect(null); }},"✕")));
+      let hpTxt=null,hpPct=null;
+      if(t.controlled_by){ const rr=mpRosterCached(c).find(x=>x.playerId===t.controlled_by), ch=rr&&rr.character; if(ch&&ch.hpMax>0){ hpTxt=(ch.hpCur||0)+" / "+ch.hpMax; hpPct=Math.max(0,Math.min(1,(ch.hpCur||0)/ch.hpMax)); } }
+      if(hpTxt==null&&isDm&&!mapOpts.simulatePlayerView&&cb&&cb.hpMax>0){ const hp=cb.hp==null?cb.hpMax:cb.hp; hpTxt=hp+" / "+cb.hpMax; hpPct=Math.max(0,Math.min(1,hp/cb.hpMax)); }
+      if(hpTxt!=null) sheet.append(el("div",{class:"vtt-sheet-hp"},el("span",{},"PF "+hpTxt),el("span",{class:"vtt-hpbar"},el("i",{style:"width:"+Math.round(hpPct*100)+"%;background:"+(hpPct>0.6?"#5a8f4a":hpPct>0.3?"#d0a43a":"#c0392b")}))));
+      sheet.append(el("div",{class:"vtt-sheet-info"},"Posizione "+vttCellName(t.col,t.row)+" · "+(["","Media","Grande","Enorme"][t.size||1]||"Media")+(t.hidden&&isDm?" · nascosta ai giocatori":"")));
+      const conds=t.conditions||[];
+      sheet.append(el("div",{class:"vtt-sheet-conds"},conds.length?conds.map(cn=>{ const ci=vttCondInfo(cn); return el("span",{class:"vtt-cond",style:"border-color:"+ci.color},el("b",{style:"color:"+ci.color},ci.g)," "+cn); }):el("span",{class:"muted"},"Nessuna condizione")));
+      const act=el("div",{class:"vtt-sheet-act"});
+      act.append(el("button",{type:"button",class:"vtt-btn sm",onclick:()=>mapCv.mrCenterOnToken(t.id)},"Centra"));
+      if(cb&&cb.ref&&cb.ref.cr!==undefined) act.append(el("button",{type:"button",class:"vtt-btn sm",onclick:()=>showStatblock(cb.ref)},"Scheda mostro"));
+      else if(cb&&cb.ref&&cb.ref.level!==undefined) act.append(el("button",{type:"button",class:"vtt-btn sm",onclick:()=>showPfStatblock(cb.ref)},"Scheda creatura"));
+      if(isDm&&cb&&!cb.is_pc&&cb.hpMax>0&&cur) act.append(el("button",{type:"button",class:"vtt-btn sm",onclick:()=>textPromptModal("Danni a "+cb.name+" (numero negativo = cure)","0",(v)=>{
+        const n=parseInt(v); if(isNaN(n)||n===0) return;
+        const setHp=(patch)=>mpUpdateCombatants(c,combatSort(cur.combatants).map(x=>x.id===cb.id?Object.assign({},x,patch):x));
+        mpCombatEvent(c,cb,n,()=>setHp({hp:Math.max(0,Math.min(cb.hpMax,(cb.hp==null?cb.hpMax:cb.hp)-n))}));
+      })},"Danno / Cura"));
+      if(!isDm&&cb&&cb.owner_id&&cb.owner_id===MP_USER_ID&&!cb.dead) act.append(el("button",{type:"button",class:"vtt-btn sm",onclick:()=>mpPlayerAction(c,cb,"reaction",cb.reactionUsed?0:1)},cb.reactionUsed?"Reazione usata":"Usa reazione"));
+      sheet.append(act);
+      if(isDm&&!mapOpts.simulatePlayerView){
+        const sz=styleSelect(el("select",{"aria-label":"Taglia"},el("option",{value:"1"},"Media"),el("option",{value:"2"},"Grande"),el("option",{value:"3"},"Enorme"))); sz.value=String(t.size||1);
+        sz.onchange=async()=>{ t.size=parseInt(sz.value,10)||1; await mpSetTokenSize(t.id,t.size); mapCv.mrRedraw(); renderSheet(t); };
+        const hid=el("input",{type:"checkbox",checked:!!t.hidden}); hid.onchange=async()=>{ t.hidden=hid.checked; await mpSetTokenHidden(t.id,t.hidden); mapCv.mrRedraw(); renderSheet(t); };
+        const cs=styleSelect(el("select",{"aria-label":"Aggiungi condizione"},el("option",{value:""},"+ Condizione…"),...vttConditionList().map(cn=>el("option",{value:cn},cn))));
+        cs.onchange=async()=>{ if(!cs.value) return; const next=[...(t.conditions||[])]; if(!next.includes(cs.value)) next.push(cs.value); t.conditions=next; await mpSetTokenConditions(t.id,next); mapCv.mrRedraw(); renderSheet(t); };
+        const rm=conds.length?styleSelect(el("select",{"aria-label":"Togli condizione"},el("option",{value:""},"− Togli…"),...conds.map(cn=>el("option",{value:cn},cn)))):null;
+        if(rm) rm.onchange=async()=>{ if(!rm.value) return; const next=(t.conditions||[]).filter(x=>x!==rm.value); t.conditions=next; await mpSetTokenConditions(t.id,next); mapCv.mrRedraw(); renderSheet(t); };
+        sheet.append(el("div",{class:"vtt-sheet-dm"},sz,el("label",{class:"vtt-sheet-chk"},hid,"Nascosta"),cs,rm));
+      }
+    };
+    mapCv.mrOnSelect=(t,info)=>{
+      if(!t){ sheet.hidden=true; return; }
+      renderSheet(t,info||{});
+      if(info&&info.dbl){ const cb=combatantOf(t); if(cb&&cb.ref&&cb.ref.cr!==undefined) showStatblock(cb.ref); else if(cb&&cb.ref&&cb.ref.level!==undefined) showPfStatblock(cb.ref); }
+    };
+    mapCv.mrCalibDone=(a,b)=>{
+      const sz=mapCv.mrWorld(), sw=Math.abs(b.x-a.x), sh2=Math.abs(b.y-a.y), sm=(sw+sh2)/2;
+      vttSetTool("select");
+      if(sm<8){ toast("I due punti sono troppo vicini: riprova."); return; }
+      const cols=Math.max(5,Math.min(60,Math.round(sz.w/sm))), rows=Math.max(5,Math.min(60,Math.round(sz.h/sm)));
+      confirmModal("Applicare la calibrazione?","La cella misurata è di circa "+Math.round(sm)+" px sulla mappa: la griglia diventa "+cols+" × "+rows+" celle. I disegni vengono riproiettati, la nebbia riparte da capo.",()=>mpApplyGrid(map,cols,rows,map.cell_px||48),"Applica");
+    };
+    body.append(optBar,mapWrap,sheet,live,srList);
+    if(!opts.bare) body.append(el("div",{style:"margin-top:6px"},
       el("button",{class:"btn ghost sm",onclick:()=>openTable3DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"👁 Vista 3D del Tavolo"),
       isDm?el("button",{class:"btn ghost sm",style:"margin-left:6px",title:"Schermo pieno senza controlli né segreti: da trascinare su TV o secondo monitor",onclick:()=>openProjectionView(c,map)},"📺 Proiezione"):""));
+    if(dmSub&&!opts.dmHost) body.append(dmSub.root);
+    if(dmSub&&opts.bare) dmSub.panes.scena.append(el("div",{class:"vtt-row"},
+      el("button",{class:"vtt-btn",onclick:()=>openTable3DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"👁 Vista 3D"),
+      el("button",{class:"vtt-btn",title:"Schermo pieno senza controlli né segreti: da trascinare su TV o secondo monitor",onclick:()=>openProjectionView(c,map)},"📺 Proiezione")));
     if(isDm&&!opts.readOnly){
-      const fileIn=el("input",{type:"file",accept:"image/png,image/jpeg,image/webp,image/gif"});
+      const fileIn=el("input",{type:"file",accept:"image/png,image/jpeg,image/webp,image/gif",style:"display:none","aria-hidden":"true",tabindex:"-1"});
+      const fileName=el("span",{class:"muted",style:"font-size:12px"},"Nessun file scelto");
+      fileIn.onchange=()=>{ fileName.textContent=(fileIn.files&&fileIn.files[0])?fileIn.files[0].name:"Nessun file scelto"; };
+      const fileBtn=el("button",{type:"button",class:"vtt-btn",onclick:()=>fileIn.click()},"📁 Scegli immagine…");
       const colsIn=el("input",{type:"number",value:String(map.cols),min:"5",max:"60",style:"width:64px"});
       const rowsIn=el("input",{type:"number",value:String(map.rows),min:"5",max:"60",style:"width:64px"});
       // Dimensione cella in pixel (3/11/2026): colonna "cell_px" già letta da mapCanvasWidget
@@ -14941,25 +15558,18 @@ function mapPanel(c,opts){
       // scrivibile finora — serve soprattutto per allineare la griglia a una mappa-immagine caricata
       // che non ha celle quadrate "naturali" della stessa dimensione del generatore casuale.
       const cellPxIn=el("input",{type:"number",value:String(map.cell_px||48),min:"20",max:"120",style:"width:64px"});
-      const tools=el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"},
-        fileIn,
-        el("button",{class:"btn ghost sm",onclick:async()=>{ const f=fileIn.files&&fileIn.files[0]; if(!f){toast("Scegli prima un'immagine");return;} await mpUploadMapImage(c,map,f); }},"⬆ Carica immagine"),
-        el("button",{class:"btn ghost sm",onclick:()=>mpGenerateMapLayout(c,map)},"🎲 Genera layout casuale"),
+      const tools=el("div",{class:"vtt-row"},
+        fileIn,fileBtn,fileName,
+        el("button",{class:"vtt-btn",onclick:async()=>{ const f=fileIn.files&&fileIn.files[0]; if(!f){toast("Scegli prima un'immagine");return;} await mpUploadMapImage(c,map,f); }},"⬆ Carica immagine"),
+        el("button",{class:"vtt-btn",onclick:()=>mpGenerateMapLayout(c,map)},"🎲 Genera layout casuale"),
+        el("button",{class:"vtt-btn",title:"Segna due angoli opposti di una cella nota per calcolare colonne e righe",onclick:()=>{ if(!map.image_path){ toast("La calibrazione serve per le mappe con immagine: carica prima un'immagine."); return; } vttSetTool("calib"); toast("Tocca due angoli opposti di una cella nota. Puoi ingrandire la mappa per essere più preciso."); }},"📐 Calibra griglia"),
         el("span",{class:"muted",style:"font-size:12px"},"Griglia:"),colsIn,el("span",{},"×"),rowsIn,
         el("span",{class:"muted",style:"font-size:12px"},"cella (px):"),cellPxIn,
-        el("button",{class:"btn ghost sm",onclick:async()=>{
-          const sb=mpClient(); const cols=Math.max(5,Math.min(60,parseInt(colsIn.value)||map.cols)), rows=Math.max(5,Math.min(60,parseInt(rowsIn.value)||map.rows));
+        el("button",{class:"vtt-btn",onclick:async()=>{
+          const cols=Math.max(5,Math.min(60,parseInt(colsIn.value)||map.cols)), rows=Math.max(5,Math.min(60,parseInt(rowsIn.value)||map.rows));
           const cellPx=Math.max(20,Math.min(120,parseInt(cellPxIn.value)||map.cell_px||48));
-          const fog=fogNormalize(map.fog,rows,cols);
-          // Il ridimensionamento della griglia cambia anche le dimensioni del canvas in pixel: i
-          // disegni esistenti (coordinate pixel legate alla vecchia griglia) andrebbero fuori posto
-          // o fuori tela. Stessa scelta già fatta per la nebbia: si azzerano invece di rimapparli
-          // in modo incerto (limite noto, documentato anche nella migration).
-          const drawingsChanged=(cols!==map.cols||rows!==map.rows||cellPx!==map.cell_px);
-          const drawings=drawingsChanged?[]:drawingsNormalize(map.drawings);
-          await sb.from("battle_maps").update({cols,rows,cell_px:cellPx,fog,drawings,updated_at:new Date().toISOString(),updated_by:MP_USER_ID}).eq("id",map.id);
-          if(drawingsChanged&&drawingsNormalize(map.drawings).length) toast("Griglia cambiata: i disegni sulla mappa sono stati azzerati.");
-          map.cols=cols; map.rows=rows; map.cell_px=cellPx; map.fog=fog; map.drawings=drawings; render();
+          // 1.144.0: i disegni vengono riproiettati sulla nuova misura (prima venivano azzerati); la nebbia riparte da capo
+          await mpApplyGrid(map,cols,rows,cellPx);
         }},"Applica"),
         el("label",{style:"display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer"},
           el("input",{type:"checkbox",checked:map.grid_visible!==false,onchange:async(e)=>{
@@ -14967,7 +15577,7 @@ function mapPanel(c,opts){
             await sb.from("battle_maps").update({grid_visible:map.grid_visible,updated_at:new Date().toISOString(),updated_by:MP_USER_ID}).eq("id",map.id);
             render();
           }}),"Mostra linee griglia"));
-      body.append(tools);
+      dmSub.panes.scena.append(tools);
       const fogOn=!!(map.fog&&map.fog.enabled);
       const fogToggle=el("input",{type:"checkbox",checked:fogOn});
       fogToggle.onchange=async()=>{
@@ -14990,19 +15600,19 @@ function mapPanel(c,opts){
           el("label",{style:"display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;margin-left:auto"},
             el("input",{type:"checkbox",checked:simView,onchange:(e)=>{ VTT_PLAYER_VIEW_SIM[c.cloudId]=e.target.checked; render(); }}),"👁 Vista giocatore"));
       }
-      body.append(fogControls);
-      const drawColorIn=el("input",{type:"color",value:VTT_DRAW_COLOR});
-      drawColorIn.onchange=()=>{ VTT_DRAW_COLOR=drawColorIn.value; };
-      const drawWidthIn=el("input",{type:"range",min:"2",max:"12",value:String(VTT_DRAW_WIDTH),style:"width:80px"});
-      drawWidthIn.oninput=()=>{ VTT_DRAW_WIDTH=parseInt(drawWidthIn.value,10)||4; vttSyncToolUi(); };
+      dmSub.panes.nebbia.append(fogControls);
+      const drawWidthIn=el("input",{type:"range",min:"2",max:"12",value:String(VTT_DRAW_WIDTH),style:"width:100px","aria-label":"Spessore del tratto"});
+      drawWidthIn.oninput=()=>{ VTT_DRAW_WIDTH=parseInt(drawWidthIn.value,10)||4; vttPrefSave(); vttSyncToolUi(); };
       const drawings=drawingsNormalize(map.drawings);
-      const drawControls=el("div",{style:"display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:8px;border-radius:8px;background:rgba(0,0,0,.12)"},
+      const drawBar=el("div",{class:"vtt-optbar vtt-optbar-inline"}); vttFillOptBarForce(drawBar,"draw");
+      const drawControls=el("div",{class:"vtt-row",style:"flex-direction:column;align-items:stretch"},
         el("span",{style:"font-size:12px","data-vtt-toolstate":"draw"},vttToolStateText("draw")),
-        el("label",{style:"display:flex;align-items:center;gap:5px;font-size:12px"},"colore",drawColorIn),
-        el("label",{style:"display:flex;align-items:center;gap:5px;font-size:12px"},"spessore",drawWidthIn),
-        el("button",{class:"btn ghost sm",disabled:drawings.length?null:"disabled",onclick:()=>mpUndoLastStroke(map)},"↺ Annulla ultimo tratto"),
-        el("button",{class:"btn ghost sm",disabled:drawings.length?null:"disabled",onclick:()=>confirmModal("Cancellare tutti i disegni?","Tutti i tratti disegnati su questa mappa verranno rimossi. Irreversibile.",()=>mpClearDrawings(map))},"🗑 Cancella tutto"));
-      body.append(drawControls);
+        drawBar,
+        el("label",{style:"display:flex;align-items:center;gap:8px;font-size:12px"},"spessore",drawWidthIn),
+        el("div",{class:"vtt-row"},
+          el("button",{class:"vtt-btn",disabled:drawings.length?null:"disabled",onclick:()=>mpUndoLastStroke(map)},"↺ Annulla ultimo tratto"),
+          el("button",{class:"vtt-btn",disabled:drawings.length?null:"disabled",onclick:()=>confirmModal("Cancellare tutti i disegni?","Tutti i tratti disegnati su questa mappa verranno rimossi. Irreversibile.",()=>mpClearDrawings(map))},"🗑 Cancella tutto")));
+      dmSub.panes.disegno.append(drawControls);
       const lightOn=!!map.lighting&&!!map.lighting.enabled;
       const lightToggle=el("input",{type:"checkbox",checked:lightOn,disabled:(!lightOn&&fogOn)?"disabled":null});
       lightToggle.onchange=async()=>{ lightToggle.disabled=true; await mpToggleLighting(map,lightToggle.checked); };
@@ -15018,9 +15628,9 @@ function mapPanel(c,opts){
           el("span",{class:"muted",style:"font-size:12px"},"Raggio pedine giocatore:"),radiusIn,radiusLabel,
           el("span",{class:"muted",style:"font-size:12px"},map.layout?"":"⚠ mappa con immagine: nessun blocco muri, solo raggio"));
       }
-      body.append(lightControls);
-      const addLabel=el("input",{placeholder:"Nome pedina (es. Goblin, Aldric)",style:"max-width:220px"});
-      const addColor=el("input",{type:"color",value:"#c0392b"});
+      dmSub.panes.nebbia.append(lightControls);
+      const addLabel=el("input",{placeholder:"Nome pedina (es. Goblin, Aldric)",style:"width:100%"});
+      const addColor=el("input",{type:"color",value:"#c0392b","aria-label":"Colore della pedina"});
       const ctrlSel=styleSelect(el("select",{},el("option",{value:""},"— solo il DM la muove —")));
       (MP_ROSTER_CACHE[c.cloudId]||[]).forEach(r=>ctrlSel.append(el("option",{value:r.playerId},r.displayName)));
       // Dimensione pedina (3/11/2026): colonna "size" già letta dal canvas (raggio del cerchio
@@ -15028,12 +15638,18 @@ function mapPanel(c,opts){
       // stessa convenzione D&D (Media=1 cella, Grande=2×2, Enorme=3×3).
       const addSize=styleSelect(el("select",{},el("option",{value:"1"},"Media"),el("option",{value:"2"},"Grande"),el("option",{value:"3"},"Enorme")));
       const addHidden=el("input",{type:"checkbox",id:"addTokHidden"});
-      const addHiddenWrap=el("label",{style:"display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer"},addHidden,"👁 Nascosta ai giocatori");
-      body.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"},
-        addLabel,addColor,addSize,ctrlSel,addHiddenWrap,
-        el("button",{class:"btn ghost sm",onclick:async()=>{ await mpAddToken(c,map,{label:addLabel.value.trim()||"?",color:addColor.value,size:parseInt(addSize.value,10)||1,controlledBy:ctrlSel.value||null,hidden:addHidden.checked}); addLabel.value=""; addHidden.checked=false; }},"➕ Aggiungi pedina"),
-        el("button",{class:"btn ghost sm",onclick:()=>mpAddMonsterTokenModal(c,map,addHidden.checked)},"🐉 Mostro (bestiario, miniatura 3D)"),
-        el("button",{class:"btn ghost sm",onclick:()=>mpAddObjectTokenModal(c,map,addHidden.checked)},"📦 Oggetto (3D)")));
+      const addHiddenWrap=el("label",{class:"vtt-sheet-chk"},addHidden,"👁 Nascosta ai giocatori");
+      const addTokenModal=()=>{
+        const form=el("div",{style:"display:grid;gap:10px"},fld("Nome",addLabel),fld("Colore",addColor),fld("Taglia",addSize),fld("Chi la muove",ctrlSel));
+        const go=el("button",{class:"btn",onclick:async()=>{ await mpAddToken(c,map,{label:addLabel.value.trim()||"?",color:addColor.value,size:parseInt(addSize.value,10)||1,controlledBy:ctrlSel.value||null,hidden:addHidden.checked}); addLabel.value=""; addHidden.checked=false; closeModal(); }},"Aggiungi");
+        modal("Nuova pedina",form,go);
+      };
+      dmSub.panes.pedine.append(el("div",{class:"vtt-row"},
+        el("button",{class:"vtt-btn primary",onclick:addTokenModal},"➕ Aggiungi pedina"),
+        el("button",{class:"vtt-btn",onclick:()=>mpAddMonsterTokenModal(c,map,addHidden.checked)},"🐉 Mostro (bestiario)"),
+        el("button",{class:"vtt-btn",onclick:()=>mpAddObjectTokenModal(c,map,addHidden.checked)},"📦 Oggetto (3D)"),
+        addHiddenWrap));
+      if(!tokens.length) dmSub.panes.pedine.append(el("div",{class:"muted",style:"font-size:13px;padding:10px 2px"},"Nessuna pedina: aggiungine una o scegli un mostro dal bestiario."));
       if(tokens.length){
         const list=el("div",{style:"margin-top:8px;display:flex;flex-direction:column;gap:6px"});
         tokens.forEach(t=>{
@@ -15048,7 +15664,7 @@ function mapPanel(c,opts){
           row.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px"},
             el("span",{},el("span",{style:"display:inline-block;width:9px;height:9px;border-radius:50%;background:"+t.color+";margin-right:6px"}),t.label,t.hidden?el("span",{style:"margin-left:6px;font-size:12px;color:var(--muted)"},"(nascosta)"):""),
             el("span",{style:"display:flex;align-items:center;gap:6px"},sizeSel,hiddenToggle,
-              el("button",{class:"btn ghost sm",style:"color:#b04a4a;padding:2px 8px",onclick:()=>mpDeleteToken(t.id)},"✕"))));
+              el("button",{class:"btn ghost sm",style:"color:#b04a4a;padding:2px 8px",title:"Rimuovi la pedina","aria-label":"Rimuovi "+t.label,onclick:()=>confirmModal("Rimuovere «"+t.label+"»?","La pedina sparisce dalla mappa.",()=>mpDeleteToken(t.id),"Rimuovi")},"✕"))));
           const condRow=el("div",{style:"display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:3px"});
           (t.conditions||[]).forEach(cn=>condRow.append(el("span",{class:"cond",style:"font-size:12px;cursor:pointer",
             onclick:async()=>{ const next=(t.conditions||[]).filter(x=>x!==cn); t.conditions=next; await mpSetTokenConditions(t.id,next); render(); }},cn+" ✕")));
@@ -15062,7 +15678,7 @@ function mapPanel(c,opts){
           row.append(condRow);
           list.append(row);
         });
-        body.append(list);
+        dmSub.panes.pedine.append(list);
       }
       const secretsState=dmSecretsState(c);
       const notesWrap=el("div",{style:"margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)"});
@@ -15073,7 +15689,7 @@ function mapPanel(c,opts){
       let notesOpen=false;
       notesHead.onclick=()=>{ notesOpen=!notesOpen; notesArea.style.display=notesOpen?"block":"none"; };
       notesWrap.append(notesHead,notesArea);
-      body.append(notesWrap);
+      dmSub.panes.scena.append(notesWrap);
     }
   })();
   return box;
@@ -47999,12 +48615,98 @@ async function vttTrack(p){
 if(typeof window!=="undefined"&&!window.__vttNetEv){ window.__vttNetEv=true; window.addEventListener("online",vttRefreshConn); window.addEventListener("offline",vttRefreshConn); }
 let VTT_FOG_MODE="reveal"; // "reveal" | "hide" — modalità del pennello nebbia, vedi mapCanvasWidget
 let VTT_DRAW_COLOR="#e0a83c", VTT_DRAW_WIDTH=4; // colore/spessore correnti del pennello disegno libero, vedi mapCanvasWidget
+
+/* ---- 1.144.0: stato e utilita' globali del Tavolo (camera, righello, disegno, Realtime, preferenze) ---- */
+const VTT_CAMS={}; // mapId -> {x,y,z}: la camera di ogni scena sopravvive a render()
+let VTT_RULER_MODE="111";   // "111" | "5105" | "euclid"
+let VTT_RULER_SHAPE="line"; // line | circle | cone | beam | cube
+let VTT_RULER_SHARE=true;   // il righello e' visibile agli altri mentre si trascina
+let VTT_DRAW_KIND="free";   // free | line | rect | circle | text | erase
+let VTT_SPACE=false;        // Spazio tenuto premuto sopra la mappa: trascina per spostarla
+let VTT_COORDS=false;       // coordinate A1 ai bordi della mappa
+let VTT_DM_SUB="scena";     // scheda aperta nel pannello DM
+let VTT_SB_TAB="", VTT_SHEET="mid"; // scheda del pannello laterale e altezza del pannello su telefono
+const VTT_DRAW_PALETTE=["#e0a83c","#d9534f","#4aa3df","#5cb85c","#b06ad8","#f2f2f2"];
+function vttRgba(hex,a){ const m=/^#([0-9a-f]{6})$/i.exec(String(hex||"")); if(!m) return "rgba(243,209,106,"+a+")"; const n=parseInt(m[1],16); return "rgba("+(n>>16&255)+","+(n>>8&255)+","+(n&255)+","+a+")"; }
+/* Preferenze in STATE.settings.vtt (nessun nuovo localStorage): scrivono solo quando l'utente cambia qualcosa. */
+function vttPrefs(){ STATE.settings=STATE.settings||{}; if(!STATE.settings.vtt||typeof STATE.settings.vtt!=="object") STATE.settings.vtt={}; return STATE.settings.vtt; }
+let VTT_PREF_LOADED=false;
+function vttPrefLoad(){
+  if(VTT_PREF_LOADED) return; VTT_PREF_LOADED=true;
+  try{
+    const q=(STATE.settings&&STATE.settings.vtt)||{};
+    if(["111","5105","euclid"].includes(q.ruler)) VTT_RULER_MODE=q.ruler;
+    if(["line","circle","cone","beam","cube"].includes(q.shape)) VTT_RULER_SHAPE=q.shape;
+    if(q.share===false) VTT_RULER_SHARE=false;
+    if([1,2,3,5].includes(q.fogSize)) VTT_FOG_SIZE=q.fogSize;
+    if(/^#[0-9a-f]{6}$/i.test(q.drawColor||"")) VTT_DRAW_COLOR=q.drawColor;
+    if(q.drawWidth>=2&&q.drawWidth<=12) VTT_DRAW_WIDTH=q.drawWidth|0;
+    if(["free","line","rect","circle","text","erase"].includes(q.drawKind)) VTT_DRAW_KIND=q.drawKind;
+    if(q.coords===true) VTT_COORDS=true;
+  }catch(_){}
+}
+function vttPrefSave(){
+  try{
+    const q=vttPrefs(), n={ruler:VTT_RULER_MODE,shape:VTT_RULER_SHAPE,share:VTT_RULER_SHARE,fogSize:VTT_FOG_SIZE,drawColor:VTT_DRAW_COLOR,drawWidth:VTT_DRAW_WIDTH,drawKind:VTT_DRAW_KIND,coords:VTT_COORDS};
+    let ch=false; Object.keys(n).forEach(k=>{ if(q[k]!==n[k]){ q[k]=n[k]; ch=true; } });
+    if(ch) save();
+  }catch(_){}
+}
+function vttCamLoad(id){
+  try{ const c=((STATE.settings||{}).vtt||{}).cams; const v=c&&c[id]; if(v&&isFinite(v.z)) return {x:+v.x||0,y:+v.y||0,z:Math.max(1,Math.min(6,+v.z))}; }catch(_){}
+  return {x:0,y:0,z:1};
+}
+let VTT_CAM_T=null;
+function vttCamPersist(id,cam){
+  clearTimeout(VTT_CAM_T);
+  VTT_CAM_T=setTimeout(()=>{
+    try{
+      const q=vttPrefs(), had=JSON.stringify(q.cams||null); const cams=Object.assign({},q.cams||{});
+      if(cam.z<=1.0001) delete cams[id]; else cams[id]={x:Math.round(cam.x),y:Math.round(cam.y),z:Math.round(cam.z*100)/100};
+      const ks=Object.keys(cams); if(ks.length>12) delete cams[ks[0]];
+      if(JSON.stringify(Object.keys(cams).length?cams:null)!==had){ if(Object.keys(cams).length) q.cams=cams; else delete q.cams; save(); }
+    }catch(_){}
+  },900);
+}
+/* Maschera della nebbia: 4 pixel per cella piu' un bordo di una cella, sfocata per avere bordi morbidi.
+   kind "p" = nero pieno (giocatori), "d" = velo giallo (DM). Disegnata con una sola drawImage. */
+function vttFogMask(map,kind){
+  const S=4, cols=map.cols, rows=map.rows, fog=map.fog;
+  const mk=(wd,hg)=>{ const c=document.createElement("canvas"); c.width=wd; c.height=hg; return c; };
+  const raw=mk((cols+2)*S,(rows+2)*S), rx=raw.getContext("2d");
+  rx.fillStyle=kind==="p"?"#0a0805":"rgba(224,200,140,.16)";
+  for(let r=-1;r<=rows;r++) for(let q=-1;q<=cols;q++){
+    const rr=Math.max(0,Math.min(rows-1,r)), qq=Math.max(0,Math.min(cols-1,q));
+    if(!(fog.revealed[rr]&&fog.revealed[rr][qq])) rx.fillRect((q+1)*S,(r+1)*S,S,S);
+  }
+  const out=mk(raw.width,raw.height), ox=out.getContext("2d");
+  try{ if("filter" in ox) ox.filter="blur("+(S*0.7).toFixed(1)+"px)"; }catch(_){}
+  ox.drawImage(raw,0,0);
+  return out;
+}
+/* Realtime broadcast del Tavolo (righello e segnalazioni): nessuna tabella, nulla viene salvato. */
+function vttMyName(c){ try{ const r=mpRosterCached(c||(VTT_LIVE&&VTT_LIVE.c)).find(x=>x.playerId===MP_USER_ID); return (r&&r.displayName)||"Giocatore"; }catch(_){ return "Giocatore"; } }
+function vttSend(payload){
+  try{
+    const ch=MP_MAP_CHANNEL; if(!ch||typeof ch.send!=="function"||!/SUBSCRIBED/.test(VTT_STATE.channel||"")) return;
+    ch.send({type:"broadcast",event:"vtt",payload:Object.assign({u:MP_USER_ID,n:vttMyName()},payload)});
+  }catch(_){}
+}
+function vttRecv(p){
+  try{
+    const L=VTT_LIVE; if(!L||!L.cv||!L.cv.isConnected||!L.map||!L.cv.mrRemote) return;
+    const m=vttCleanMsg(p,L.map.cols,L.map.rows); if(!m||!m.u||m.u===MP_USER_ID) return;
+    L.cv.mrRemote(m);
+  }catch(_){}
+}
 const VTT_TOOL_ICONS={
   select:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l6 16 2.2-6.8L20 10 5 3z"/></svg>',
   ruler:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l5-5 12-12M8 11l2 2M11 8l2 2M14 5l2 2"/><path d="M3 16l5 5L21 8l-5-5-13 13z"/></svg>',
   fog:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16M2 13h16M6 17h14"/></svg>',
   draw:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l2-6 12-12 4 4-12 12-6 2z"/><path d="M14 4l4 4"/></svg>',
   eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  hand:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg>',
+  ping:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>',
   cube:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7l9-5z"/><path d="M12 12l9-5M12 12v10M12 12L3 7"/></svg>'
 };
 /* 1.142.0 (intervento 7 e 3): barra strumenti per ruolo (il giocatore non vede Nebbia e Disegno, che
@@ -48013,18 +48715,24 @@ const VTT_TOOL_ICONS={
    classi e testi, il canvas legge VTT_TOOL a ogni gesto. */
 const VTT_TOOL_DEFS=[
   {id:"select",label:"Seleziona",long:"Seleziona/Muovi pedina",key:"V",dm:false},
-  {id:"ruler",label:"Righello",long:"Righello (misura distanze)",key:"R",dm:false},
+  {id:"hand",label:"Mano",long:"Mano (trascina la mappa)",key:"H",dm:false},
+  {id:"ruler",label:"Righello",long:"Righello e aree d'effetto",key:"R",dm:false},
+  {id:"ping",label:"Segnala",long:"Segnala un punto a tutti",key:"P",dm:false},
   {id:"fog",label:"Nebbia",long:"Nebbia di guerra",key:"F",dm:true},
-  {id:"draw",label:"Disegno",long:"Disegno libero",key:"D",dm:true}
+  {id:"draw",label:"Disegno",long:"Disegno, forme e testo",key:"D",dm:true},
+  {id:"calib",label:"Calibra",long:"Calibra la griglia sull'immagine",key:"",dm:true,hidden:true}
 ];
 let VTT_IS_DM=false;
 let VTT_FOG_SIZE=1; // lato del pennello nebbia in celle: 1, 2, 3, 5
 let VTT_LIVE=null; // {c,map,tokens,cv,opts}: istanza del canvas attualmente mostrata (vedi mapPanel)
 function vttToolAllowed(id){ const d=VTT_TOOL_DEFS.find(x=>x.id===id); return !!d&&(!d.dm||VTT_IS_DM); }
 function vttBadgeText(){
-  if(VTT_TOOL==="ruler") return "Strumento: Righello";
+  if(VTT_TOOL==="hand") return "Strumento: Mano (trascina la mappa)";
+  if(VTT_TOOL==="ping") return "Strumento: Segnala (tocca un punto)";
+  if(VTT_TOOL==="calib") return "Calibra: tocca due angoli opposti di una cella";
+  if(VTT_TOOL==="ruler") return "Strumento: "+(VTT_RULER_SHAPE==="line"?"Righello":VTT_SHAPE_NAMES[VTT_RULER_SHAPE])+" ("+(VTT_RULER_MODE==="5105"?"5-10-5":VTT_RULER_MODE==="euclid"?"euclidea":"1-1-1")+")";
   if(VTT_TOOL==="fog") return "Strumento: Nebbia ("+(VTT_FOG_MODE==="hide"?"Nascondi":"Rivela")+", "+VTT_FOG_SIZE+"x"+VTT_FOG_SIZE+")";
-  if(VTT_TOOL==="draw") return "Strumento: Disegno ("+VTT_DRAW_WIDTH+" px)";
+  if(VTT_TOOL==="draw") return "Strumento: "+({free:"Disegno",line:"Linea",rect:"Rettangolo",circle:"Cerchio",text:"Testo",erase:"Gomma"}[VTT_DRAW_KIND]||"Disegno")+" ("+VTT_DRAW_WIDTH+" px)";
   return "";
 }
 function vttToolStateText(id){
@@ -48042,11 +48750,14 @@ function vttSyncToolUi(){
   document.querySelectorAll(".vtt-badge").forEach(n=>{ n.textContent=bt; n.style.display=bt?"":"none"; });
   document.querySelectorAll("[data-vtt-fogmode]").forEach(n=>{ n.classList.toggle("active",(n.dataset.vttFogmode==="hide")===(VTT_FOG_MODE==="hide")); });
   document.querySelectorAll("[data-vtt-fogsize]").forEach(n=>{ n.classList.toggle("active",parseInt(n.dataset.vttFogsize,10)===VTT_FOG_SIZE); n.setAttribute("aria-pressed",parseInt(n.dataset.vttFogsize,10)===VTT_FOG_SIZE?"true":"false"); });
+  document.querySelectorAll(".vtt-mapwrap").forEach(n=>{ n.dataset.tool=VTT_TOOL; });
+  document.querySelectorAll(".vtt-optbar").forEach(b=>{ if(b.dataset.force) vttFillOptBarForce(b,b.dataset.force); else vttFillOptBar(b); });
+  if(typeof vttDmSubForTool==="function") vttDmSubForTool();
   if(VTT_LIVE&&VTT_LIVE.cv&&VTT_LIVE.cv.mrRedraw) VTT_LIVE.cv.mrRedraw();
 }
 function vttSetTool(id){
   if(!vttToolAllowed(id)) return false;
-  VTT_TOOL=id; vttSyncToolUi(); return true;
+  VTT_TOOL=id; vttPrefSave(); vttSyncToolUi(); return true;
 }
 function vttKey(e){
   if(!document.querySelector(".vtt-toolbar")) return;
@@ -48059,24 +48770,42 @@ function vttKey(e){
     return;
   }
   if(e.ctrlKey) return;
-  const d=VTT_TOOL_DEFS.find(x=>x.key.toLowerCase()===String(e.key).toLowerCase());
+  const L=VTT_LIVE, cam=L&&L.cv&&L.cv.mrCam;
+  if(cam){
+    if(e.key==="+"||e.key==="="){ cam.zoomBy(1.25); e.preventDefault(); return; }
+    if(e.key==="-"||e.key==="_"){ cam.zoomBy(0.8); e.preventDefault(); return; }
+    if(e.key==="0"){ cam.fit(); e.preventDefault(); return; }
+  }
+  if(L&&L.c&&L.c.mpRole==="dm"&&(e.key==="n"||e.key==="N"||e.key==="b"||e.key==="B")){
+    const cur=MP_COMBAT_CACHE[L.c.cloudId];
+    if(cur&&cur.active){ mpCombatTurn(L.c,(e.key==="n"||e.key==="N")?1:-1); e.preventDefault(); return; }
+  }
+  const d=VTT_TOOL_DEFS.find(x=>x.key&&x.key.toLowerCase()===String(e.key).toLowerCase());
   if(d&&vttSetTool(d.id)) e.preventDefault();
 }
+function vttKeyDownSpace(e){
+  if(e.key!==" "||VTT_SPACE) return;
+  const L=VTT_LIVE; if(!L||!L.cv||!L.cv.dataset||L.cv.dataset.hover!=="1") return;
+  const tg=e.target, tag=tg&&tg.tagName; if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT") return;
+  VTT_SPACE=true; e.preventDefault();
+}
+function vttKeyUpSpace(e){ if(e.key===" ") VTT_SPACE=false; }
 function vttToolbar(isDm,c){
   VTT_IS_DM=!!isDm;
   if(!vttToolAllowed(VTT_TOOL)) VTT_TOOL="select";
-  if(!window.__vttKeys){ window.__vttKeys=true; document.addEventListener("keydown",vttKey); }
+  if(!window.__vttKeys){ window.__vttKeys=true; document.addEventListener("keydown",vttKey); document.addEventListener("keydown",vttKeyDownSpace); document.addEventListener("keyup",vttKeyUpSpace); }
+  vttPrefLoad();
   const bar=el("div",{class:"vtt-toolbar",role:"toolbar","aria-label":"Strumenti del Tavolo"});
   const mk=(attrs,svg,label)=>{
     const btn=el("button",Object.assign({type:"button"},attrs));
     btn.innerHTML=svg+'<span class="vtt-tool-l">'+label+'</span>';
     return btn;
   };
-  VTT_TOOL_DEFS.filter(d=>!d.dm||isDm).forEach((d,i)=>{
+  VTT_TOOL_DEFS.filter(d=>(!d.dm||isDm)&&!d.hidden).forEach((d,i)=>{
     const btn=mk({class:"vtt-tool"+(VTT_TOOL===d.id?" active":""),"data-tool":d.id,"aria-label":d.long+" (tasto "+d.key+")","aria-pressed":VTT_TOOL===d.id?"true":"false",
       title:d.long+" ("+d.key+")",onclick:()=>vttSetTool(d.id)},VTT_TOOL_ICONS[d.id],d.label);
     bar.append(btn);
-    if(i===0) bar.append(el("div",{class:"vtt-toolbar-sep"}));
+    if(i===0||(d.id==="ping"&&isDm)) bar.append(el("div",{class:"vtt-toolbar-sep"}));
   });
   if(isDm&&c){
     bar.append(el("div",{class:"vtt-toolbar-sep"}));
@@ -48093,7 +48822,40 @@ function vttToolbar(isDm,c){
   return bar;
 }
 function vttShell(stageEl,sidebarEl,c){
-  return el("div",{class:"vtt"},vttToolbar(!!c&&c.mpRole==="dm",c),el("div",{class:"vtt-stage"},stageEl),el("div",{class:"vtt-sidebar"},sidebarEl));
+  const sh=el("div",{class:"vtt","data-sheet":VTT_SHEET});
+  const handle=el("button",{type:"button",class:"vtt-sheet-handle","aria-label":"Altezza del pannello: tocca o trascina per cambiarla",title:"Altezza del pannello"});
+  const LV=["compact","mid","full"];
+  const setLv=(lv)=>{ VTT_SHEET=lv; sh.dataset.sheet=lv; };
+  let y0=null;
+  handle.addEventListener("pointerdown",e=>{ y0=e.clientY; try{ handle.setPointerCapture(e.pointerId); }catch(_){} });
+  handle.addEventListener("pointerup",e=>{
+    if(y0==null) return; const dy=e.clientY-y0; y0=null; const i=LV.indexOf(VTT_SHEET);
+    if(Math.abs(dy)<24) setLv(LV[(i+1)%3]); else setLv(LV[Math.max(0,Math.min(2,i+(dy<0?1:-1)))]);
+  });
+  handle.addEventListener("pointercancel",()=>{ y0=null; });
+  const sb=el("div",{class:"vtt-sidebar"},handle,sidebarEl);
+  sb.addEventListener("click",e=>{ if(e.target.closest&&e.target.closest(".vtt-tab")&&VTT_SHEET==="compact") setLv("mid"); });
+  sh.append(vttToolbar(!!c&&c.mpRole==="dm",c),el("div",{class:"vtt-stage"},stageEl),sb);
+  return sh;
+}
+/* 1.144.0 (interventi 2 e 24): pannello laterale a schede. Ogni scheda e' {id,label,node}; la scelta resta in VTT_SB_TAB. */
+function vttSidebarTabs(sections){
+  const root=el("div",{class:"vtt-sbtabs"});
+  const bar=el("div",{class:"vtt-tabbar",role:"tablist","aria-label":"Pannello del Tavolo"});
+  const panes={};
+  if(!sections.some(x=>x.id===VTT_SB_TAB)) VTT_SB_TAB=sections[0].id;
+  const show=(id,focus)=>{
+    VTT_SB_TAB=id;
+    sections.forEach(x=>{ const on=x.id===id, b=bar.querySelector('[data-tab="'+x.id+'"]'); panes[x.id].hidden=!on; b.setAttribute("aria-selected",on?"true":"false"); b.tabIndex=on?0:-1; b.classList.toggle("active",on); if(on&&focus) b.focus(); });
+  };
+  sections.forEach((x,i)=>{
+    bar.append(el("button",{type:"button",role:"tab",class:"vtt-tab","data-tab":x.id,id:"vtttab-"+x.id,"aria-controls":"vttpanel-"+x.id,onclick:()=>show(x.id),
+      onkeydown:(e)=>{ if(e.key==="ArrowRight"||e.key==="ArrowLeft"){ show(sections[(i+(e.key==="ArrowRight"?1:sections.length-1))%sections.length].id,true); e.preventDefault(); } }},x.label));
+    panes[x.id]=el("div",{class:"vtt-tabpanel",role:"tabpanel",id:"vttpanel-"+x.id,"aria-labelledby":"vtttab-"+x.id},x.node);
+  });
+  root.append(bar); sections.forEach(x=>root.append(panes[x.id]));
+  show(VTT_SB_TAB);
+  return root;
 }
 function mpTablePanel(c){
   const isDm=c.mpRole==="dm";
@@ -48348,15 +49110,19 @@ function campaignChat(c){
   }
   const outer=el("div",{class:"grid"});
   outer.append(el("div",{class:"card"},headRow));
-  const stage=el("div",{},mapPanel(c,{}));
-  const sidebar=el("div",{});
-  sidebar.append(el("div",{class:"vtt-sb-head"},el("h3",{},c.name)));
-  sidebar.append(el("div",{class:"vtt-sb-section"},mpTablePanel(c)));
-  sidebar.append(el("div",{class:"vtt-sb-section"},el("h4",{},"⚔ Iniziativa"),mpCombatPanel(c)));
-  sidebar.append(el("div",{class:"vtt-sb-section"},el("h4",{},"Narrazione"),campaignChatLogAndInput(c,{vtt:true})));
-  sidebar.append(el("div",{class:"vtt-sb-section"},el("h4",{},"💬 Chat del tavolo"),mpChatPanel(c)));
-  sidebar.append(el("div",{class:"vtt-sb-section"},mpDiceLogPanel(c),mpMacroPanel()));
-  outer.append(vttShell(stage,sidebar,c));
+  const dmHost=c.mpRole==="dm"?el("div",{class:"vtt-dmhost"}):null;
+  const stage=el("div",{class:"vtt-stagebox"},mapPanel(c,{bare:true,dmHost}));
+  const tabTavolo=el("div",{});
+  tabTavolo.append(el("div",{class:"vtt-sb-head"},el("h3",{},c.name)));
+  tabTavolo.append(el("div",{class:"vtt-sb-section"},mpTablePanel(c)));
+  tabTavolo.append(el("div",{class:"vtt-sb-section"},mpDiceLogPanel(c),mpMacroPanel()));
+  const sections=[];
+  if(dmHost) sections.push({id:"mappa",label:"Mappa",node:dmHost});
+  sections.push({id:"narrazione",label:"Narrazione",node:el("div",{class:"vtt-sb-section"},campaignChatLogAndInput(c,{vtt:true}))},
+    {id:"iniziativa",label:"Iniziativa",node:el("div",{class:"vtt-sb-section"},mpCombatPanel(c))},
+    {id:"tavolo",label:"Tavolo",node:tabTavolo},
+    {id:"chat",label:"Chat",node:el("div",{class:"vtt-sb-section"},mpChatPanel(c))});
+  outer.append(vttShell(stage,vttSidebarTabs(sections),c));
   return outer;
 }
 /* =========================================================================
@@ -48365,8 +49131,8 @@ function campaignChat(c){
    solo ciò che serve per giocare al tavolo condiviso.
    ========================================================================= */
 function viewTavolo(){
-  const wrap=el("div",{class:"grid"});
-  wrap.append(el("h2",{style:"color:var(--gold2)"},"🎭 Tavolo"));
+  const wrap=el("div",{class:"grid vtt-page"});
+  wrap.append(el("h2",{class:"vtt-h2",style:"color:var(--gold2)"},"🎭 Tavolo"));
   if(!MP_READY){
     const card=el("div",{class:"card"});
     card.append(el("p",{style:"font-size:13px;line-height:1.6"},"Il Tavolo è dove giochi le campagne condivise dal tuo gruppo: scegli il personaggio con cui interpreti, vedi chi altro è collegato e invii le tue azioni al DM. Accedi con il tuo account per iniziare."));
@@ -48375,22 +49141,21 @@ function viewTavolo(){
     return wrap;
   }
   const shared=STATE.campaigns.filter(c=>c.cloudId);
-  const head=el("div",{class:"card"});
-  head.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"},
-    el("div",{class:"muted",style:"font-size:12px"},mpStatusLabel()),
-    el("button",{class:"btn ghost sm",onclick:async()=>{ await mpCheckInvites(false); }},"🔔 Controlla inviti"),
-    el("button",{class:"btn ghost sm",onclick:mpJoinCampaignModal},"🔗 Unisciti con codice")));
-  wrap.append(head);
   if(!shared.length){
+    const head=el("div",{class:"card"});
+    head.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"},
+      el("div",{class:"muted",style:"font-size:12px"},mpStatusLabel()),
+      el("button",{class:"btn ghost sm",onclick:async()=>{ await mpCheckInvites(false); }},"🔔 Controlla inviti"),
+      el("button",{class:"btn ghost sm",onclick:mpJoinCampaignModal},"🔗 Unisciti con codice")));
+    wrap.append(head);
     wrap.append(el("div",{class:"card"},el("p",{class:"muted",style:"font-size:13px;line-height:1.6"},"Non fai ancora parte di nessuna campagna condivisa. Chiedi al DM di invitarti (se avete già giocato insieme) oppure unisciti con il codice che ti dà.")));
     return wrap;
   }
-  const sel=styleSelect(el("select",{}));
+  const sel=styleSelect(el("select",{"aria-label":"Campagna"}));
   shared.forEach(c=>sel.append(el("option",{value:c.id,selected:c.id===STATE.activeCampaign?"":null},(c.mpRole==="dm"?"🛡 ":"🎲 ")+c.name)));
   if(!shared.find(c=>c.id===STATE.activeCampaign)) STATE.activeCampaign=shared[0].id;
   sel.value=STATE.activeCampaign;
   sel.onchange=()=>{ STATE.activeCampaign=sel.value; save(); render(); };
-  wrap.append(el("div",{class:"card"},el("div",{class:"section-title",style:"font-size:13px"},"Campagna",el("span",{class:"ln"})),sel));
 
   const c=shared.find(x=>x.id===STATE.activeCampaign); if(!c) return wrap;
   mpSubscribeCampaign(c);
@@ -48401,52 +49166,39 @@ function viewTavolo(){
   const isPfGame=STATE.rpgGame==="pathfinder";
   const binding=mpMyBinding(c);
   const charList=mpActiveCharList();
-  const bindCard=el("div",{class:"card"});
-  bindCard.append(el("div",{class:"section-title",style:"font-size:13px"},"Il tuo personaggio",el("span",{class:"ln"})));
+  // 1.144.0: tre schede di intestazione (connessione, campagna, personaggio) diventano UNA riga compatta,
+  // cosi' la mappa compare subito (a 390x844 senza scorrere).
+  const topbar=el("div",{class:"vtt-topbar"});
+  topbar.append(sel);
   if(binding){
     const ch=mpFindLocalChar(binding.localCharId);
     const chName=ch?(isPfGame?ch.pfName:ch.name):null;
     const chLevel=ch?(isPfGame?(ch.pfLevel||1):(ch.level||1)):null;
-    bindCard.append(el("p",{style:"font-size:13px"},"Stai interpretando ",el("b",{},chName||"(personaggio rimosso)"),
-      ch?(" · liv. "+chLevel+(isPfGame?"":(" · "+(ch.gold||0)+" mo"))):""));
-    bindCard.append(el("button",{class:"btn ghost sm",onclick:()=>{ delete c.mpBindings[MP_USER_ID]; saveCampaign(c); render(); }},"Cambia personaggio"));
+    topbar.append(el("span",{class:"vtt-chip-pg",title:"Il tuo personaggio"},"🎲 ",el("b",{},chName||"(personaggio rimosso)"),ch?(" · liv. "+chLevel):""));
+    topbar.append(el("button",{class:"vtt-btn sm",onclick:()=>{ delete c.mpBindings[MP_USER_ID]; saveCampaign(c); render(); }},"Cambia"));
+  }else if(!charList.length){
+    topbar.append(el("span",{class:"muted",style:"font-size:12px"},"Nessun personaggio: creane uno dalla scheda «Personaggi»."));
   }else{
-    if(!charList.length){
-      bindCard.append(el("p",{class:"muted",style:"font-size:13px"},"Non hai ancora nessun personaggio. Creane uno dalla scheda «Personaggi», poi torna qui per portarlo al tavolo."));
-    }else{
-      const charSel=styleSelect(el("select",{},...charList.map(ch=>el("option",{value:ch.id},(isPfGame?ch.pfName:ch.name)||"(senza nome)"))));
-      bindCard.append(el("p",{class:"muted",style:"font-size:12px"},"Scegli con quale personaggio giochi in questa campagna:"));
-      bindCard.append(el("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"},charSel,
-        el("button",{class:"btn",onclick:()=>mpBindCharacter(c,charSel.value)},"Scegli")));
-    }
+    const charSel=styleSelect(el("select",{"aria-label":"Scegli con quale personaggio giochi"},...charList.map(ch=>el("option",{value:ch.id},(isPfGame?ch.pfName:ch.name)||"(senza nome)"))));
+    topbar.append(charSel,el("button",{class:"vtt-btn sm primary",onclick:()=>mpBindCharacter(c,charSel.value)},"Scegli"));
   }
-  wrap.append(bindCard);
+  topbar.append(el("span",{class:"vtt-topstat muted",title:mpStatusLabel()},mpStatusLabel()),
+    el("button",{class:"vtt-btn sm vtt-top-ico",title:"Controlla inviti","aria-label":"Controlla inviti",onclick:async()=>{ await mpCheckInvites(false); }},"🔔"),
+    el("button",{class:"vtt-btn sm vtt-top-ico",title:"Unisciti con codice","aria-label":"Unisciti con codice",onclick:mpJoinCampaignModal},"🔗"));
+  wrap.append(topbar);
 
-  const stage=el("div",{},mapPanel(c,{}));
-  const sidebar=el("div",{});
+  const dmHost=c.mpRole==="dm"?el("div",{class:"vtt-dmhost"}):null;
+  const stage=el("div",{class:"vtt-stagebox"},mapPanel(c,{bare:true,dmHost}));
   // "🏰 Bastione" è una regola ufficiale D&D 2024 (Bastioni, PHB 2024): non ha equivalente ufficiale
   // in Pathfinder 2e, quindi resta un pulsante solo D&D — nascosto in modalità Pathfinder invece di
   // essere proposto come se lo fosse anche lì (vedi anche BASTIONE DEL PARTY più sotto nel file).
-  sidebar.append(el("div",{class:"vtt-sb-head"},el("h3",{},(c.mpRole==="dm"?"🛡 ":"🎲 ")+c.name),
+  const tabTavolo=el("div",{});
+  tabTavolo.append(el("div",{class:"vtt-sb-head"},el("h3",{},(c.mpRole==="dm"?"🛡 ":"🎲 ")+c.name),
     isPfGame?"":el("button",{class:"vtt-btn",onclick:()=>bastionModal(c)},"🏰 Bastione")));
-  sidebar.append(el("div",{class:"vtt-sb-section"},mpTablePanel(c)));
-
-  const logSection=el("div",{class:"vtt-sb-section"});
-  logSection.append(el("h4",{},"📜 Narrazione"));
-  const scroll=el("div",{class:"vtt-chat-log"});
-  (c.log||[]).slice(-40).forEach(m=>{
-    const mine=m.role==="user";
-    scroll.append(el("div",{class:"vtt-msg "+(mine?"me":"them")},
-      el("div",{class:"who"},mine?"DM":"Narratore"),
-      m.text));
-  });
-  if(!(c.log||[]).length) scroll.append(el("div",{class:"muted",style:"font-size:13px;padding:10px"},"Il DM non ha ancora iniziato la narrazione."));
-  logSection.append(scroll);
-  sidebar.append(logSection);
-
-  sidebar.append(el("div",{class:"vtt-sb-section"},el("h4",{},"⚔ Iniziativa"),mpCombatPanel(c)));
-  sidebar.append(el("div",{class:"vtt-sb-section"},el("h4",{},"💬 Chat del tavolo"),mpChatPanel(c)));
-
+  tabTavolo.append(el("div",{class:"vtt-sb-section vtt-row",style:"margin-top:0"},
+    el("button",{class:"vtt-btn",onclick:async()=>{ await mpCheckInvites(false); }},"🔔 Controlla inviti"),
+    el("button",{class:"vtt-btn",onclick:mpJoinCampaignModal},"🔗 Unisciti con codice")));
+  tabTavolo.append(el("div",{class:"vtt-sb-section"},mpTablePanel(c)));
   if(binding){
     const actSection=el("div",{class:"vtt-sb-section"});
     actSection.append(el("h4",{},"✍ La tua azione"));
@@ -48462,11 +49214,29 @@ function viewTavolo(){
       const lastAction=binding.pendingAction;
       if(lastAction&&lastAction.text) body.append(el("div",{class:"muted",style:"font-size:12px;margin-top:6px"},"Ultima azione inviata: «"+lastAction.text+"»"));
     })();
-    sidebar.append(actSection);
+    tabTavolo.append(actSection);
   }
+  tabTavolo.append(el("div",{class:"vtt-sb-section"},mpDiceLogPanel(c),mpMacroPanel()));
 
-  sidebar.append(el("div",{class:"vtt-sb-section"},mpDiceLogPanel(c),mpMacroPanel()));
-  wrap.append(vttShell(stage,sidebar,c));
+  const logSection=el("div",{class:"vtt-sb-section"});
+  logSection.append(el("h4",{},"📜 Narrazione"));
+  const scroll=el("div",{class:"vtt-chat-log"});
+  (c.log||[]).slice(-40).forEach(m=>{
+    const mine=m.role==="user";
+    scroll.append(el("div",{class:"vtt-msg "+(mine?"me":"them")},
+      el("div",{class:"who"},mine?"DM":"Narratore"),
+      m.text));
+  });
+  if(!(c.log||[]).length) scroll.append(el("div",{class:"muted",style:"font-size:13px;padding:10px"},"Il DM non ha ancora iniziato la narrazione."));
+  logSection.append(scroll);
+
+  const sections=[];
+  if(dmHost) sections.push({id:"mappa",label:"Mappa",node:dmHost});
+  sections.push({id:"tavolo",label:"Tavolo",node:tabTavolo},
+    {id:"iniziativa",label:"Iniziativa",node:el("div",{class:"vtt-sb-section"},mpCombatPanel(c))},
+    {id:"narrazione",label:"Narrazione",node:logSection},
+    {id:"chat",label:"Chat",node:el("div",{class:"vtt-sb-section"},mpChatPanel(c))});
+  wrap.append(vttShell(stage,vttSidebarTabs(sections),c));
   return wrap;
 }
 function campaignInfoModal(c){
@@ -50790,7 +51560,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.143.0";
+    var __me="1.144.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -50821,7 +51591,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.141.1";
 //var ROLLONE_CONTENT_VERSION = "1.141.2";
 //var ROLLONE_CONTENT_VERSION = "1.141.6"; // 2026-12-16: miniature nelle liste del Compendio
-var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
+//var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
+var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
 //var ROLLONE_CONTENT_VERSION = "1.141.5"; // 2026-12-16: altre illustrazioni per incantesimi e talenti
 //var ROLLONE_CONTENT_VERSION = "1.141.4"; // 2026-12-16: altre illustrazioni per incantesimi e talenti
