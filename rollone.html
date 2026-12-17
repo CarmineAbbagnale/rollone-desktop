@@ -6267,7 +6267,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.148.5"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.148.6"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7383,7 +7383,7 @@ function rpgNewHero(name, race, klass, scores, gender){
   const hp = cls.hpBase + mod(stats.con);
   return {
     name, race, klass, gender: (gender==="F"?"F":"M"), title:"Viandante di Hollowmark", backstory: rpgGenerateBackstory(name, race, klass), level:1, xp:0,
-    gold:100, potions:1, herbs:0, ore:0,
+    gold:1000, potions:1, herbs:0, ore:0,
     str:stats.str, dex:stats.dex, con:stats.con, int:stats.int, wis:stats.wis, cha:stats.cha,
     maxHp:hp, hp, ac:10+mod(stats.dex),
     weapon:cls.weapon, weaponTier:0, weaponPlus:0, armorTier:0, armorPlus:0,
@@ -37420,7 +37420,7 @@ function tms(){ const r=STATE.rpg; if(!r.tmissions||typeof r.tmissions!=="object
 function buildAllies(derived,hero,seed,lv,members){
   sweepEq(); const allies=[C.tacHeroOpts(derived,hero.tac,C.tacEquippedItems(hero,rpgInv()))];
   members.forEach(m=>allies.push(C.tacMemberOpts(m,rpgInv())));
-  const fill=["guerriero","ranger"]; let gi=0; while(allies.length<3){ allies.push(C.tacGregarioOpts(fill[gi%2],NAMES_G[(seed+gi*3)%6],lv)); gi++; }
+  /* 1.148.6: niente compagni automatici, in battaglia vanno solo l'eroe e chi hai assunto tu */
   return allies;
 }
 function randomLaw(seed){ const ids=C.TAC_LAW_IDS.filter(id=>id!=="passo_misurato"); return ids[(seed>>>3)%ids.length]; }
@@ -55234,7 +55234,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.148.5";
+    var __me="1.148.6";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -55272,7 +55272,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.148.2";
 //var ROLLONE_CONTENT_VERSION = "1.148.3";
 // var ROLLONE_CONTENT_VERSION = "1.148.4"; // 2026-12-17: 30 azioni, 12 reazioni e 12 passive nuove, 36 oggetti didattici, 16 equip, piu slot, oro x3; // // 2026-12-17: tutte le abilita sempre disponibili (RPG e Battaglia Tattica), senza limite di slot; // // 2026-12-16: illustrazioni offline, tutte le abilita attive, rigenerazione ogni 6 secondi fuori combattimento
-var ROLLONE_CONTENT_VERSION = "1.148.5"; // 2026-12-17: lavoro passivo senza tetto e senza tempo perso, farming del dungeon, combo stile FFT, niente orientamento a fine turno, vista ruotabile, menu senza ripetizioni
+// var ROLLONE_CONTENT_VERSION = "1.148.5"; // 2026-12-17: lavoro passivo senza tetto e senza tempo perso, farming del dungeon, combo stile FFT, niente orientamento a fine turno, vista ruotabile, menu senza ripetizioni
+var ROLLONE_CONTENT_VERSION = "1.148.6"; // 2026-12-17: niente compagni automatici in battaglia, oro iniziale 1000 per assumere due reclute
 //var ROLLONE_CONTENT_VERSION = "1.148.0"; // 2026-12-16: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
