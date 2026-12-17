@@ -6267,7 +6267,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.148.3"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.148.4"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -6747,7 +6747,24 @@ const RPG_LOOT_EQUIP = [
   {name:"Corona dell'Apoteosi",    slot:"helm",      tier:7, ac:7, hpBonus:20, dmgBonus:2, value:6500, icon:"helm"},
   {name:"Manopole dell'Apoteosi",  slot:"gloves",    tier:7, atk:7, dmgBonus:5, value:6500, icon:"gloves"},
   {name:"Stivali dell'Apoteosi",   slot:"boots",     tier:7, ac:6, atk:3, hpBonus:12, value:6500, icon:"boots"},
-  {name:"Cuore dell'Apoteosi",     slot:"accessory", tier:7, ac:5, atk:5, hpBonus:20, dmgBonus:3, value:7500, icon:"charm"}
+  {name:"Cuore dell'Apoteosi",     slot:"accessory", tier:7, ac:5, atk:5, hpBonus:20, dmgBonus:3, value:7500, icon:"charm"},
+  /* 1.148.4: varianti in più per ogni slot */
+  {name:"Elmo del Sentinella", slot:"helm", tier:1, ac:2, atk:1, value:150, icon:"helm"},
+  {name:"Cappuccio del Segugio", slot:"helm", tier:2, ac:2, hpBonus:4, value:330, icon:"helm"},
+  {name:"Elmo del Cavaliere Nero", slot:"helm", tier:3, ac:4, value:640, icon:"helm"},
+  {name:"Corona di Spine Dorate", slot:"helm", tier:4, ac:3, dmgBonus:2, value:1200, icon:"helm"},
+  {name:"Guanti del Pugile", slot:"gloves", tier:1, atk:2, dmgBonus:1, value:150, icon:"gloves"},
+  {name:"Manopole del Bastione", slot:"gloves", tier:2, ac:2, atk:2, value:350, icon:"gloves"},
+  {name:"Guanti di Ragnatela Nera", slot:"gloves", tier:3, atk:3, hpBonus:4, value:660, icon:"gloves"},
+  {name:"Artigli del Predatore", slot:"gloves", tier:5, atk:5, dmgBonus:4, value:2300, icon:"gloves"},
+  {name:"Stivali del Cacciatore", slot:"boots", tier:1, ac:1, hpBonus:3, value:150, icon:"boots"},
+  {name:"Calzari del Ladro di Tombe", slot:"boots", tier:2, ac:2, atk:1, value:370, icon:"boots"},
+  {name:"Stivali Spezzacatene", slot:"boots", tier:4, ac:3, hpBonus:6, value:1260, icon:"boots"},
+  {name:"Passi del Vento Rosso", slot:"boots", tier:5, ac:3, atk:2, hpBonus:6, value:2350, icon:"boots"},
+  {name:"Amuleto della Quercia", slot:"accessory", tier:2, hpBonus:8, ac:1, value:420, icon:"charm"},
+  {name:"Anello del Duellante", slot:"accessory", tier:3, atk:3, dmgBonus:1, value:710, icon:"charm"},
+  {name:"Pendente delle Tre Stelle", slot:"accessory", tier:5, ac:2, atk:3, hpBonus:10, value:2450, icon:"charm"},
+  {name:"Sigillo del Sovrano Caduto", slot:"accessory", tier:6, ac:3, atk:4, hpBonus:14, dmgBonus:3, value:4600, icon:"charm"}
 ];
 
 /* ---- Trofeo "Campione dei Campioni" (richiesta esplicita di Carmine, ispirata al video
@@ -6763,7 +6780,7 @@ const RPG_LOOT_EQUIP = [
    (hero.godsDungeonCleared, un\'eccezione che VA salvata sull\'eroe perche\' lo persegue per
    sempre anche dopo esserne usciti - impostato in closeCombat quando si abbatte un guardiano
    la\' dentro). */
-const RPG_EQUIP_CATALOG_SIZE = RPG_SHOP_WEAPONS.length + RPG_SHOP_ARMORS.length + RPG_LOOT_EQUIP.length;
+const RPG_EQUIP_CATALOG_SIZE = RPG_SHOP_WEAPONS.length + RPG_SHOP_ARMORS.length + new Set(RPG_LOOT_EQUIP.map(e=>e.slot+":"+e.tier)).size;   /* il codex segna slot e grado, non il nome */
 function rpgEquipCodexMark(slot, tier){
   if(!STATE.rpg.equipCodex) STATE.rpg.equipCodex = {};
   STATE.rpg.equipCodex[slot+":"+tier] = true;
@@ -7042,6 +7059,62 @@ function rpgFeatBonuses(hero){
    percepito. Corretto su due fronti: usi aumentati da 1 a 2 per quelle tre abilità (vedi sopra), e
    aggiunto il Riposo Breve (rpgShortRest, in rpgViewDungeon) che restituisce un uso di OGNI
    abilità senza dover tornare in città - risolve anche "manca il riposo breve fuori dai fight". */
+const RPG_ABILITIES_EXTRA = {
+  Fighter:[
+    {id:"shield_bash", name:"Colpo di Scudo", minLevel:2, uses:2, type:"attack", mult:1.2, debuff:{enemyAtk:-1,turns:2}, desc:"120% danno, -1 Attacco nemico"},
+    {id:"battle_cry", name:"Grido di Battaglia", minLevel:4, uses:1, type:"buff", atk:3, turns:3, desc:"+3 Attacco per 3 turni"},
+    {id:"cleave", name:"Fendente Rotante", minLevel:6, uses:2, type:"attack", mult:1.1, hits:2, desc:"Due colpi all'110%"},
+    {id:"iron_skin", name:"Pelle d'Acciaio", minLevel:10, uses:1, type:"buff", ac:3, atk:1, turns:4, desc:"+3 CA e +1 Attacco per 4 turni"},
+    {id:"crushing_blow", name:"Colpo Devastante", minLevel:20, uses:1, type:"attack", mult:2.2, desc:"220% del danno dell'arma"},
+    {id:"war_machine", name:"Macchina da Guerra", minLevel:25, uses:1, type:"attack", mult:1.2, hits:4, desc:"Quattro colpi al 120%"},
+    {id:"unbreakable", name:"Inarrestabile", minLevel:30, uses:1, type:"heal", dice:"4d10", stat:"con", desc:"Recupera 4d10 + COS PF"}
+  ],
+  Wizard:[
+    {id:"frost_ray", name:"Raggio Gelido", minLevel:2, uses:2, type:"spell", dice:"2d6", stat:"int", debuff:{enemyAtk:-1,turns:2}, desc:"2d6 + INT, -1 Attacco nemico"},
+    {id:"lightning_bolt", name:"Fulmine", minLevel:4, uses:1, type:"spell", dice:"4d6", stat:"int", desc:"4d6 + INT danno da fulmine"},
+    {id:"mage_armor", name:"Armatura Magica", minLevel:6, uses:2, type:"buff", ac:3, turns:4, desc:"+3 CA per 4 turni"},
+    {id:"chain_lightning", name:"Catena di Fulmini", minLevel:10, uses:1, type:"spell", dice:"3d8", stat:"int", hits:2, desc:"Due fulmini da 3d8 + INT"},
+    {id:"arcane_burst", name:"Esplosione Arcana", minLevel:20, uses:1, type:"spell", dice:"7d8", stat:"int", desc:"7d8 + INT danno di forza"},
+    {id:"time_warp", name:"Distorsione Temporale", minLevel:25, uses:1, type:"buff", ac:4, atk:3, turns:3, desc:"+4 CA e +3 Attacco per 3 turni"},
+    {id:"wish_bolt", name:"Dardo del Desiderio", minLevel:30, uses:1, type:"spell", dice:"12d6", stat:"int", desc:"12d6 + INT danno di forza"}
+  ],
+  Rogue:[
+    {id:"cheap_shot", name:"Colpo Basso", minLevel:2, uses:2, type:"attack", mult:1.3, debuff:{enemyAtk:-2,turns:2}, desc:"130% danno, -2 Attacco nemico"},
+    {id:"smoke_bomb", name:"Bomba Fumogena", minLevel:4, uses:2, type:"buff", ac:5, turns:2, desc:"+5 CA per 2 turni"},
+    {id:"twin_blades", name:"Doppia Lama", minLevel:6, uses:2, type:"attack", mult:.9, hits:2, desc:"Due colpi al 90%"},
+    {id:"crippling_strike", name:"Colpo Paralizzante", minLevel:10, uses:1, type:"attack", mult:1.4, debuff:{enemyAtk:-3,turns:3}, desc:"140% danno, -3 Attacco nemico"},
+    {id:"shadow_blades", name:"Lame d'Ombra", minLevel:20, uses:1, type:"attack", mult:.9, hits:4, desc:"Quattro colpi al 90%"},
+    {id:"killing_spree", name:"Strage Silenziosa", minLevel:25, uses:1, type:"attack", mult:3.2, desc:"320% del danno dell'arma"},
+    {id:"phantom_strike", name:"Colpo Spettrale", minLevel:30, uses:1, type:"attack", mult:2, hits:3, desc:"Tre colpi al 200%"}
+  ],
+  Cleric:[
+    {id:"inflict_wounds", name:"Infliggi Ferite", minLevel:2, uses:2, type:"spell", dice:"3d6", stat:"wis", desc:"3d6 + SAG danno necrotico"},
+    {id:"shield_of_faith", name:"Scudo della Fede", minLevel:4, uses:2, type:"buff", ac:4, turns:3, desc:"+4 CA per 3 turni"},
+    {id:"healing_word", name:"Parola di Cura", minLevel:6, uses:3, type:"heal", dice:"2d6", stat:"wis", desc:"Recupera 2d6 + SAG PF"},
+    {id:"holy_smite", name:"Punizione Sacra", minLevel:10, uses:1, type:"spell", dice:"5d6", stat:"wis", desc:"5d6 + SAG danno radiante"},
+    {id:"greater_restoration", name:"Ristorare Superiore", minLevel:20, uses:1, type:"heal", dice:"8d8", stat:"wis", desc:"Recupera 8d8 + SAG PF"},
+    {id:"wrath_of_heaven", name:"Ira del Cielo", minLevel:25, uses:1, type:"spell", dice:"8d8", stat:"wis", debuff:{enemyAtk:-3,turns:2}, desc:"8d8 + SAG, -3 Attacco nemico"},
+    {id:"divine_ascension", name:"Ascensione Divina", minLevel:30, uses:1, type:"buff", ac:5, atk:4, turns:3, desc:"+5 CA e +4 Attacco per 3 turni"}
+  ],
+  Ranger:[
+    {id:"poison_arrow", name:"Freccia Avvelenata", minLevel:2, uses:2, type:"attack", mult:1, dot:{dice:"1d6",turns:3}, desc:"Danno arma + 1d6 veleno per 3 turni"},
+    {id:"pinning_shot", name:"Tiro Inchiodante", minLevel:4, uses:2, type:"attack", mult:1.2, debuff:{enemyAtk:-2,turns:2}, desc:"120% danno, -2 Attacco nemico"},
+    {id:"camouflage", name:"Mimetismo", minLevel:6, uses:2, type:"buff", ac:4, turns:2, desc:"+4 CA per 2 turni"},
+    {id:"split_shot", name:"Tiro Frazionato", minLevel:10, uses:1, type:"attack", mult:.8, hits:3, desc:"Tre frecce all'80%"},
+    {id:"piercing_arrow", name:"Freccia Perforante", minLevel:20, uses:1, type:"attack", mult:2.4, desc:"240% del danno dell'arma"},
+    {id:"storm_of_arrows", name:"Tempesta di Frecce", minLevel:25, uses:1, type:"attack", mult:.85, hits:6, desc:"Sei tiri all'85%"},
+    {id:"apex_hunter", name:"Predatore Supremo", minLevel:30, uses:1, type:"attack", mult:3.6, desc:"360% del danno dell'arma"}
+  ],
+  Barbarian:[
+    {id:"savage_blow", name:"Colpo Selvaggio", minLevel:2, uses:2, type:"attack", mult:1.5, desc:"150% del danno dell'arma"},
+    {id:"war_cry", name:"Urlo di Guerra", minLevel:4, uses:2, type:"debuff", enemyAtk:-2, turns:3, desc:"-2 Attacco nemico per 3 turni"},
+    {id:"hurl_axe", name:"Ascia Scagliata", minLevel:6, uses:2, type:"attack", mult:1.7, desc:"170% del danno dell'arma"},
+    {id:"bloodlust", name:"Sete di Sangue", minLevel:10, uses:1, type:"heal", dice:"4d8", stat:"con", desc:"Recupera 4d8 + COS PF"},
+    {id:"mountain_breaker", name:"Spaccamontagne", minLevel:20, uses:1, type:"attack", mult:2.8, desc:"280% del danno dell'arma"},
+    {id:"endless_rage", name:"Furia Senza Fine", minLevel:25, uses:1, type:"buff", atk:5, turns:4, desc:"+5 Attacco per 4 turni"},
+    {id:"world_ender", name:"Fine del Mondo", minLevel:30, uses:1, type:"attack", mult:1.6, hits:4, desc:"Quattro colpi al 160%"}
+  ]
+};
 const RPG_ABILITIES = {
   Fighter:[
     {id:"second_wind", name:"Secondo Fiato", minLevel:1, uses:2, type:"heal", dice:"1d10", stat:"con", desc:"Recupera 1d10 + COS PF"},
@@ -7106,7 +7179,8 @@ const RPG_ABILITIES = {
     {id:"primal_fury", name:"Furia Primordiale", minLevel:18, uses:1, type:"attack", mult:3.5, desc:"350% del danno dell'arma"}
   ]
 };
-function rpgAbilitiesUnlocked(klass, level){ return (RPG_ABILITIES[klass]||[]).slice(); } /* 1.148.3: come in D&D, tutte le abilità della classe sono sempre a disposizione */
+(function(){ Object.keys(RPG_ABILITIES_EXTRA).forEach(k=>{ RPG_ABILITIES[k]=(RPG_ABILITIES[k]||[]).concat(RPG_ABILITIES_EXTRA[k]).sort((a,b)=>a.minLevel-b.minLevel); }); })();
+function rpgAbilitiesUnlocked(klass, level){ return (RPG_ABILITIES[klass]||[]).filter(a=>a.minLevel<=level); }
 function rpgNextAbility(klass, level){ return (RPG_ABILITIES[klass]||[]).find(a=>a.minLevel>level); }
 
 /* ---- Scorte del Mercante: assortimento casuale che si rinnova ogni 15 minuti reali (richiesta
@@ -7214,7 +7288,7 @@ function rpgNewQuest(level){
   // una sola missione attiva alla volta (hero.activeQuest, oggetto singolo), quindi non serviva
   // distinguerla da nessun'altra; ora che possono essercene più di una contemporaneamente serve un
   // identificatore stabile per sapere quale riscuotere/mostrare.
-  return { id:uid(), target, needed, count:0, rewardGold: needed*25+level*10, rewardXp: needed*20+level*8, rewardPotions, rewardItem };
+  return { id:uid(), target, needed, count:0, rewardGold: RPG_GOLD_MUL*(needed*25+level*10), rewardXp: needed*20+level*8, rewardPotions, rewardItem };
 }
 /* ---- Missioni multiple della Gilda (richiesta esplicita di Carmine: "la gilda deve avere più
    missioni da attivare contemporaneamente") ----
@@ -7309,7 +7383,7 @@ function rpgNewHero(name, race, klass, scores, gender){
   const hp = cls.hpBase + mod(stats.con);
   return {
     name, race, klass, gender: (gender==="F"?"F":"M"), title:"Viandante di Hollowmark", backstory: rpgGenerateBackstory(name, race, klass), level:1, xp:0,
-    gold:20, potions:1, herbs:0, ore:0,
+    gold:100, potions:1, herbs:0, ore:0,
     str:stats.str, dex:stats.dex, con:stats.con, int:stats.int, wis:stats.wis, cha:stats.cha,
     maxHp:hp, hp, ac:10+mod(stats.dex),
     weapon:cls.weapon, weaponTier:0, weaponPlus:0, armorTier:0, armorPlus:0,
@@ -7956,12 +8030,14 @@ function rpgEnemyAttackRoll(enemy, hero, defenderBonusAc){
    il prototipo base44 non aveva): qui arrivano come bottino aggiuntivo di ogni combattimento,
    influenzato dal bias di risorse del dungeon, così il ciclo di gioco resta "combatti per
    progredire" come nell'originale, senza passaggi intermedi inventati. */
+/* 1.148.4: l'oro guadagnato era troppo poco rispetto ai prezzi: ricompense triplicate (battaglie, forzieri, enigmi, missioni) */
+const RPG_GOLD_MUL = 3;
 function rpgVictoryRewards(hero, enemy, dungeon){
   const xp = enemy.xp;
   // Bottino aumentato (segnalazione esplicita di Carmine, "migliora la quantità di oro e di oggetti
   // che si trovano"): oro quasi raddoppiato rispetto a prima, erbe/minerale più frequenti e in
   // quantità maggiore, drop di reliquie/equipaggiamento più probabili.
-  const gold = Math.round(xp/1.6) + Math.floor(Math.random()*10) + (enemy.boss?40:0);
+  const gold = RPG_GOLD_MUL*(Math.round(xp/1.6) + Math.floor(Math.random()*10) + (enemy.boss?40:0));
   const bias = (dungeon&&dungeon.bias)||{herb:1,ore:1};
   const herbs = Math.random()<0.6 ? 1+Math.ceil(Math.random()*3*bias.herb) : 0;
   const ore = Math.random()<0.45 ? 1+Math.ceil(Math.random()*2*bias.ore) : 0;
@@ -8105,7 +8181,7 @@ function rpgGenerateDungeonMap(depth, dungeon){
     chests[cx+","+cy] = {
       // Importi aumentati (richiesta esplicita di Carmine): piu' oro per forziere e piu' probabilita'
       // di trovarci dentro anche erbe/minerale insieme, non solo l'uno o l'altro.
-      gold: 15+Math.floor(depth*4)+Math.floor(Math.random()*18),
+      gold: RPG_GOLD_MUL*(15+Math.floor(depth*4)+Math.floor(Math.random()*18)),
       herbs: Math.random()<.65 ? 1+Math.floor(Math.random()*3) : 0,
       ore: Math.random()<.55 ? 1+Math.floor(Math.random()*3) : 0,
       suspicious: Math.random()<.35
@@ -8164,7 +8240,7 @@ function rpgGenerateDungeonMap(depth, dungeon){
       const [lx,ly] = pair[0], [vx,vy] = pair[1];
       const leverKey = lx+","+ly, vaultKey = vx+","+vy;
       levers[leverKey] = { vaultKey, pulled:false };
-      vaults[vaultKey] = { locked:true, gold: 30+Math.floor(depth*6)+Math.floor(Math.random()*24),
+      vaults[vaultKey] = { locked:true, gold: RPG_GOLD_MUL*(30+Math.floor(depth*6)+Math.floor(Math.random()*24)),
         herbs: Math.random()<.5 ? 1+Math.floor(Math.random()*3) : 0, ore: Math.random()<.5 ? 1+Math.floor(Math.random()*3) : 0 };
     }
   }
@@ -10343,7 +10419,7 @@ function rpgViewLevelUp(){
   // nemmeno a livello 999, ma resta qui per non bloccare mai la partita in nessun caso imprevisto.
   if(offered.length===0){
     function claimConsolation(){
-      const consolationGold = 20*hero.level;
+      const consolationGold = RPG_GOLD_MUL*20*hero.level;
       hero.gold = (hero.gold||0) + consolationGold;
       resolvePending();
       toast("+"+consolationGold+" 🪙 al posto del talento.");
@@ -10462,7 +10538,7 @@ function rpgViewDungeonEvent(){
       delete STATE.rpg.dungeonMap.riddles[ev.key];
       let text;
       if(correct){
-        const gold = 20+Math.floor(STATE.rpg.hero.depth*5);
+        const gold = RPG_GOLD_MUL*(20+Math.floor(STATE.rpg.hero.depth*5));
         STATE.rpg.hero.gold += gold;
         text = "Risposta giusta! L'iscrizione si spegne, lasciando cadere +"+gold+" oro.";
       } else {
@@ -10512,7 +10588,7 @@ function rpgViewDungeonEvent(){
         delete STATE.rpg.dungeonMap.sequences[ev.key];
         let text;
         if(correct){
-          const gold = 25+Math.floor(STATE.rpg.hero.depth*5);
+          const gold = RPG_GOLD_MUL*(25+Math.floor(STATE.rpg.hero.depth*5));
           STATE.rpg.hero.gold += gold;
           text = "Sequenza corretta! Il meccanismo si apre, lasciando cadere +"+gold+" oro.";
         } else {
@@ -34788,7 +34864,38 @@ const TAC_SKILLS = [
  S("frantumaossa","barbaro","Frantumaossa",30,"fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.35,{},"Colpo al 140%."),
  S("balzo_brutale","barbaro","Balzo Brutale",60,"fis",{pt:3},R("bersaglio",2,3,3),A("singolo"),1.3,{leapTo:true},"Salti accanto al bersaglio e colpisci al 120%."),
  S("ruggito","barbaro","Ruggito",60,"supp",{pt:3},R("bersaglio",1,2,2),A("cerchio",1),0,{status:{id:"paura",chance:70}},"Paura ad area raggio 1."),
- S("terremoto","barbaro","Terremoto",100,"fis",{pt:6},R("se",0,0,0),A("cerchio",2),0.9,{ignoreFacing:true,status:{id:"prono",chance:40}},"Colpisce tutti entro 2 celle, 40% Prono.")
+ S("terremoto","barbaro","Terremoto",100,"fis",{pt:6},R("se",0,0,0),A("cerchio",2),0.9,{ignoreFacing:true,status:{id:"prono",chance:40}},"Colpisce tutti entro 2 celle, 40% Prono."),
+ /* --- 1.148.4: cinque azioni in più per mestiere --- */
+ S("colpo_scudo","guerriero","Colpo di Scudo",130,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),0.9,{status:{id:"debolezza",chance:70}},"Percossa con lo scudo, indebolisce."),
+ S("carica","guerriero","Carica",140,"fis",{pt:4},R("bersaglio",2,4,3),A("singolo"),1.25,{leapTo:true},"Ti lanci sul nemico e colpisci."),
+ S("ordine_tattico","guerriero","Ordine Tattico",130,"supp",{pt:3},R("bersaglio",0,3,3),A("singolo"),0,{buff:{atk:0.25,dur:3}},"+25% attacco a un alleato per 3 attivazioni."),
+ S("ciclone","guerriero","Ciclone",160,"fis",{pt:5},R("se",0,0,0),A("cerchio",1),0.85,{ignoreFacing:true},"Colpisce tutti intorno a te."),
+ S("colpo_decisivo","guerriero","Colpo Decisivo",190,"fis",{pt:6},R("mischia",1,1,2),A("singolo"),1.7,{critAdd:20},"Colpo potentissimo con più probabilità di critico."),
+ S("palla_fuoco","mago","Palla di Fuoco",140,"mag",{pm:7},R("bersaglio",2,5,4),A("cerchio",2),1.2,{elem:"fiamma",status:{id:"bruciatura",chance:40}},"Grande esplosione di fuoco, raggio 2."),
+ S("catena_fulmini","mago","Catena di Fulmini",150,"mag",{pm:6},R("bersaglio",1,4,4),A("croce",3),1.2,{elem:"fulmine",conductive_bonus:0.25},"Fulmine a croce esteso."),
+ S("silenzio_arcano","mago","Silenzio Arcano",130,"supp",{pm:4},R("bersaglio",1,4,4),A("singolo"),0,{status:{id:"silenzio",chance:80},hostile:true},"Impedisce al bersaglio di lanciare magie."),
+ S("accecare","mago","Accecare",130,"supp",{pm:4},R("bersaglio",1,4,4),A("singolo"),0,{status:{id:"cecita",chance:75},hostile:true},"Acceca il bersaglio."),
+ S("meteora","mago","Meteora",200,"mag",{pm:10},R("bersaglio",3,5,4),A("cerchio",2),1.6,{elem:"fiamma"},"Una roccia infuocata cade dal cielo."),
+ S("sgambetto","ladro","Sgambetto",130,"fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.0,{status:{id:"prono",chance:45}},"Fa cadere il bersaglio."),
+ S("doppia_lama","ladro","Doppia Lama",140,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),0.7,{hits:2},"Due fendenti rapidi."),
+ S("tiro_furtivo","ladro","Tiro Furtivo",140,"dist",{pt:3},R("arco",2,5,5),A("singolo"),1.1,{critAdd:20,req:"arco"},"Tiro ad alto rischio di critico."),
+ S("bomba_fumo","ladro","Bomba Fumogena",140,"supp",{pt:3},R("bersaglio",1,3,3),A("cerchio",1),0,{status:{id:"cecita",chance:70},hostile:true},"Nube che acceca chi vi sta dentro."),
+ S("colpo_mortale","ladro","Colpo Mortale",190,"fis",{pt:5},R("mischia",1,1,2),A("singolo"),1.3,{backBonus:0.5,critAdd:30},"Devastante alle spalle."),
+ S("cura_maggiore","chierico","Cura Maggiore",140,"cura",{pm:8},R("bersaglio",0,4,4),A("singolo"),1.8,{elem:"luce"},"Cura potente a un alleato."),
+ S("preghiera_gruppo","chierico","Preghiera di Gruppo",150,"cura",{pm:9},R("bersaglio",0,3,3),A("cerchio",1),0.9,{elem:"luce"},"Cura tutti gli alleati nell'area."),
+ S("martello_sacro","chierico","Martello Sacro",130,"mag",{pm:5},R("bersaglio",1,3,3),A("singolo"),1.3,{elem:"luce"},"Colpo di luce sul bersaglio."),
+ S("anatema","chierico","Anatema",130,"supp",{pm:4},R("bersaglio",1,4,4),A("singolo"),0,{status:{id:"debolezza",chance:80},hostile:true},"Indebolisce il nemico."),
+ S("giudizio_divino","chierico","Giudizio Divino",190,"mag",{pm:9},R("bersaglio",2,4,4),A("cerchio",1),1.4,{elem:"luce"},"La luce colpisce un gruppo di nemici."),
+ S("tiro_gamba","ranger","Tiro alle Gambe",130,"dist",{pt:3},R("arco",2,5,5),A("singolo"),0.9,{status:{id:"rallentato",chance:80},req:"arco"},"Rallenta il bersaglio."),
+ S("pioggia_frecce","ranger","Pioggia di Frecce",150,"dist",{pt:5},R("arco",3,5,5),A("cerchio",2),0.8,{req:"arco"},"Frecce su un'area ampia."),
+ S("freccia_veleno","ranger","Freccia Avvelenata",130,"dist",{pt:3},R("arco",2,5,5),A("singolo"),0.8,{status:{id:"veleno",chance:80},req:"arco"},"Veleno sul bersaglio."),
+ S("rete","ranger","Rete",140,"supp",{pt:3},R("bersaglio",1,4,3),A("singolo"),0,{status:{id:"immobile",chance:70},hostile:true},"Immobilizza il bersaglio."),
+ S("tiro_perfetto","ranger","Tiro Perfetto",190,"dist",{pt:6},R("arco",2,6,5),A("singolo"),1.7,{critAdd:25,req:"arco"},"Un solo tiro, mirato al punto debole."),
+ S("colpo_furioso","barbaro","Colpo Furioso",130,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),1.5,{},"Colpo violento al 150%."),
+ S("urlo_lacerante","barbaro","Urlo Lacerante",140,"supp",{pt:3},R("bersaglio",1,3,2),A("cerchio",1),0,{status:{id:"debolezza",chance:70},hostile:true},"Indebolisce i nemici vicini."),
+ S("scure_rotante","barbaro","Scure Rotante",150,"fis",{pt:5},R("se",0,0,0),A("cerchio",1),1.1,{ignoreFacing:true},"Giro d'ascia su tutti i lati."),
+ S("carica_selvaggia","barbaro","Carica Selvaggia",140,"fis",{pt:4},R("bersaglio",2,4,3),A("singolo"),1.3,{leapTo:true,status:{id:"prono",chance:30}},"Salti sul nemico e puoi atterrarlo."),
+ S("furia_cieca","barbaro","Furia Cieca",190,"fis",{pt:6},R("mischia",1,1,2),A("singolo"),1.9,{status:{id:"sanguinamento",chance:70}},"Colpo brutale che lacera.")
 ];
 /* reazioni (1 PT, una per attivazione nemica) e passive */
 const TAC_REACTIONS = [
@@ -34797,7 +34904,19 @@ const TAC_REACTIONS = [
   {id:"schivata",job:"ladro",name:"Schivata",ap:100,chance:30,dodge:true,desc:"30% di evitare del tutto un colpo fisico."},
   {id:"intercessione",job:"chierico",name:"Intercessione",ap:100,chance:25,heal:0.1,desc:"25%: curi un alleato colpito del 10% PF."},
   {id:"mira_reattiva",job:"ranger",name:"Mira Reattiva",ap:100,chance:30,pow:0.65,range:true,desc:"30% di rispondere con un tiro."},
-  {id:"furia_reattiva",job:"barbaro",name:"Furia Reattiva",ap:100,chance:100,atkBuff:0.2,desc:"Sotto il 30% PF: +20% attacco fino a fine battaglia."}
+  {id:"furia_reattiva",job:"barbaro",name:"Furia Reattiva",ap:100,chance:100,atkBuff:0.2,desc:"Sotto il 30% PF: +20% attacco fino a fine battaglia."},
+  {id:"parata",job:"guerriero",name:"Parata",ap:130,chance:35,dodge:true,desc:"35% di parare un colpo fisico."},
+  {id:"muro_scudi",job:"guerriero",name:"Muro di Scudi",ap:150,chance:30,magReduce:0.4,desc:"30%: -40% danno magico subito."},
+  {id:"contrincantesimo",job:"mago",name:"Controincantesimo",ap:140,chance:20,magReduce:0.5,desc:"20%: -50% danno magico subito."},
+  {id:"passo_etereo",job:"mago",name:"Passo Etereo",ap:140,chance:25,dodge:true,desc:"25% di evitare un colpo fisico."},
+  {id:"riflessi_felini",job:"ladro",name:"Riflessi Felini",ap:150,chance:40,dodge:true,desc:"40% di evitare un colpo fisico."},
+  {id:"controffensiva",job:"ladro",name:"Controffensiva",ap:140,chance:30,pow:0.8,desc:"30% di rispondere in mischia all'80%."},
+  {id:"egida",job:"chierico",name:"Egida",ap:130,chance:30,magReduce:0.35,desc:"30%: -35% danno magico subito."},
+  {id:"parata_sacra",job:"chierico",name:"Parata Sacra",ap:130,chance:25,dodge:true,desc:"25% di parare un colpo fisico."},
+  {id:"tiro_risposta",job:"ranger",name:"Tiro di Risposta",ap:140,chance:35,pow:0.9,range:true,desc:"35% di rispondere con un tiro al 90%."},
+  {id:"salto_indietro",job:"ranger",name:"Salto Indietro",ap:130,chance:30,dodge:true,desc:"30% di evitare un colpo fisico."},
+  {id:"pelle_dura",job:"barbaro",name:"Pelle Dura",ap:130,chance:35,magReduce:0.3,desc:"35%: -30% danno magico subito."},
+  {id:"rappresaglia",job:"barbaro",name:"Rappresaglia",ap:150,chance:40,pow:0.85,desc:"40% di rispondere in mischia all'85%."}
 ];
 const TAC_PASSIVES = [
   {id:"disciplina",job:"guerriero",name:"Disciplina",ap:60,def:0.10,desc:"+10% difesa."},
@@ -34805,7 +34924,19 @@ const TAC_PASSIVES = [
   {id:"opportunista",job:"ladro",name:"Opportunista",ap:60,flankCrit:15,desc:"+15% critico su fianco e spalle."},
   {id:"fede",job:"chierico",name:"Fede",ap:60,heal:0.10,desc:"+10% cure."},
   {id:"occhio_cacciatore",job:"ranger",name:"Occhio del Cacciatore",ap:100,range:1,desc:"+1 portata agli attacchi a distanza."},
-  {id:"sangue_selvaggio",job:"barbaro",name:"Sangue Selvaggio",ap:60,lowHpDef:0.15,desc:"+15% difesa fisica sotto metà PF."}
+  {id:"sangue_selvaggio",job:"barbaro",name:"Sangue Selvaggio",ap:60,lowHpDef:0.15,desc:"+15% difesa fisica sotto metà PF."},
+  {id:"tempra",job:"guerriero",name:"Tempra",ap:120,gen:true,mulDef:0.08,mulRsd:0.08,desc:"+8% difesa e resistenza."},
+  {id:"maestria_armi",job:"guerriero",name:"Maestria d'Armi",ap:140,gen:true,mulAtk:0.10,hit:5,desc:"+10% attacco, +5% precisione."},
+  {id:"mente_lucida",job:"mago",name:"Mente Lucida",ap:120,gen:true,mulMat:0.08,mulRsd:0.10,desc:"+8% potenza magica, +10% resistenza."},
+  {id:"studioso",job:"mago",name:"Studioso",ap:160,gen:true,mulMat:0.12,desc:"+12% potenza magica."},
+  {id:"passo_leggero",job:"ladro",name:"Passo Leggero",ap:120,gen:true,eva:10,desc:"+10% elusione."},
+  {id:"colpi_mirati",job:"ladro",name:"Colpi Mirati",ap:140,gen:true,critAdd:10,hit:5,desc:"+10% critico, +5% precisione."},
+  {id:"mani_gentili",job:"chierico",name:"Mani Gentili",ap:120,gen:true,healAdd:0.15,desc:"+15% cure."},
+  {id:"aura_protettiva",job:"chierico",name:"Aura Protettiva",ap:140,gen:true,mulRsd:0.12,mulDef:0.06,desc:"+12% resistenza, +6% difesa."},
+  {id:"occhio_acuto",job:"ranger",name:"Occhio Acuto",ap:120,gen:true,hit:10,desc:"+10% precisione."},
+  {id:"passo_silvano",job:"ranger",name:"Passo Silvano",ap:140,gen:true,eva:8,hit:4,desc:"+8% elusione, +4% precisione."},
+  {id:"pelle_orso",job:"barbaro",name:"Pelle d'Orso",ap:120,gen:true,mulDef:0.10,below:0.5,desc:"+10% difesa sotto metà PF."},
+  {id:"ira_interiore",job:"barbaro",name:"Ira Interiore",ap:140,gen:true,mulAtk:0.12,below:0.5,desc:"+12% attacco sotto metà PF."}
 ];
 ["provocazione","trappola","marchio","ruggito"].forEach(id=>{ TAC_SKILLS.find(s=>s.id===id).hostile=true; });
 ["freccia_precisa","raffica","freccia_esplosiva","marchio"].forEach(id=>{ TAC_SKILLS.find(s=>s.id===id).req="arco"; });
@@ -35239,8 +35370,8 @@ TAC_REACTIONS.forEach(r=>TAC_REA_BY_ID[r.id]=r); TAC_PASSIVES.forEach(p=>TAC_PAS
 function tacAbilityKind(id){ return TAC_SKILL_BY_ID[id]?"act":TAC_REA_BY_ID[id]?"rea":TAC_PAS_BY_ID[id]?"pas":null; }
 function tacAbility(id){ return TAC_SKILL_BY_ID[id]||TAC_REA_BY_ID[id]||TAC_PAS_BY_ID[id]||null; }
 function tacJobSkills(job){ return TAC_SKILLS.filter(s=>s.job===job); }
-const TAC_JOBLV_UNLOCK=[1,2,4,6,9], TAC_JOBLV_REA=10, TAC_JOBLV_PAS=5;
-const TAC_LEVEL_UNLOCK=[1,3,5,8,12], TAC_LEVEL_REA=14, TAC_LEVEL_PAS=8;     // soglie della migrazione dal livello personaggio
+const TAC_JOBLV_UNLOCK=[1,2,4,6,9,11,13,15,17,19], TAC_JOBLV_REA=10, TAC_JOBLV_PAS=5;
+const TAC_LEVEL_UNLOCK=[1,3,5,8,12,16,22,30,40,50], TAC_LEVEL_REA=14, TAC_LEVEL_PAS=8;     // soglie della migrazione dal livello personaggio
 function tacJobXpToReach(n){ return n<=1?0:Math.round(40*Math.pow(n-1,1.5)); }
 function tacJobLevelOf(xp){ let n=1; while(n<20 && xp>=tacJobXpToReach(n+1)) n++; return n; }
 function tacUnlockedBy(job,jobLv,byLevel){
@@ -35264,10 +35395,16 @@ function tacAutoSlots(tac,lvl){            // riempie gli slot liberi con le abi
 }
 /* migrazione di un personaggio: crea l'oggetto tac dal livello (idempotente: se esiste e v===1 non tocca nulla) */
 function tacAllPlayerAbilityIds(){ const out=[]; Object.keys(TAC_JOBS).forEach(j=>{ if(!TAC_JOBS[j].from) return; tacJobSkills(j).forEach(x=>out.push(x.id)); TAC_REACTIONS.filter(r=>r.job===j).forEach(r=>out.push(r.id)); TAC_PASSIVES.filter(p=>p.job===j).forEach(p=>out.push(p.id)); }); return out; }
-function tacGrantAll(tac){ tacAllPlayerAbilityIds().forEach(id=>{ if(tac.mastered.indexOf(id)<0) tac.mastered.push(id); }); }
+function tacGrantAll(tac){ /* ripristino 1.148.4: la 1.148.3 le aveva sbloccate tutte per errore. Si tengono solo quelle davvero guadagnate. */
+  const keep=new Set(); const lvl=tac.lvl||1;
+  Object.keys(tac.jobLv||{}).forEach(j=>tacUnlockedBy(j,tac.jobLv[j],false).forEach(id=>keep.add(id)));
+  tacUnlockedBy(tac.job,lvl,true).forEach(id=>keep.add(id));
+  Object.keys(tac.ap||{}).forEach(id=>{ const a=tacAbility(id); if(a&&(+tac.ap[id]||0)>=tacApNeed(a)) keep.add(id); });
+  tac.mastered=tac.mastered.filter(id=>keep.has(id)); keep.forEach(id=>{ if(tac.mastered.indexOf(id)<0) tac.mastered.push(id); });
+}
 function tacUpgradePv(h){                    // 1.146.0 -> 1.147.0: aggiunge PA, livello per gli slot e (per le reclute) l'equipaggiamento; non toglie nulla
   const t=h.tac; if(!t.ap||typeof t.ap!=="object") t.ap={}; t.lvl=Math.max(1,h.level||1); if(!h.equipment&&!h.eq) h.eq={};
-  tacGrantAll(t); t.slots=tacAutoSlots(t,t.lvl); t.pv=TAC_PV; return true;
+  if(t.pv===2) tacGrantAll(t); t.slots=tacAutoSlots(t,t.lvl); t.pv=TAC_PV; return true;
 }
 function tacMigrateChar(h){
   if(h.tac && h.tac.v===TAC_VERSION){ if(h.tac.pv===TAC_PV) return false; return tacUpgradePv(h); }
@@ -35275,7 +35412,7 @@ function tacMigrateChar(h){
   const jl=Math.max(1,Math.min(20,1+Math.floor(lv/3)));
   const tac={v:TAC_VERSION, job, jobLv:{}, jobXp:{}, mastered:tacUnlockedBy(job,lv,true), slots:null, facing:2};
   tac.jobLv[job]=jl; tac.jobXp[job]=tacJobXpToReach(jl);
-  tac.ap={}; tac.lvl=lv; tacGrantAll(tac); tac.slots=tacAutoSlots(tac,lv); tac.pv=TAC_PV; h.tac=tac; if(!h.equipment&&!h.eq) h.eq={}; return true;
+  tac.ap={}; tac.lvl=lv; tac.slots=tacAutoSlots(tac,lv); tac.pv=TAC_PV; h.tac=tac; if(!h.equipment&&!h.eq) h.eq={}; return true;
 }
 /* sblocca per livello di mestiere le abilita' del job (si aggiungono alle padroneggiate); ritorna gli id nuovi */
 function tacGrantJobUnlocks(tac){
@@ -35330,6 +35467,7 @@ function tacMemberOpts(m,inv){
 }
 
 /* ---------- statistiche effettive (stati, buff, passive, terreno) ---------- */
+function tacPasCrit(u){ let c=0; (u.pas||[]).forEach(id=>{ const p=TAC_PAS_BY_ID[id]; if(p&&p.gen&&p.critAdd) c+=p.critAdd; }); return c; }
 function tacHasPas(u,id){ return !!(u.pas&&u.pas.indexOf(id)>=0); }
 let tacEffMemo=null;
 function tacEff(st,u){
@@ -35342,6 +35480,8 @@ function tacEff0(st,u){
   for(const b of u.buffs){ atkM*=(1+(b.atk||0)); defM*=(1+(b.def||0)); rsdM*=(1+(b.rsd||0)); }
   if(tacHasPas(u,"disciplina")) defM*=1.10; if(tacHasPas(u,"concentrazione")) matM*=1.10; if(tacHasPas(u,"fede")) healAdd+=0.10;
   if(tacHasPas(u,"sangue_selvaggio")&&u.hp<=u.maxHp/2) defM*=1.15;
+  if(u.pas){ for(const pid of u.pas){ const p=TAC_PAS_BY_ID[pid]; if(!p||!p.gen) continue; if(p.below&&!(u.hp<=u.maxHp*p.below)) continue;
+    atkM*=1+(p.mulAtk||0); matM*=1+(p.mulMat||0); defM*=1+(p.mulDef||0); rsdM*=1+(p.mulRsd||0); hit+=p.hit||0; eva+=p.eva||0; healAdd+=p.healAdd||0; dmgAdd+=p.dmgAdd||0; } }
   if(u.furia) atkM*=1.2;
   if(u.rage) { /* reserved */ }
   return {atk:u.atk*atkM, mat:u.mat*matM, def:u.def*defM, rsd:u.rsd*rsdM, hitMod:hit, evaMod:eva, dmgAdd, dmgTaken:taken, spdAdd:spd, healAdd};
@@ -35436,7 +35576,7 @@ function tacCalcSkill(st,a,sk,d,fx,fy){
   const A={cAgi:a.cAgi,cInt:a.cInt,atk:ea.atk,mat:ea.mat,hitMod:ea.hitMod,dmgAdd:ea.dmgAdd}, D={cAgi:d.cAgi,cSag:d.cSag,def:ed.def,rsd:ed.rsd,evaMod:ed.evaMod+(td.evaMod||0),dmgTaken:ed.dmgTaken};
   const hit=tacHitChance(A,D,{fam:mag?"mag":(fam==="dist"?"dist":"fis"),never_miss:sk.never_miss},{facing,hh,coverHit:cover});
   const elem=sk.elem||"fisico", aff0=(TAC_FAMILY_AFFINITY[d.family]||{})[elem], aff=aff0==null?1:aff0;
-  const out={ok:true,hit,facing:fc,hh,cover,aff,elem,crit:Math.round(a.crit+(sk.critAdd||0)+((tacHasPas(a,"opportunista")&&fc!=="fronte")?15:0))};
+  const out={ok:true,hit,facing:fc,hh,cover,aff,elem,crit:Math.round(a.crit+(sk.critAdd||0)+tacPasCrit(a)+((tacHasPas(a,"opportunista")&&fc!=="fronte")?15:0))};
   if(sk.pow>0&&!heal){
     const dm=tacDamage(A,D,{fam:mag?"mag":"fis",pow:sk.pow},{facing,hh,aff,extra});
     const hits=sk.hits||1; out.hits=hits; out.min=Math.max(0,dm.min); out.max=Math.max(0,dm.max); out.mult=dm.mult;
@@ -36022,10 +36162,10 @@ function tacMapCheck(id){
   return errs;
 }
 /* ===== Tappa 3 «Padronanza» (1.147.0): PA, oggetti che insegnano, slot per livello, maestria dei mestieri ===== */
-const TAC_PV = 2;                                   // versione dei dati di padronanza dentro hero.tac (tac.v resta 1)
-const TAC_SLOT_LV = {act:[1,1,1,15,30,50], rea:[1,25,50], pas:[1,1,20,40]};
-function tacSlotMax(kind,lvl){ return 99; }   /* 1.148.3: nessun limite agli slot, come in D&D */
-function tacSlotNextLv(kind,lvl){ return 0; }
+const TAC_PV = 3;                                   // versione dei dati di padronanza dentro hero.tac (tac.v resta 1)
+const TAC_SLOT_LV = {act:[1,1,1,1,1,1,5,10,20,30], rea:[1], pas:[1,1,1,1,10,20,30,40]};   /* 1.148.4: 6 azioni subito, fino a 10; 4 passive, fino a 8 */
+function tacSlotMax(kind,lvl){ let n=0; (TAC_SLOT_LV[kind]||[]).forEach(x=>{ if((lvl||1)>=x) n++; }); return n; }
+function tacSlotNextLv(kind,lvl){ const a=TAC_SLOT_LV[kind]||[]; for(let i=0;i<a.length;i++) if((lvl||1)<a[i]) return a[i]; return 0; }
 const TAC_AP_TIER = [60,65,75,85,100,125,155];       // PA per padroneggiare l'abilità di un oggetto, per grado (0-6)
 const TAC_RARITY_NAME = ["Comune","Comune","Non comune","Non comune","Raro","Epico","Leggendario"];
 const TAC_JOB_RATE = 0.5;                           // l'apprendimento dal solo mestiere corrente è la metà
@@ -36046,12 +36186,12 @@ function tacWeaponKind(it){
   if(/lancia|glaivia|picca/.test(n)) return "lancia"; if(/mazza|clava/.test(n)) return "mazza"; if(/spada|lama|zannadrago|sciabola|stocco/.test(n)) return "spada"; return "";
 }
 const TAC_POOL = {
-  weapon:["fendente","affondo","pugnalata","taglio_preciso","frantumaossa","freccia_precisa","spezzaguardia","veleno_lama","raffica","balzo_brutale"],
-  armor:["scudo_acciaio","provocazione","scudo_sacro","barriera","disciplina","sangue_selvaggio","contrattacco","scudo_magico"],
-  helm:["dardo_arcano","fiamma","gelo","benedizione","luce_curativa","concentrazione","fede","marchio","occhio_cacciatore"],
-  gloves:["pugnalata","ira","scossa","trappola","raffica","opportunista","taglio_preciso","luce_purificatrice","frantumaossa"],
-  boots:["passo_ombra","ritirata","balzo_brutale","schivata","mira_reattiva","trappola","ruggito","terremoto"],
-  accessory:["contrattacco","scudo_magico","schivata","intercessione","mira_reattiva","furia_reattiva","disciplina","concentrazione","opportunista","fede","occhio_cacciatore","sangue_selvaggio","rinascita","freccia_esplosiva","luce_purificatrice"]
+  weapon:["fendente","affondo","pugnalata","taglio_preciso","frantumaossa","freccia_precisa","spezzaguardia","veleno_lama","raffica","balzo_brutale","colpo_scudo","carica","doppia_lama","sgambetto","colpo_furioso","tiro_gamba","freccia_veleno","colpo_decisivo","colpo_mortale","tiro_perfetto"],
+  armor:["scudo_acciaio","provocazione","scudo_sacro","barriera","disciplina","sangue_selvaggio","contrattacco","scudo_magico","ordine_tattico","tempra","muro_scudi","egida","pelle_orso","pelle_dura","aura_protettiva"],
+  helm:["dardo_arcano","fiamma","gelo","benedizione","luce_curativa","concentrazione","fede","marchio","occhio_cacciatore","palla_fuoco","catena_fulmini","silenzio_arcano","accecare","cura_maggiore","martello_sacro","anatema","mente_lucida","studioso","occhio_acuto"],
+  gloves:["pugnalata","ira","scossa","trappola","raffica","opportunista","taglio_preciso","luce_purificatrice","frantumaossa","ciclone","scure_rotante","colpi_mirati","maestria_armi","urlo_lacerante","pioggia_frecce","rete","bomba_fumo"],
+  boots:["passo_ombra","ritirata","balzo_brutale","schivata","mira_reattiva","trappola","ruggito","terremoto","carica_selvaggia","passo_leggero","passo_silvano","parata","riflessi_felini","salto_indietro","passo_etereo"],
+  accessory:["contrattacco","scudo_magico","schivata","intercessione","mira_reattiva","furia_reattiva","disciplina","concentrazione","opportunista","fede","occhio_cacciatore","sangue_selvaggio","rinascita","freccia_esplosiva","luce_purificatrice","preghiera_gruppo","giudizio_divino","meteora","furia_cieca","mani_gentili","ira_interiore","controffensiva","rappresaglia","tiro_risposta","contrincantesimo","parata_sacra","tempra"]
 };
 function tacHashStr(s){ let h=2166136261>>>0; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; }
 /* abilità insegnate da un oggetto: campo teaches se presente, altrimenti dedotte da slot e grado (tabella deterministica, nessun dato nuovo nel salvataggio) */
@@ -36099,7 +36239,7 @@ function tacMasteredJobs(tac){ let n=0; Object.keys(TAC_JOBS).forEach(j=>{ const
 function tacMasteryMul(tac){ return 1+0.03*Math.min(3,tac?tacMasteredJobs(tac):0); }
 function tacGearStats(items){ const s={ac:0,atk:0,dmg:0,hp:0}; (items||[]).forEach(it=>{ s.ac+=it.ac||0; s.atk+=it.atk||0; s.dmg+=it.dmgBonus||0; s.hp+=it.hpBonus||0; if(it.slot==="gloves") s.dmg+=Math.floor((it.atk||0)/2); }); return s; }
 /* catalogo oggetti didattici: [nome, slot, grado, [abilità], tipoArma, descrizione] */
-const TAC_ITEMS_RAW = [["Ferro della Prima Guardia","weapon",0,["fendente","scudo_acciaio"],"spada","Forgiato nelle fucine militari ai piedi di Hollowmark."],["Corazza delle Sentinelle","armor",0,["scudo_acciaio","provocazione"],0,"Indossata dalle guardie che presidiano le mura orientali."],["Elmo del Primo Voto","helm",0,["disciplina","fendente"],0,"Conservato nelle caserme delle antiche guarnigioni."],["Guanti del Taglio Rapido","gloves",0,["pugnalata","passo_ombra"],0,"Usati dagli infiltratori delle strade sotterranee."],["Stivali del Ladro Silente","boots",0,["passo_ombra","ritirata"],0,"Ritrovati lungo i passaggi segreti della città vecchia."],["Sigillo della Brace Fredda","accessory",0,["dardo_arcano","fiamma"],0,"Custodito in una bottega di alchimia abbandonata."],["Bastone delle Due Fiamme","weapon",1,["dardo_arcano","concentrazione"],"bastone","Intagliato nel legno di un albero pietrificato."],["Tonaca del Devoto","armor",1,["luce_curativa","benedizione"],0,"Vestita dai guaritori dei villaggi di confine."],["Copricapo del Pellegrino","helm",1,["fede","luce_curativa"],0,"Rinvenuto presso un santuario dimenticato."],["Guanti del Tiratore","gloves",1,["freccia_precisa","trappola"],0,"Realizzati dai cacciatori delle foreste settentrionali."],["Calzari del Sentiero","boots",1,["occhio_cacciatore","freccia_precisa"],0,"Indossati dalle vedette delle terre selvagge."],["Ciondolo del Sangue Vivo","accessory",1,["ira","frantumaossa"],0,"Estratto dalle rovine di un'arena tribale."],["Lancia della Guardia Alta","weapon",2,["affondo","provocazione"],"lancia","Forgiata per i difensori dei valichi montani."],["Maglia delle Catene Rosse","armor",2,["spezzaguardia","disciplina"],0,"Rinvenuta in una fortezza caduta sotto assedio."],["Elmo del Duellante","helm",2,["contrattacco","disciplina"],0,"Appartenuto a un campione delle arene imperiali."],["Guanti della Lama Corta","gloves",2,["taglio_preciso","opportunista"],0,"Fabbricati nelle officine dei mercanti clandestini."],["Stivali della Fuga Stretta","boots",2,["schivata","ritirata"],0,"Nascosti in un rifugio sotto il quartiere mercantile."],["Anello della Scintilla","accessory",2,["scossa","concentrazione"],0,"Recuperato da un laboratorio colpito da un fulmine."],["Mazza del Custode Pallido","weapon",3,["luce_purificatrice","fede"],"mazza","Benedetta nei sotterranei di un monastero in rovina."],["Corazza del Cuore Saldo","armor",3,["scudo_sacro","intercessione"],0,"Appartenuta ai protettori della Cattedrale Sommersa."],["Elmo della Veglia Sacra","helm",3,["intercessione","fede"],0,"Custodito nelle cripte dei sacerdoti guerrieri."],["Guanti della Presa Ferrea","gloves",3,["frantumaossa","furia_reattiva"],0,"Forgiati nelle fornaci delle tribù del nord."],["Stivali del Salto Selvaggio","boots",3,["balzo_brutale","ira"],0,"Ritrovati presso le gole abitate dai clan selvaggi."],["Amuleto della Pelle Dura","accessory",3,["sangue_selvaggio","furia_reattiva"],0,"Ricavato da un antico rito delle montagne."],["Arco delle Foglie Scure","weapon",4,["raffica","marchio"],"arco","Costruito con legno nero delle foreste corrotte."],["Corazza del Passo Ombroso","armor",4,["veleno_lama","opportunista"],0,"Indossata dagli assassini della corte decaduta."],["Elmo dell'Occhio Vigile","helm",4,["mira_reattiva","occhio_cacciatore"],0,"Usato dalle sentinelle delle torri di frontiera."],["Guanti della Mano Fulminea","gloves",4,["scossa","scudo_magico"],0,"Rinvenuti tra le apparecchiature di una torre arcana."],["Stivali della Cenere Viva","boots",4,["balzo_brutale","furia_reattiva"],0,"Realizzati con cuoio trattato nelle miniere di brace."],["Medaglione della Mente Ferma","accessory",4,["concentrazione","barriera"],0,"Ritrovato nella biblioteca sigillata degli arcanisti."],["Martello della Guardia Spezzata","weapon",4,["spezzaguardia","contrattacco"],"martello","Forgiato per abbattere le difese dei colossi."],["Corazza della Runa Profonda","armor",4,["barriera","scudo_magico"],0,"Rinforzata con rune estratte dalle miniere abissali."],["Elmo della Furia Antica","helm",4,["ruggito","sangue_selvaggio"],0,"Rinvenuto in un sepolcro riservato ai capi tribù."],["Guanti del Fulmine Rapido","gloves",4,["mira_reattiva","raffica"],0,"Indossati dagli arcieri delle pattuglie di confine."],["Stivali della Soglia Nera","boots",4,["schivata","passo_ombra"],0,"Fabbricati nei laboratori segreti della città bassa."],["Anello della Luce Integra","accessory",4,["luce_purificatrice","benedizione"],0,"Consacrato presso le sorgenti sacre di Valdombra."],["Ascia della Terra Infranta","weapon",4,["terremoto","frantumaossa"],"ascia","Recuperata da una sala cerimoniale sotterranea."],["Corazza del Martire Silente","armor",4,["rinascita","intercessione"],0,"Rinvenuta nella cripta dei guaritori caduti."],["Bastone del Gelo Profondo","weapon",5,["gelo","barriera"],"bastone","Intagliato nel ghiaccio eterno delle Rovine Gelate."],["Corazza del Sangue Ardente","armor",5,["ira","terremoto"],0,"Forgiata con ferro estratto dalle montagne vulcaniche."],["Elmo del Giuramento Infranto","helm",5,["provocazione","ruggito"],0,"Appartenuto a un comandante caduto in disgrazia."],["Guanti del Colpo Fatale","gloves",5,["taglio_preciso","veleno_lama"],0,"Realizzati per i sicari della nobiltà decaduta."],["Stivali della Corsa Eterea","boots",5,["schivata","balzo_brutale"],0,"Ritrovati nei passaggi sospesi della Fortezza Infestata."],["Sigillo della Seconda Alba","accessory",5,["rinascita","luce_curativa"],0,"Custodito in un altare nascosto sotto la cattedrale."],["Spada della Guardia Eterna","weapon",5,["contrattacco","spezzaguardia"],"spada","Forgiata per i campioni dell'ultima guarnigione."],["Armatura della Tempesta","armor",5,["scudo_magico","scossa"],0,"Rivestita di frammenti di cristallo tempestoso."],["Elmo del Cacciatore Supremo","helm",5,["marchio","occhio_cacciatore"],0,"Indossato dai custodi delle foreste più remote."],["Guanti della Benedizione Rossa","gloves",5,["scudo_sacro","fede"],0,"Consacrati nel santuario dei martiri senza nome."],["Mazza del Sole Sepolto","weapon",6,["rinascita","luce_purificatrice"],"mazza","Riemersa dalle fondamenta di un tempio perduto."],["Corazza del Terremoto Antico","armor",6,["terremoto","sangue_selvaggio"],0,"Forgiata nel cuore incandescente della montagna."],["Elmo della Volontà Assoluta","helm",6,["disciplina","concentrazione"],0,"Custodito nella sala dei sovrani dimenticati."],["Guanti della Lama Fantasma","gloves",6,["opportunista","pugnalata"],0,"Rinvenuti nella dimora dell'ultimo maestro assassino."],["Stivali del Vento Cremisi","boots",6,["raffica","freccia_esplosiva"],0,"Creati con materiali recuperati dalle terre bruciate."],["Reliquiario della Freccia Ardente","accessory",6,["freccia_esplosiva","mira_reattiva"],0,"Racchiuso in una cassa sigillata sotto le mura antiche."],["Pugnale del Velo Silenzioso","weapon",3,["veleno_lama","passo_ombra"],"pugnale","Usato dalle spie che attraversano i canali sotterranei."],["Corazza delle Braci Guardiane","armor",2,["ira","furia_reattiva"],0,"Indossata dai guerrieri delle fornaci settentrionali."],["Elmo della Fiamma Vigile","helm",2,["fiamma","concentrazione"],0,"Ritrovato in un osservatorio degli antichi maghi."],["Guanti del Patto Benedetto","gloves",2,["benedizione","scudo_sacro"],0,"Conservati nell'infermeria di un monastero isolato."],["Stivali del Passo Selvatico","boots",2,["trappola","occhio_cacciatore"],0,"Utilizzati dai guardiacaccia delle paludi occidentali."],["Anello della Lama Riflessa","accessory",3,["affondo","contrattacco"],0,"Rinvenuto nel campo di addestramento dei veterani."],["Spada della Fenditura Profonda","weapon",3,["fendente","spezzaguardia"],"spada","Forgiata con acciaio nero delle fucine abbandonate."],["Corazza della Pietra Vigile","armor",4,["scudo_acciaio","disciplina"],0,"Recuperata dalle mura di una cittadella sotterranea."],["Elmo della Mente Arcana","helm",4,["scudo_magico","concentrazione"],0,"Appartenuto agli studiosi della torre degli astri."],["Guanti della Luce Bianca","gloves",4,["luce_curativa","intercessione"],0,"Usati dai guaritori nelle battaglie delle terre desolate."],["Stivali del Predatore Scarlatto","boots",4,["ritirata","schivata"],0,"Indossati dai ricognitori delle lande insanguinate."],["Anello del Tuono Silente","accessory",4,["scossa","mira_reattiva"],0,"Rinvenuto in una caverna attraversata da correnti arcane."],["Arco della Luna Spezzata","weapon",4,["freccia_precisa","marchio"],"arco","Costruito dagli arcieri che sorvegliavano le rovine lunari."]];
+const TAC_ITEMS_RAW = [["Ferro della Prima Guardia","weapon",0,["fendente","scudo_acciaio"],"spada","Forgiato nelle fucine militari ai piedi di Hollowmark."],["Corazza delle Sentinelle","armor",0,["scudo_acciaio","provocazione"],0,"Indossata dalle guardie che presidiano le mura orientali."],["Elmo del Primo Voto","helm",0,["disciplina","fendente"],0,"Conservato nelle caserme delle antiche guarnigioni."],["Guanti del Taglio Rapido","gloves",0,["pugnalata","passo_ombra"],0,"Usati dagli infiltratori delle strade sotterranee."],["Stivali del Ladro Silente","boots",0,["passo_ombra","ritirata"],0,"Ritrovati lungo i passaggi segreti della città vecchia."],["Sigillo della Brace Fredda","accessory",0,["dardo_arcano","fiamma"],0,"Custodito in una bottega di alchimia abbandonata."],["Bastone delle Due Fiamme","weapon",1,["dardo_arcano","concentrazione"],"bastone","Intagliato nel legno di un albero pietrificato."],["Tonaca del Devoto","armor",1,["luce_curativa","benedizione"],0,"Vestita dai guaritori dei villaggi di confine."],["Copricapo del Pellegrino","helm",1,["fede","luce_curativa"],0,"Rinvenuto presso un santuario dimenticato."],["Guanti del Tiratore","gloves",1,["freccia_precisa","trappola"],0,"Realizzati dai cacciatori delle foreste settentrionali."],["Calzari del Sentiero","boots",1,["occhio_cacciatore","freccia_precisa"],0,"Indossati dalle vedette delle terre selvagge."],["Ciondolo del Sangue Vivo","accessory",1,["ira","frantumaossa"],0,"Estratto dalle rovine di un'arena tribale."],["Lancia della Guardia Alta","weapon",2,["affondo","provocazione"],"lancia","Forgiata per i difensori dei valichi montani."],["Maglia delle Catene Rosse","armor",2,["spezzaguardia","disciplina"],0,"Rinvenuta in una fortezza caduta sotto assedio."],["Elmo del Duellante","helm",2,["contrattacco","disciplina"],0,"Appartenuto a un campione delle arene imperiali."],["Guanti della Lama Corta","gloves",2,["taglio_preciso","opportunista"],0,"Fabbricati nelle officine dei mercanti clandestini."],["Stivali della Fuga Stretta","boots",2,["schivata","ritirata"],0,"Nascosti in un rifugio sotto il quartiere mercantile."],["Anello della Scintilla","accessory",2,["scossa","concentrazione"],0,"Recuperato da un laboratorio colpito da un fulmine."],["Mazza del Custode Pallido","weapon",3,["luce_purificatrice","fede"],"mazza","Benedetta nei sotterranei di un monastero in rovina."],["Corazza del Cuore Saldo","armor",3,["scudo_sacro","intercessione"],0,"Appartenuta ai protettori della Cattedrale Sommersa."],["Elmo della Veglia Sacra","helm",3,["intercessione","fede"],0,"Custodito nelle cripte dei sacerdoti guerrieri."],["Guanti della Presa Ferrea","gloves",3,["frantumaossa","furia_reattiva"],0,"Forgiati nelle fornaci delle tribù del nord."],["Stivali del Salto Selvaggio","boots",3,["balzo_brutale","ira"],0,"Ritrovati presso le gole abitate dai clan selvaggi."],["Amuleto della Pelle Dura","accessory",3,["sangue_selvaggio","furia_reattiva"],0,"Ricavato da un antico rito delle montagne."],["Arco delle Foglie Scure","weapon",4,["raffica","marchio"],"arco","Costruito con legno nero delle foreste corrotte."],["Corazza del Passo Ombroso","armor",4,["veleno_lama","opportunista"],0,"Indossata dagli assassini della corte decaduta."],["Elmo dell'Occhio Vigile","helm",4,["mira_reattiva","occhio_cacciatore"],0,"Usato dalle sentinelle delle torri di frontiera."],["Guanti della Mano Fulminea","gloves",4,["scossa","scudo_magico"],0,"Rinvenuti tra le apparecchiature di una torre arcana."],["Stivali della Cenere Viva","boots",4,["balzo_brutale","furia_reattiva"],0,"Realizzati con cuoio trattato nelle miniere di brace."],["Medaglione della Mente Ferma","accessory",4,["concentrazione","barriera"],0,"Ritrovato nella biblioteca sigillata degli arcanisti."],["Martello della Guardia Spezzata","weapon",4,["spezzaguardia","contrattacco"],"martello","Forgiato per abbattere le difese dei colossi."],["Corazza della Runa Profonda","armor",4,["barriera","scudo_magico"],0,"Rinforzata con rune estratte dalle miniere abissali."],["Elmo della Furia Antica","helm",4,["ruggito","sangue_selvaggio"],0,"Rinvenuto in un sepolcro riservato ai capi tribù."],["Guanti del Fulmine Rapido","gloves",4,["mira_reattiva","raffica"],0,"Indossati dagli arcieri delle pattuglie di confine."],["Stivali della Soglia Nera","boots",4,["schivata","passo_ombra"],0,"Fabbricati nei laboratori segreti della città bassa."],["Anello della Luce Integra","accessory",4,["luce_purificatrice","benedizione"],0,"Consacrato presso le sorgenti sacre di Valdombra."],["Ascia della Terra Infranta","weapon",4,["terremoto","frantumaossa"],"ascia","Recuperata da una sala cerimoniale sotterranea."],["Corazza del Martire Silente","armor",4,["rinascita","intercessione"],0,"Rinvenuta nella cripta dei guaritori caduti."],["Bastone del Gelo Profondo","weapon",5,["gelo","barriera"],"bastone","Intagliato nel ghiaccio eterno delle Rovine Gelate."],["Corazza del Sangue Ardente","armor",5,["ira","terremoto"],0,"Forgiata con ferro estratto dalle montagne vulcaniche."],["Elmo del Giuramento Infranto","helm",5,["provocazione","ruggito"],0,"Appartenuto a un comandante caduto in disgrazia."],["Guanti del Colpo Fatale","gloves",5,["taglio_preciso","veleno_lama"],0,"Realizzati per i sicari della nobiltà decaduta."],["Stivali della Corsa Eterea","boots",5,["schivata","balzo_brutale"],0,"Ritrovati nei passaggi sospesi della Fortezza Infestata."],["Sigillo della Seconda Alba","accessory",5,["rinascita","luce_curativa"],0,"Custodito in un altare nascosto sotto la cattedrale."],["Spada della Guardia Eterna","weapon",5,["contrattacco","spezzaguardia"],"spada","Forgiata per i campioni dell'ultima guarnigione."],["Armatura della Tempesta","armor",5,["scudo_magico","scossa"],0,"Rivestita di frammenti di cristallo tempestoso."],["Elmo del Cacciatore Supremo","helm",5,["marchio","occhio_cacciatore"],0,"Indossato dai custodi delle foreste più remote."],["Guanti della Benedizione Rossa","gloves",5,["scudo_sacro","fede"],0,"Consacrati nel santuario dei martiri senza nome."],["Mazza del Sole Sepolto","weapon",6,["rinascita","luce_purificatrice"],"mazza","Riemersa dalle fondamenta di un tempio perduto."],["Corazza del Terremoto Antico","armor",6,["terremoto","sangue_selvaggio"],0,"Forgiata nel cuore incandescente della montagna."],["Elmo della Volontà Assoluta","helm",6,["disciplina","concentrazione"],0,"Custodito nella sala dei sovrani dimenticati."],["Guanti della Lama Fantasma","gloves",6,["opportunista","pugnalata"],0,"Rinvenuti nella dimora dell'ultimo maestro assassino."],["Stivali del Vento Cremisi","boots",6,["raffica","freccia_esplosiva"],0,"Creati con materiali recuperati dalle terre bruciate."],["Reliquiario della Freccia Ardente","accessory",6,["freccia_esplosiva","mira_reattiva"],0,"Racchiuso in una cassa sigillata sotto le mura antiche."],["Pugnale del Velo Silenzioso","weapon",3,["veleno_lama","passo_ombra"],"pugnale","Usato dalle spie che attraversano i canali sotterranei."],["Corazza delle Braci Guardiane","armor",2,["ira","furia_reattiva"],0,"Indossata dai guerrieri delle fornaci settentrionali."],["Elmo della Fiamma Vigile","helm",2,["fiamma","concentrazione"],0,"Ritrovato in un osservatorio degli antichi maghi."],["Guanti del Patto Benedetto","gloves",2,["benedizione","scudo_sacro"],0,"Conservati nell'infermeria di un monastero isolato."],["Stivali del Passo Selvatico","boots",2,["trappola","occhio_cacciatore"],0,"Utilizzati dai guardiacaccia delle paludi occidentali."],["Anello della Lama Riflessa","accessory",3,["affondo","contrattacco"],0,"Rinvenuto nel campo di addestramento dei veterani."],["Spada della Fenditura Profonda","weapon",3,["fendente","spezzaguardia"],"spada","Forgiata con acciaio nero delle fucine abbandonate."],["Corazza della Pietra Vigile","armor",4,["scudo_acciaio","disciplina"],0,"Recuperata dalle mura di una cittadella sotterranea."],["Elmo della Mente Arcana","helm",4,["scudo_magico","concentrazione"],0,"Appartenuto agli studiosi della torre degli astri."],["Guanti della Luce Bianca","gloves",4,["luce_curativa","intercessione"],0,"Usati dai guaritori nelle battaglie delle terre desolate."],["Stivali del Predatore Scarlatto","boots",4,["ritirata","schivata"],0,"Indossati dai ricognitori delle lande insanguinate."],["Anello del Tuono Silente","accessory",4,["scossa","mira_reattiva"],0,"Rinvenuto in una caverna attraversata da correnti arcane."],["Arco della Luna Spezzata","weapon",4,["freccia_precisa","marchio"],"arco","Costruito dagli arcieri che sorvegliavano le rovine lunari."],["Scudo della Muraglia", "armor", 3, ["colpo_scudo", "ordine_tattico"], 0, "Portato dalla guardia scelta che difese le porte nord."],["Corazza del Comandante", "armor", 4, ["muro_scudi", "tempra"], 0, "Appartenne a un capitano caduto sulle mura."],["Armatura delle Mille Battaglie", "armor", 5, ["pelle_orso", "ciclone"], 0, "Ogni ammaccatura racconta uno scontro sopravvissuto."],["Lama del Cavaliere Errante", "weapon", 3, ["carica", "colpo_furioso"], "spada", "Forgiata per chi combatte sempre in prima linea."],["Spadone del Giudice", "weapon", 5, ["colpo_decisivo", "maestria_armi"], "spada", "Si dice che non sbagli mai bersaglio."],["Ascia dell'Orda", "weapon", 4, ["scure_rotante", "carica_selvaggia"], "ascia", "Usata dai razziatori delle steppe di cenere."],["Martello del Furore", "weapon", 5, ["furia_cieca", "rappresaglia"], "martello", "Pesa quanto un'ira antica."],["Pugnale delle Mille Notti", "weapon", 3, ["doppia_lama", "sgambetto"], "pugnale", "Silenzioso come un respiro trattenuto."],["Stiletto dell'Ombra Lunga", "weapon", 5, ["colpo_mortale", "colpi_mirati"], "pugnale", "Mai estratto alla luce del sole."],["Arco del Cacciatore Silenzioso", "weapon", 3, ["tiro_gamba", "occhio_acuto"], "arco", "Costruito in legno di tasso bianco."],["Arco dell'Alba Rossa", "weapon", 5, ["tiro_perfetto", "pioggia_frecce"], "arco", "Le sue frecce fischiano prima di colpire."],["Arco del Veleno Lento", "weapon", 4, ["freccia_veleno", "passo_silvano"], "arco", "Le punte sono sempre umide."],["Bastone del Tuono Antico", "weapon", 4, ["catena_fulmini", "studioso"], "bastone", "Conserva l'eco di una tempesta."],["Bastone della Brace Viva", "weapon", 5, ["palla_fuoco", "meteora"], "bastone", "Tiepido anche d'inverno."],["Verga del Silenzio", "weapon", 3, ["silenzio_arcano", "accecare"], "bastone", "Intagliata con rune dell'oblio."],["Mazza dell'Alba", "weapon", 3, ["martello_sacro", "anatema"], "mazza", "Consacrata a un tempio dimenticato."],["Mazza del Giudizio Eterno", "weapon", 5, ["giudizio_divino", "cura_maggiore"], "mazza", "Pesa sulla coscienza di chi la impugna."],["Elmo del Vigile", "helm", 3, ["occhio_acuto", "rete"], 0, "Montato di sentinella sulla torre est."],["Cerchietto dello Studioso", "helm", 3, ["mente_lucida", "silenzio_arcano"], 0, "Indossato da chi legge sino all'alba."],["Corona del Saggio Guaritore", "helm", 4, ["preghiera_gruppo", "mani_gentili"], 0, "Aiuta a ricordare ogni preghiera."],["Maschera del Predatore", "helm", 4, ["tiro_furtivo", "passo_leggero"], 0, "Offusca il volto, non lo sguardo."],["Guanti del Fabbro di Guerra", "gloves", 3, ["ciclone", "maestria_armi"], 0, "Spessi quanto basta per afferrare il ferro rovente."],["Guanti del Tessitore d'Ombre", "gloves", 4, ["bomba_fumo", "colpi_mirati"], 0, "Tessuti con filo di notte."],["Manopole dell'Urlo Lacerante", "gloves", 4, ["urlo_lacerante", "pelle_dura"], 0, "Rimbombano quando serri i pugni."],["Guanti del Ragno", "gloves", 3, ["rete", "freccia_veleno"], 0, "Lasciano fili sottili dietro di sé."],["Stivali del Corriere", "boots", 3, ["passo_leggero", "parata"], 0, "Fatti per correre senza mai guardare indietro."],["Stivali del Saltatore", "boots", 4, ["salto_indietro", "tiro_gamba"], 0, "Ogni passo rimbalza un po' più in alto."],["Sandali del Pellegrino", "boots", 3, ["parata_sacra", "egida"], 0, "Consumati da cento santuari."],["Calzari dell'Eco Spezzato", "boots", 5, ["passo_etereo", "contrincantesimo"], 0, "Ogni passo lascia due impronte."],["Anello del Fulmine Domato", "accessory", 4, ["catena_fulmini", "mente_lucida"], 0, "Sfrigola quando lo sfreghi."],["Amuleto del Cuore Saldo", "accessory", 3, ["tempra", "parata"], 0, "Pulsa piano contro il petto."],["Medaglione della Luce Gentile", "accessory", 4, ["cura_maggiore", "aura_protettiva"], 0, "Tiepido come un mattino d'estate."],["Sigillo della Caccia Infinita", "accessory", 5, ["tiro_risposta", "occhio_acuto"], 0, "Inciso con la costellazione del Cervo."],["Talismano dell'Orso Grigio", "accessory", 4, ["pelle_orso", "ira_interiore"], 0, "Un dente grande quanto un pollice."],["Fibbia del Duellante", "accessory", 4, ["controffensiva", "riflessi_felini"], 0, "Appartenne a un maestro di scherma."]];
 const TAC_ITEMS = TAC_ITEMS_RAW.map((r,i)=>({n:r[0],s:r[1],t:r[2],a:r[3],k:r[4]||"",l:r[5]||"",i}));
 const TAC_STAT = {
   armor:{ac:[0,1,3,4,6,7,9]}, helm:{ac:[1,1,2,2,3,4,5],hp:[0,2,4,6,8,10,12]}, gloves:{atk:[1,1,2,2,3,4,5]}, boots:{ac:[1,1,1,2,2,3,4]},
@@ -36366,7 +36506,7 @@ function tacBattleMuls(st){ const bon=Math.min(0.2,0.05*tacLawsRespected(st)), a
 function tacXpNeed(l){ return Math.round(60*Math.pow(l,1.65)); }
 function tacMissionReward(L,rank,grade,first){
   const gm=[1,1.1,1.25,1.5][grade]||1, dxp=Math.max(40,tacXpNeed(L+1)-tacXpNeed(L)), f=first?1:0.5;
-  const xp=Math.round(dxp*(0.30+0.05*rank)*gm*f), gold=Math.round((xp*0.8+20*rank)*(first?1:0.8));
+  const xp=Math.round(dxp*(0.30+0.05*rank)*gm*f), gold=3*Math.round((xp*0.8+20*rank)*(first?1:0.8));
   const pa=Math.round((12+3*rank+[0,3,6,10][grade])*(first?1:0.5)), rep=first?30+grade*15:2+grade;
   return {xp,gold,pa,rep};
 }
@@ -37691,7 +37831,7 @@ function coMestieri(root){
     card.innerHTML='<div class="n" style="font:700 14px Cinzel,serif">'+esc(J.name)+'</div><div class="muted">'+esc(J.role)+'<br>Liv. mestiere '+((tac.jobLv&&tac.jobLv[j])||0)+' · MOV '+J.mov+' SAL '+J.jmp+'</div>';
     const a=$("div","acts"); a.appendChild(coBtn(j===job?"In uso":"Scegli",()=>{ C.tacSetJob(tac,j); try{persist();}catch(e){} coPick=null; coRedraw(); },j===job?"g on":"",j===job)); card.appendChild(a); g.appendChild(card); }); root.appendChild(g);
   tac.lvl=ch.level; const sl=C.tacCleanSlots(tac,ch.level); root.appendChild($("h3",null,"Abilità equipaggiate"));
-  [["act","Azioni"],["rea","Reazioni"],["pas","Passive"]].forEach(([k,label])=>{ const nx=0, n=(sl[k]||[]).length+1; root.appendChild($("div","muted",label+" ("+(sl[k]||[]).length+" equipaggiate, senza limite)")); const row=$("div","sl");
+  [["act","Azioni"],["rea","Reazioni"],["pas","Passive"]].forEach(([k,label])=>{ const n=C.tacSlotMax(k,ch.level), nx=C.tacSlotNextLv(k,ch.level); root.appendChild($("div","muted",label+" ("+n+(nx?" · altro slot al livello "+nx:"")+")")); const row=$("div","sl");
     for(let i=0;i<n;i++){ const id=sl[k][i], b=coBtn("",()=>{ coPick=(coPick&&coPick.k===k&&coPick.i===i)?null:{k,i}; coRedraw(); },(coPick&&coPick.k===k&&coPick.i===i)?"on":""); const a=id&&C.tacAbility(id); b.innerHTML=id?(esc(a?a.name:id)+"<small>"+esc(k==="act"?costLabel(a):(a&&a.desc)||"")+"</small>"):"<small>vuoto</small>"; row.appendChild(b); }
     root.appendChild(row); });
   if(coPick){ const k=coPick.k; const opts=tac.mastered.filter(id=>C.tacAbilityKind(id)===k); root.appendChild($("h3",null,"Scegli per lo slot"));
@@ -37778,7 +37918,7 @@ function coPadronanza(root){
     const got=ids.filter(id=>tac.mastered.indexOf(id)>=0).length, lv=(tac.jobLv&&tac.jobLv[j])||0, x0=C.tacJobXpToReach(Math.max(1,lv)), x1=C.tacJobXpToReach(lv+1), row=$("div","jr");
     row.innerHTML="<div style='display:flex;justify-content:space-between;gap:8px'><b>"+esc(J.name)+(j===job?" · in uso":"")+"</b><span class='muted'>"+got+"/"+ids.length+(got===ids.length?" · Maestro":"")+"</span></div><div class='muted'>"+(lv?("Livello mestiere "+lv+(lv>=20?" (massimo)":" · "+Math.max(0,(tac.jobXp[j]||0)-x0)+"/"+(x1-x0))):"Mai esercitato")+"</div>";
     row.appendChild(xpBar(got,ids.length)); dj.appendChild(row); }); root.appendChild(dj);
-  const ds=$("details","acc"); ds.appendChild($("summary",null,"Slot di abilità")); [["act","Azioni"],["rea","Reazioni"],["pas","Passive"]].forEach(([k,n])=>{ ds.appendChild($("div","muted","<b>"+n+"</b>: nessun limite, tutte le abilità sono tue")); }); root.appendChild(ds);
+  const ds=$("details","acc"); ds.appendChild($("summary",null,"Slot di abilità")); [["act","Azioni"],["rea","Reazioni"],["pas","Passive"]].forEach(([k,n])=>{ const mx=C.tacSlotMax(k,ch.level), nx=C.tacSlotNextLv(k,ch.level); ds.appendChild($("div","muted","<b>"+n+"</b>: "+mx+" slot"+(nx?" · il prossimo al livello "+nx:" · al massimo"))); }); root.appendChild(ds);
 }
 function coEquip(root){
   sweepEq(); const ch=charPick(root), isHero=coSel==="hero", map=isHero?(ch.equipment||(ch.equipment={})):(ch.eq=ch.eq||{});
@@ -55006,7 +55146,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.148.3";
+    var __me="1.148.4";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -55042,7 +55182,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.147.0"; // 2026-12-16: Padronanza (PA in battaglia, 67 oggetti che insegnano abilita, Pietre di Studio, Emporio del Sapere, slot per livello, maestria dei mestieri, reclute fino a 8)
 //var ROLLONE_CONTENT_VERSION = "1.148.1"; // 2026-12-16: illustrazioni offline
 //var ROLLONE_CONTENT_VERSION = "1.148.2";
-var ROLLONE_CONTENT_VERSION = "1.148.3"; // 2026-12-17: tutte le abilita sempre disponibili (RPG e Battaglia Tattica), senza limite di slot; // // 2026-12-16: illustrazioni offline, tutte le abilita attive, rigenerazione ogni 6 secondi fuori combattimento
+//var ROLLONE_CONTENT_VERSION = "1.148.3";
+var ROLLONE_CONTENT_VERSION = "1.148.4"; // 2026-12-17: 30 azioni, 12 reazioni e 12 passive nuove, 36 oggetti didattici, 16 equip, piu slot, oro x3; // // 2026-12-17: tutte le abilita sempre disponibili (RPG e Battaglia Tattica), senza limite di slot; // // 2026-12-16: illustrazioni offline, tutte le abilita attive, rigenerazione ogni 6 secondi fuori combattimento
 //var ROLLONE_CONTENT_VERSION = "1.148.0"; // 2026-12-16: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
