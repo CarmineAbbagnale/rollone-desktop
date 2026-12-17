@@ -6267,7 +6267,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.148.2"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.148.3"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7106,7 +7106,7 @@ const RPG_ABILITIES = {
     {id:"primal_fury", name:"Furia Primordiale", minLevel:18, uses:1, type:"attack", mult:3.5, desc:"350% del danno dell'arma"}
   ]
 };
-function rpgAbilitiesUnlocked(klass, level){ const all=!!(typeof STATE!=="undefined"&&STATE&&STATE.rpg&&STATE.rpg.allAbilities); return (RPG_ABILITIES[klass]||[]).filter(a=>all||a.minLevel<=level); }
+function rpgAbilitiesUnlocked(klass, level){ return (RPG_ABILITIES[klass]||[]).slice(); } /* 1.148.3: come in D&D, tutte le abilità della classe sono sempre a disposizione */
 function rpgNextAbility(klass, level){ return (RPG_ABILITIES[klass]||[]).find(a=>a.minLevel>level); }
 
 /* ---- Scorte del Mercante: assortimento casuale che si rinnova ogni 15 minuti reali (richiesta
@@ -16576,11 +16576,6 @@ function viewSettings(){
   const wrap=el("div",{class:"grid"});
   wrap.append(el("h2",{style:"color:var(--gold2)"},"⚙ Impostazioni"));
   wrap.append(artOfflineCard());
-  { const card=el("div",{class:"card"}); const cb=el("input",{type:"checkbox",id:"mrAllAb"}); cb.checked=!!(STATE.rpg&&STATE.rpg.allAbilities);
-    cb.onchange=()=>{ STATE.rpg=STATE.rpg||{}; STATE.rpg.allAbilities=cb.checked; try{persist();}catch(e){} toast(cb.checked?"Tutte le abilità attive sono disponibili in combattimento":"Abilità sbloccate per livello"); };
-    card.append(el("h3",{style:"margin:0 0 6px"},"⚔ Mini gioco"),
-      el("label",{style:"display:flex;gap:10px;align-items:flex-start;cursor:pointer"},cb,el("span",{},"Tutte le abilità attive subito disponibili",el("br"),el("span",{class:"muted",style:"font-size:13px"},"In combattimento hai a disposizione tutte le abilità della tua classe, a qualunque livello. Gli usi per discesa restano quelli previsti. I talenti di recupero PF funzionano sempre: fuori dal combattimento recuperi ogni 6 secondi."))));
-    wrap.append(card); }
   const d=collectData();
   const stat=DATA_KEYS.map(x=>`${(d[x.k]||[]).length} ${x.label}`).join(" · ");
   const row="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px";
@@ -35268,9 +35263,11 @@ function tacAutoSlots(tac,lvl){            // riempie gli slot liberi con le abi
   return out;
 }
 /* migrazione di un personaggio: crea l'oggetto tac dal livello (idempotente: se esiste e v===1 non tocca nulla) */
+function tacAllPlayerAbilityIds(){ const out=[]; Object.keys(TAC_JOBS).forEach(j=>{ if(!TAC_JOBS[j].from) return; tacJobSkills(j).forEach(x=>out.push(x.id)); TAC_REACTIONS.filter(r=>r.job===j).forEach(r=>out.push(r.id)); TAC_PASSIVES.filter(p=>p.job===j).forEach(p=>out.push(p.id)); }); return out; }
+function tacGrantAll(tac){ tacAllPlayerAbilityIds().forEach(id=>{ if(tac.mastered.indexOf(id)<0) tac.mastered.push(id); }); }
 function tacUpgradePv(h){                    // 1.146.0 -> 1.147.0: aggiunge PA, livello per gli slot e (per le reclute) l'equipaggiamento; non toglie nulla
   const t=h.tac; if(!t.ap||typeof t.ap!=="object") t.ap={}; t.lvl=Math.max(1,h.level||1); if(!h.equipment&&!h.eq) h.eq={};
-  t.slots=tacAutoSlots(t,t.lvl); t.pv=TAC_PV; return true;
+  tacGrantAll(t); t.slots=tacAutoSlots(t,t.lvl); t.pv=TAC_PV; return true;
 }
 function tacMigrateChar(h){
   if(h.tac && h.tac.v===TAC_VERSION){ if(h.tac.pv===TAC_PV) return false; return tacUpgradePv(h); }
@@ -35278,7 +35275,7 @@ function tacMigrateChar(h){
   const jl=Math.max(1,Math.min(20,1+Math.floor(lv/3)));
   const tac={v:TAC_VERSION, job, jobLv:{}, jobXp:{}, mastered:tacUnlockedBy(job,lv,true), slots:null, facing:2};
   tac.jobLv[job]=jl; tac.jobXp[job]=tacJobXpToReach(jl);
-  tac.ap={}; tac.lvl=lv; tac.slots=tacAutoSlots(tac,lv); tac.pv=TAC_PV; h.tac=tac; if(!h.equipment&&!h.eq) h.eq={}; return true;
+  tac.ap={}; tac.lvl=lv; tacGrantAll(tac); tac.slots=tacAutoSlots(tac,lv); tac.pv=TAC_PV; h.tac=tac; if(!h.equipment&&!h.eq) h.eq={}; return true;
 }
 /* sblocca per livello di mestiere le abilita' del job (si aggiungono alle padroneggiate); ritorna gli id nuovi */
 function tacGrantJobUnlocks(tac){
@@ -36025,10 +36022,10 @@ function tacMapCheck(id){
   return errs;
 }
 /* ===== Tappa 3 «Padronanza» (1.147.0): PA, oggetti che insegnano, slot per livello, maestria dei mestieri ===== */
-const TAC_PV = 1;                                   // versione dei dati di padronanza dentro hero.tac (tac.v resta 1)
+const TAC_PV = 2;                                   // versione dei dati di padronanza dentro hero.tac (tac.v resta 1)
 const TAC_SLOT_LV = {act:[1,1,1,15,30,50], rea:[1,25,50], pas:[1,1,20,40]};
-function tacSlotMax(kind,lvl){ let n=0; (TAC_SLOT_LV[kind]||[]).forEach(x=>{ if((lvl||1)>=x) n++; }); return n; }
-function tacSlotNextLv(kind,lvl){ const a=TAC_SLOT_LV[kind]||[]; for(let i=0;i<a.length;i++) if((lvl||1)<a[i]) return a[i]; return 0; }
+function tacSlotMax(kind,lvl){ return 99; }   /* 1.148.3: nessun limite agli slot, come in D&D */
+function tacSlotNextLv(kind,lvl){ return 0; }
 const TAC_AP_TIER = [60,65,75,85,100,125,155];       // PA per padroneggiare l'abilità di un oggetto, per grado (0-6)
 const TAC_RARITY_NAME = ["Comune","Comune","Non comune","Non comune","Raro","Epico","Leggendario"];
 const TAC_JOB_RATE = 0.5;                           // l'apprendimento dal solo mestiere corrente è la metà
@@ -36378,7 +36375,7 @@ function tacMissionUnlocked(tm,idx){ if(idx<=0) return true; const prev=TAC_MISS
 
 const TAC4X={tacBasicSkill,TAC_LAWS,TAC_LAW_IDS,TAC_OBJS,TAC_RANKS,TAC_MISSIONS,TAC_BOSSES,TAC_GRADES,tacSpecCreature,tacMissionEnemies,tacBossOpts,tacBossEnemy,tacLevelFor,tacLawCheckAct,tacLawsFor,tacPenalize,tacDeployCells,tacDeployMove,tacDeployAuto,tacDeployEnd,tacFaceFoes,tacObjCells,tacObjProgress,tacObjText,tacRoundTick,tacCheckPhases,tacBossPhaseOf,tacGradeOf,tacBattleMuls,tacLawsRespected,tacMissionReward,tacRankOf,tacMissionUnlocked,tacXpNeed,TAC_CUT,tacCutter};
 
-return {TAC_PV,TAC_SLOT_LV,tacSlotMax,tacSlotNextLv,TAC_AP_TIER,TAC_RARITY_NAME,TAC_JOB_RATE,TAC_STONE_AP,tacApNeed,tacBattlePa,tacDiffMul,tacWeaponKind,tacTeachesOf,tacEquippedItems,tacWkOf,tacLearning,tacGainAp,tacApplyStone,tacMasteredJobs,tacMasteryMul,tacGearStats,TAC_ITEMS,tacItemTemplate,tacItemPrice,tacShopStock,tacDropItem,tacUpgradePv,tacHashStr,TAC_POOL,tacSkillText,tacRng,tacP,tacC,TAC_JOBS,TAC_SKILLS,TAC_REACTIONS,TAC_PASSIVES,TAC_SKILL_BY_ID,TAC_MAPS,TAC_TERRAINS,TAC_STATUS,TAC_FAMILY_AFFINITY,TAC_FACING,TAC_DIRS,TAC_MONSTER_TABLE,TAC_ROLES,TAC_CLASS_TO_JOB,TAC_ELEMENTS,tacDerive,tacFacingClass,tacHeightBonus,tacHitChance,tacDamage,tacRoll,tacNextActor,tacForecast,tacParseMap,tacReach,tacEnemyOpts,tacEnemyLevel,tacHeroOpts,tacGregarioOpts,tacMapOf,tacCell,tacKey,tacMakeUnit,tacCreateBattle,tacUnit,tacAlive,tacAt,tacMoveArea,tacPathTo,tacDirTo,tacLos,tacAttackInfo,tacTargetsFrom,tacCalc,tacBeginTurn,tacPatchBattle,tacStartActivation,tacRefreshSpd,tacAddStatus,tacRemoveStatus,tacEndActivation,tacKill,tacDispatch,tacAiPlan,tacRunAiTurn,tacStart,tacSimulate,tacMapCheck,TAC_VERSION,
+return {TAC_PV,TAC_SLOT_LV,tacGrantAll,tacSlotMax,tacSlotNextLv,TAC_AP_TIER,TAC_RARITY_NAME,TAC_JOB_RATE,TAC_STONE_AP,tacApNeed,tacBattlePa,tacDiffMul,tacWeaponKind,tacTeachesOf,tacEquippedItems,tacWkOf,tacLearning,tacGainAp,tacApplyStone,tacMasteredJobs,tacMasteryMul,tacGearStats,TAC_ITEMS,tacItemTemplate,tacItemPrice,tacShopStock,tacDropItem,tacUpgradePv,tacHashStr,TAC_POOL,tacSkillText,tacRng,tacP,tacC,TAC_JOBS,TAC_SKILLS,TAC_REACTIONS,TAC_PASSIVES,TAC_SKILL_BY_ID,TAC_MAPS,TAC_TERRAINS,TAC_STATUS,TAC_FAMILY_AFFINITY,TAC_FACING,TAC_DIRS,TAC_MONSTER_TABLE,TAC_ROLES,TAC_CLASS_TO_JOB,TAC_ELEMENTS,tacDerive,tacFacingClass,tacHeightBonus,tacHitChance,tacDamage,tacRoll,tacNextActor,tacForecast,tacParseMap,tacReach,tacEnemyOpts,tacEnemyLevel,tacHeroOpts,tacGregarioOpts,tacMapOf,tacCell,tacKey,tacMakeUnit,tacCreateBattle,tacUnit,tacAlive,tacAt,tacMoveArea,tacPathTo,tacDirTo,tacLos,tacAttackInfo,tacTargetsFrom,tacCalc,tacBeginTurn,tacPatchBattle,tacStartActivation,tacRefreshSpd,tacAddStatus,tacRemoveStatus,tacEndActivation,tacKill,tacDispatch,tacAiPlan,tacRunAiTurn,tacStart,tacSimulate,tacMapCheck,TAC_VERSION,
  TAC_MON_SKILLS,TAC_MON_SKILL_BY_ID,TAC_MON_SKILLS_OF,TAC_PROFILES,TAC_REA_BY_ID,TAC_PAS_BY_ID,TAC_JOBLV_UNLOCK,TAC_JOBLV_REA,TAC_JOBLV_PAS,TAC_LEVEL_UNLOCK,tacAbility,tacAbilityKind,tacJobSkills,tacUnlockedBy,tacMigrateChar,tacGrantJobUnlocks,tacGainJobXp,tacSetJob,tacSetSlot,tacCleanSlots,tacAutoSlots,tacGenRecruit,tacMemberOpts,tacMemberLevelUp,tacMemberXpForLevel,TAC_RECRUIT_COSTS,TAC_COMPANY_MAX,TAC_SLOT_MAX,tacEff,tacTer,tacRangeCells,tacAreaCells,tacCellInRange,tacSkillCheck,tacPreviewSkill,tacCalcSkill,tacSkillUsable,tacBasicSkill,tacSkillCost,tacJobXpToReach,tacJobLevelOf,tacStatusChance,tacCrystalAt,tacAiActs,tacIsHostile,tacLoadoutOf,TAC_STATUS_BOSS,tacAddStatus,tacKill,tacSelfDamage,tacEndActivation,tacHash,tacCanMove,tacSilenced,tacIsHostileStatus,tacCellFree,tacLandingFor,tacRefreshSpd,TAC_PT_MAX,tacActCheck,tacHasPas,tacTerrOf,TAC_MAPS,TAC_MAP_ORDER,tacMapCheck,tacPatchBattle,tacCheckEnd,tacDispatch,tacDispatch0,tacMapOf,...TAC4X};
 })();
 if(typeof module!=="undefined") module.exports=MRTAC_CORE;
@@ -37694,7 +37691,7 @@ function coMestieri(root){
     card.innerHTML='<div class="n" style="font:700 14px Cinzel,serif">'+esc(J.name)+'</div><div class="muted">'+esc(J.role)+'<br>Liv. mestiere '+((tac.jobLv&&tac.jobLv[j])||0)+' · MOV '+J.mov+' SAL '+J.jmp+'</div>';
     const a=$("div","acts"); a.appendChild(coBtn(j===job?"In uso":"Scegli",()=>{ C.tacSetJob(tac,j); try{persist();}catch(e){} coPick=null; coRedraw(); },j===job?"g on":"",j===job)); card.appendChild(a); g.appendChild(card); }); root.appendChild(g);
   tac.lvl=ch.level; const sl=C.tacCleanSlots(tac,ch.level); root.appendChild($("h3",null,"Abilità equipaggiate"));
-  [["act","Azioni"],["rea","Reazioni"],["pas","Passive"]].forEach(([k,label])=>{ const n=C.tacSlotMax(k,ch.level), nx=C.tacSlotNextLv(k,ch.level); root.appendChild($("div","muted",label+" ("+n+(nx?" · altro slot al livello "+nx:"")+")")); const row=$("div","sl");
+  [["act","Azioni"],["rea","Reazioni"],["pas","Passive"]].forEach(([k,label])=>{ const nx=0, n=(sl[k]||[]).length+1; root.appendChild($("div","muted",label+" ("+(sl[k]||[]).length+" equipaggiate, senza limite)")); const row=$("div","sl");
     for(let i=0;i<n;i++){ const id=sl[k][i], b=coBtn("",()=>{ coPick=(coPick&&coPick.k===k&&coPick.i===i)?null:{k,i}; coRedraw(); },(coPick&&coPick.k===k&&coPick.i===i)?"on":""); const a=id&&C.tacAbility(id); b.innerHTML=id?(esc(a?a.name:id)+"<small>"+esc(k==="act"?costLabel(a):(a&&a.desc)||"")+"</small>"):"<small>vuoto</small>"; row.appendChild(b); }
     root.appendChild(row); });
   if(coPick){ const k=coPick.k; const opts=tac.mastered.filter(id=>C.tacAbilityKind(id)===k); root.appendChild($("h3",null,"Scegli per lo slot"));
@@ -37781,7 +37778,7 @@ function coPadronanza(root){
     const got=ids.filter(id=>tac.mastered.indexOf(id)>=0).length, lv=(tac.jobLv&&tac.jobLv[j])||0, x0=C.tacJobXpToReach(Math.max(1,lv)), x1=C.tacJobXpToReach(lv+1), row=$("div","jr");
     row.innerHTML="<div style='display:flex;justify-content:space-between;gap:8px'><b>"+esc(J.name)+(j===job?" · in uso":"")+"</b><span class='muted'>"+got+"/"+ids.length+(got===ids.length?" · Maestro":"")+"</span></div><div class='muted'>"+(lv?("Livello mestiere "+lv+(lv>=20?" (massimo)":" · "+Math.max(0,(tac.jobXp[j]||0)-x0)+"/"+(x1-x0))):"Mai esercitato")+"</div>";
     row.appendChild(xpBar(got,ids.length)); dj.appendChild(row); }); root.appendChild(dj);
-  const ds=$("details","acc"); ds.appendChild($("summary",null,"Slot di abilità")); [["act","Azioni"],["rea","Reazioni"],["pas","Passive"]].forEach(([k,n])=>{ const mx=C.tacSlotMax(k,ch.level), nx=C.tacSlotNextLv(k,ch.level); ds.appendChild($("div","muted","<b>"+n+"</b>: "+mx+" slot"+(nx?" · il prossimo al livello "+nx:" · al massimo"))); }); root.appendChild(ds);
+  const ds=$("details","acc"); ds.appendChild($("summary",null,"Slot di abilità")); [["act","Azioni"],["rea","Reazioni"],["pas","Passive"]].forEach(([k,n])=>{ ds.appendChild($("div","muted","<b>"+n+"</b>: nessun limite, tutte le abilità sono tue")); }); root.appendChild(ds);
 }
 function coEquip(root){
   sweepEq(); const ch=charPick(root), isHero=coSel==="hero", map=isHero?(ch.equipment||(ch.equipment={})):(ch.eq=ch.eq||{});
@@ -55009,7 +55006,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.148.2";
+    var __me="1.148.3";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -55044,7 +55041,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.146.0"; // 2026-12-16: Compagnia e Mestieri (reclute in Locanda, 6 mestieri con 30 abilita, reazioni e passive, aree e portate, stati, 13 terreni, IA a 5 profili, migrazione dei salvataggi)
 //var ROLLONE_CONTENT_VERSION = "1.147.0"; // 2026-12-16: Padronanza (PA in battaglia, 67 oggetti che insegnano abilita, Pietre di Studio, Emporio del Sapere, slot per livello, maestria dei mestieri, reclute fino a 8)
 //var ROLLONE_CONTENT_VERSION = "1.148.1"; // 2026-12-16: illustrazioni offline
-var ROLLONE_CONTENT_VERSION = "1.148.2"; // 2026-12-16: illustrazioni offline, tutte le abilita attive, rigenerazione ogni 6 secondi fuori combattimento
+//var ROLLONE_CONTENT_VERSION = "1.148.2";
+var ROLLONE_CONTENT_VERSION = "1.148.3"; // 2026-12-17: tutte le abilita sempre disponibili (RPG e Battaglia Tattica), senza limite di slot; // // 2026-12-16: illustrazioni offline, tutte le abilita attive, rigenerazione ogni 6 secondi fuori combattimento
 //var ROLLONE_CONTENT_VERSION = "1.148.0"; // 2026-12-16: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
