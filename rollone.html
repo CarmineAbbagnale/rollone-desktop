@@ -6267,7 +6267,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.148.4"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.148.5"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7471,27 +7471,31 @@ const RPG_JOBS = [
   {id:"scavenger",  name:"Cercatore di Reliquie", icon:"🦴", resource:"relic", perHour:0.08, desc:"Setaccia le rovine in cerca di reliquie da vendere mentre non giochi."}
 ];
 function rpgJobData(id){ return RPG_JOBS.find(j=>j.id===id); }
-const RPG_JOB_MAX_HOURS = 7*24; // tetto di 7 giorni reali di accumulo "offline"
+/* 1.148.5: accumulo infinito (nessun tetto) e conteggio che non perde mai tempo: prima ogni rientro sotto i
+   3 minuti azzerava l'orologio senza pagare nulla, e la parte frazionaria veniva arrotondata e persa. */
+const RPG_JOB_MAX_HOURS = Infinity;
 function rpgJobProcessOffline(hero){
   if(!hero) return null;
-  if(!hero.job){ hero.jobLastCollectedAt = Date.now(); return null; }
+  const now = Date.now();
+  if(!hero.job){ hero.jobLastCollectedAt = now; return null; }
   const job = rpgJobData(hero.job);
-  const last = hero.jobLastCollectedAt || Date.now();
-  const hours = Math.min(RPG_JOB_MAX_HOURS, Math.max(0, (Date.now()-last)/3600000));
-  hero.jobLastCollectedAt = Date.now();
-  if(!job || hours < 0.05) return null; // meno di ~3 minuti: non vale la pena notificare nulla
+  if(!job){ hero.jobLastCollectedAt = now; return null; }
+  let last = hero.jobLastCollectedAt || now;
+  if(last>now+60000) last = now;           // orologio spostato indietro: riparti da adesso
+  const hours = Math.max(0,(now-last)/3600000);
+  if(hours<=0) return null;
+  hero.jobLastCollectedAt = now;
+  hero.jobFrac = (hero.jobFrac||0) + hours*job.perHour;
+  const n = Math.floor(hero.jobFrac);
+  if(n<=0) return null;
+  hero.jobFrac -= n;
   if(job.resource==="relic"){
-    hero.jobRelicProgress = (hero.jobRelicProgress||0) + hours*job.perHour;
-    const n = Math.floor(hero.jobRelicProgress);
-    if(n<=0) return null;
-    hero.jobRelicProgress -= n;
-    for(let i=0;i<n;i++){ const rel = RPG_RELICS[Math.floor(Math.random()*RPG_RELICS.length)]; STATE.rpg.inventory.push(rpgMakeRelic(rel)); }
-    return {job, amount:n};
-  }
-  const amount = Math.round(hours*job.perHour);
-  if(amount<=0) return null;
-  hero[job.resource] = (hero[job.resource]||0) + amount;
-  return {job, amount};
+    const inv = STATE.rpg.inventory;
+    for(let i=0;i<Math.min(n,400);i++){ const rel = RPG_RELICS[Math.floor(Math.random()*RPG_RELICS.length)]; inv.push(rpgMakeRelic(rel)); }
+    if(n>400) hero.gold = (hero.gold||0) + (n-400)*50;
+  } else hero[job.resource] = (hero[job.resource]||0) + n;
+  try{ if(typeof save==="function") save(); }catch(e){}
+  return {job, amount:n, hours};
 }
 /* ============================================================
    ARTE DEDICATA (v1.96.0): ritratti pixel art generati via IA, stile
@@ -8382,6 +8386,62 @@ function rpgDefaultState(){
 }
 // Schermate di "esplorazione" bloccate mentre si dorme in locanda (richiesta esplicita di Carmine:
 // "deve partire un timer di 8 ore reali che blocca tutte le funzioni di esplorazioni ecc").
+/* ============================================================
+   FARMING DEL DUNGEON (1.148.5). Su un piano completato si può attivare il farming: produce oro, erbe,
+   minerali, esperienza e drop per ogni secondo reale (anche a app chiusa), senza tetto di accumulo.
+   Un solo dungeon e un solo piano alla volta (hero.farm). Moltiplicatore piano: x1, x2, x4... ogni 5 piani
+   (tetto x256) per il moltiplicatore del dungeon. Si raccoglie con il pulsante.
+   ============================================================ */
+const RPG_FARM_BASE = {gold:0.2, xp:0.12, herbs:0.0015, ore:0.0012, relic:1/2400, equip:1/7200};
+function rpgFarmMult(depth){ return Math.min(256, Math.pow(2, Math.floor((Math.max(1,depth)-1)/5))); }
+function rpgFarmRates(f){
+  const d = rpgDungeon(f.dungeonId), m = rpgFarmMult(f.depth)*(d.mult||1), dep = f.depth;
+  return {m, gold:RPG_FARM_BASE.gold*(1+0.08*dep)*m, xp:RPG_FARM_BASE.xp*(1+0.1*dep)*m, herbs:RPG_FARM_BASE.herbs*m*(d.bias?d.bias.herb:1),
+          ore:RPG_FARM_BASE.ore*m*(d.bias?d.bias.ore:1), relic:RPG_FARM_BASE.relic*m, equip:RPG_FARM_BASE.equip*m};
+}
+function rpgFarmElapsed(hero){ return hero&&hero.farm ? Math.max(0,(Date.now()-hero.farm.since)/1000) : 0; }
+function rpgFarmPreview(hero){
+  if(!hero||!hero.farm) return null; const f=hero.farm, r=rpgFarmRates(f), s=rpgFarmElapsed(hero), fr=f.frac||{}, o={};
+  ["gold","xp","herbs","ore","relic","equip"].forEach(k=>{ o[k]=Math.floor((fr[k]||0)+r[k]*s); }); o.m=r.m; o.s=s; return o;
+}
+function rpgFarmCollect(hero){
+  if(!hero||!hero.farm) return null; const f=hero.farm, now=Date.now(), s=Math.max(0,(now-f.since)/1000); f.since=now;
+  const r=rpgFarmRates(f); f.frac=f.frac||{}; const o={};
+  ["gold","xp","herbs","ore","relic","equip"].forEach(k=>{ const v=(f.frac[k]||0)+r[k]*s; o[k]=Math.floor(v); f.frac[k]=v-o[k]; });
+  hero.gold=(hero.gold||0)+o.gold; hero.herbs=(hero.herbs||0)+o.herbs; hero.ore=(hero.ore||0)+o.ore; hero.xp=(hero.xp||0)+o.xp;
+  const inv=STATE.rpg.inventory; let nr=Math.min(o.relic,200), ne=Math.min(o.equip,40);
+  for(let i=0;i<nr;i++) inv.push(rpgMakeRelic(RPG_RELICS[Math.floor(Math.random()*RPG_RELICS.length)]));
+  for(let i=0;i<ne;i++){ const eq=rpgRollEquipDrop(f.depth); if(eq) inv.push(eq); }
+  const extra=(o.relic-nr)*5*(1+f.depth)+(o.equip-ne)*15*(1+f.depth); if(extra>0){ hero.gold+=extra; o.gold+=extra; }
+  const lv0=hero.level; try{ rpgApplyLevelUps(hero); }catch(e){} o.levels=hero.level-lv0; o.seconds=s; o.m=r.m;
+  try{ save(); }catch(e){}
+  return o;
+}
+function rpgFarmFmt(sec){ sec=Math.floor(sec); const d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60); return (d?d+" g ":"")+(h||d?h+" h ":"")+m+" min"; }
+function rpgFarmMsg(o){ return "🌾 Farming x"+o.m+" ("+rpgFarmFmt(o.seconds)+"): 🪙 "+o.gold+" · "+o.xp+" PE · 🌿 "+o.herbs+" · ⛏ "+o.ore+(o.relic?" · 🦴 "+o.relic:"")+(o.equip?" · 🛡 "+o.equip:"")+(o.levels?" · +"+o.levels+" livelli":""); }
+function rpgFarmStart(){
+  const h=STATE.rpg.hero, map=STATE.rpg.dungeonMap; if(!h||!map) return;
+  if(Object.keys(map.monsters).length>0){ toast("Completa il piano prima: restano "+Object.keys(map.monsters).length+" nemici."); return; }
+  const go=()=>{ if(h.farm){ const o=rpgFarmCollect(h); if(o) toast(rpgFarmMsg(o)); }
+    h.farm={dungeonId:h.dungeonId, depth:h.depth, since:Date.now(), frac:{}}; try{save();}catch(e){}
+    toast("Farming attivo: "+rpgDungeon(h.dungeonId).name+", piano "+h.depth+" (x"+rpgFarmMult(h.depth)+")."); render(); };
+  if(h.farm && (h.farm.dungeonId!==h.dungeonId||h.farm.depth!==h.depth)) confirmModal("Cambia farming","Stai già farmando "+rpgDungeon(h.farm.dungeonId).name+" al piano "+h.farm.depth+". Raccolgo il bottino e passo a questo piano?",go);
+  else if(h.farm) toast("Farming già attivo su questo piano.");
+  else go();
+}
+function rpgFarmCardEl(){
+  const h=STATE.rpg.hero; if(!h) return null;
+  if(!h.farm) return el("div",{class:"pixel-stat-box",style:"padding:12px;margin-bottom:10px"},
+    el("div",{class:"rpg-dungeon-name"},"🌾 Farming"),
+    el("div",{class:"muted small"},"Quando hai ripulito un piano, dentro al dungeon premi «Farming» per farlo rendere da solo: oro, PE, risorse e drop ogni secondo, anche a app chiusa, senza limite di accumulo. Un solo piano alla volta. Il bonus raddoppia ogni 5 piani."));
+  const p=rpgFarmPreview(h), d=rpgDungeon(h.farm.dungeonId);
+  return el("div",{class:"pixel-stat-box",style:"padding:12px;margin-bottom:10px;border:1px solid #7cc26a"},
+    el("div",{class:"rpg-dungeon-name"},"🌾 Farming attivo · "+d.name+" · piano "+h.farm.depth+" · x"+p.m),
+    el("div",{class:"muted small"},"Da "+rpgFarmFmt(p.s)+": 🪙 "+p.gold+" · "+p.xp+" PE · 🌿 "+p.herbs+" · ⛏ "+p.ore+" · 🦴 "+p.relic+" · 🛡 "+p.equip),
+    el("div",{style:"display:flex;gap:8px;margin-top:8px"},
+      el("button",{class:"pixel-btn",style:"flex:1",onclick:()=>{ const o=rpgFarmCollect(STATE.rpg.hero); if(o) toast(rpgFarmMsg(o)); render(); }},"Raccogli"),
+      el("button",{class:"pixel-btn ghost",style:"flex:1",onclick:()=>{ const o=rpgFarmCollect(STATE.rpg.hero); STATE.rpg.hero.farm=null; if(o) toast(rpgFarmMsg(o)); render(); }},"Raccogli e termina")));
+}
 const RPG_SLEEP_LOCKED_SCREENS = ["dungeonSelect","dungeon","combat","spoils","dungeonEvent"];
 function rpgGo(screen, extra){
   if(extra) Object.assign(STATE.rpg, extra);
@@ -8524,7 +8584,7 @@ function viewRpg(){
       const label = jobGain.job.resource==="relic" ? ("🦴 ×"+jobGain.amount+" reliquie")
         : jobGain.job.resource==="gold" ? ("🪙 "+jobGain.amount)
         : jobGain.job.resource==="herbs" ? ("🌿 "+jobGain.amount) : ("⛏ "+jobGain.amount);
-      toast("💼 "+jobGain.job.name+": mentre eri via ha raccolto "+label+".");
+      toast("💼 "+jobGain.job.name+": in "+(jobGain.hours>=1?jobGain.hours.toFixed(1)+" h":Math.round(jobGain.hours*60)+" min")+" ha raccolto "+label+".");
     }
   }
   if(!hero && STATE.rpg.screen!=="createChar") return rpgViewCreate();
@@ -9092,14 +9152,9 @@ function rpgViewTown(){
   const cards = [
     ["shop","🛒","Mercante","Compra & forgia equip"],
     ["forge","🔨","La Forgia","Rinforza & pota l'equip"],
-    ["guild","📜","Gilda degli Avventurieri","Missioni a taglia"],
     ["inn","🛏","Locanda","Riposa & guarisci"],
     ["temple","⛪","Tempio","Benedizione & resurrezione"],
-    ["company","⚔","Compagnia","Reclute e squadra"],
-    ["company_m","📖","Mestieri","Job, abilità e slot"],
-    ["company_p","🏅","Padronanza","PA e abilità in apprendimento"],
-    ["company_e","🎒","Equipaggio","Oggetti che insegnano, Emporio"],
-    ["company_r","🍺","Reclute","Assumi in Locanda"]
+    ["company","⚔","Compagnia","Mestieri, abilità, equipaggio, reclute"]
   ];
   const grid = el("div",{class:"rpg-grid"}, ...cards.map(([k,ic,title,sub])=>
     el("button",{class:"pixel-stat-box rpg-town-tile", onclick:()=>rpgGo(k)},
@@ -9504,7 +9559,7 @@ function rpgViewDungeonSelect(){
                }}, "Scendi a profondità "+ (hero.checkpointDepth||1)));
   });
   const content = el("div",{class:"pixel-panel frame-ornate rpg-panel"},
-    el("div",{class:"rpg-panel-title"}, el("h3",{class:"rpg-title"},"Scegli la discesa")), (typeof MRTAC!=="undefined"?MRTAC.toggleCard():null), ...rows,
+    el("div",{class:"rpg-panel-title"}, el("h3",{class:"rpg-title"},"Scegli la discesa")), (typeof MRTAC!=="undefined"?MRTAC.toggleCard():null), rpgFarmCardEl(), ...rows,
     el("button",{class:"pixel-btn ghost", onclick:()=>rpgGo("town")}, "← Torna a Hollowmark"));
   return rpgScreen(hero, content, {active:"dungeonSelect"});
 }
@@ -10037,6 +10092,7 @@ function rpgViewDungeon(){
       // breve fuori dai fight") - vedi rpgShortRest: costa erbe, cura metà dei PF mancanti e
       // restituisce un uso di ogni abilità, senza dover tornare alla Locanda in città.
       el("button",{class:"pixel-btn ghost", style:"flex:1", disabled:(hero.herbs||0)<RPG_SHORT_REST_HERB_COST, onclick:rpgShortRest}, "🌿 Riposo breve ("+RPG_SHORT_REST_HERB_COST+")")),
+    el("button",{class:"pixel-btn ghost", style:"margin-bottom:8px;width:100%", onclick:rpgFarmStart}, (STATE.rpg.hero.farm&&STATE.rpg.hero.farm.dungeonId===STATE.rpg.hero.dungeonId&&STATE.rpg.hero.farm.depth===STATE.rpg.hero.depth)?"🌾 Farming attivo su questo piano":"🌾 Farming di questo piano"),
     el("button",{class:"btn ghost rpg-cta", onclick:()=>{ rpgLog("Torni a Hollowmark; riparti dal checkpoint."); rpgGo("town"); toast("Sei tornato a Hollowmark; riparti dal checkpoint."); }}, "↩ Torna a Hollowmark"),
     rpgAdventureLogPanel(6));
   return rpgScreen(hero, content, {active:"dungeonSelect", bottomnav:false});
@@ -10659,7 +10715,7 @@ function rpgViewCharacter(){
     hero.feats&&hero.feats.length
       ? el("div",{}, ...hero.feats.map(id=>el("div",{class:"rpg-b44-row"}, rpgFeatData(id)?rpgFeatData(id).name:id)))
       : el("p",{class:"muted small"},"Nessun talento ancora scelto. Se ne ottiene uno a ogni livello."),
-    el("div",{class:"panel-heading", style:"margin-top:12px"},"💼 Mestiere"), el("div",{class:"rune-divider"}),
+    el("div",{class:"panel-heading", style:"margin-top:12px"},"💼 Lavoro passivo"), el("div",{class:"rune-divider"}),
     // AGGIORNAMENTO v1.101.0 (richiesta esplicita di Carmine: "inserisci la scelta del mestiere:
     // mentre non si gioca il PG lavora e accumula risorse"): la scelta vive qui, sulla scheda del
     // personaggio, perché è un tratto permanente dell'eroe come razza/classe - rpgJobProcessOffline
@@ -10667,11 +10723,12 @@ function rpgViewCharacter(){
     // azione manuale di "raccolta".
     el("p",{class:"muted small"}, STATE.rpg.hero.job
       ? ("«"+rpgJobData(STATE.rpg.hero.job).name+"» — "+rpgJobData(STATE.rpg.hero.job).desc)
-      : "Nessun mestiere scelto: mentre non giochi, l'eroe non produce nulla. Scegline uno."),
+      : "Nessun lavoro scelto: mentre non giochi, l'eroe non produce nulla. Scegline uno (accumulo senza limite)."),
     el("div",{class:"rpg-grid"}, ...RPG_JOBS.map(j=>
       el("button",{class:"pixel-stat-box rpg-town-tile"+(STATE.rpg.hero.job===j.id?" owned":""), onclick:()=>{
-        STATE.rpg.hero.job = j.id; STATE.rpg.hero.jobLastCollectedAt = Date.now();
-        rpgGo("character"); toast("Mestiere scelto: "+j.name+".");
+        try{ rpgJobProcessOffline(STATE.rpg.hero); }catch(e){}
+        STATE.rpg.hero.job = j.id; STATE.rpg.hero.jobLastCollectedAt = Date.now(); STATE.rpg.hero.jobFrac = 0;
+        rpgGo("character"); toast("Lavoro passivo scelto: "+j.name+".");
       }},
         el("div",{class:"rpg-tile-ico"},j.icon), el("div",{class:"rpg-tile-title"},j.name),
         el("div",{class:"rpg-tile-sub"}, STATE.rpg.hero.job===j.id?"In corso":"Scegli")))),
@@ -35244,7 +35301,7 @@ function tacMakeUnit(o, id){
     skills:(o.skills||[]).slice(), rea:o.rea||null, pas:(o.pas||[]).slice(), rUsed:false, immune:0, crystal:false, koWin:0, acts:0, used:null,
     profile:o.profile||"aggressivo", baseName:o.baseName||null, summoned:!!o.summoned, member:o.member||null, furia:false, permRegen:!!o.permRegen,
     rangeAdd:(o.kind==="ranged"&&(o.pas||[]).indexOf("occhio_cacciatore")>=0)?1:0, job_:o.job, wk:(o.wk||[]).slice(), kills:0,
-    vip:!!o.vip, bossId:o.bossId||null, bossObj:!!o.bossObj, phase:o.bossId?1:0, amm:0, cond:0, fled:false
+    vip:!!o.vip, bossId:o.bossId||null, bossObj:!!o.bossObj, phase:o.bossId?1:0, amm:0, cond:0, fled:false, combo:0
   };
 }
 
@@ -35610,7 +35667,7 @@ function tacKill(st,d,ev,killer){
   if(!d.alive) return; d.alive=false; d.hp=0; d.status={}; d.buffs=[]; d.shield=0;
   if(d.team==="a"){ d.crystal=true; d.koWin=3; } else d.crystal=false;
   ev.push({t:"ko",id:d.id,crystal:d.crystal});
-  if(killer&&killer.alive&&killer!==d){ killer.pm=Math.min(killer.maxPm,killer.pm+2); killer.kills=(killer.kills||0)+1; }
+  if(killer&&killer.alive&&killer!==d){ killer.pm=Math.min(killer.maxPm,killer.pm+2); killer.kills=(killer.kills||0)+1; killer.combo=Math.min(10,(killer.combo||0)+1); }
 }
 function tacSelfDamage(st,d,amount,ev,src){          // danni diretti senza difesa (cadute, stati periodici, trappole)
   amount=Math.max(0,Math.round(amount)); if(!amount||!d.alive) return 0;
@@ -35888,10 +35945,21 @@ function tacDispatch0(st, cmd){
     if(T.acted) return {ok:false,err:"Hai già agito",events:ev};
     const d=tacUnit(st,cmd.target); const c=d&&tacCalc(st,u,d);
     if(!c||!c.ok) return {ok:false,err:(c&&c.reason)||"Bersaglio non valido",events:ev};
+    if(cmd.combo&&!(u.combo>0)) return {ok:false,err:"Nessuna carica combo: servono uccisioni",events:ev};
     const r=tacRngOf(st);
     u.f=tacDirTo(u.x,u.y,d.x,d.y);
     T.acted=true; u.acts=(u.acts||0)+1;
     if(u.status.paralisi&&r()*100<TAC_STATUS.paralisi.failAct*100){ st.rng=r.get(); ev.push({t:"fail",id:u.id,why:"paralisi"}); return {ok:true,events:ev}; }
+    if(cmd.combo){
+      const ci=tacComboInfo(st,u), eu=tacEff(st,u), ratio=Math.max(eu.atk,eu.mat)/Math.max(1,eu.atk), sk1=tacBasicSkill(u), dist1=Math.abs(u.x-d.x)+Math.abs(u.y-d.y);
+      let dmg=Math.floor(tacRoll(r,{min:c.min,max:c.max})*ratio*ci.pw*ci.am*(ci.brutal?TAC_COMBO_BRUTAL:1));
+      if(d.boss) dmg=Math.min(dmg,Math.ceil(d.maxHp*TAC_COMBO_BOSS_CAP));
+      dmg=Math.max(1,dmg); u.combo=0;
+      ev.push({t:"attack",id:u.id,target:d.id,hit:true,dmg,crit:ci.brutal,facing:c.facing,f:u.f,kind:u.kind,elem:u.elem,dodged:false,combo:true,am:ci.am,ch:ci.ch,brutal:ci.brutal});
+      if(c.aff<0){ const heal=Math.min(d.maxHp-d.hp,Math.floor(dmg*0.5)); d.hp+=heal; }
+      else { const sh=Math.min(d.shield,dmg); d.shield-=sh; d.hp=Math.max(0,d.hp-(dmg-sh)); if(d.hp<=0) tacKill(st,d,ev,u); else tacReactPost(st,u,d,sk1,dist1,r,ev); }
+      st.rng=r.get(); tacCheckEnd(st,ev); return {ok:true,events:ev};
+    }
     const rollHit=r(); const hit=rollHit*100<c.hit; let dmg=0,crit=false,dodged=false; const sk0=tacBasicSkill(u), dist=Math.abs(u.x-d.x)+Math.abs(u.y-d.y);
     if(hit){ const pre=tacReactPre(st,u,d,sk0,r,ev); if(pre.dodged){ dodged=true; } else { dmg=tacRoll(r,{min:c.min,max:c.max}); crit=r()*100<c.crit; if(crit) dmg=Math.floor(dmg*1.5); if(pre.magRed!==1) dmg=Math.floor(dmg*pre.magRed); } }
     const real=hit&&!dodged;
@@ -35921,6 +35989,17 @@ function tacDispatch0(st, cmd){
   return {ok:false,err:"Comando sconosciuto",events:ev};
 }
 
+/* ---------- Combo (1.148.5, stile Final Fantasy Tactics) ----------
+   Ogni uccisione dà una carica (max 10). L'azione Combo spende tutte le cariche: colpo che non manca mai, calcolato
+   sulla caratteristica principale, moltiplicato per gli alleati vicini (distanza <=2): 0=x1, 1=x2, 2=x4, 3+=x8.
+   A 10 cariche è un critico brutale x5. Contro i boss un singolo colpo toglie al massimo il 50% dei PF massimi. */
+const TAC_COMBO_ALLY_CAP = 8, TAC_COMBO_BRUTAL = 5, TAC_COMBO_BOSS_CAP = 0.5;
+function tacComboInfo(st,u){
+  const ch=Math.min(10,u.combo||0); let n=0;
+  st.units.forEach(o=>{ if(o!==u&&o.alive&&o.team===u.team&&!o.vip&&Math.abs(o.x-u.x)+Math.abs(o.y-u.y)<=2) n++; });
+  const am=Math.min(TAC_COMBO_ALLY_CAP,Math.pow(2,n)), brutal=ch>=10, pw=1+0.1*ch;
+  return {ch,n,am,brutal,pw,mult:Math.round(pw*am*(brutal?TAC_COMBO_BRUTAL:1)*10)/10};
+}
 function tacDispatch(st, cmd){
   if(st.deploying) return {ok:false,err:"Schieramento in corso",events:[]};
   const u=tacUnit(st,st.active); let viol=null, targets=[], sk=null;
@@ -36515,7 +36594,7 @@ function tacMissionUnlocked(tm,idx){ if(idx<=0) return true; const prev=TAC_MISS
 
 const TAC4X={tacBasicSkill,TAC_LAWS,TAC_LAW_IDS,TAC_OBJS,TAC_RANKS,TAC_MISSIONS,TAC_BOSSES,TAC_GRADES,tacSpecCreature,tacMissionEnemies,tacBossOpts,tacBossEnemy,tacLevelFor,tacLawCheckAct,tacLawsFor,tacPenalize,tacDeployCells,tacDeployMove,tacDeployAuto,tacDeployEnd,tacFaceFoes,tacObjCells,tacObjProgress,tacObjText,tacRoundTick,tacCheckPhases,tacBossPhaseOf,tacGradeOf,tacBattleMuls,tacLawsRespected,tacMissionReward,tacRankOf,tacMissionUnlocked,tacXpNeed,TAC_CUT,tacCutter};
 
-return {TAC_PV,TAC_SLOT_LV,tacGrantAll,tacSlotMax,tacSlotNextLv,TAC_AP_TIER,TAC_RARITY_NAME,TAC_JOB_RATE,TAC_STONE_AP,tacApNeed,tacBattlePa,tacDiffMul,tacWeaponKind,tacTeachesOf,tacEquippedItems,tacWkOf,tacLearning,tacGainAp,tacApplyStone,tacMasteredJobs,tacMasteryMul,tacGearStats,TAC_ITEMS,tacItemTemplate,tacItemPrice,tacShopStock,tacDropItem,tacUpgradePv,tacHashStr,TAC_POOL,tacSkillText,tacRng,tacP,tacC,TAC_JOBS,TAC_SKILLS,TAC_REACTIONS,TAC_PASSIVES,TAC_SKILL_BY_ID,TAC_MAPS,TAC_TERRAINS,TAC_STATUS,TAC_FAMILY_AFFINITY,TAC_FACING,TAC_DIRS,TAC_MONSTER_TABLE,TAC_ROLES,TAC_CLASS_TO_JOB,TAC_ELEMENTS,tacDerive,tacFacingClass,tacHeightBonus,tacHitChance,tacDamage,tacRoll,tacNextActor,tacForecast,tacParseMap,tacReach,tacEnemyOpts,tacEnemyLevel,tacHeroOpts,tacGregarioOpts,tacMapOf,tacCell,tacKey,tacMakeUnit,tacCreateBattle,tacUnit,tacAlive,tacAt,tacMoveArea,tacPathTo,tacDirTo,tacLos,tacAttackInfo,tacTargetsFrom,tacCalc,tacBeginTurn,tacPatchBattle,tacStartActivation,tacRefreshSpd,tacAddStatus,tacRemoveStatus,tacEndActivation,tacKill,tacDispatch,tacAiPlan,tacRunAiTurn,tacStart,tacSimulate,tacMapCheck,TAC_VERSION,
+return {tacComboInfo,TAC_PV,TAC_SLOT_LV,tacGrantAll,tacSlotMax,tacSlotNextLv,TAC_AP_TIER,TAC_RARITY_NAME,TAC_JOB_RATE,TAC_STONE_AP,tacApNeed,tacBattlePa,tacDiffMul,tacWeaponKind,tacTeachesOf,tacEquippedItems,tacWkOf,tacLearning,tacGainAp,tacApplyStone,tacMasteredJobs,tacMasteryMul,tacGearStats,TAC_ITEMS,tacItemTemplate,tacItemPrice,tacShopStock,tacDropItem,tacUpgradePv,tacHashStr,TAC_POOL,tacSkillText,tacRng,tacP,tacC,TAC_JOBS,TAC_SKILLS,TAC_REACTIONS,TAC_PASSIVES,TAC_SKILL_BY_ID,TAC_MAPS,TAC_TERRAINS,TAC_STATUS,TAC_FAMILY_AFFINITY,TAC_FACING,TAC_DIRS,TAC_MONSTER_TABLE,TAC_ROLES,TAC_CLASS_TO_JOB,TAC_ELEMENTS,tacDerive,tacFacingClass,tacHeightBonus,tacHitChance,tacDamage,tacRoll,tacNextActor,tacForecast,tacParseMap,tacReach,tacEnemyOpts,tacEnemyLevel,tacHeroOpts,tacGregarioOpts,tacMapOf,tacCell,tacKey,tacMakeUnit,tacCreateBattle,tacUnit,tacAlive,tacAt,tacMoveArea,tacPathTo,tacDirTo,tacLos,tacAttackInfo,tacTargetsFrom,tacCalc,tacBeginTurn,tacPatchBattle,tacStartActivation,tacRefreshSpd,tacAddStatus,tacRemoveStatus,tacEndActivation,tacKill,tacDispatch,tacAiPlan,tacRunAiTurn,tacStart,tacSimulate,tacMapCheck,TAC_VERSION,
  TAC_MON_SKILLS,TAC_MON_SKILL_BY_ID,TAC_MON_SKILLS_OF,TAC_PROFILES,TAC_REA_BY_ID,TAC_PAS_BY_ID,TAC_JOBLV_UNLOCK,TAC_JOBLV_REA,TAC_JOBLV_PAS,TAC_LEVEL_UNLOCK,tacAbility,tacAbilityKind,tacJobSkills,tacUnlockedBy,tacMigrateChar,tacGrantJobUnlocks,tacGainJobXp,tacSetJob,tacSetSlot,tacCleanSlots,tacAutoSlots,tacGenRecruit,tacMemberOpts,tacMemberLevelUp,tacMemberXpForLevel,TAC_RECRUIT_COSTS,TAC_COMPANY_MAX,TAC_SLOT_MAX,tacEff,tacTer,tacRangeCells,tacAreaCells,tacCellInRange,tacSkillCheck,tacPreviewSkill,tacCalcSkill,tacSkillUsable,tacBasicSkill,tacSkillCost,tacJobXpToReach,tacJobLevelOf,tacStatusChance,tacCrystalAt,tacAiActs,tacIsHostile,tacLoadoutOf,TAC_STATUS_BOSS,tacAddStatus,tacKill,tacSelfDamage,tacEndActivation,tacHash,tacCanMove,tacSilenced,tacIsHostileStatus,tacCellFree,tacLandingFor,tacRefreshSpd,TAC_PT_MAX,tacActCheck,tacHasPas,tacTerrOf,TAC_MAPS,TAC_MAP_ORDER,tacMapCheck,tacPatchBattle,tacCheckEnd,tacDispatch,tacDispatch0,tacMapOf,...TAC4X};
 })();
 if(typeof module!=="undefined") module.exports=MRTAC_CORE;
@@ -36837,7 +36916,11 @@ function create(host, opt){
   const q=[]; let cur=null, speed=1, idleCb=null, notify=false;
   const parts={n:128,x:new Float32Array(128),y:new Float32Array(128),vx:new Float32Array(128),vy:new Float32Array(128),life:new Float32Array(128),max:new Float32Array(128),sz:new Uint8Array(128),col:new Array(128).fill("#fff"),on:new Uint8Array(128)};
   const floats=[]; for(let i=0;i<16;i++) floats.push({on:0,s:"",x:0,y:0,t:0,col:"#fff",sc:1});
-  const proj=(x,y,z)=>({x:(x-y)*16,y:(x+y)*8-z*ZH});
+  let rot=0;
+  const rcx=(x,y)=>rot===0?x:rot===1?map.h-1-y:rot===2?map.w-1-x:y, rcy=(x,y)=>rot===0?y:rot===1?x:rot===2?map.h-1-y:map.w-1-x;
+  const ux=(X,Y)=>rot===0?X:rot===1?Y:rot===2?map.w-1-X:map.w-1-Y, uy=(X,Y)=>rot===0?Y:rot===1?map.h-1-X:rot===2?map.h-1-Y:X;
+  const rdep=(x,y)=>rcx(x,y)+rcy(x,y);
+  const proj=(x,y,z)=>{ if(!rot||!map) return {x:(x-y)*16,y:(x+y)*8-z*ZH}; const X=rcx(x,y), Y=rcy(x,y); return {x:(X-Y)*16,y:(X+Y)*8-z*ZH}; };
   function effCell(x,y){ const c=map.cells[y][x], o=st&&st.tov&&st.tov[x+","+y]; if(!o) return c; return Object.assign({},c,{ch:o.ch,fx:o.fx||"",terrain:C.tacTerrOf(o.ch,o.fx)}); }
   function tileAt(x,y){ const c=effCell(x,y), k=tileKey(map,biome,c); return _tiles[k]||(_tiles[k]=buildTile(map,biome,c)); }
   let castFx=null, trapMap=new Map();
@@ -36872,9 +36955,11 @@ function create(host, opt){
   function fitS(){ const b=bounds(), pad=6, fs=Math.min((cssW-pad*2)/(b.x1-b.x0),(cssH-pad*2)/(b.y1-b.y0)); return fs>=2?Math.min(3,Math.floor(fs)):Math.max(1,Math.floor(fs*20)/20); }
   function fitsAll(){ const b=bounds(); return (b.x1-b.x0)*S<=cssW+1&&(b.y1-b.y0)*S<=cssH+1; }
   R.fit=function(){ auto=true; panned=false; userS=0; R.size(cssW,cssH); if(!fitsAll()&&st){ const a=st.units.find(u=>u.id===st.active)||st.units[0]; if(a) R.centerOn(a.x,a.y,true); } wake(); };
+  R.rotate=function(dir){ rot=((rot+(dir||1))%4+4)%4; auto=true; panned=false; R.size(cssW,cssH); const a=st&&(st.units.find(u=>u.id===st.active)||st.units[0]); if(a) R.centerOn(a.x,a.y,true); wake(); return rot; };
+  R.getRot=()=>rot;
   R.getS=()=>S; R.setZoom=function(z){ auto=false; userS=z|0; R.size(cssW,cssH); };
   R.cycleZoom=function(){ const order=[1,2,3]; const i=order.indexOf(Math.round(S)); auto=false; userS=order[(i+1)%3]; R.size(cssW,cssH); return userS; };
-  function bounds(){ let zm=0; for(let y=0;y<map.h;y++) for(let x=0;x<map.w;x++){ const c=map.cells[y][x]; if(c&&c.z>zm) zm=c.z; } return {x0:-(map.h-1)*16-18,x1:(map.w-1)*16+18,y0:-zm*ZH-24,y1:(map.w+map.h-2)*8+30}; }
+  function bounds(){ let zm=0; for(let y=0;y<map.h;y++) for(let x=0;x<map.w;x++){ const c=map.cells[y][x]; if(c&&c.z>zm) zm=c.z; } const rw=rot%2?map.h:map.w, rh=rot%2?map.w:map.h; return {x0:-(rh-1)*16-18,x1:(rw-1)*16+18,y0:-zm*ZH-24,y1:(rw+rh-2)*8+30}; }
   function clamp(){ const b=bounds(); const cl=(v,a,bb,half)=>{ if(bb-a<=half*2) return (a+bb)/2; return Math.max(a+half-12,Math.min(bb-half+12,v)); };
     cam.tx=cl(cam.tx,b.x0,b.x1,W/2); cam.ty=cl(cam.ty,b.y0,b.y1,H/2); }
   R.centerOn=function(x,y,snap){ const z=cellZ(x,y), p=proj(x,y,z); cam.tx=p.x; cam.ty=p.y-6; clamp(); if(snap){cam.x=cam.tx;cam.y=cam.ty;} wake(); };
@@ -36897,13 +36982,13 @@ function create(host, opt){
     /* prima le unita' (sprite 16x24 sopra i piedi) */
     let bu=null,bd=-1;
     st.units.forEach(u=>{ if(!u.alive) return; const v=vis.get(u.id); const q2=proj(v.x,v.y,v.z); const dx=p.x-q2.x, dy=p.y-(q2.y+2);
-      if(Math.abs(dx)<=8+2 && dy>=-26 && dy<=6){ const d=v.x+v.y; if(d>bd){bd=d;bu=u;} } });
+      if(Math.abs(dx)<=8+2 && dy>=-26 && dy<=6){ const d=rdep(v.x,v.y); if(d>bd){bd=d;bu=u;} } });
     if(bu) return {x:bu.x,y:bu.y,unit:bu};
     let best=null,bk=-1; const tol=0.12;
     for(let y=0;y<map.h;y++) for(let x=0;x<map.w;x++){
       const c=map.cells[y][x], q2=proj(x,y,c.z), dx=Math.abs(p.x-q2.x), dy=p.y-q2.y;
       const D=(c.z+1)*ZH; let ay=dy<=0?-dy:Math.max(0,dy-D)*1; if(dy>0&&dy<=D) ay=0;
-      if(dx/16+ay/8<=1+tol){ const k=(x+y)*100+c.z; if(k>bk){bk=k;best=c;} } }
+      if(dx/16+ay/8<=1+tol){ const k=rdep(x,y)*100+c.z; if(k>bk){bk=k;best=c;} } }
     if(!best) return null;
     return {x:best.x,y:best.y,unit:C.tacAt(st,best.x,best.y)};
   };
@@ -37049,13 +37134,13 @@ function create(host, opt){
   }
   function drawUnit(u,v,now){
     const p0=proj(v.x,v.y,v.z); if(!u.alive&&u.crystal&&!u.gone&&v.alpha<=0.01){ drawCrystal(Math.round(W/2+p0.x-Math.round(cam.x)),Math.round(H/2+p0.y-Math.round(cam.y)),now,u); return; }
-    const sprite=SPR().get(u,v.f,v.walk), p=proj(v.x,v.y,v.z);
+    const sprite=SPR().get(u,(v.f+rot)%4,v.walk), p=proj(v.x,v.y,v.z);
     const sx=Math.round(W/2+p.x-Math.round(cam.x)+v.ox), sy=Math.round(H/2+p.y-Math.round(cam.y)+v.oy-v.jump);
     /* ombra ellittica + anello squadra */
     g.globalAlpha=v.alpha*0.55; g.fillStyle="#000"; g.fillRect(sx-7,sy-1,14,3); g.fillRect(sx-5,sy-2,10,1); g.fillRect(sx-5,sy+2,10,1);
     g.globalAlpha=v.alpha; g.fillStyle=u.ally?"#5aa0e8":"#e0553c"; g.fillRect(sx-6,sy+3,12,1);
     if(marker===u.id){ g.fillStyle="#fff"; g.fillRect(sx-8,sy,1,1);g.fillRect(sx+7,sy,1,1); g.fillStyle="#ffd36a"; g.fillRect(sx-7,sy+3,14,1); g.fillRect(sx-6,sy-2,12,1); }
-    const flip=(v.f===2||v.f===3)!==false && (v.f===2||v.f===3);
+    const vf0=(v.f+rot)%4, flip=(vf0===2||vf0===3);
     const w=sprite.width,h=sprite.height, dx=sx-(w>>1), dy=sy-h+4;
     g.globalAlpha=v.alpha;
     if(flip){ g.save(); g.translate(dx+w,dy); g.scale(-1,1); g.drawImage(v.flash>0?SPR().flash(sprite):sprite,0,0); g.restore(); }
@@ -37099,11 +37184,11 @@ function create(host, opt){
     const ccx=Math.round(cam.x)-sxo, ccy=Math.round(cam.y)-syo, ox=W/2-ccx, oy=H/2-ccy;
     order.length=0; trapMap.clear(); (st.traps||[]).forEach(t=>trapMap.set(t.x+","+t.y,t.team));
     st.units.forEach(u=>{ let v=vis.get(u.id); if(!v){ R.syncUnit(u); v=vis.get(u.id); v.alpha=0; } if(v.alpha>0.01||(u.crystal&&!u.alive&&!u.gone)) order.push(u); });
-    order.sort((a,b)=>{const va=vis.get(a.id),vb=vis.get(b.id);return (va.x+va.y)-(vb.x+vb.y)||va.z-vb.z;});
-    let ui=0; const nd=map.w+map.h-1;
+    order.sort((a,b)=>{const va=vis.get(a.id),vb=vis.get(b.id);return rdep(va.x,va.y)-rdep(vb.x,vb.y)||va.z-vb.z;});
+    let ui=0; const rw=rot%2?map.h:map.w, rh=rot%2?map.w:map.h, nd=rw+rh-1;
     for(let d=0;d<nd;d++){
-      for(let x=Math.max(0,d-map.h+1);x<=Math.min(map.w-1,d);x++){
-        const y=d-x, c=map.cells[y][x], t=tiles[y*map.w+x], p=proj(x,y,c.z);
+      for(let X=Math.max(0,d-rh+1);X<=Math.min(rw-1,d);X++){
+        const Y=d-X, x=ux(X,Y), y=uy(X,Y), c=map.cells[y][x], t=tiles[y*map.w+x], p=proj(x,y,c.z);
         const tx=Math.round(ox+p.x)-16, ty=Math.round(oy+p.y)-t.up;
         if(tx>W||tx<-40||ty>H||ty<-80-OBJ_UP) continue;
         g.drawImage(t.cv,tx,ty);
@@ -37113,7 +37198,7 @@ function create(host, opt){
         if(trapMap.size&&trapMap.has(x+","+y)){ const ty2=ty+t.up-8; g.fillStyle="#0b0706"; g.fillRect(tx+11,ty2+5,10,6); g.fillStyle=trapMap.get(x+","+y)==="a"?"#7fd06a":"#e0553c"; g.fillRect(tx+12,ty2+6,8,1); g.fillRect(tx+12,ty2+9,8,1); g.fillRect(tx+15,ty2+5,2,6); }
         if(cursor&&cursor.x===x&&cursor.y===y){ g.drawImage(HLS[6],tx,ty+t.up-8); }
       }
-      while(ui<order.length){ const v=vis.get(order[ui].id); if(Math.round(v.x+v.y)>d && !(d===nd-1)) break; if(Math.round(v.x+v.y)>d) break; drawUnit(order[ui],v,now); ui++; }
+      while(ui<order.length){ const v=vis.get(order[ui].id); if(Math.round(rdep(v.x,v.y))>d && !(d===nd-1)) break; if(Math.round(rdep(v.x,v.y))>d) break; drawUnit(order[ui],v,now); ui++; }
     }
     while(ui<order.length){ drawUnit(order[ui],vis.get(order[ui].id),now); ui++; }
     /* proiettile */
@@ -37417,7 +37502,7 @@ function build(tb){
   M.info=$("div","tac-info"); M.cmd=$("div","tac-cmd");
   M.left=$("div","tac-left"); M.right=$("div","tac-right"); M.info2=$("div","tac-info"); M.log=$("div","tac-log"); M.right.append(M.info2,M.log);
   root.append(top,M.ct,M.stage,M.info,M.cmd,M.left,M.right);
-  const R=R0.create(M.stage); M.R=R; M.fl=$("div","tac-float"); M.bLaw=btn("⚖","Obiettivo e leggi",openLaws,"tac-ib law"); M.fl.append(M.bSpeed,M.bZoom,btn("◎","Centra",()=>{M.R.fit();},"tac-ib"),M.bSkip,M.bLaw); M.stage.appendChild(M.fl); R.setSpeed(M.speed); R.setBattle(st); R.setIdle(()=>pump());
+  const R=R0.create(M.stage); M.R=R; M.fl=$("div","tac-float"); M.bLaw=btn("⚖","Obiettivo e leggi",openLaws,"tac-ib law"); M.fl.append(M.bSpeed,M.bZoom,btn("⟲","Ruota la vista a sinistra (Q)",()=>{M.R.rotate(-1);},"tac-ib"),btn("⟳","Ruota la vista a destra (E)",()=>{M.R.rotate(1);},"tac-ib"),btn("◎","Centra",()=>{M.R.fit();},"tac-ib"),M.bSkip,M.bLaw); M.stage.appendChild(M.fl); R.setSpeed(M.speed); R.setBattle(st); R.setIdle(()=>pump());
   window.MRTAC_SPR_READY=1;
   bindInput(); sizeNow(); updateMarks();
   if(typeof ResizeObserver!=="undefined"){ M.ro=new ResizeObserver(()=>sizeNow()); M.ro.observe(M.stage); }
@@ -37441,7 +37526,7 @@ function exec(cmd){
   const r=C.tacDispatch(M.st,cmd);
   if(!r.ok){ toast(r.err||"Azione non valida"); return false; }
   M.R.play(r.events); sfxFor(r.events);
-  M.mode="idle"; M.pend=null; M.sk=null; clearHL(); M.sel=null;
+  M.mode="idle"; M.combo=false; M.pend=null; M.sk=null; clearHL(); M.sel=null;
   r.events.forEach(logEv);
   refresh(); M.R.wake();
   if(!M.R.busy()) setTimeout(pump,0);
@@ -37451,7 +37536,8 @@ function sfxFor(ev){ ev.forEach(e=>{ if(e.t==="attack"&&e.hit){ try{rpgSfxPlay("
 function nameOf(id){ const u=C.tacUnit(M.st,id); return u?u.name:"?"; }
 function logEv(e){
   let t=null;
-  if(e.t==="attack"){ t=nameOf(e.id)+" attacca "+nameOf(e.target)+": "+(e.hit?(e.crit?"CRITICO ":"")+e.dmg+" danni"+(e.facing==="retro"?" (alle spalle)":e.facing==="fianco"?" (di fianco)":""):"mancato"); }
+  if(e.t==="attack"&&e.combo){ t=nameOf(e.id)+" COMBO x"+e.am+" ("+e.ch+" cariche)"+(e.brutal?" CRITICO BRUTALE x5":"")+" su "+nameOf(e.target)+": "+e.dmg+" danni"; if(M) toast("COMBO"+(e.brutal?" BRUTALE":"")+": "+e.dmg+" danni"); }
+  else if(e.t==="attack"){ t=nameOf(e.id)+" attacca "+nameOf(e.target)+": "+(e.hit?(e.crit?"CRITICO ":"")+e.dmg+" danni"+(e.facing==="retro"?" (alle spalle)":e.facing==="fianco"?" (di fianco)":""):"mancato"); }
   else if(e.t==="cast") t=nameOf(e.id)+" usa "+e.name+".";
   else if(e.t==="dmg"&&!e.chain) t="  "+nameOf(e.target)+": "+(e.hit?(e.crit?"CRITICO ":"")+e.dmg+" danni":(e.dodged?"schivato":"mancato"));
   else if(e.t==="dmg") t="  Il fulmine salta su "+nameOf(e.target)+": "+e.dmg+" danni";
@@ -37538,9 +37624,9 @@ function onKey(e){
   if(k==="Escape"){ cancelMode(); return; }
   if(!mine) return;
   if(M.mode==="skills"&&/^[1-9]$/.test(k)){ const sk=skillList(actor())[+k-1]; if(sk) pickSkill(sk); return; }
-  if(k==="1"){ doMove(); } else if(k==="2"){ doAttack(); } else if(k==="3"){ doSkills(); } else if(k==="4"){ setMode("face"); } else if(k==="5"){ openStatus(); }
+  if(k==="1"){ doMove(); } else if(k==="2"){ doAttack(); } else if(k==="3"){ doSkills(); } else if(k==="4"){ exec({c:"wait"}); } else if(k==="5"){ openStatus(); }
   else if(k==="Enter"||k===" "){ e.preventDefault(); confirm(); }
-  else if(k==="q"||k==="Q"||k==="e"||k==="E"){ if(M.mode==="face"){ const a=actor(); const f=(a.f+(k.toLowerCase()==="e"?1:3))%4; a.f=f; M.R.vis.get(a.id).f=f; setMode("face"); M.R.wake(); } }
+  else if(k==="q"||k==="Q"||k==="e"||k==="E"){ M.R.rotate(k.toLowerCase()==="e"?1:-1); }
   else if(k.startsWith("Arrow")||"wasdWASD".includes(k)){ e.preventDefault(); moveCursor(k); }
   else if(k==="Tab"){ e.preventDefault(); const l=C.tacAlive(M.st); const i=l.findIndex(u=>u.id===M.sel); M.sel=l[(i+1)%l.length].id; M.R.centerOn(C.tacUnit(M.st,M.sel).x,C.tacUnit(M.st,M.sel).y); refresh(); }
 }
@@ -37552,11 +37638,12 @@ function moveCursor(k){
 }
 function confirm(){
   if(M.mode==="move"&&M.pend) exec({c:"move",x:M.pend.x,y:M.pend.y});
-  else if(M.mode==="attack"&&M.pend) exec({c:"attack",target:M.pend.id});
+  else if(M.mode==="attack"&&M.pend) exec({c:"attack",target:M.pend.id,combo:!!M.combo});
   else if(M.mode==="skill"&&M.pend&&M.sk) exec({c:"skill",id:M.sk.id,x:M.pend.x,y:M.pend.y});
 }
 function doMove(){ const a=actor(); if(!isMine()) return; if(M.st.turn.moved&&!M.st.turn.acted){ exec({c:"undo"}); return; } if(M.st.turn.moved){ toast("Hai già mosso"); return; } setMode("move"); }
-function doAttack(){ if(!isMine()) return; if(M.st.turn.acted){ toast("Hai già agito"); return; } lawGate(C.tacLawsFor(M.st,actor(),C.tacBasicSkill(actor())),()=>setMode("attack")); }
+function doCombo(){ if(!isMine()) return; if(M.st.turn.acted){ toast("Hai già agito"); return; } if(!(actor().combo>0)){ toast("Servono uccisioni per caricare la combo"); return; } M.combo=true; setMode("attack"); }
+function doAttack(){ M.combo=false; if(!isMine()) return; if(M.st.turn.acted){ toast("Hai già agito"); return; } lawGate(C.tacLawsFor(M.st,actor(),C.tacBasicSkill(actor())),()=>setMode("attack")); }
 
 /* ---------- abilita': elenco, testo, anteprima ---------- */
 const STNAME=id=>{ const d=C.TAC_STATUS[id]; return d?d.name:id; };
@@ -37704,7 +37791,7 @@ function refresh(){
     B("Indietro","",()=>setMode("skills"),{cls:"cx wide"}); B("CONFERMA","",()=>confirm(),{cls:"ok",dis:!M.pend});
   }
   else if(M.mode==="move"||M.mode==="attack"){
-    const msg=M.mode==="move"?(M.pend?"Percorso mostrato: conferma o scegli un'altra cella":"Tocca una cella azzurra per muoverti"):(M.pend?"Conferma l'attacco o scegli un altro bersaglio":(M.tgts&&M.tgts.length?"Tocca un nemico evidenziato":"Nessun nemico a portata: muoviti o attendi"));
+    const msg=M.mode==="move"?(M.pend?"Percorso mostrato: conferma o scegli un'altra cella":"Tocca una cella azzurra per muoverti"):(M.pend?(M.combo?"Conferma la COMBO o scegli un altro bersaglio":"Conferma l'attacco o scegli un altro bersaglio"):(M.tgts&&M.tgts.length?"Tocca un nemico evidenziato":"Nessun nemico a portata: muoviti o attendi"));
     cm.appendChild($("div","tac-msg",msg));
     B("Annulla","",()=>setMode("idle"),{cls:"cx wide"}); B("CONFERMA","",()=>confirm(),{cls:"ok",dis:!M.pend});
   }
@@ -37714,7 +37801,8 @@ function refresh(){
     B("Attacca",a.kind==="melee"?"mischia":"portata "+(a.rmin)+"-"+(a.rmax+(a.rangeAdd||0)),doAttack,{dis:T.acted});
     const nu=skillList(a).filter(sk=>!C.tacSkillUsable(st,a,sk)).length;
     B("Abilità",T.acted?"":(nu+"/"+skillList(a).length+" usabili"+(st.potions>0?" · 🧪"+st.potions:"")),doSkills,{dis:T.acted||(!skillList(a).length&&!(st.potions>0))});
-    B("Attendi","fine turno"+((!T.moved&&!T.acted)?" · +PT/PM":""),()=>setMode("face"));
+    { const ci=C.tacComboInfo(st,a); B("Combo",ci.ch+"/10 · x"+ci.mult+(ci.brutal?" BRUTALE":""),doCombo,{dis:T.acted||!ci.ch,on:ci.brutal}); }
+    B("Attendi","fine turno"+((!T.moved&&!T.acted)?" · +PT/PM":""),()=>exec({c:"wait"}));
     B("Stato","",()=>openStatus(),{cls:"cx"});
     if(T.moved&&T.acted){ /* tutto fatto: invita a scegliere la direzione */ cm.children[3].classList.add("on"); }
   }
@@ -55146,7 +55234,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.148.4";
+    var __me="1.148.5";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -55183,7 +55271,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.148.1"; // 2026-12-16: illustrazioni offline
 //var ROLLONE_CONTENT_VERSION = "1.148.2";
 //var ROLLONE_CONTENT_VERSION = "1.148.3";
-var ROLLONE_CONTENT_VERSION = "1.148.4"; // 2026-12-17: 30 azioni, 12 reazioni e 12 passive nuove, 36 oggetti didattici, 16 equip, piu slot, oro x3; // // 2026-12-17: tutte le abilita sempre disponibili (RPG e Battaglia Tattica), senza limite di slot; // // 2026-12-16: illustrazioni offline, tutte le abilita attive, rigenerazione ogni 6 secondi fuori combattimento
+// var ROLLONE_CONTENT_VERSION = "1.148.4"; // 2026-12-17: 30 azioni, 12 reazioni e 12 passive nuove, 36 oggetti didattici, 16 equip, piu slot, oro x3; // // 2026-12-17: tutte le abilita sempre disponibili (RPG e Battaglia Tattica), senza limite di slot; // // 2026-12-16: illustrazioni offline, tutte le abilita attive, rigenerazione ogni 6 secondi fuori combattimento
+var ROLLONE_CONTENT_VERSION = "1.148.5"; // 2026-12-17: lavoro passivo senza tetto e senza tempo perso, farming del dungeon, combo stile FFT, niente orientamento a fine turno, vista ruotabile, menu senza ripetizioni
 //var ROLLONE_CONTENT_VERSION = "1.148.0"; // 2026-12-16: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
