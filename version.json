@@ -1,1 +1,10 @@
-{"version": "1.149.0", "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html", "sha256": "829e2d41d32143c65dd53f7cb12d444a460f96c465ab0d83020a3d903811cf55", "apk": {"minVersionName": "1.12.3", "downloadUrl": "https://mythrender.it/la-mia-app/#download", "notice": "Novità 1.149.0: Colore e Ferro, sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori nella Battaglia Tattica. Include vista ruotabile, combo, farming e lavoro passivo senza tetto."}}
+{
+ "version": "1.150.0",
+ "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
+ "sha256": "5ab9be0351c4504ac719423f1f65f86096bedd3f222a1e51ee8fa054fc64c9b4",
+ "apk": {
+  "minVersionName": "1.12.3",
+  "downloadUrl": "https://mythrender.it/la-mia-app/#download",
+  "notice": "Novità 1.150.0: la Battaglia Tattica ha una grafica dipinta (Cripta Sommersa): personaggi, tile, fondale e ritratti. Gli altri ambienti arrivano a breve."
+ }
+}
