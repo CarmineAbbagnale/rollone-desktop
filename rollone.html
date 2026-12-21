@@ -6267,7 +6267,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.150.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.151.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -6555,7 +6555,7 @@ const RPG_MONSTERS = [
   {name:"Giant Spider", hp:14, ac:13, atk:4,  dmg:"1d4+2",  xp:30,  sprite:"spider",    minLevel:5,  family:"Bestie",    tier:"Non comune",  lore:"Fila le sue ragnatele con la seta dei propri nidi."},
   {name:"Gnoll",        hp:18, ac:13, atk:5,  dmg:"1d8",    xp:42,  sprite:"gnoll",     minLevel:7,  family:"Umanoidi",  tier:"Non comune",  lore:"Ride mentre caccia. Il suono resta più a lungo della preda."},
   {name:"Orc",          hp:22, ac:14, atk:6,  dmg:"1d8+1",  xp:58,  sprite:"orc",       minLevel:9,  family:"Umanoidi",  tier:"Raro",        lore:"Forgia le armi col metallo dei propri morti."},
-  {name:"Hellhound",    hp:26, ac:14, atk:7,  dmg:"1d8+2",  xp:76,  sprite:"demon",     minLevel:11, family:"Demoni",    tier:"Raro",        lore:"Ogni suo passo lascia un'orma che continua a bruciare."},
+  {name:"Hellhound",    hp:26, ac:14, atk:7,  dmg:"1d8+2",  xp:76,  sprite:"hound",     minLevel:11, family:"Demoni",    tier:"Raro",        lore:"Ogni suo passo lascia un'orma che continua a bruciare."},
   {name:"Wraith",       hp:28, ac:15, atk:7,  dmg:"1d10+2", xp:82,  sprite:"wraith",    minLevel:12, family:"Non Morti", tier:"Raro",        lore:"Un rancore che ha dimenticato il proprio nome."},
   {name:"Stone Golem",  hp:40, ac:17, atk:7,  dmg:"1d10+2", xp:100, sprite:"golem",     minLevel:13, family:"Costrutti", tier:"Epico",       lore:"Costruito per durare più a lungo di chi lo ha costruito."},
   {name:"Troll",        hp:36, ac:15, atk:8,  dmg:"1d10+3", xp:115, sprite:"troll",     minLevel:14, family:"Bestie",    tier:"Epico",       lore:"Le sue ferite si chiudono prima che tu riesca a guardarle."},
@@ -6563,6 +6563,15 @@ const RPG_MONSTERS = [
   {name:"Basilisk",     hp:44, ac:16, atk:9,  dmg:"2d6+2",  xp:155, sprite:"basilisk",  minLevel:16, family:"Elementali", tier:"Epico",      lore:"Il suo sguardo pietrifica, il suo fiato dissolve la pietra."},
   {name:"Dragon Whelp", hp:52, ac:17, atk:10, dmg:"2d8+2",  xp:210, sprite:"dragon",    minLevel:18, family:"Draghi",    tier:"Leggendario", lore:"Un cucciolo solo di nome: ha già bruciato un villaggio."},
   {name:"Lich",         hp:64, ac:18, atk:11, dmg:"2d8+4",  xp:290, sprite:"lich",      minLevel:20, family:"Non Morti", tier:"Leggendario", lore:"Ha barattato il riposo con l'eternità. Nessuno gli ha detto il prezzo."},
+  {name:"Zombie",      hp:15, ac:10, atk:3,  dmg:"1d6+1",  xp:22,  sprite:"zombie",    minLevel:2,  family:"Non Morti", tier:"Comune",      lore:"Cammina perché nessuno gli ha detto di fermarsi."},
+  {name:"Bandit",      hp:12, ac:12, atk:4,  dmg:"1d6+1",  xp:24,  sprite:"bandit",    minLevel:3,  family:"Umanoidi",  tier:"Comune",      lore:"Conosce il dungeon meglio di chi lo ha scavato e ne vende le mappe a metà prezzo."},
+  {name:"Ghoul",       hp:20, ac:12, atk:5,  dmg:"1d6+3",  xp:46,  sprite:"ghoul",     minLevel:6,  family:"Non Morti", tier:"Non comune",  lore:"La fame è l'unica cosa che gli è rimasta intera."},
+  {name:"Cultist",     hp:17, ac:12, atk:5,  dmg:"1d8+1",  xp:44,  sprite:"cultist",   minLevel:8,  family:"Umanoidi",  tier:"Non comune",  lore:"Sussurra un nome che non ricorda di aver imparato."},
+  {name:"Ogre",        hp:34, ac:12, atk:8,  dmg:"2d6+2",  xp:100, sprite:"ogre",      minLevel:12, family:"Umanoidi",  tier:"Raro",        lore:"Pensa lentamente e colpisce in fretta: raramente il contrario."},
+  {name:"Wyvern",      hp:42, ac:15, atk:8,  dmg:"2d6+2",  xp:140, sprite:"wyvern",    minLevel:15, family:"Draghi",    tier:"Epico",       lore:"Un drago senza il lusso della pazienza."},
+  {name:"Vampire",     hp:50, ac:16, atk:9,  dmg:"2d6+3",  xp:190, sprite:"vampire",   minLevel:17, family:"Non Morti", tier:"Leggendario", lore:"Elegante, paziente, sempre a corto di sangue."},
+  {name:"Hydra",       hp:58, ac:15, atk:10, dmg:"2d8+3",  xp:240, sprite:"hydra",     minLevel:19, family:"Bestie",    tier:"Leggendario", lore:"Ogni testa tagliata è una discussione in più."},
+  {name:"Beholder",    hp:66, ac:17, atk:11, dmg:"2d8+4",  xp:310, sprite:"beholder",  minLevel:21, family:"Bestie",    tier:"Leggendario", lore:"Vede tutto, e di ciò che vede non gli piace niente."},
   /* FIX v1.99.0 (segnalazione Carmine: "mimic, trappole di teleport..."): non fa parte del "pool"
      di nessun dungeon (rpgRollEncounter non lo pescherà mai da solo) - viene evocato direttamente
      da rpgMoveDungeon quando un forziere "mimic" scatta (vedi rpg_engine.js/rpg_ui.js), cosi' puo'
@@ -6593,25 +6602,25 @@ function rpgBossFor(level){ const list=RPG_BOSSES.filter(b=>b.minLevel<=level); 
    arrivava lì non aveva letteralmente nulla di nuovo da sbloccare per 4-5 livelli di fila, da cui
    la sensazione di essere "bloccato". */
 const RPG_DUNGEONS = [
-  {id:"crypt", name:"Cripta Sommersa", desc:"Corridoi aridi di ossa sotto la vecchia cappella.", minLevel:1,  mult:1,    xpMult:1,    bias:{herb:3,ore:1}, pool:["Goblin","Skeleton","Giant Spider","Dire Wolf"],
+  {id:"crypt", name:"Cripta Sommersa", desc:"Corridoi aridi di ossa sotto la vecchia cappella.", minLevel:1,  mult:1,    xpMult:1,    bias:{herb:3,ore:1}, pool:["Zombie","Goblin","Skeleton","Giant Spider","Dire Wolf"],
     palette:{floor:"#151d34",wall:"#0e1428",accent:"#d4af58"}},
-  {id:"grove", name:"Boschi Corrotti", desc:"Radici nere che strisciano sotto la luna malata.", minLevel:2, mult:1.08, xpMult:1.08, bias:{herb:4,ore:1}, pool:["Goblin","Dire Wolf","Giant Spider","Gnoll"],
+  {id:"grove", name:"Boschi Corrotti", desc:"Radici nere che strisciano sotto la luna malata.", minLevel:2, mult:1.08, xpMult:1.08, bias:{herb:4,ore:1}, pool:["Bandit","Goblin","Dire Wolf","Giant Spider","Gnoll"],
     palette:{floor:"#16241a",wall:"#0d160f",accent:"#7cc26a"}},
-  {id:"mines", name:"Miniere di Brace", desc:"Fornaci ancora accese nel buio.", minLevel:3,  mult:1.15, xpMult:1.15, bias:{herb:1,ore:3}, pool:["Skeleton","Gnoll","Giant Spider","Orc","Hellhound","Stone Golem"],
+  {id:"mines", name:"Miniere di Brace", desc:"Fornaci ancora accese nel buio.", minLevel:3,  mult:1.15, xpMult:1.15, bias:{herb:1,ore:3}, pool:["Ogre","Skeleton","Gnoll","Giant Spider","Orc","Hellhound","Stone Golem"],
     palette:{floor:"#2a1a14",wall:"#180e0a",accent:"#e08a30"}},
-  {id:"sewers", name:"Fogne di Hollowmark", desc:"Sotto la città, dove nessuna legge del Tempio arriva.", minLevel:5, mult:1.22, xpMult:1.22, bias:{herb:2,ore:2}, pool:["Skeleton","Giant Spider","Gnoll","Orc"],
+  {id:"sewers", name:"Fogne di Hollowmark", desc:"Sotto la città, dove nessuna legge del Tempio arriva.", minLevel:5, mult:1.22, xpMult:1.22, bias:{herb:2,ore:2}, pool:["Ghoul","Bandit","Skeleton","Giant Spider","Gnoll","Orc"],
     palette:{floor:"#1b2420",wall:"#0f1613",accent:"#5fae8a"}},
   {id:"frost", name:"Rovine Gelate",   desc:"Sale ghiacciate dove nulla si decompone.", minLevel:6,  mult:1.3,  xpMult:1.3,  bias:{herb:2,ore:2}, pool:["Dire Wolf","Giant Spider","Wraith","Stone Golem","Troll"],
     palette:{floor:"#1a2a3a",wall:"#0e1a28",accent:"#8ad0e8"}},
-  {id:"fortress", name:"Fortezza Infestata", desc:"Le sue sentinelle non hanno mai smesso il turno di guardia.", minLevel:8, mult:1.38, xpMult:1.38, bias:{herb:1,ore:3}, pool:["Wraith","Skeleton","Orc","Hellhound"],
+  {id:"fortress", name:"Fortezza Infestata", desc:"Le sue sentinelle non hanno mai smesso il turno di guardia.", minLevel:8, mult:1.38, xpMult:1.38, bias:{herb:1,ore:3}, pool:["Cultist","Wraith","Skeleton","Orc","Hellhound"],
     palette:{floor:"#241820",wall:"#140d16",accent:"#c9638a"}},
-  {id:"void",  name:"Santuario del Vuoto", desc:"Una cattedrale di stelle che non dovrebbero brillare.", minLevel:10, mult:1.45, xpMult:1.45, bias:{herb:2,ore:2}, pool:["Wraith","Hellhound","Troll","Ember Elemental","Lich","Dragon Whelp"],
+  {id:"void",  name:"Santuario del Vuoto", desc:"Una cattedrale di stelle che non dovrebbero brillare.", minLevel:10, mult:1.45, xpMult:1.45, bias:{herb:2,ore:2}, pool:["Beholder","Vampire","Wraith","Hellhound","Troll","Ember Elemental","Lich","Dragon Whelp"],
     palette:{floor:"#1e1430",wall:"#120b20",accent:"#b07ae8"}},
   {id:"brokenpact", name:"Rovine del Patto Infranto", desc:"Qui un giuramento tra razze fu spezzato, e la terra non l'ha perdonato.", minLevel:14, mult:1.55, xpMult:1.55, bias:{herb:2,ore:3}, pool:["Troll","Wraith","Hellhound","Stone Golem"],
     palette:{floor:"#2a1020",wall:"#170912",accent:"#e0507a"}},
-  {id:"ashen", name:"Cittadella di Cenere", desc:"Il trono di ciò che ha divorato gli dèi.", minLevel:15, mult:1.6,  xpMult:1.6,  bias:{herb:1,ore:4}, pool:["Orc","Hellhound","Stone Golem","Ember Elemental","Basilisk","Dragon Whelp","Lich"],
+  {id:"ashen", name:"Cittadella di Cenere", desc:"Il trono di ciò che ha divorato gli dèi.", minLevel:15, mult:1.6,  xpMult:1.6,  bias:{herb:1,ore:4}, pool:["Wyvern","Orc","Hellhound","Stone Golem","Ember Elemental","Basilisk","Dragon Whelp","Lich"],
     palette:{floor:"#2a1410",wall:"#160806",accent:"#ff7030"}},
-  {id:"basilisklair", name:"Covo del Basilisco", desc:"Nessuno torna a raccontare cosa si nasconde sotto quello sguardo.", minLevel:17, mult:1.8, xpMult:1.8, bias:{herb:1,ore:3}, pool:["Basilisk","Dragon Whelp","Ember Elemental","Stone Golem"],
+  {id:"basilisklair", name:"Covo del Basilisco", desc:"Nessuno torna a raccontare cosa si nasconde sotto quello sguardo.", minLevel:17, mult:1.8, xpMult:1.8, bias:{herb:1,ore:3}, pool:["Hydra","Basilisk","Dragon Whelp","Ember Elemental","Stone Golem"],
     palette:{floor:"#1c2414",wall:"#10150a",accent:"#9ec93c"}},
   /* FIX v1.99.0 (segnalazione Carmine: "dal livello 15 in poi non c'è più niente"): nuovo dungeon
      sbloccato al livello massimo (20, vedi rpgXpForLevel in questo stesso file - oltre il 20 l'xp
@@ -36745,6 +36754,7 @@ const ENEMY={
   elemental:["e",{cloth1:"#7a1a12",cloth2:"#3a0c08",accent:"#ff6a2c",eye:"#fff2a8"},{}],
   mimic:["m",{cloth1:"#6a4326",cloth2:"#35200f",metal:"#c9a35a",accent:"#e8c46a",eye:"#ff5a3c"},{}]
 };
+(function(){ const A=ENEMY; A.hound=A.demon; A.zombie=A.skeleton; A.ghoul=A.skeleton; A.bandit=A.goblin; A.cultist=A.goblin; A.ogre=A.troll; A.vampire=A.lich; A.wyvern=A.dragon; A.hydra=A.dragon; A.beholder=A.elemental; })();
 function keyOf(u){ if(u.sprite==="hero") return "hero|"+(u.klass||"")+"|"+(u.race||"")+"|"+(u.gregario?"g":"m")+"|"+u.name; const b=u.ref&&u.ref.baseName; if(b==="Mimic") return "mimic"; return u.sprite||"goblin"; }
 function build(u,view,f){
   const cv=document.createElement("canvas"); cv.width=SW; cv.height=SH; const g=cv.getContext("2d",{willReadFrequently:true});
@@ -36777,7 +36787,7 @@ var MRTAC_ART=(function(){
 "use strict";
 const BASES=["https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/tactics/","https://cdn.jsdelivr.net/gh/CarmineAbbagnale/rollone-desktop@main/assets/tactics/"];
 const SUBJ=["guerriero","mago","ladro","chierico","ranger","barbaro","goblin","scheletro","orco","negromante"], POSE=["idle","back","atk","ko"];
-const NAMES=["tac_top_a","tac_top_b","tac_top_w","tac_wall_l","tac_wall_r","tac_bg_cripta"]; SUBJ.forEach(s=>POSE.forEach(p=>NAMES.push(s+"_"+p)));
+const NAMES=["tac_top_a","tac_top_b","tac_top_w","tac_wall_l","tac_wall_r","tac_bg_cripta"]; SUBJ.concat(["lupo","ragno","zombi","ghoul","ogre","bandito","cultista","demone","drago","golem","spettro","mimic","vampiro","viverna","idra","beholder"]).forEach(s=>POSE.forEach(p=>NAMES.push(s+"_"+p)));
 const CN="mr-tac-art-v1", img={}, cbs=[]; let started=false;
 const A={ok:false, loaded:0, total:NAMES.length};
 async function blobOf(name){
@@ -36787,11 +36797,12 @@ async function blobOf(name){
       const r=await fetch(url,{mode:"cors"}); if(r&&r.ok){ if(cache){ try{ await cache.put(url,r.clone()); }catch(e){} } return await r.blob(); } }catch(e){} }
   return null; }
 async function one(n){ try{ const bl=await blobOf(n); if(!bl) return; img[n]=await createImageBitmap(bl); A.loaded++; }catch(e){} }
-const PKK={guerriero:1,mago:1,ladro:.95,chierico:1,ranger:1,barbaro:1.08,goblin:.72,scheletro:.98,orco:1.2,negromante:1};
+const PKK={guerriero:1,mago:1,ladro:.95,chierico:1,ranger:1,barbaro:1.08,goblin:.72,scheletro:.98,orco:1.2,negromante:1,lupo:.7,ragno:.7,zombi:1,ghoul:.95,ogre:1,bandito:.98,cultista:1,demone:1.1,drago:.8,golem:1.1,spettro:1.1,mimic:.8,vampiro:1.05,viverna:.72,idra:.8,beholder:.85};
+const DKK={ogre:1.35,demone:1.3,drago:1.8,golem:1.5,viverna:1.5,idra:1.7,beholder:1.4};
 const HKK={Fighter:"guerriero",Paladin:"guerriero",Barbarian:"barbaro",Wizard:"mago",Sorcerer:"mago",Warlock:"mago",Rogue:"ladro",Bard:"ladro",Cleric:"chierico",Druid:"chierico",Monk:"chierico",Ranger:"ranger"};
-const EKK={goblin:"goblin",skeleton:"scheletro",orc:"orco",troll:"orco",gnoll:"orco",lich:"negromante"};
-A.k=PKK;
-A.slugOf=function(u){ if(!A.ok) return null; let s=null; if(u.sprite==="hero") s=HKK[u.klass||"Fighter"]||"guerriero"; else if(!(u.ref&&u.ref.baseName==="Mimic")) s=EKK[u.sprite]||null; return (s&&img[s+"_idle"])?s:null; };
+const EKK={goblin:"goblin",skeleton:"scheletro",orc:"orco",gnoll:"orco",lich:"negromante",beast:"lupo",hound:"lupo",spider:"ragno",demon:"demone",dragon:"drago",golem:"golem",wraith:"spettro",troll:"ogre",basilisk:"viverna",zombie:"zombi",ghoul:"ghoul",bandit:"bandito",cultist:"cultista",ogre:"ogre",vampire:"vampiro",wyvern:"viverna",hydra:"idra",beholder:"beholder"};
+A.k=PKK; A.d=function(s){ return DKK[s]||PKK[s]||1; };
+A.slugOf=function(u){ if(!A.ok) return null; let s=null; if(u.sprite==="hero") s=HKK[u.klass||"Fighter"]||"guerriero"; else if(u.ref&&u.ref.baseName==="Mimic") s="mimic"; else s=EKK[u.sprite]||null; return (s&&img[s+"_idle"])?s:null; };
 A.get=function(n){ return img[n]||null; };
 A.load=function(){ if(started||typeof createImageBitmap!=="function"||typeof fetch!=="function") return; started=true;
   const first=NAMES.slice(0,6), rest=NAMES.slice(6);
@@ -37287,10 +37298,10 @@ function create(host, opt){
   const HK={Fighter:"guerriero",Paladin:"guerriero",Barbarian:"barbaro",Wizard:"mago",Sorcerer:"mago",Warlock:"mago",Rogue:"ladro",Bard:"ladro",Cleric:"chierico",Druid:"chierico",Monk:"chierico",Ranger:"ranger"};
   const EK={goblin:"goblin",skeleton:"scheletro",orc:"orco",troll:"orco",gnoll:"orco",lich:"negromante"};
   function paintedSlug(u){ const A=window.MRTAC_ART; return A?A.slugOf(u):null; }
-  const pScale=(ps,u)=>0.162*(PK[ps]||1)*(u.boss?1.25:u.elite?1.08:1);
-  const paintedH=(ps,u)=>Math.round(34*(PK[ps]||1)*(u.boss?1.25:u.elite?1.08:1))+6;
+  const pScale=(ps,u)=>0.162*(window.MRTAC_ART.d(ps)/(window.MRTAC_ART.k[ps]||1))*(u.boss?1.25:u.elite?1.08:1);
+  const paintedH=(ps,u)=>Math.round(34*window.MRTAC_ART.d(ps)*(u.boss?1.25:u.elite?1.08:1))+6;
   function drawPaintedBase(u,v,sx,sy,ps,now){
-    const k=(PK[ps]||1)*(u.boss?1.25:u.elite?1.08:1), rx=9*Math.max(.8,k), ry=3.3*Math.max(.8,k);
+    const k=window.MRTAC_ART.d(ps)*(u.boss?1.25:u.elite?1.08:1), rx=9*Math.max(.7,k), ry=3.3*Math.max(.7,k);
     g.globalAlpha=v.alpha*0.5; g.fillStyle="#000"; g.beginPath(); g.ellipse(sx,sy+1,rx,ry,0,0,6.2832); g.fill();
     g.globalAlpha=v.alpha*0.9; g.lineWidth=0.9; g.strokeStyle=u.ally?"#5aa8f0":"#e8583c"; g.beginPath(); g.ellipse(sx,sy+1.2,rx+1.4,ry+0.6,0,0,6.2832); g.stroke();
     if(u.elite||u.boss){ g.strokeStyle="#ffd24c"; g.lineWidth=0.7; g.beginPath(); g.ellipse(sx,sy+1.2,rx+3,ry+1.5,0,0,6.2832); g.stroke(); }
@@ -55588,7 +55599,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.150.0";
+    var __me="1.151.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -55630,7 +55641,8 @@ function removeDarkGift(character, giftName) {
 //var ROLLONE_CONTENT_VERSION = "1.148.0"; // 2026-12-16: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.148.6"; // 2026-12-17: niente compagni automatici in battaglia, oro iniziale 1000
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
-var ROLLONE_CONTENT_VERSION = "1.150.0";
+// var ROLLONE_CONTENT_VERSION = "1.150.0";
+var ROLLONE_CONTENT_VERSION = "1.151.0";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)

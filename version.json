@@ -1,10 +1,10 @@
 {
- "version": "1.150.0",
+ "version": "1.151.0",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "5ab9be0351c4504ac719423f1f65f86096bedd3f222a1e51ee8fa054fc64c9b4",
+ "sha256": "6dcc9e1b5b927beb21fb59777002f4726d417277ae34e49d4044c7f9cc13ec64",
  "apk": {
   "minVersionName": "1.12.3",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.150.0: la Battaglia Tattica ha una grafica dipinta (Cripta Sommersa): personaggi, tile, fondale e ritratti. Gli altri ambienti arrivano a breve."
+  "notice": "Novità 1.151.0: Bestiario esteso con 9 nuovi mostri (zombi, bandito, ghoul, cultista, ogre, viverna, vampiro, idra, beholder) e tutti i mostri con grafica dipinta."
  }
 }
