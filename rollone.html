@@ -2791,7 +2791,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){.vtt-sidebar{transition:none}}
 
-/* === v1.155.1 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
+/* === v1.155.2 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
 .rpg-bottomnav{background:linear-gradient(180deg,#304967 0%,#18283F 100%)!important;border-top:2px solid #D8B66A!important;box-shadow:inset 0 1px 0 #405A73,0 -2px 0 #60482B;min-height:68px}
 .rpg-navbtn{color:#AEBAC8!important;font-family:Trebuchet MS,Verdana,sans-serif;font-size:12px;min-height:48px;border-radius:6px;transition:transform .12s,background .12s}
 .rpg-navbtn:active{transform:translateY(1px)}
@@ -6281,7 +6281,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.155.1"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.155.2"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7675,7 +7675,7 @@ const RPG_PORTRAIT_ART = {
    pacchetti CC0/CC-BY trovati su OpenGameArt/itch.io sono o sprite pixel-art minuscoli o in stile
    "RPG Maker" pulito, entrambi stonerebbero visibilmente accanto a questi 72 già esistenti: niente
    di adatto da riusare oltre al recupero dal mini-gioco già fatto. */
-const ITALIAN_SPECIES_TO_MINIGAME_RACE={ "Umano":"Human", "Elfo":"Elf", "Nano":"Dwarf", "Halfling":"Halfling", "Dragonide":"Dragonborn", "Tiefling":"Tiefling", "Mezzelfo":"Elf", "Gnomo":"Halfling", "Semidrago":"Dragonborn", "Aasimar":"Human", "Duergar":"Dwarf", "Genasi del Fuoco":"Tiefling", "Mezzorco":"Human" };
+const ITALIAN_SPECIES_TO_MINIGAME_RACE={ "Umano":"Human", "Elfo":"Elf", "Nano":"Dwarf", "Halfling":"Halfling", "Dragonide":"Dragonborn", "Tiefling":"Tiefling", "Mezzelfo":"Elf", "Gnomo":"Halfling", "Semidrago":"Dragonborn", "Aasimar":"Human", "Duergar":"Dwarf", "Mezzorco":"Human" };
 const ITALIAN_CLASS_TO_MINIGAME_CLASS={ "Guerriero":"Fighter", "Mago":"Wizard", "Ladro":"Rogue", "Chierico":"Cleric", "Ranger":"Ranger", "Barbaro":"Barbarian", "Bardo":"Rogue", "Druido":"Ranger", "Monaco":"Fighter", "Paladino":"Fighter", "Stregone":"Wizard", "Warlock":"Wizard", "Artificiere":"Wizard" };
 const SPECIES_CLASS_ART_BASE="https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/portraits/";
 const SPECIES_CLASS_ART=new Set([
@@ -7761,8 +7761,12 @@ function speciesClassArtUrl(specieIt,classeIt,gender){
   // 2) ritratto generato apposta per l'app principale (chiave italiana), quando esiste
   const keyIt=specieIt+"|"+classeIt+suffix;
   if(SPECIES_CLASS_ART.has(keyIt)) return SPECIES_CLASS_ART_BASE+monsterSplashSlug(keyIt.replace(/\|/g,"_"))+".jpg";
-  return null; // nessun ritratto ancora: chi chiama ricade sulla sagoma SVG di sempre
+  // 3) ritratto di specie (v1.155.2): un volto M e uno F per ogni specie senza arte di classe
+  const sl=SPECIES_ONLY_ART[specieIt];
+  if(sl) return SPECIES_CLASS_ART_BASE+"sp_"+sl+(gender==="F"?"_f":"")+".jpg";
+  return null; // nessun ritratto: chi chiama ricade sulla sagoma SVG di sempre
 }
+const SPECIES_ONLY_ART={"Ridestato": "ridestato", "Goliath": "goliath", "Orco": "orco", "Tabaxi": "tabaxi", "Aarakocra": "aarakocra", "Goblin": "goblin", "Firbolg": "firbolg", "Uomo lucertola": "uomo_lucertola", "Tortle": "tortle", "Kenku": "kenku", "Changeling": "changeling", "Forgiato": "forgiato", "Triton": "triton", "Satiro": "satiro", "Fata": "fata", "Harengon": "harengon", "Owlin": "owlin", "Kobold": "kobold", "Bugbear": "bugbear", "Hobgoblin": "hobgoblin", "Centauro": "centauro", "Minotauro": "minotauro", "Leonino": "leonino", "Loxodon": "loxodon", "Yuan-ti": "yuan_ti", "Shifter": "shifter", "Kalashtar": "kalashtar", "Githyanki": "githyanki", "Githzerai": "githzerai", "Svirfneblin": "svirfneblin", "Genasi dell'aria": "genasi_dell_aria", "Genasi della terra": "genasi_della_terra", "Genasi del fuoco": "genasi_del_fuoco", "Genasi dell'acqua": "genasi_dell_acqua", "Redivivo": "redivivo", "Dhampir": "dhampir", "Lupin": "lupin", "Deep Imaskari": "deep_imaskari", "Drider": "drider", "Illithidkin": "illithidkin", "Kuo-toa": "kuo_toa", "Miconide": "miconide", "Stirpe di Corallo (Anteprima homebrew)": "stirpe_di_corallo", "Figli della Brace (Anteprima homebrew)": "figli_della_brace", "Cantore di Pietra (Anteprima homebrew)": "cantore_di_pietra", "Popolo della Bruma (Anteprima homebrew)": "popolo_della_bruma", "Radicati (Anteprima homebrew)": "radicati", "Segnati dal Baratro (Anteprima homebrew)": "segnati_dal_baratro"};
 
 /* =========================================================================
    MYTHRENDER RPG — motore di gioco (equip derivato, combattimento, bottino)
@@ -9297,7 +9301,7 @@ function rpgViewShop(){
 }
 
 
-/* ================= MERCATO NERO (v1.155.1) =================
+/* ================= MERCATO NERO (v1.155.2) =================
    Stock a rotazione ogni 6 ore reali, deterministico (seed = finestra da 6 h), prezzi 2-4x, sblocco liv. 8.
    Nessun reroll gratuito; 10% merce rubata (ricercato), 5% maledetta. Niente backend: il seed rende lo stock uguale a ogni apertura. */
 const RPG_BM_WINDOW_MS=6*3600*1000;
@@ -35087,7 +35091,7 @@ const TAC_PASSIVES = [
   {id:"ira_interiore",job:"barbaro",name:"Ira Interiore",ap:140,gen:true,mulAtk:0.12,below:0.5,desc:"+12% attacco sotto metà PF."}
 ];
 var TAC_JOB_KIND_ADV,TAC_PROFILE_ADV;
-/* ---------- 1.155.1: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
+/* ---------- 1.155.2: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
 Object.assign(TAC_JOBS,{
   paladino:{name:"Paladino",from:"Fighter",adv:["guerriero","chierico"],role:"Tank/cura",res:"pt",mov:4,jmp:2,spd:0,hp:1.25,atk:0.95,mat:0.85,def:1.25,rsd:1.15,weapons:["spada","mazza","lancia"],armor:["media","pesante"]},
   duellante:{name:"Duellante",from:"Fighter",adv:["guerriero","ladro"],role:"Mischia/mobilità",res:"pt",mov:5,jmp:3,spd:2,hp:1.0,atk:1.15,mat:0.5,def:1.0,rsd:0.95,weapons:["spada","pugnale","lancia"],armor:["leggera","media"]},
@@ -35325,7 +35329,7 @@ const DEPLOY3={cripta_01:[[1,7],[2,7],[3,7],[4,7],[1,6],[2,6],[3,6],[4,6]],bosco
 
 Object.assign(TAC_MAPS,MAPS7);
 (function(){ const ex={cripta_01:{lv:[4,6],par:10},bosco_02:{lv:[4,6],par:10},fogne_03:{lv:[4,6],par:12}}; Object.keys(DEPLOY3).forEach(id=>{ TAC_MAPS[id].d=DEPLOY3[id]; Object.assign(TAC_MAPS[id],ex[id]); }); TAC_MAPS.cripta_01.name="Cripta Sommersa"; })();
-(function(){ /* 1.155.1: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
+(function(){ /* 1.155.2: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
   const pick={cripta_01:2,bosco_02:2,fogne_03:3,miniere_04:2,fortezza_07:3,santuario_08:2};
   Object.keys(pick).forEach(id=>{ const M=TAC_MAPS[id]; if(!M||!M.t) return; const occ=(M.a||[]).concat((M.e||[]).map(e=>[e[0],e[1]])).concat(M.d||[]); const cand=[];
     for(let y=1;y<M.h-1;y++) for(let x=1;x<M.w-1;x++){ const ch=M.t[y][x]; if(ch!=="s"&&ch!=="g") continue; if((()=>{ for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++){ const r=M.t[y+dy]; const c=r&&r[x+dx]; if(c&&"wbc".indexOf(c)>=0) return true; } return false; })()) continue; /* mai su passaggi obbligati vicino ad acqua o muri */ if(occ.some(o=>Math.abs(o[0]-x)+Math.abs(o[1]-y)<=2)) continue; cand.push([x,y,(x*31+y*17+id.length*7)%23]); }
@@ -38595,7 +38599,7 @@ function coEmporio(root){
 }
 
 
-/* ---------- 1.155.1: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
+/* ---------- 1.155.2: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
 const EXP_DEFS=[
   {id:"pattuglia",n:"Pattuglia dei sentieri",d:1,min:10,txt:"Una ronda attorno al villaggio contro banditi e lupi."},
   {id:"scorta",n:"Scorta della carovana",d:2,min:30,txt:"Accompagna un mercante fino al passo di montagna."},
@@ -55822,7 +55826,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.155.1";
+    var __me="1.155.2";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -55866,7 +55870,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.155.1";
+var ROLLONE_CONTENT_VERSION = "1.155.2";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
