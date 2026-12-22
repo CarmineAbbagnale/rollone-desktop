@@ -1827,6 +1827,10 @@ html.platform-desktop[data-theme="dark"]{--muted:#c2ac82}
    l'altezza disponibile (100dvh meno un budget approssimativo per tutto il resto dell'interfaccia
    sopra/sotto la griglia) permetterebbe mantenendo lo stesso aspect-ratio - così la griglia si
    restringe da sola quando lo spazio verticale è quello che scarseggia, invece di sforare. */
+.rpg-dng-bar{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}
+.rpg-dng-tile{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 2px 7px;border-radius:10px;border:1px solid rgba(212,175,88,.55);background:linear-gradient(180deg,rgba(24,32,58,.95),rgba(10,14,30,.95));color:#f1e7d4;cursor:pointer;font-family:inherit;box-shadow:inset 0 0 0 1px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.35)}
+.rpg-dng-tile .ic{font-size:22px;line-height:1.1}.rpg-dng-tile .lb{font-family:"Cormorant Garamond",Georgia,serif;font-size:13px;font-weight:700;color:#f3dfa8;letter-spacing:.02em}.rpg-dng-tile .sb{font-size:10px;opacity:.7}
+.rpg-dng-tile.hot{border-color:#ffd36a;box-shadow:0 0 12px rgba(255,211,106,.35),inset 0 0 0 1px rgba(0,0,0,.5)}.rpg-dng-tile:disabled{opacity:.4;cursor:default}.rpg-dng-tile:active:not(:disabled){transform:translateY(1px)}
 .rpg-iso{width:100%;margin:8px 0;border-radius:12px;overflow:hidden;border:1px solid var(--rpg-dungeon-accent,#d4af58);background:#05030a;touch-action:none;line-height:0}.rpg-iso canvas{display:block;max-width:100%}
 .rpg-dungeon-grid{display:grid;gap:0;margin:12px auto;
   width:min(380px, 100%, calc((100dvh - 320px) * 11 / 9));
@@ -2792,7 +2796,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){.vtt-sidebar{transition:none}}
 
-/* === v1.165.1 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
+/* === v1.166.0 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
 .rpg-bottomnav{background:linear-gradient(180deg,#304967 0%,#18283F 100%)!important;border-top:2px solid #D8B66A!important;box-shadow:inset 0 1px 0 #405A73,0 -2px 0 #60482B;min-height:68px}
 .rpg-navbtn{color:#AEBAC8!important;font-family:Trebuchet MS,Verdana,sans-serif;font-size:12px;min-height:48px;border-radius:6px;transition:transform .12s,background .12s}
 .rpg-navbtn:active{transform:translateY(1px)}
@@ -2817,7 +2821,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 .dice-preset .sw{width:16px;height:16px;border-radius:50%;border:1px solid #F4D995}
 .dice-preset.on{box-shadow:0 0 0 2px #F4D995}
 
-/* === v1.165.1 VISUAL IDENTITY 2.0 (tema scuro): blu notte + oro antico, schede satinate, bordi sottili, pulsanti con rilievo.
+/* === v1.166.0 VISUAL IDENTITY 2.0 (tema scuro): blu notte + oro antico, schede satinate, bordi sottili, pulsanti con rilievo.
    Palette e proporzioni dalla proposta di ChatGPT: oro solo per valori, selezioni, titoli e azioni primarie. === */
 [data-theme="dark"]{
   --bg:#0B101B; --bg2:#080B13; --parch:#101827; --panel:#101827; --panel2:#0C1422;
@@ -2894,7 +2898,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 [data-theme="dark"] .btn.green{background:linear-gradient(180deg,#2D6B52,#1B4636);border-color:#65B78B;color:#DFF3E8}
 [data-theme="dark"] .hero-stat-val{color:#E8D19B}
 
-/* --- v1.165.1: scheda personaggio come nel mockup (Gemini/GPT): caratteristiche a riquadri oro, cornice ornata, ordine delle sezioni --- */
+/* --- v1.166.0: scheda personaggio come nel mockup (Gemini/GPT): caratteristiche a riquadri oro, cornice ornata, ordine delle sezioni --- */
 .sheet-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;align-items:start}
 .sheet-grid>*{grid-column:1/-1;min-width:0}
 .sheet-grid>.card:nth-child(1){order:0}
@@ -2989,7 +2993,7 @@ button,a,[role=button]{touch-action:manipulation}
 @media(max-width:899px){.sb-profile.has-char{display:none}.sidebar{padding-right:8px}}
 
 .mr-art-portrait{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
-/* === v1.165.1 Visual Identity 2.0, variante chiara "Pergamena": stessa struttura del tema scuro, colori carta e oro === */
+/* === v1.166.0 Visual Identity 2.0, variante chiara "Pergamena": stessa struttura del tema scuro, colori carta e oro === */
 :root:not([data-theme="dark"]) .card{background:linear-gradient(145deg,rgba(255,255,255,.7),rgba(255,250,240,.35) 60%),#FBF5EA;border:1px solid #E1CFA6;border-radius:14px;
   box-shadow:0 3px 10px rgba(120,90,50,.12),inset 0 1px 0 rgba(255,255,255,.8)}
 :root:not([data-theme="dark"]) .btn{background:#FFFDF8;border:1px solid #D8BF8F;color:#4A3410;border-radius:8px;font-weight:650;box-shadow:0 1px 2px rgba(120,90,50,.15)}
@@ -3025,7 +3029,7 @@ button,a,[role=button]{touch-action:manipulation}
 [data-theme="dark"] #app>*:first-child,[data-theme="dark"] main>*:first-child{animation:viScreenIn .22s cubic-bezier(.16,1,.3,1)}
 @media (prefers-reduced-motion:reduce){[data-theme="dark"] .btn,[data-theme="dark"] .nav-item{transition:none}[data-theme="dark"] #app>*:first-child,[data-theme="dark"] main>*:first-child{animation:none}}
 
-/* --- allineamento puntuale alle specifiche di GPT (v1.165.1) --- */
+/* --- allineamento puntuale alle specifiche di GPT (v1.166.0) --- */
 [data-theme="dark"] .card{background:linear-gradient(145deg,rgba(255,255,255,.025),transparent 60%),#101827;border:1px solid #202C3E;border-radius:14px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 3px 8px rgba(0,0,0,.25)}
 [data-theme="dark"] .card:hover{border-color:rgba(199,164,92,.4)}
@@ -6531,7 +6535,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.165.1"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.166.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -8011,7 +8015,7 @@ function speciesClassArtUrl(specieIt,classeIt,gender){
   // 2) ritratto generato apposta per l'app principale (chiave italiana), quando esiste
   const keyIt=specieIt+"|"+classeIt+suffix;
   if(SPECIES_CLASS_ART.has(keyIt)) return SPECIES_CLASS_ART_BASE+monsterSplashSlug(keyIt.replace(/\|/g,"_"))+".jpg";
-  // 3) ritratto di specie (v1.165.1): un volto M e uno F per ogni specie senza arte di classe
+  // 3) ritratto di specie (v1.166.0): un volto M e uno F per ogni specie senza arte di classe
   const sl=SPECIES_ONLY_ART[specieIt];
   if(sl) return SPECIES_CLASS_ART_BASE+"sp_"+sl+(gender==="F"?"_f":"")+".jpg";
   return null; // nessun ritratto: chi chiama ricade sulla sagoma SVG di sempre
@@ -9551,7 +9555,7 @@ function rpgViewShop(){
 }
 
 
-/* ================= MERCATO NERO (v1.165.1) =================
+/* ================= MERCATO NERO (v1.166.0) =================
    Stock a rotazione ogni 6 ore reali, deterministico (seed = finestra da 6 h), prezzi 2-4x, sblocco liv. 8.
    Nessun reroll gratuito; 10% merce rubata (ricercato), 5% maledetta. Niente backend: il seed rende lo stock uguale a ogni apertura. */
 const RPG_BM_WINDOW_MS=6*3600*1000;
@@ -10393,11 +10397,13 @@ function rpgDungeonPatch(){
     if(dom.status.textContent!==txt) dom.status.textContent = txt;
   }
 }
-/* ================= ESPLORAZIONE ISOMETRICA (1.165.1) ================= */
+/* ================= ESPLORAZIONE ISOMETRICA (1.166.0) ================= */
 /* Stessa mappa e stessa logica di prima (rpgMoveDungeon, nebbia, mostri), ma disegnata in isometrica 2:1:
    tessere 64x32, pareti rialzate, ordinamento in profondita' per il punto dei piedi (il personaggio non
    entra mai nel terreno), camera che segue l'eroe, tocco su una cella = cammino automatico (BFS). */
-const RPG_ISO = {TW:64, TH:32, WALL:18};
+const RPG_ISO = {TW:64, TH:32, WALL:28};
+const RPG_ISO_BIOME = {crypt:"cripta",grove:"bosco",sewers:"fogne",mines:"miniere",frost:"gelo",fortress:"fortezza","void":"santuario",brokenpact:"ponte",ashen:"trono",basilisklair:"santuario",madwizard:"cimitero",godsdungeon:"trono"};
+function rpgIsoHash(a,b,c){ let h=(a*374761393+b*668265263+(c|0)*2147483647)>>>0; h=((h^(h>>>13))*1274126177)>>>0; return ((h^(h>>>16))>>>0)/4294967296; }
 function rpgIsoShade(hex, k){
   const m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex||"#202030"); if(!m) return hex;
   const f=v=>Math.max(0,Math.min(255,Math.round(parseInt(v,16)*k)));
@@ -10426,16 +10432,19 @@ function rpgDungeonIsoMount(host, dungeon, map){
   const cv=document.createElement("canvas"); cv.className="rpg-iso-cv"; cv.setAttribute("role","img"); cv.setAttribute("aria-label","Mappa isometrica del dungeon: tocca una cella per camminare");
   host.appendChild(cv); const g=cv.getContext("2d");
   const pal=dungeon.palette||{floor:"#151d34",wall:"#0e1428",accent:"#d4af58"};
-  const S={cv,map,hv:{x:map.playerX,y:map.playerY},cam:null,imgs:{},dirty:true,walk:null,target:null,cw:0,ch:0,sc:1,dpr:1,raf:0,last:0,t0:performance.now()};
+  const biome=RPG_ISO_BIOME[(rpgHero()||{}).dungeonId]||"cripta"; const A=window.MRTAC_ART||null;
+  const S={biome,cv,map,hv:{x:map.playerX,y:map.playerY},cam:null,imgs:{},dirty:true,walk:null,target:null,cw:0,ch:0,sc:1,dpr:1,raf:0,last:0,t0:performance.now()};
+  if(A){ try{ A.load(); A.loadBiome(biome).then(()=>{S.dirty=true;}); A.on(()=>{S.dirty=true;}); }catch(e){} }
+  const painted=()=>!!(A&&A.ok&&A.biomeReady(biome));
   const img=src=>{ if(!src) return null; let i=S.imgs[src]; if(!i){ i=new Image(); i.onload=()=>{S.dirty=true;}; i.src=src; S.imgs[src]=i; } return (i.complete&&i.naturalWidth)?i:null; };
   const P=(x,y)=>({x:(x-y)*RPG_ISO.TW/2, y:(x+y)*RPG_ISO.TH/2});
   function resize(){
     const r=host.getBoundingClientRect(); const w=Math.max(200,Math.round(r.width||host.clientWidth||320));
-    const h=Math.round(Math.max(240,Math.min(window.innerHeight*0.56,480)));
+    const h=Math.round(Math.max(260,Math.min(window.innerHeight*0.52,460)));
     const dpr=Math.min(2,window.devicePixelRatio||1);
     if(S.cw===w&&S.ch===h&&S.dpr===dpr) return;
     S.cw=w; S.ch=h; S.dpr=dpr; cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); cv.style.width=w+"px"; cv.style.height=h+"px";
-    S.sc=Math.max(0.95,Math.min(1.6,w/340)); S.dirty=true;
+    S.sc=Math.max(1.25,Math.min(2.1,w/250)); S.dirty=true;
   }
   function disc(x,y,r,art,border,fb){
     g.save(); g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.closePath(); g.fillStyle="#1a1420"; g.fill();
@@ -10444,10 +10453,19 @@ function rpgDungeonIsoMount(host, dungeon, map){
     else { g.fillStyle="#f1e7d4"; g.font=Math.round(r*1.3)+"px sans-serif"; g.textAlign="center"; g.textBaseline="middle"; g.fillText(fb||"●",x,y+1); }
     g.restore(); g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.lineWidth=2; g.strokeStyle=border; g.stroke();
   }
+  function pSprite(slug,x,y,boss,elite,flip,back,bob){ const im=A.get(slug+"_"+(back&&A.get(slug+"_back")?"back":"idle"))||A.get(slug+"_idle"); if(!im) return false; const sc=2*0.162*(A.d(slug)/(A.k[slug]||1))*(boss?1.25:elite?1.08:1), w=im.width*sc, h=im.height*sc, fy=255/264*h; g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high"; g.save(); g.translate(x,y+6+(bob||0)); if(flip) g.scale(-1,1); g.drawImage(im,-w/2,-fy,w,h); g.restore(); return true; }
+  function pProp(name,x,y,w){ const im=A&&A.get&&A.get("prop_"+name); if(!im) return false; const hh=im.height*(w/im.width); g.imageSmoothingEnabled=true; g.drawImage(im,x-w/2,y+8-hh,w,hh); return true; }
   function shadow(x,y,rw){ g.fillStyle="rgba(0,0,0,.42)"; g.beginPath(); g.ellipse(x,y,rw,rw*0.42,0,0,Math.PI*2); g.fill(); }
   function glyph(ch,x,y,size,ring){ shadow(x,y+2,size*0.45); if(ring){ g.strokeStyle=ring; g.lineWidth=2; g.beginPath(); g.ellipse(x,y+2,size*0.62,size*0.26,0,0,Math.PI*2); g.stroke(); } g.font=Math.round(size)+"px sans-serif"; g.textAlign="center"; g.textBaseline="alphabetic"; g.fillStyle="#fff"; g.fillText(ch,x,y-2); }
+  function tIm(name){ return (A&&A.get)?(A.hasOwn(name,biome)?A.get(name+"_"+biome):A.get(name)):null; }
+  function paintTop(cx,cy,alt,flip){ const im=tIm(alt?"tac_top_b":"tac_top_a"); if(!im) return false; g.imageSmoothingEnabled=true; if(flip){ g.save(); g.translate(cx,0); g.scale(-1,1); g.drawImage(im,-32,cy-16,64,32); g.restore(); } else g.drawImage(im,cx-32,cy-16,64,32); return true; }
+  function face(im,x0,y0,sl,w,hh){ if(!im) return; for(let y=0;y<hh;y+=32){ const q=Math.min(32,hh-y); g.save(); g.transform(1,sl,0,1,x0,y0+y); g.drawImage(im,0,0,im.width,im.height*q/32,0,0,w,q+0.6); g.restore(); } }
   function diamond(cx,cy,fill,stroke){ const hw=RPG_ISO.TW/2, hh=RPG_ISO.TH/2; g.beginPath(); g.moveTo(cx,cy-hh); g.lineTo(cx+hw,cy); g.lineTo(cx,cy+hh); g.lineTo(cx-hw,cy); g.closePath(); if(fill){ g.fillStyle=fill; g.fill(); } if(stroke){ g.strokeStyle=stroke; g.lineWidth=1; g.stroke(); } }
-  function wallBlock(cx,cy,hgt){
+  function wallBlock(cx,cy,hgt,x,y){
+    if(painted()){ const wl=tIm("tac_wall_l"), wr=tIm("tac_wall_r"); if(wl&&wr){
+      diamond(cx,cy+3,"rgba(0,0,0,.3)");
+      face(wl,cx-32,cy-hgt,0.5,32,hgt); face(wr,cx,cy-hgt+16,-0.5,32,hgt);
+      if(!paintTop(cx,cy-hgt,true,((x+y)&1)===1)) diamond(cx,cy-hgt,rpgIsoShade(pal.wall,3.6)); return; } }
     const hw=RPG_ISO.TW/2, hh=RPG_ISO.TH/2;
     g.beginPath(); g.moveTo(cx-hw,cy); g.lineTo(cx,cy+hh); g.lineTo(cx,cy+hh-hgt); g.lineTo(cx-hw,cy-hgt); g.closePath(); g.fillStyle=rpgIsoShade(pal.wall,2.2); g.fill();
     g.beginPath(); g.moveTo(cx+hw,cy); g.lineTo(cx,cy+hh); g.lineTo(cx,cy+hh-hgt); g.lineTo(cx+hw,cy-hgt); g.closePath(); g.fillStyle=rpgIsoShade(pal.wall,1.4); g.fill();
@@ -10458,6 +10476,7 @@ function rpgDungeonIsoMount(host, dungeon, map){
     const hero=rpgDerivedHero(rpgHero(),rpgInv()); const map=S.map, W=S.cw, H=S.ch, sc=S.sc;
     g.setTransform(S.dpr,0,0,S.dpr,0,0);
     const bg=g.createRadialGradient(W/2,H*0.45,10,W/2,H*0.45,Math.max(W,H)*0.8); bg.addColorStop(0,rpgIsoShade(pal.floor,0.55)); bg.addColorStop(1,"#05030a"); g.fillStyle=bg; g.fillRect(0,0,W,H);
+    if(painted()){ const bi=A.get("tac_bg_"+biome)||A.get("tac_bg_cripta"); if(bi){ const k=Math.max(W/bi.width,H/bi.height), bw=bi.width*k, bh=bi.height*k; g.globalAlpha=0.85; g.imageSmoothingEnabled=true; g.drawImage(bi,(W-bw)/2,(H-bh)/2,bw,bh); g.globalAlpha=1; g.fillStyle="rgba(7,5,4,.45)"; g.fillRect(0,0,W,H); } }
     const hp=P(S.hv.x,S.hv.y); if(!S.cam) S.cam={x:hp.x,y:hp.y};
     g.save(); g.translate(W/2,H/2); g.scale(sc,sc); g.translate(-S.cam.x,-S.cam.y-8);
     const buckets={}; const put=(k,fn)=>{ (buckets[k]||(buckets[k]=[])).push(fn); };
@@ -10466,31 +10485,44 @@ function rpgDungeonIsoMount(host, dungeon, map){
       for(let x=Math.max(0,d-map.h+1); x<=Math.min(map.w-1,d); x++){
         const y=d-x, vis=rpgCellVisibility(map,x,y); if(vis==="hidden") continue;
         const p=P(x,y), t=map.grid[y][x];
-        if(t===0){ wallBlock(p.x,p.y,RPG_ISO.WALL); if(vis==="fog"){ g.fillStyle="rgba(5,3,10,.5)"; diamond(p.x,p.y-RPG_ISO.WALL,"rgba(5,3,10,.5)"); } continue; }
+        if(t===0){ wallBlock(p.x,p.y,RPG_ISO.WALL,x,y); if(vis==="fog"){ g.fillStyle="rgba(5,3,10,.5)"; diamond(p.x,p.y-RPG_ISO.WALL,"rgba(5,3,10,.5)"); } continue; }
         const chk=((x+y)&1)?1.0:0.86;
-        diamond(p.x,p.y,rpgIsoShade(pal.floor,2.7*chk),"rgba(0,0,0,.28)");
+        if(!(painted()&&paintTop(p.x,p.y,(rpgIsoHash(x,y,7)>0.55),(x*3+y)&1))) diamond(p.x,p.y,rpgIsoShade(pal.floor,2.7*chk),"rgba(0,0,0,.28)");
         const isStairs=(x===map.stairsX&&y===map.stairsY), isEntr=(x===map.entranceX&&y===map.entranceY);
         if(isStairs){ diamond(p.x,p.y,"rgba(0,0,0,.55)"); g.fillStyle=pal.accent; g.font="bold 18px sans-serif"; g.textAlign="center"; g.textBaseline="middle"; g.fillText("▼",p.x,p.y); }
         else if(isEntr){ g.fillStyle="rgba(255,255,255,.35)"; g.font="bold 14px sans-serif"; g.textAlign="center"; g.textBaseline="middle"; g.fillText("▲",p.x,p.y); }
         if(vis==="fog"){ diamond(p.x,p.y,"rgba(5,3,10,.55)"); continue; }
         if(S.target&&S.target.x===x&&S.target.y===y){ g.strokeStyle="rgba(255,211,106,"+(0.55+0.4*pulse)+")"; g.lineWidth=2.5; diamond(p.x,p.y,"rgba(255,211,106,.12)","rgba(255,211,106,"+(0.55+0.4*pulse)+")"); }
         const key=x+","+y, mo=map.monsters[key];
+        if(painted()&&vis==="seen"&&!isStairs&&!isEntr&&!mo&&!(map.chests&&map.chests[key])&&!(map.altars&&map.altars[key])&&!(map.crates&&map.crates[key])&&!(map.levers&&map.levers[key])&&!(map.vaults&&map.vaults[key])&&!(map.riddles&&map.riddles[key])&&!(map.sequences&&map.sequences[key])&&!(map.teleports&&map.teleports[key])&&!(x===map.playerX&&y===map.playerY)){
+          const hv=rpgIsoHash(x,y,(rpgHero()||{}).depth||1);
+          if(hv<0.13){ const nm=({bosco:"funghi",fogne:"funghi",miniere:"barile",gelo:"cristallo",santuario:"cristallo",cimitero:"ossa",fortezza:"torcia",trono:"fiamma",ponte:"torcia",cripta:"ossa"})[biome]||"barile"; const hv2=rpgIsoHash(y,x,3); const nm2=hv2<0.35?"torcia":hv2<0.55?"cassa":nm; put(d,()=>{ const im=A.get("prop_"+nm2); if(!im) return; const w=(nm2==="torcia"?34:nm2==="cassa"?36:34), hh=im.height*(w/im.width); shadow(p.x,p.y+5,w*0.32); g.imageSmoothingEnabled=true; g.drawImage(im,p.x-w/2,p.y+8-hh,w,hh); }); }
+        }
         const ent=(()=>{
+          if(mo&&painted()){ const slug=A.slugOf({sprite:mo.sprite,name:mo.name,boss:!!mo.boss,ref:{baseName:mo.baseName||mo.name}}); if(slug) return ()=>{ const bob=mo.alert?Math.sin((now-S.t0)/90)*2:Math.sin((now-S.t0)/520+x)*1; shadow(p.x,p.y+6,mo.boss?20:14); g.strokeStyle=mo.boss?"#ffd36a":mo.alert?"#ff5a3c":"rgba(224,85,60,.7)"; g.lineWidth=2; g.beginPath(); g.ellipse(p.x,p.y+6,mo.boss?24:17,mo.boss?10:7,0,0,Math.PI*2); g.stroke(); pSprite(slug,p.x,p.y,!!mo.boss,/^Elite /.test(mo.name||""),(x>map.playerX)!==(y>map.playerY)?false:true,false,bob); if(mo.alert){ g.fillStyle="#ff5a3c"; g.font="bold 18px sans-serif"; g.textAlign="center"; g.textBaseline="alphabetic"; g.fillText("!",p.x,p.y-64+bob); } }; }
           if(mo) return ()=>{ const r=mo.boss?19:15; const base=(mo.name||"").replace(/^Elite /,""); const art=(mo.boss&&typeof RPG_BOSS_ART!=="undefined"&&RPG_BOSS_ART[base])||(!mo.boss&&typeof RPG_MONSTER_ART!=="undefined"&&RPG_MONSTER_ART[base])||null; shadow(p.x,p.y+4,r*0.9); const bob=mo.alert?Math.sin((now-S.t0)/90)*2:Math.sin((now-S.t0)/500+x)*1; disc(p.x,p.y-r-6+bob,r,art,mo.boss?"#ffd36a":(mo.alert?"#ff5a3c":"#b9525a"),mo.boss?"💀":"👹"); if(mo.alert){ g.fillStyle="#ff5a3c"; g.font="bold 16px sans-serif"; g.textAlign="center"; g.fillText("!",p.x,p.y-r*2-10+bob); } };
-          if(map.chests&&map.chests[key]) return ()=>glyph("🧰",p.x,p.y+4,24);
-          if(map.altars&&map.altars[key]) return ()=>glyph("🗿",p.x,p.y+4,24,"rgba(180,140,255,.6)");
-          if(map.crates&&map.crates[key]) return ()=>glyph("📦",p.x,p.y+4,22);
-          if(map.levers&&map.levers[key]&&!map.levers[key].pulled) return ()=>glyph("🔧",p.x,p.y+3,20);
-          if(map.vaults&&map.vaults[key]) return ()=>glyph(map.vaults[key].locked?"🔒":"💰",p.x,p.y+4,22);
-          if(map.riddles&&map.riddles[key]) return ()=>glyph("❓",p.x,p.y+4,22,"rgba(255,211,106,.6)");
-          if(map.sequences&&map.sequences[key]) return ()=>glyph("🧩",p.x,p.y+4,22);
-          if(map.teleports&&map.teleports[key]) return ()=>glyph("🌀",p.x,p.y+4,24);
+          if(map.chests&&map.chests[key]) return ()=>{ if(painted()&&(pProp("scrigno",p.x,p.y,36)||pProp("cassa",p.x,p.y,34))){ g.save(); g.globalAlpha=0.35+0.3*pulse; g.fillStyle="#ffd36a"; g.beginPath(); g.ellipse(p.x,p.y+4,22,9,0,0,Math.PI*2); g.fill(); g.restore(); } else glyph("🧰",p.x,p.y+4,24); };
+          if(false) return ()=>glyph("🧰",p.x,p.y+4,24);
+          if(map.altars&&map.altars[key]) return ()=>{ if(!(painted()&&(pProp("altare",p.x,p.y,42)||pProp("glifo",p.x,p.y,40)))) glyph("🗿",p.x,p.y+4,24,"rgba(180,140,255,.6)"); };
+          if(false) return ()=>glyph("🗿",p.x,p.y+4,24,"rgba(180,140,255,.6)");
+          if(map.crates&&map.crates[key]) return ()=>{ if(!(painted()&&pProp("cassa",p.x,p.y,32))) glyph("📦",p.x,p.y+4,22); };
+          if(false) return ()=>glyph("📦",p.x,p.y+4,22);
+          if(map.levers&&map.levers[key]&&!map.levers[key].pulled) return ()=>{ if(!(painted()&&pProp("leva",p.x,p.y,30))) glyph("🔧",p.x,p.y+3,20); };
+          if(false) return ()=>glyph("🔧",p.x,p.y+3,20);
+          if(map.vaults&&map.vaults[key]) return ()=>{ const lk=map.vaults[key].locked; if(!(painted()&&pProp(lk?"forziere":"forziere_aperto",p.x,p.y,38))) glyph(lk?"🔒":"💰",p.x,p.y+4,22); };
+          if(false) return ()=>glyph(map.vaults[key].locked?"🔒":"💰",p.x,p.y+4,22);
+          if(map.riddles&&map.riddles[key]) return ()=>{ if(!(painted()&&pProp("enigma",p.x,p.y,36))) glyph("❓",p.x,p.y+4,22,"rgba(255,211,106,.6)"); };
+          if(false) return ()=>glyph("❓",p.x,p.y+4,22,"rgba(255,211,106,.6)");
+          if(map.sequences&&map.sequences[key]) return ()=>{ if(!(painted()&&pProp("sequenza",p.x,p.y,48))) glyph("🧩",p.x,p.y+4,22); };
+          if(false) return ()=>glyph("🧩",p.x,p.y+4,22);
+          if(map.teleports&&map.teleports[key]) return ()=>{ if(!(painted()&&pProp("portale",p.x,p.y,44))) glyph("🌀",p.x,p.y+4,24); };
+          if(false) return ()=>glyph("🌀",p.x,p.y+4,24);
           return null; })();
         if(ent) put(d,ent);
       }
       /* eroe: disegnato dopo la diagonale (ceil) in cui si trova, cosi' le pareti davanti lo coprono e quelle dietro no */
       const hk=Math.ceil(S.hv.x+S.hv.y-1e-6);
-      if(hk===d){ put(d,()=>{ const q=P(S.hv.x,S.hv.y); const moving=!!S.walk||Math.abs(S.hv.x-map.playerX)+Math.abs(S.hv.y-map.playerY)>0.05; const bob=moving?Math.abs(Math.sin((now-S.t0)/110))*3:Math.sin((now-S.t0)/520)*1; shadow(q.x,q.y+4,13); const art=(typeof RPG_PORTRAIT_ART!=="undefined"&&RPG_PORTRAIT_ART[hero.race+"|"+hero.klass])||(typeof RPG_RACE_ART!=="undefined"&&RPG_RACE_ART[hero.race])||null; disc(q.x,q.y-22-bob,17,art,"#c9722d","🎲"); }); }
+      if(hk===d){ put(d,()=>{ const q=P(S.hv.x,S.hv.y); const moving=!!S.walk||Math.abs(S.hv.x-map.playerX)+Math.abs(S.hv.y-map.playerY)>0.05; const bob=moving?Math.abs(Math.sin((now-S.t0)/110))*3:Math.sin((now-S.t0)/520)*1; shadow(q.x,q.y+6,14); if(painted()){ const sl=A.slugOf({sprite:"hero",klass:hero.klass}); if(sl){ const fx=map.playerX-Math.round(S.hv.x), fy2=map.playerY-Math.round(S.hv.y); if(Math.abs(S.hv.x-map.playerX)+Math.abs(S.hv.y-map.playerY)>0.05){ const ddx=map.playerX-S.hv.x, ddy=map.playerY-S.hv.y; S.face={back:(ddx<0||ddy<0)&&Math.abs(ddx)+Math.abs(ddy)>0, flip:(Math.abs(ddy)>Math.abs(ddx))?(ddy>0||ddy<0):(ddx<0)}; if(Math.abs(ddy)>Math.abs(ddx)) S.face.flip=true; else S.face.flip=ddx<0; if(ddy<0&&Math.abs(ddy)>Math.abs(ddx)) S.face.flip=false; } const F=S.face||{back:false,flip:false}; g.strokeStyle="rgba(90,168,240,.9)"; g.lineWidth=2; g.beginPath(); g.ellipse(q.x,q.y+6,17,7,0,0,Math.PI*2); g.stroke(); pSprite(sl,q.x,q.y,false,false,F.flip,F.back,-bob*0.6); return; } } const art=(typeof RPG_PORTRAIT_ART!=="undefined"&&RPG_PORTRAIT_ART[hero.race+"|"+hero.klass])||(typeof RPG_RACE_ART!=="undefined"&&RPG_RACE_ART[hero.race])||null; disc(q.x,q.y-22-bob,17,art,"#c9722d","🎲"); }); }
       const b=buckets[d]; if(b) b.forEach(f=>f());
     }
     g.restore();
@@ -10543,6 +10575,7 @@ function rpgDungeonIsoMount(host, dungeon, map){
   return S;
 }
 
+
 function rpgViewDungeon(){
   const hero = rpgDerivedHero(rpgHero(), rpgInv());
   const dungeon = rpgDungeon(hero.dungeonId);
@@ -10570,22 +10603,15 @@ function rpgViewDungeon(){
         el("button",{class:"rpg-dpad-btn", onclick:()=>rpgMoveDungeon(-1,0)}, "◀"),
         el("button",{class:"rpg-dpad-btn", onclick:()=>rpgMoveDungeon(0,1)}, "▼"),
         el("button",{class:"rpg-dpad-btn", onclick:()=>rpgMoveDungeon(1,0)}, "▶"))),
-    el("div",{style:"display:flex;gap:8px;margin-top:8px"},
-      // FIX (segnalazione Carmine, "zaino e inventario non sono visibili... al di fuori del fight
-      // non posso usare le pozioni"): la vista dungeon nasconde la barra di navigazione inferiore
-      // (bottomnav:false, per lasciare spazio a joystick/D-pad) e questo rendeva lo zaino
-      // irraggiungibile durante l'esplorazione. Un accesso rapido diretto qui risolve sia il
-      // problema di raggiungere lo zaino sia quello delle pozioni (ora usabili anche da lì).
-      el("button",{class:"pixel-btn ghost", style:"flex:1", onclick:()=>rpgGo("inventory")}, "🎒 Zaino"),
-      (STATE.rpg.hero.potions||0)>0
-        ? el("button",{class:"pixel-btn", style:"flex:1", disabled:hero.hp>=hero.maxHp, onclick:rpgUsePotionOutOfCombat}, "🧪 Pozione ("+(STATE.rpg.hero.potions||0)+")")
-        : null,
-      // Riposo Breve (AGGIORNAMENTO v1.100.0, richiesta esplicita di Carmine: "manca il riposo
-      // breve fuori dai fight") - vedi rpgShortRest: costa erbe, cura metà dei PF mancanti e
-      // restituisce un uso di ogni abilità, senza dover tornare alla Locanda in città.
-      el("button",{class:"pixel-btn ghost", style:"flex:1", disabled:(hero.herbs||0)<RPG_SHORT_REST_HERB_COST, onclick:rpgShortRest}, "🌿 Riposo breve ("+RPG_SHORT_REST_HERB_COST+")")),
-    el("button",{class:"pixel-btn ghost", style:"margin-bottom:8px;width:100%", onclick:rpgFarmStart}, (STATE.rpg.hero.farm&&STATE.rpg.hero.farm.dungeonId===STATE.rpg.hero.dungeonId&&STATE.rpg.hero.farm.depth===STATE.rpg.hero.depth)?"🌾 Farming attivo su questo piano":"🌾 Farming di questo piano"),
-    el("button",{class:"btn ghost rpg-cta", onclick:()=>{ rpgLog("Torni a Hollowmark; riparti dal checkpoint."); rpgGo("town"); toast("Sei tornato a Hollowmark; riparti dal checkpoint."); }}, "↩ Torna a Hollowmark"),
+    (()=>{ const H=STATE.rpg.hero, farmOn=(H.farm&&H.farm.dungeonId===H.dungeonId&&H.farm.depth===H.depth), pots=(H.potions||0), canRest=(hero.herbs||0)>=RPG_SHORT_REST_HERB_COST;
+      const tile=(ic,lb,sub,fn,dis,hot)=>el("button",{class:"rpg-dng-tile"+(hot?" hot":""),disabled:!!dis,onclick:fn},el("span",{class:"ic"},ic),el("span",{class:"lb"},lb),el("span",{class:"sb"},sub||""));
+      return el("div",{class:"rpg-dng-bar"},
+        tile("🎒","Zaino","Oggetti",()=>rpgGo("inventory")),
+        tile("🧪","Pozione",pots>0?("×"+pots):"finite",rpgUsePotionOutOfCombat,pots<=0||hero.hp>=hero.maxHp,pots>0&&hero.hp<hero.maxHp*0.6),
+        tile("🌿","Riposo","erbe "+RPG_SHORT_REST_HERB_COST,rpgShortRest,!canRest),
+        tile("🌾","Farming",farmOn?"attivo":"questo piano",rpgFarmStart,false,farmOn),
+        tile("🏠","Hollowmark","in città",()=>{ rpgLog("Torni a Hollowmark; riparti dal checkpoint."); rpgGo("town"); toast("Sei tornato a Hollowmark; riparti dal checkpoint."); }));
+    })(),
     rpgAdventureLogPanel(6));
   return rpgScreen(hero, content, {active:"dungeonSelect", bottomnav:false});
 }
@@ -14312,7 +14338,7 @@ function socLanding(){
   w.append(c); return w;
 }
 
-/* ================= STAFF COMMUNITY (v1.165.1) =================
+/* ================= STAFF COMMUNITY (v1.166.0) =================
    Ruoli nel database (user_roles), controlli solo lato server (RPC SECURITY DEFINER).
    Il client mostra il pannello in base a my_staff_role(), ma ogni azione è riautorizzata dal DB. */
 const MR_STAFF={role:null,loaded:false,tab:"Staff",data:{},msg:""};
@@ -14394,7 +14420,7 @@ function staffPanel(){
   return card;
 }
 
-/* ===== Gestione utente per lo staff (sanzioni) v1.165.1 ===== */
+/* ===== Gestione utente per lo staff (sanzioni) v1.166.0 ===== */
 async function staffMySanctions(){ const sb=mpClient(); if(!sb||!MP_USER_ID||MR_STAFF.sanLoaded) return; MR_STAFF.sanLoaded=true;
   try{ const {data}=await sb.rpc("my_sanctions"); MR_STAFF.mine=data||[]; if(MR_STAFF.mine.length&&STATE.view==="community") render(); }catch(e){} }
 function staffSanctionBanner(){
@@ -35623,7 +35649,7 @@ const TAC_PASSIVES = [
   {id:"ira_interiore",job:"barbaro",name:"Ira Interiore",ap:140,gen:true,mulAtk:0.12,below:0.5,desc:"+12% attacco sotto metà PF."}
 ];
 var TAC_JOB_KIND_ADV,TAC_PROFILE_ADV;
-/* ---------- 1.165.1: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
+/* ---------- 1.166.0: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
 Object.assign(TAC_JOBS,{
   paladino:{name:"Paladino",from:"Fighter",adv:["guerriero","chierico"],role:"Tank/cura",res:"pt",mov:4,jmp:2,spd:0,hp:1.25,atk:0.95,mat:0.85,def:1.25,rsd:1.15,weapons:["spada","mazza","lancia"],armor:["media","pesante"]},
   duellante:{name:"Duellante",from:"Fighter",adv:["guerriero","ladro"],role:"Mischia/mobilità",res:"pt",mov:5,jmp:3,spd:2,hp:1.0,atk:1.15,mat:0.5,def:1.0,rsd:0.95,weapons:["spada","pugnale","lancia"],armor:["leggera","media"]},
@@ -35861,7 +35887,7 @@ const DEPLOY3={cripta_01:[[1,7],[2,7],[3,7],[4,7],[1,6],[2,6],[3,6],[4,6]],bosco
 
 Object.assign(TAC_MAPS,MAPS7);
 (function(){ const ex={cripta_01:{lv:[4,6],par:10},bosco_02:{lv:[4,6],par:10},fogne_03:{lv:[4,6],par:12}}; Object.keys(DEPLOY3).forEach(id=>{ TAC_MAPS[id].d=DEPLOY3[id]; Object.assign(TAC_MAPS[id],ex[id]); }); TAC_MAPS.cripta_01.name="Cripta Sommersa"; })();
-(function(){ /* 1.165.1: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
+(function(){ /* 1.166.0: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
   const pick={cripta_01:2,bosco_02:2,fogne_03:3,miniere_04:2,fortezza_07:3,santuario_08:2};
   Object.keys(pick).forEach(id=>{ const M=TAC_MAPS[id]; if(!M||!M.t) return; const occ=(M.a||[]).concat((M.e||[]).map(e=>[e[0],e[1]])).concat(M.d||[]); const cand=[];
     for(let y=1;y<M.h-1;y++) for(let x=1;x<M.w-1;x++){ const ch=M.t[y][x]; if(ch!=="s"&&ch!=="g") continue; if((()=>{ for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++){ const r=M.t[y+dy]; const c=r&&r[x+dx]; if(c&&"wbc".indexOf(c)>=0) return true; } return false; })()) continue; /* mai su passaggi obbligati vicino ad acqua o muri */ if(occ.some(o=>Math.abs(o[0]-x)+Math.abs(o[1]-y)<=2)) continue; cand.push([x,y,(x*31+y*17+id.length*7)%23]); }
@@ -37475,7 +37501,7 @@ var MRTAC_ART=(function(){
 const BASES=["https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/tactics/","https://cdn.jsdelivr.net/gh/CarmineAbbagnale/rollone-desktop@main/assets/tactics/"];
 const SUBJ=["guerriero","mago","ladro","chierico","ranger","barbaro","goblin","scheletro","orco","negromante"], POSE=["idle","back","atk","ko"];
 const NAMES=["tac_top_a","tac_top_b","tac_top_w","tac_wall_l","tac_wall_r","tac_bg_cripta"]; SUBJ.concat(["lupo","ragno","zombi","ghoul","ogre","bandito","cultista","demone","drago","golem","spettro","mimic","vampiro","viverna","idra","beholder"]).forEach(s=>POSE.forEach(p=>NAMES.push(s+"_"+p)));
-["spuntoni","ruota","glifo","fossa","piastra","fiamma","rete","ossa","barile","cassa","torcia","cristallo","funghi","acqua","lava","tossico"].forEach(n=>NAMES.push("prop_"+n));
+["spuntoni","ruota","glifo","fossa","piastra","fiamma","rete","ossa","barile","cassa","torcia","cristallo","funghi","acqua","lava","tossico","scrigno","altare","leva","forziere","forziere_aperto","enigma","sequenza","portale"].forEach(n=>NAMES.push("prop_"+n));
 ["grulk","vhal","molvath","kaelthas","colosso","nihil"].forEach(n=>NAMES.push("boss_"+n+"_idle"));
 const BOSSK={"Grulk":"boss_grulk","Vhal":"boss_vhal","Molvath":"boss_molvath","Kaelthas":"boss_kaelthas","Colossus":"boss_colosso","Nihil":"boss_nihil"};
 const BOSSS={orc:"boss_grulk",gnoll:"boss_grulk",lich:"boss_vhal",demon:"boss_molvath",dragon:"boss_kaelthas",golem:"boss_colosso",wraith:"boss_nihil"};
@@ -39134,7 +39160,7 @@ function coEmporio(root){
 }
 
 
-/* ---------- 1.165.1: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
+/* ---------- 1.166.0: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
 const EXP_DEFS=[
   {id:"pattuglia",n:"Pattuglia dei sentieri",d:1,min:10,txt:"Una ronda attorno al villaggio contro banditi e lupi."},
   {id:"scorta",n:"Scorta della carovana",d:2,min:30,txt:"Accompagna un mercante fino al passo di montagna."},
@@ -40556,7 +40582,7 @@ const CLASS_CREST_COLOR={
 };
 function crestColorFor(c){ return CLASS_CREST_COLOR[c&&c.cls]||0x9c6b3a; }
 const CREST3D_ACTIVE=new WeakMap(); // elemento contenitore -> {stop}
-/* ---- Emblemi di classe 3D (v1.165.1): medaglione ottagonale in oro anticato con simbolo estruso ---- */
+/* ---- Emblemi di classe 3D (v1.166.0): medaglione ottagonale in oro anticato con simbolo estruso ---- */
 const CREST_ACCENT={Barbaro:0x762C32,Bardo:0x694B8B,Chierico:0xE5D9B6,Druido:0x416C4D,Guerriero:0x68798D,Monaco:0xB78A43,Paladino:0xD5BD78,Ranger:0x65734A,Ladro:0x454653,Stregone:0x854D79,Warlock:0x356B70,Mago:0x526DB5,Artificiere:0xA66B42};
 function crestSymbolShapes(T,cls){
   const P=(pts)=>{ const s=new T.Shape(); pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1])); s.closePath(); return s; };
@@ -41556,7 +41582,7 @@ async function startHomeEmbers3D(container){
    generatore casuale dell'app SENZA mostrare il riquadro 3D (il chiamante userà la cinematica 2D
    esistente con questi stessi valori, quindi resta comunque sempre accurata al 100%).
    Ritorna {bySides:{20:[v,v],6:[v]}, physical:bool}. */
-/* v1.165.1: scintille al 20 naturale, bagliore rosso al 1 (solo presentazione, nessun effetto sul tiro) */
+/* v1.166.0: scintille al 20 naturale, bagliore rosso al 1 (solo presentazione, nessun effetto sul tiro) */
 function diceBurst(host,kind){
   const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
   const layer=el("div",{class:"dice-burst "+kind}); host.append(layer);
@@ -42513,7 +42539,7 @@ function render(){
       case "bestiary": node=viewBestiary(); break;
       case "forge": node=viewForge(); break;
       case "rpg": node=viewRpg(); break;
-      case "explore": STATE.view="home"; node=viewHome(); break; /* 1.165.1: Esplora Dungeon in solitaria rimosso */
+      case "explore": STATE.view="home"; node=viewHome(); break; /* 1.166.0: Esplora Dungeon in solitaria rimosso */
       case "dmscreen": node=viewDMScreen(); break;
       case "tavolo": node=aiFeatureGate("tavoloEnabled","Tavolo",viewTavolo); break;
       case "community": node=viewCommunity(); break;
@@ -42725,7 +42751,7 @@ function viewHome(){
    VISTA: SCHEDA PERSONAGGIO
    ========================================================================= */
 
-/* v1.165.1: barre risorsa con icona (PF, XP) e riga di valori sintetici, come nel mockup */
+/* v1.166.0: barre risorsa con icona (PF, XP) e riga di valori sintetici, come nel mockup */
 function mrResourceBars(c,d){
   const ico={mp:'<svg viewBox="0 0 24 24"><path d="M13 2 5 13h6l-1 9 9-12h-6l0-8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
     hp:'<svg viewBox="0 0 24 24"><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
@@ -45916,7 +45942,7 @@ let FORGE_EDIT=null; // {type:'weapon'|'armor'|'item'|'spell'|'monster'|'subclas
 function forgeStartEdit(type,tab,index){ FORGE_EDIT={type,index}; FORGE_TAB=tab; render(); }
 function forgeCancelEdit(){ FORGE_EDIT=null; render(); }
 
-/* ================= BOTTEGA: crafting unificato (v1.165.1) =================
+/* ================= BOTTEGA: crafting unificato (v1.166.0) =================
    Regole: PHB 2014, 2014 + Xanathar, 2024. Le ricette non cambiano, cambia il profilo.
    Dati e formule da ChatGPT (sezione crafting) e dalle regole ufficiali. */
 const CRAFT_PROFILES={"5e_2014":"PHB 2014","5e_2014_xge":"PHB 2014 + Xanathar","5e_2024":"Regole 2024"};
@@ -49464,7 +49490,7 @@ function genLootTextManual(wealthLevel,categoryRoll,rarityRoll,qtyRoll){
   return formatLootResult(t,"Tesoro (Ricchezza "+wealthLevelLabel(wealthLevel)+critTxt+")");
 }
 
-/* ================= COSTRUTTORE DI INCONTRI (v1.165.1) =================
+/* ================= COSTRUTTORE DI INCONTRI (v1.166.0) =================
    Due motori separati. 2014: soglie per PG, moltiplicatore sul numero di mostri. 2024: budget XP per PG, nessun moltiplicatore. */
 const ENC_2014=[[25,50,75,100],[50,100,150,200],[75,150,225,400],[125,250,375,500],[250,500,750,1100],[300,600,900,1400],[350,750,1100,1700],[450,900,1400,2100],[550,1100,1600,2400],[600,1200,1900,2800],[800,1600,2400,3600],[1000,2000,3000,4500],[1100,2200,3400,5100],[1250,2500,3800,5700],[1400,2800,4300,6400],[1600,3200,4800,7200],[2000,3900,5900,8800],[2100,4200,6300,9500],[2400,4900,7300,10900],[2800,5700,8500,12700]];
 const ENC_2024=[[50,75,100],[100,150,200],[150,225,400],[250,375,500],[500,750,1100],[600,1000,1400],[750,1300,1700],[1000,1700,2100],[1300,2000,2600],[1600,2300,3100],[1900,2900,4100],[2200,3700,4700],[2600,4200,5400],[2900,4900,6200],[3300,5400,7800],[3800,6100,9800],[4500,7200,11700],[5000,8700,14200],[5500,10700,17200],[6400,13200,22000]];
@@ -51238,7 +51264,7 @@ async function advanceWorldTime(w,hoursToAdd){
   persist();
 }
 
-/* ================= KIT DEL MONDO: calendario, orologi, eventi per bioma (v1.165.1) =================
+/* ================= KIT DEL MONDO: calendario, orologi, eventi per bioma (v1.166.0) =================
    Dati locali al salvataggio (STATE.worldKit), operazioni di orologio come incrementi: pronto per la sync a operazioni. */
 const WK_BIOMES={"Foresta":["Un cervo bianco attraversa il sentiero e sparisce nella nebbia.","Tracce di lupo fresche, e ai lati degli alberi pende una trappola da cacciatore.","Un boscaiolo ferito chiede aiuto: dice che gli alberi si sono mossi.","Un accampamento abbandonato con la cena ancora calda.","Un ruscello scorre al contrario per qualche metro."],
  "Palude":["Una luce fatua attira i viaggiatori verso un acquitrino.","Un barcaiolo offre un passaggio a un prezzo troppo basso.","Dal fango emerge un'armatura antica con un anello al dito.","Un villaggio su palafitte in lutto per una barca mai tornata.","Nube di zanzare: prova di Costituzione CD 12 o un livello di indebolimento se si dorme all'aperto."],
@@ -56647,7 +56673,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.165.1";
+    var __me="1.166.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -56691,7 +56717,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.165.1";
+var ROLLONE_CONTENT_VERSION = "1.166.0";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
@@ -58057,7 +58083,7 @@ var ROLLONE_CONTENT_VERSION = "1.165.1";
 </script>
 
 <script>
-/* v1.165.1: barra dadi flottante e sezioni collassabili (progettate con ChatGPT, adattate a Mythrender) */
+/* v1.166.0: barra dadi flottante e sezioni collassabili (progettate con ChatGPT, adattate a Mythrender) */
 (function(){
   if(window.__mrUi) return; window.__mrUi=1;
   const dice=[[4,"12,3 22,20 2,20"],[6,"5,3 19,3 23,17 12,23 1,17"],[8,"12,2 22,12 12,22 2,12"],[10,"12,1 21,8 18,21 6,21 3,8"],[12,"12,1 21,6 23,17 12,23 1,17 3,6"],[20,"12,1 22,7 22,17 12,23 2,17 2,7"],[100,"12,1 22,7 22,17 12,23 2,17 2,7"]];
