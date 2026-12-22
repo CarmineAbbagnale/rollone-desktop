@@ -1,10 +1,10 @@
 {
- "version": "1.162.0",
+ "version": "1.163.0",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "d75d7bc5d362216f36cc1d302d2506150c95f85a666c1bb0eef2f5496a855e14",
+ "sha256": "058866fe25429b03491ec96b1fc978d929514b9d9ba6b911e4c0d6dda6420d46",
  "apk": {
   "minVersionName": "1.12.3",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.162: badge dello staff (Admin, Mod, Staff) accanto ai nomi nella community."
+  "notice": "Novità 1.163: gestione community dal profilo utente con silenzio a ore, ban a giorni e ban permanente."
  }
 }
