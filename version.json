@@ -1,10 +1,10 @@
 {
- "version": "1.160.0",
+ "version": "1.161.0",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "6e41c735a3ce7016fe92d5dba99f39601cf0e615eaaa085287c8608c56ea2d8b",
+ "sha256": "1b6504b4bd2eebf45ea6dd916650b3149e5a6c47f1d4e7ebb81b6759b04f3d59",
  "apk": {
   "minVersionName": "1.12.3",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.160: staff della community con ruoli (proprietario, co-admin, moderatore, helper), inviti con ruolo scelto all'invio, segnalazioni e registro azioni."
+  "notice": "Novità 1.161: costruttore di incontri 2014 e 2024 con invio all'iniziativa, calendario del mondo, orologi di progressione ed eventi per bioma."
  }
 }
