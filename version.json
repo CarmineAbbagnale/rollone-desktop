@@ -1,10 +1,10 @@
 {
-  "version": "1.172.0",
-  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "01b6aa0f44d4cf27dcd4125388da1bea2731a64e69345940de1d71e0e44aae84",
-  "apk": {
-    "minVersionName": "1.12.3",
-    "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.166: dungeon isometrico con la grafica dipinta della battaglia tattica, nuovi oggetti e barra azioni."
-  }
+ "version": "1.173.0",
+ "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
+ "sha256": "4f861ae5643f234caee534814fbb4c30ff52a56d695895e931931401abe600dc",
+ "apk": {
+  "minVersionName": "1.12.3",
+  "downloadUrl": "https://mythrender.it/la-mia-app/#download",
+  "notice": "Novità 1.173.0: dadi 3D con faccia esatta, Mondi, copia sicura offline, Vista 2.5D del Tavolo, crediti SRD."
+ }
 }

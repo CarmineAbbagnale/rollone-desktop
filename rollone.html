@@ -3708,6 +3708,7 @@ button.rpg-comp-card:active{transform:scale(.98)}
     <div class="nav-chapter game-dnd">Archivi</div>
     <button class="nav-item game-dnd" data-view="compendium"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h9a2 2 0 0 1 2 2v13a1.5 1.5 0 0 0-1.5-1.5H7A2 2 0 0 1 5 15.5V6a2 2 0 0 1 2-2z"/><path d="M9 8h6M9 11h6"/></svg></span><span class="label">Compendio</span></button>
       <button class="nav-item game-dnd" data-view="epic"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2l2.4 5 5.6.6-4.2 3.8 1.2 5.6L12 19.8 6.9 22.6l1.2-5.6L4 13.2l5.6-.6z"/></svg></span><span class="label">Epici</span></button>
+      <button class="nav-item game-dnd" data-view="worlds"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><span class="label">Mondi</span></button>
     <div class="nav-chapter game-pf" style="display:none">Pathfinder 2e</div>
     <button class="nav-item game-pf" style="display:none" data-view="pfhome"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.2-2.9 7.3-7 8.7C7.9 18.3 5 15.2 5 11V6l7-3z"/><path d="M9.5 12l1.7 1.7L15 9.8"/></svg></span><span class="label">Pathfinder</span></button>
     <button class="nav-item game-pf" style="display:none" data-view="pflearn"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h9a2 2 0 0 1 2 2v13a1.5 1.5 0 0 0-1.5-1.5H7A2 2 0 0 1 5 15.5V6a2 2 0 0 1 2-2z"/><path d="M9 8h6M9 11h6"/></svg></span><span class="label">Impara a giocare</span></button>
@@ -3761,7 +3762,7 @@ const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const mod = score => Math.floor((score-10)/2);
 const sign = n => (n>=0?"+":"")+n;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const rollDie = f => 1+Math.floor(Math.random()*f);
+const rollDie = f => { try{ const m=Math.floor(4294967296/f)*f, b=new Uint32Array(1); do{ crypto.getRandomValues(b); }while(b[0]>=m); return 1+(b[0]%f); }catch(e){ return 1+Math.floor(Math.random()*f); } };
 
 /* Menu a tendina personalizzato in stile Mythrender (vedi CSS .csel* più sopra) — sostituisce il
    <select> nativo del browser dove il popup del sistema operativo (specialmente su Android)
@@ -6683,7 +6684,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.172.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.173.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -8089,6 +8090,25 @@ const SPECIES_CLASS_ART=new Set([
    ART_SET elenca solo gli slug realmente pubblicati in assets/art/ del repo: nessuna immagine = nessun riquadro. */
 const NEUTRAL_SRC="Ispirato a D&D 5e, riscritto da Mythrender.";
 const SRD_ATTRIBUTION="Quest'opera include materiale tratto dal System Reference Document 5.2.1 (\"SRD 5.2.1\") di Wizards of the Coast LLC, disponibile all'indirizzo https://www.dndbeyond.com/srd. Il SRD 5.2.1 è concesso in licenza ai sensi della licenza Creative Commons Attribution 4.0 International, disponibile all'indirizzo https://creativecommons.org/licenses/by/4.0/legalcode. Il materiale è stato tradotto in italiano, adattato e in parte riscritto da Mythrender.";
+function mrProvenance(){
+  const sp=Object.keys(SPECIES), spS=sp.filter(n=>SPECIES_SRD.includes(n)).length, spH=sp.filter(n=>SPECIES_WHOLLY_HOMEBREW.includes(n)).length;
+  const bg=Object.keys(BACKGROUNDS_2024), bgS=bg.filter(n=>BACKGROUNDS_SRD.includes(n)).length;
+  const sH=SPELLS.filter(x=>SPELLS_HOMEBREW_ONLY.has(x.n)).length, sN=SPELLS.filter(x=>SPELLS_NOT_SRD.has(x.n)).length;
+  const mi=MAGIC_ITEMS.length, miN=MAGIC_ITEMS.filter(x=>MAGIC_ITEMS_NOT_SRD.has(x.n||x.name)).length;
+  const mo=MONSTERS_SRD.length, moN=MONSTERS_SRD.filter(x=>MONSTERS_KNOWN_NOT_SRD.has(x.n)).length;
+  const rows=[
+    {k:"Specie",srd:spS,non:sp.length-spS-spH,hb:spH},
+    {k:"Background",srd:bgS,non:bg.length-bgS,hb:0},
+    {k:"Incantesimi",srd:SPELLS.length-sN-sH,non:sN,hb:sH},
+    {k:"Oggetti magici",srd:mi-miN,non:miN,hb:0},
+    {k:"Mostri (da nome)",srd:mo-moN,non:moN,hb:0}];
+  const note="Specie, background, incantesimi e oggetti magici sono stati controllati voce per voce. Per i mostri solo le voci chiaramente proprietarie sono segnalate: le altre non sono ancora verificate singolarmente contro lo statblock dello SRD 5.2.1, quindi «SRD» nella tabella significa «non segnalato come non-SRD». Se noti un'errata etichettatura scrivi dalla community e la correggiamo.";
+  const txt=["MYTHRENDER - LICENZE E PROVENIENZA DEI CONTENUTI","",SRD_ATTRIBUTION,"",MYTH_DISCLAIMER,"",
+    "Modifiche: contenuti tradotti in italiano, adattati e in parte riscritti. Licenza CC BY 4.0: https://creativecommons.org/licenses/by/4.0/","",
+    "PROVENIENZA (conteggi)",...rows.map(r=>r.k+": SRD "+r.srd+" | non SRD "+r.non+" | homebrew "+r.hb),"",note,"",
+    "Il materiale non SRD e' etichettato in-app con la sua fonte. Mythrender non e' affiliato a Wizards of the Coast.",""].join("\n");
+  return {rows,note,txt};
+}
 const MYTH_DISCLAIMER="Mythrender è un progetto indipendente, gratuito e non ufficiale, realizzato da un appassionato. Non è affiliato, approvato, sponsorizzato né autorizzato da Wizards of the Coast. Dungeons & Dragons e i relativi marchi appartengono ai rispettivi proprietari. I contenuti sono ispirati a D&D 5e e riscritti da Mythrender; le parti contrassegnate come homebrew sono creazioni originali.";
 const ART_BASE="https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/art/";
 const ART_SET=new Set(["classe_artificiere","classe_barbaro","classe_bardo","classe_biomanzista","classe_cacciatore_di_taglie","classe_chierico","classe_cultista_di_sangue","classe_druido","classe_egida","classe_eretico_sacro","classe_guerriero","classe_ibrido_arcano","classe_ingannatore_antico","classe_inquisitore","classe_ipnotista","classe_ladro","classe_lama_runica","classe_mago","classe_mago_della_morte","classe_maledetto","classe_monaco","classe_paladino","classe_plasmatore","classe_portatore_della_lama_viva","classe_pugile","classe_ranger","classe_sciamano","classe_semidio","classe_sfinge","classe_spadamante_del_prisma","classe_spettro_guerriero","classe_strega","classe_stregone","classe_tessitore_d_inverno","classe_vagabondo","classe_vincolato_dai_desideri","classe_warlock","ogg_amuleto_della_salute","ogg_anello_di_caduta_delle_piume","ogg_anello_di_elusione","ogg_anello_di_protezione","ogg_armatura_1","ogg_bacchetta_delle_palle_di_fuoco","ogg_borsa_conservante","ogg_bracciali_dell_arcieria","ogg_bracciali_della_difesa","ogg_brocca_dell_alchimia","ogg_buco_portatile","ogg_cappello_dei_travestimenti","ogg_cintura_di_forza_da_gigante_delle_colline","ogg_colla_sovrana","ogg_corda_della_scalata","ogg_corno_dell_esplosione","ogg_decanter_d_acqua_infinita","ogg_elmo_della_telepatia","ogg_faretra_di_ehlonna","ogg_fascia_dell_intelletto","ogg_fortezza_istantanea","ogg_globo_vagante","ogg_guanti_acchiappaproiettili","ogg_guanti_del_nuoto_e_della_scalata","ogg_lama_fiammeggiante","ogg_lanterna_della_rivelazione","ogg_manopole_della_forza_da_ogre","ogg_mantello_della_protezione","ogg_mantello_elfico","ogg_manuale_della_fatica_proficua","ogg_manuale_della_rapidita_d_azione","ogg_manuale_della_salute_fisica","ogg_manuale_di_acrobazia","ogg_manuale_di_addestrare_animali","ogg_manuale_di_arcano","ogg_occhiali_dell_aquila","ogg_occhiali_della_notte","ogg_pietre_comunicanti","ogg_polvere_di_scomparsa","ogg_pozione_di_guarigione","ogg_pozione_di_guarigione_superiore","ogg_pugnale_del_veleno","ogg_sacco_dei_trucchi","ogg_sacco_di_prodigi","ogg_scudo_1","ogg_sfera_di_cristallo","ogg_solvente_universale","ogg_spada_1","ogg_stivali_del_balzo_e_della_foga","ogg_stivali_della_velocita","ogg_stivali_elfici","ogg_tomo_del_pensiero_lucido","ogg_tomo_della_comprensione","ogg_tomo_della_leadership_e_dell_influenza","ogg_ventaglio_del_vento","ogg_verga_immobile","ogg_veste_degli_oggetti_utili","ogg_zampogne_dei_lamenti","sfondo_accolito","sfondo_artigiano","sfondo_ciarlatano","sfondo_contadino","sfondo_criminale","sfondo_eremita","sfondo_guardia","sfondo_guida","sfondo_intrattenitore","sfondo_marinaio","sfondo_mercante","sfondo_nobile","sfondo_sapiente","sfondo_scriba","sfondo_soldato","sfondo_sopravvissuto_alla_nebbia","sfondo_viaggiatore","specie_aarakocra","specie_aasimar","specie_bugbear","specie_cantore_di_pietra","specie_centauro","specie_changeling","specie_dhampir","specie_dragonide","specie_drider","specie_duergar","specie_elfo","specie_fata","specie_figli_della_brace","specie_firbolg","specie_forgiato","specie_genasi_del_fuoco","specie_genasi_dell_acqua","specie_genasi_dell_aria","specie_genasi_della_terra","specie_githyanki","specie_githzerai","specie_gnomo","specie_goblin","specie_goliath","specie_halfling","specie_harengon","specie_hobgoblin","specie_kalashtar","specie_kenku","specie_kobold","specie_kuo_toa","specie_leonino","specie_loxodon","specie_lupin","specie_mezzelfo","specie_mezzorco","specie_minotauro","specie_nano","specie_orco","specie_owlin","specie_popolo_della_bruma","specie_radicati","specie_redivivo","specie_ridestato","specie_satiro","specie_segnati_dal_baratro","specie_semidrago","specie_shifter","specie_stirpe_di_corallo","specie_svirfneblin","specie_tabaxi","specie_tiefling","specie_tortle","specie_triton","specie_umano","specie_uomo_lucertola","specie_yuan_ti","sub_barbaro_cammino_del_berserker","sub_barbaro_cammino_del_cuore_selvaggio","sub_barbaro_cammino_del_guardiano_ancestrale","sub_barbaro_cammino_del_guerriero_totemico","sub_barbaro_cammino_del_vaso_fulminante","sub_barbaro_cammino_dell_albero_del_mondo","sub_barbaro_cammino_dell_araldo_della_tempesta","sub_barbaro_cammino_della_bestia","sub_barbaro_cammino_della_furia_sepolta","sub_barbaro_cammino_della_magia_selvaggia","sub_barbaro_cammino_dello_zelota","sub_bardo_collegio_dei_cantori","sub_bardo_collegio_dei_racconti_proibiti","sub_bardo_collegio_dei_sussurri","sub_bardo_collegio_del_fascino","sub_bardo_collegio_del_valore","sub_bardo_collegio_dell_eloquenza","sub_bardo_collegio_della_creazione","sub_bardo_collegio_della_danza","sub_bardo_collegio_della_follia","sub_bardo_collegio_della_lama_incantata","sub_bardo_collegio_della_sapienza","sub_bardo_collegio_delle_carte","sub_bardo_collegio_delle_marionette","sub_bardo_collegio_delle_spade","sub_chierico_dominio_del_crepuscolo","sub_chierico_dominio_del_debito","sub_chierico_dominio_del_terrore","sub_chierico_dominio_dell_eschaton","sub_chierico_dominio_dell_inganno","sub_chierico_dominio_dell_ordine","sub_chierico_dominio_della_conoscenza","sub_chierico_dominio_della_folgore","sub_chierico_dominio_della_forgia","sub_chierico_dominio_della_guerra","sub_chierico_dominio_della_liberta","sub_chierico_dominio_della_luce","sub_chierico_dominio_della_natura","sub_chierico_dominio_della_pace","sub_chierico_dominio_della_tempesta","sub_chierico_dominio_della_tomba","sub_chierico_dominio_della_vita","sub_druido_circolo_dei_sogni","sub_druido_circolo_del_fuoco_selvaggio","sub_druido_circolo_del_mare","sub_druido_circolo_del_pastore","sub_druido_circolo_del_raccolto_amaro","sub_druido_circolo_del_sole","sub_druido_circolo_dell_artiglio","sub_druido_circolo_della_luna","sub_druido_circolo_della_terra","sub_druido_circolo_delle_spine","sub_druido_circolo_delle_spore","sub_druido_circolo_delle_spore_rielaborazione_2024","sub_druido_circolo_delle_stelle","sub_guerriero_arciere_arcano","sub_guerriero_cacciatore_d_incubi","sub_guerriero_campione","sub_guerriero_cavaliere","sub_guerriero_cavaliere_del_cuore_infranto","sub_guerriero_cavaliere_mistico","sub_guerriero_cavaliere_runico","sub_guerriero_duellante","sub_guerriero_guardiano_della_piaga","sub_guerriero_guerriero_psionico","sub_guerriero_maestro_di_battaglia","sub_guerriero_pacificatore","sub_guerriero_samurai","sub_guerriero_spadamante","sub_guerriero_tiratore","sub_ladro_assassino","sub_ladro_corsaro","sub_ladro_danzatore_d_ombra","sub_ladro_devoto_velato","sub_ladro_esploratore","sub_ladro_fantasma","sub_ladro_furfante","sub_ladro_gilda_dei_passi_nella_nebbia","sub_ladro_indagatore","sub_ladro_lama_spirituale","sub_ladro_mistificatore_arcano","sub_ladro_pianificatore","sub_ladro_spadaccino","sub_mago_abiuratore","sub_mago_cantore_della_lama","sub_mago_divinatore","sub_mago_illusionista","sub_mago_invocatore","sub_mago_magia_della_guerra","sub_mago_ordine_degli_scribi","sub_mago_scuola_dell_ammaliamento","sub_mago_scuola_dell_evocazione","sub_mago_scuola_della_necromanzia","sub_mago_scuola_della_trasmutazione","sub_mago_tradizione_della_conoscenza_proibita","sub_monaco_guerriero_d_ombra","sub_monaco_guerriero_degli_elementi","sub_monaco_guerriero_della_mano_aperta","sub_monaco_guerriero_della_misericordia","sub_monaco_via_del_corpo_spezzato","sub_monaco_via_del_flusso_elementale","sub_monaco_via_del_kensei","sub_monaco_via_del_macigno","sub_monaco_via_del_maestro_ubriaco","sub_monaco_via_del_palmo_mortale","sub_monaco_via_del_se_astrale","sub_monaco_via_dell_anima_del_sole","sub_monaco_via_dell_uragano","sub_monaco_via_della_giungla","sub_paladino_giuramento_degli_antichi","sub_paladino_giuramento_dei_vigilanti","sub_paladino_giuramento_del_velo","sub_paladino_giuramento_della_conquista","sub_paladino_giuramento_della_gloria","sub_paladino_giuramento_della_redenzione","sub_paladino_giuramento_della_resistenza","sub_paladino_giuramento_della_tempesta_divina","sub_paladino_giuramento_di_devozione","sub_paladino_giuramento_di_vendetta","sub_ranger_arciere_delle_ombre","sub_ranger_cacciatore","sub_ranger_cacciatore_delle_tenebre","sub_ranger_cacciatore_di_mostri","sub_ranger_conclave_del_sentiero_infestato","sub_ranger_custode_degli_sciami","sub_ranger_signore_delle_bestie","sub_ranger_traghettatore","sub_ranger_viandante_degli_orizzonti","sub_ranger_viandante_fatato","sub_stregone_anima_del_mare","sub_stregone_anima_divina","sub_stregone_anima_verdeggiante","sub_stregone_duellante_arcano","sub_stregone_magia_della_tempesta","sub_stregone_magia_delle_ombre","sub_stregone_origine_del_sangue_corrotto","sub_stregone_progenie_diabolica","sub_stregone_stirpe_cremisi","sub_stregone_stregoneria_aberrante","sub_stregone_stregoneria_del_sigillo_di_lama","sub_stregone_stregoneria_della_faerzress","sub_stregone_stregoneria_della_magia_selvaggia","sub_stregone_stregoneria_draconica","sub_stregone_stregoneria_meccanica","sub_warlock_patrono_cosmico","sub_warlock_patrono_immondo","sub_warlock_patrono_quintessente","sub_warlock_patto_dell_eterea","sub_warlock_patto_dell_ombra_gelida","sub_warlock_patto_della_nebbia","ogg_manuale_di_atletica","sub_warlock_patto_del_sole_morente","sub_warlock_patrono_fatato","sub_warlock_patrono_celeste","sub_warlock_patrono_dei_grandi_antichi","sub_warlock_la_lama_occulta","sub_warlock_l_insondabile","sub_warlock_il_genio","sub_artificiere_alchimista","sub_artificiere_armaiolo","sub_artificiere_artigliere","ogg_manuale_di_furtivita","ogg_manuale_di_indagare","ogg_manuale_di_inganno","ogg_manuale_di_intimidire","sub_artificiere_fabbro_di_battaglia","sub_artificiere_cartografo","sub_mago_della_morte_necromante","sub_mago_della_morte_araldo_del_trapasso","sub_mago_della_morte_mietitore_d_anime","sub_egida_ordine_del_baluardo","sub_egida_ordine_della_rappresaglia","sub_egida_ordine_del_sacrificio","sub_pugile_scuola_del_ferro","sub_pugile_scuola_dell_anguilla","ogg_manuale_di_intrattenere","ogg_manuale_di_intuizione","ogg_manuale_di_medicina","ogg_manuale_di_natura","sub_pugile_scuola_della_furia","sub_sfinge_stirpe_alata","sub_sfinge_stirpe_di_sabbia","sub_sfinge_stirpe_di_pietra","ogg_manuale_di_percezione","ogg_manuale_di_persuasione","ogg_manuale_di_rapidita_di_mano","ogg_manuale_di_religione","ogg_manuale_di_sopravvivenza","sub_eretico_sacro_santuario_del_sangue","sub_eretico_sacro_santuario_del_silenzio","sub_eretico_sacro_santuario_delle_ceneri","sub_ibrido_arcano_retaggio_del_drago","sub_ingannatore_antico_maschera_del_cortigiano","sub_ingannatore_antico_maschera_del_custode","sub_ingannatore_antico_maschera_del_persecutore","sub_tessitore_d_inverno_via_del_disgelo","sub_tessitore_d_inverno_via_del_gelo_eterno","sub_tessitore_d_inverno_via_della_bufera","sub_vagabondo_sentiero_dell_ombra","sub_vagabondo_sentiero_della_lama","sub_vagabondo_sentiero_della_parola","sub_vincolato_dai_desideri_vincolo_del_fuoco","sub_vincolato_dai_desideri_vincolo_dell_aria","sub_vincolato_dai_desideri_vincolo_della_terra","ogg_manuale_di_storia","sub_biomanzista_disciplina_del_decadimento","sub_biomanzista_disciplina_della_mutazione","sub_biomanzista_disciplina_della_rigenerazione","sub_cultista_di_sangue_rito_del_legame","sub_cultista_di_sangue_rito_della_comunione","sub_cultista_di_sangue_rito_della_furia","sub_ibrido_arcano_retaggio_del_vuoto","sub_ibrido_arcano_retaggio_della_bestia","sub_lama_runica_scuola_del_passo","sub_lama_runica_scuola_della_barriera","sub_lama_runica_scuola_della_furia","sub_plasmatore_disciplina_cinetica","sub_plasmatore_disciplina_della_forma","sub_portatore_della_lama_viva_evoluzione_adattiva","sub_portatore_della_lama_viva_evoluzione_predatoria","sub_portatore_della_lama_viva_evoluzione_protettiva","sub_sciamano_sentiero_degli_antenati","sub_sciamano_sentiero_della_tempesta","sub_sciamano_sentiero_delle_ombra","sub_strega_sentiero_del_calderone","sub_cacciatore_di_taglie_specializzazione_nel_pedinamento","sub_cacciatore_di_taglie_specializzazione_nell_abbattimento","sub_cacciatore_di_taglie_specializzazione_nella_cattura","sub_inquisitore_ordine_del_sigillo","sub_inquisitore_ordine_della_confessione","sub_inquisitore_ordine_della_lama","sub_ipnotista_scuola_del_terrore","sub_ipnotista_scuola_dell_illusione","sub_ipnotista_scuola_della_persuasione","sub_maledetto_dominio","sub_maledetto_rifiuto","sub_maledetto_simbiosi","sub_plasmatore_disciplina_mentale","sub_semidio_retaggio_dell_inganno","sub_semidio_retaggio_della_guerra","sub_semidio_retaggio_della_luce","sub_spadamante_del_prisma_cammino_del_prisma_puro","sub_spadamante_del_prisma_cammino_dell_ombra_luminosa","sub_spadamante_del_prisma_cammino_della_rifrazione","sub_spettro_guerriero_sentiero_del_predatore","sub_spettro_guerriero_sentiero_del_riflesso","sub_spettro_guerriero_sentiero_della_nebbia","sub_strega_sentiero_della_soglia","specie_deep_imaskari","specie_illithidkin","specie_miconide","sub_strega_sentiero_del_bosco_nero","tal_abile","tal_aggressore_selvaggio","tal_allerta","tal_artigiano","tal_aumento_dei_punteggi_di_caratteristica","tal_combattere_con_armi_possenti","tal_combattere_con_due_armi","tal_difesa","tal_dono_del_fato","tal_dono_del_richiamo_degli_incantesimi","tal_dono_del_viaggio_dimensionale","tal_dono_della_vista_pura","tal_iniziato_alla_magia","tal_lottatore","tal_tiro","inc_artificio_druidico","inc_beffa_crudele","inc_colpo_accurato","inc_controllare_fiamme","inc_creare_falo","inc_dardo_di_fuoco","inc_deflagrazione_occulta","inc_elementalismo","inc_ferocia_primordiale","inc_fiamma_sacra","inc_fiotto_acido","inc_folata","inc_frusta_di_spine","inc_guida","inc_illusione_minore","inc_infestazione","inc_lama_roboante","inc_lama_verdefiamma","inc_lenza_elettrizzante","inc_luce","inc_luce_splendente","inc_luci_danzanti","inc_mano_magica","inc_messaggio","tal_abilita_impeccabile","tal_addestramento_armi_da_guerra","tal_adepto_di_fuocoincanto","tal_adepto_elementale","tal_agente_arpista","tal_agente_dell_alleanza_dei_lord","tal_appostato","tal_atleta","tal_attore","tal_cacciatore_di_ombre","tal_carica","tal_cecchino_magico","tal_cecchino_scelto","tal_comandante_del_drago_purpureo","tal_combattere_alla_cieca","tal_combattere_con_armi_da_lancio","tal_combattere_disarmato","tal_combattere_in_sella","tal_condottiero_ispiratore","tal_contaminazione_fatata","tal_corazze_leggere","tal_corazze_medie","tal_corazze_pesanti","tal_cuoco","tal_dono_del_baldoria","tal_dono_del_bevitore_d_anime","tal_dono_del_favore_della_fortuna","tal_dono_del_recupero","tal_dono_del_sole_splendente","tal_dono_del_terrore","tal_dono_dell_offensiva_irresistibile","tal_dono_della_comunicazione","tal_dono_della_fortificazione","tal_dono_della_maestria_dei_veleni","tal_dono_della_prodezza_combattiva","tal_dono_della_radiosita_squisita","tal_dono_della_resilienza_disperata","tal_dono_della_resistenza_elementale","tal_dono_della_salute_prospera","tal_dono_della_tempesta_furiosa","tal_dono_della_velocita","tal_dono_delle_abilita_di_combattimento","tal_dono_delle_forme_fluide","tal_dono_dello_spargimento_di_sangue","tal_dono_dello_spirito_notturno","tal_duellante_difensivo","tal_duellare","tal_duraturo","tal_erede_della_cicatrice","tal_esperto_di_balestre","tal_evocatore_del_gelo","tal_fabbro_di_fortuna","tal_figlio_della_terra","tal_fortunato","tal_gioco_di_squadra_arpista","tal_giustizia_di_strada","tal_guardiano_del_focolare","tal_guaritore","tal_incantatore_da_guerra","tal_incantatore_rituale","tal_ingannatore_fatato","tal_iniziato_del_culto_del_drago","tal_intercettazione","tal_lettore_di_nebbia","tal_lettore_di_tracce","tal_lottatore_da_taverna","tal_maestria_dei_veleni","tal_maestro_armature_medie","tal_maestro_armature_pesanti","tal_maestro_armi_su_asta","tal_maestro_d_armi","tal_maestro_d_armi_possenti","tal_maestro_degli_scudi","tal_maestro_delle_due_armi","tal_magia_del_genio","tal_magia_dell_enclave","tal_manigoldo_zhentarim","tal_mente_acuta","tal_musicante","tal_novizio_del_guanto","tal_novizio_dell_enclave_di_smeraldo","tal_osservatore","tal_perforatore","tal_portatore_di_debiti","tal_protezione","tal_resiliente","tal_resilienza_dell_ordine","tal_risolutezza_signorile","tal_robusto","tal_schiacciatore","tal_scintilla_di_fuocoincanto","tal_segnato_dal_drago","tal_sentinella","tal_squartatore","tal_sterminatore_di_maghi","tal_tattiche_zhentarim","tal_telecinetico","tal_telepatico","tal_toccato_dal_mythal","tal_toccato_dall_ombra","tal_torre_del_drago_purpureo","tal_veloce","tal_voce_che_placa","inc_aculeo_mentale","inc_aiuto","inc_allarme","inc_allucinazione_di_forza","inc_alterare_se_stesso","inc_amicizia_con_gli_animali","inc_anatema","inc_animale_messaggero","inc_animare_morti","inc_anti_individuazione","inc_arma_elementale","inc_arma_magica","inc_arma_spirituale","inc_armatura_magica","inc_assorbire_elementi","inc_aura_magica_dell_arcanista","inc_bacche_benefiche","inc_bagliore_lunare","inc_balzo_cinetico","inc_balzo_vorticoso","inc_benedizione","inc_blocca_persone","inc_bocca_magica","inc_caduta_morbida","inc_calmare_emozioni","inc_camminare_sull_acqua","inc_camuffare_se_stesso","inc_capanna","inc_caratteristica_potenziata","inc_catapulta","inc_catena_di_ossa","inc_cecita_sordita","inc_cerchio_magico","inc_charme_su_persone","inc_colpo_dello_zefiro","inc_colpo_intrappolante","inc_coltello_di_ghiaccio","inc_comando","inc_comprensione_dei_linguaggi","inc_comunione_con_gli_spiriti_inquieti","inc_controincantesimo","inc_creare_cibo_e_acqua","inc_creare_o_distruggere_acqua","inc_crescita_di_spine","inc_crescita_vegetale","inc_cura_ferite","inc_dardo_di_caos","inc_dardo_incantato","inc_dardo_tracciante","inc_destriero_fantomatico","inc_diavoletto_di_polvere","inc_disco_fluttuante","inc_dissolvi_magie","inc_editto_di_silenzio","inc_eroismo","inc_estasiare","inc_evoca_animali","inc_evoca_bestia_d_ombra","inc_evoca_non_morto","inc_evocare_bestia","inc_far_rivivere","inc_faro_di_speranza","inc_favore_divino","inc_fiamma_perenne","inc_folata_di_vento","inc_fondersi_nella_pietra","inc_forma_gassosa","inc_fortezza_della_mente","inc_frantumare","inc_frecce_di_fuoco","inc_freccia_acida","inc_fulmine","inc_fuoco_fatato","inc_glifo_di_interdizione","inc_globo_cromatico","inc_guardiani_spirituali","inc_identificare","inc_immagine_maggiore","inc_immagine_silenziosa","inc_immagine_speculare","inc_incuti_paura","inc_individuazione_dei_pensieri","inc_individuazione_del_bene_e_del_male","inc_individuazione_del_magico","inc_individuazione_delle_malattie_e_dei_veleni","inc_infliggi_ferite","inc_ingrandire_ridurre","inc_intermittenza","inc_intimorire_infernale","inc_intralciare","inc_inviare","inc_invisibilita","inc_invocare_il_fulmine","inc_laccio_arcano","inc_lama_infuocata","inc_legame_con_le_bestie","inc_legame_del_raccolto","inc_lentezza","inc_levitazione","inc_linguaggi","inc_localizza_animali_o_vegetali","inc_localizza_oggetto","inc_luce_diurna","inc_luminescenza","inc_mani_brucianti","inc_marchio_del_cacciatore","inc_maschera_del_prescelto","inc_minuscole_meteore","inc_miscela_caustica","inc_modellare_acqua","inc_modellare_terra","inc_morsa_del_gelo","inc_movimenti_del_ragno","inc_muro_di_vento","inc_nebbia_del_rimorso","inc_nube_di_nebbia","inc_nube_maleodorante","inc_onda_tonante","inc_oscurita","inc_palla_di_fuoco","inc_parlare_con_gli_animali","inc_parlare_con_i_morti","inc_parlare_con_i_vegetali","inc_parola_guaritrice","inc_parola_guaritrice_di_massa","inc_parola_radiosa","inc_passare_senza_tracce","inc_passo_del_tuono","inc_passo_di_ashardalon","inc_passo_velato","inc_passo_veloce","inc_patto_suggellato","inc_paura","inc_pelle_coriacea","inc_pietra_magica","inc_pirotecnica","inc_pisolino","inc_preghiera_di_guarigione","inc_presagio","inc_prestidigitazione","inc_produrre_fiamma","inc_protezione_dai_veleni","inc_protezione_dal_bene_e_dal_male","inc_protezione_dall_energia","inc_punizione_divina","inc_punizione_incandescente","inc_punizione_splendente","inc_purificare_cibo_e_bevande","inc_raggio_di_affaticamento","inc_raggio_di_gelo","inc_raggio_di_infermita","inc_raggio_rovente","inc_ragnatela","inc_randello_incantato","inc_resistenza","inc_respirare_sott_acqua","inc_rintocco_dei_morti","inc_riparare","inc_riposo_inviolato","inc_risata_incontenibile","inc_riscaldare_il_metallo","inc_ristorare_inferiore","inc_ritirata_rapida","inc_rombo_di_tuono","inc_salto","inc_salvare_i_morenti","inc_santuario","inc_scassinare","inc_scheggia_della_mente","inc_scopri_trappole","inc_scritto_illusorio","inc_scrivere_nel_cielo","inc_scudiscio_mentale","inc_scudo","inc_scudo_della_fede","inc_scurovisione","inc_serratura_arcana","inc_servitore_inosservato","inc_sfera_infuocata","inc_sfocatura","inc_sfregio_arcano","inc_silenzio","inc_soffio_del_drago","inc_sonno","inc_sortilegio","inc_spruzzo_colorato","inc_spruzzo_velenoso","inc_stregoneria_esplosiva","inc_stretta_folgorante","inc_suggestione","inc_sussurri_dissonanti","inc_sussurro_dell_ossario","inc_taumaturgia","inc_tocco_gelido","inc_trova_cavalcatura","inc_trova_famiglio","inc_trucco_della_corda","inc_turbine_di_spade","inc_unto","inc_vita_falsata","inc_chiaroveggenza","inc_vedere_invisibilita","inc_vincolo_di_interdizione","inc_zona_di_verita","inc_rimuovi_maledizione","inc_rinascita","inc_scagliare_maledizione","inc_servitore_minuscolo","inc_sudario_spirituale","inc_tempesta_di_nevischio","inc_tocco_del_vampiro","inc_trama_ipnotica","inc_velocita","inc_volare","inc_allucinazione_mortale","inc_anatema_elementale","inc_aura_di_vita","inc_charme_sui_mostri","inc_compulsione","inc_confusione","inc_controllare_acqua","inc_divinazione","inc_dominare_bestie","inc_esilio","inc_evoca_aberrazione","inc_evoca_costrutto","inc_evoca_creature_boschive","inc_evoca_elementali_minori","inc_fabbricare","inc_guardiano_della_fede","inc_inaridire","inc_insetto_gigante","inc_interdizione_alla_morte","inc_invisibilita_superiore","inc_liberta_di_movimento","inc_localizza_creatura","inc_manto_d_ossa","inc_metamorfosi","inc_muro_di_fuoco","inc_occhio_arcano","inc_pelle_di_pietra","inc_porta_dimensionale","inc_santuario_privato","inc_scolpire_pietra","inc_scrigno_segreto","inc_scudo_di_fuoco","inc_segugio_fedele","inc_sfera_al_vetriolo","inc_sfera_elastica","inc_tempesta_di_ghiaccio","inc_tentacoli_neri","inc_terreno_illusorio","inc_alba","inc_animare_oggetti","inc_blocca_mostri","inc_cerchio_di_teletrasporto","inc_colpo_infuocato","inc_comunione","inc_comunione_con_la_natura","inc_cono_di_freddo","inc_conoscenza_delle_leggende","inc_contagio","inc_contattare_altri_piani","inc_controllare_venti","inc_costrizione","inc_creazione","inc_cura_ferite_di_massa","inc_dissolvi_il_bene_e_il_male","inc_dominare_persone","inc_evoca_elementale","inc_fuorviare","inc_guscio_anti_vita","inc_legame_planare","inc_legame_telepatico","inc_legione_del_sepolcro","inc_mano_arcana","inc_modificare_memoria","inc_muro_di_forza","inc_muro_di_pietra","inc_nube_mortale","inc_passapareti","inc_passo_remoto","inc_piaga_degli_insetti","inc_potenziamento_dell_abilita","inc_reincarnazione","inc_rianimare_morti","inc_richiama_drago","inc_ristorare_superiore","inc_risveglio","inc_santificare","inc_scrutare","inc_sembrare","inc_sogno","inc_telecinesi","inc_traslazione_arborea","inc_trasmutare_roccia","inc_abito_ultraterreno","inc_alleato_planare","inc_bagliore_solare","inc_banchetto_degli_eroi","inc_barriera_di_lame","inc_camminare_nel_vento","inc_carne_in_pietra","inc_catena_di_fulmini","inc_cerchio_di_morte","inc_contingenza","inc_creare_non_morti","inc_creare_omuncolo","inc_danza_irresistibile","inc_disintegrazione","inc_evoca_folletto","inc_evoca_immondo","inc_evocazioni_istantanee","inc_ferire","inc_giara_magica","inc_globo_di_invulnerabilita","inc_guarigione","inc_illusione_programmata","inc_interdizione_primordiale","inc_investitura_del_ghiaccio","inc_investitura_del_vento","inc_investitura_della_fiamma","inc_muovere_il_terreno","inc_muro_di_ghiaccio","inc_muro_di_spine","inc_ossa_della_terra","inc_parola_del_ritiro","inc_proibizione","inc_scopri_il_percorso","inc_sfera_congelante","inc_sguardo_penetrante","inc_suggestione_di_massa","inc_trasporto_vegetale","inc_vigilanza_e_interdizione","inc_visione_del_vero","inc_celare","inc_dito_della_morte","inc_evoca_celestiale","inc_forma_eterea","inc_gabbia_di_forza","inc_immagine_proiettata","inc_inversione_della_gravita","inc_miraggio_arcano","inc_palla_di_fuoco_ritardata","inc_parola_del_potere_dolore","inc_parola_divina","inc_reggia_meravigliosa","inc_resurrezione","inc_rigenerazione","inc_simbolo","inc_simulacro","inc_sogno_del_velo_celeste","inc_spada_arcana","inc_spostamento_planare","inc_spruzzo_prismatico","inc_teletrasporto","inc_tempesta_di_fuoco","inc_tempio_degli_dei","inc_turbine","inc_antipatia_simpatia","inc_aura_sacra","inc_campo_anti_magia","inc_clone","inc_controllare_tempo_atmosferico","inc_disorientare","inc_dominare_mostri","inc_drago_illusorio","inc_esplosione_solare","inc_forme_animali","inc_labirinto","inc_loquacita","inc_nube_incendiaria","inc_oscurita_della_follia","inc_parola_del_potere_stordire","inc_semipiano","inc_terremoto","inc_tsunami","inc_vuoto_mentale","inc_desiderio","inc_fatale","inc_fermare_il_tempo","inc_guarigione_di_massa","inc_imprigionare","inc_lama_del_disastro","inc_metamorfosi_pura","inc_muro_prismatico","inc_parola_del_potere_guarire","inc_parola_del_potere_uccidere","inc_portale","inc_previsione","inc_proiezione_astrale","inc_resurrezione_pura","inc_sciame_di_meteore","inc_tempesta_di_vendetta","inc_trasformazione"]);
@@ -11711,7 +11731,7 @@ function rpgAmbientReflectScreen(){
   else rpgAmbientSet(null);
 }
 function persist(){
-  try{ localStorage.setItem(SAVEKEY, JSON.stringify({
+  try{ localStorage.setItem(SAVEKEY, (window.__mrJs=JSON.stringify({
     characters:STATE.characters, customItems:STATE.customItems,
     customMonsters:STATE.customMonsters, customSpells:STATE.customSpells,
     customSubclasses:STATE.customSubclasses, customClasses:STATE.customClasses, customFeats:STATE.customFeats, customSpecies:STATE.customSpecies, combat:STATE.combat, dmNotes:STATE.dmNotes,
@@ -11721,7 +11741,7 @@ function persist(){
     settlements:STATE.settlements, guild:STATE.guild, settings:STATE.settings, mp:STATE.mp, dmSecrets:STATE.dmSecrets, lore:STATE.lore,
     worldMaps:STATE.worldMaps, pfCharacters:STATE.pfCharacters, pfWizard:STATE.pfWizard, pfCurrent:STATE.pfCurrent, rpgGame:STATE.rpgGame,
     pfCustomMonsters:STATE.pfCustomMonsters, pfCustomItems:STATE.pfCustomItems, pfCustomSpells:STATE.pfCustomSpells, rpg:STATE.rpg,
-    diceMacros:STATE.diceMacros, customHorrorDomains:STATE.customHorrorDomains, schemaV:3, savedAt:Date.now(), appV:MR_APP_VERSION }));
+    diceMacros:STATE.diceMacros, customHorrorDomains:STATE.customHorrorDomains, schemaV:3, savedAt:Date.now(), appV:MR_APP_VERSION, worlds:STATE.worlds })));
     window.__mrSaveOk=true;
   }catch(e){/* modalità solo-memoria: usa Esporta per salvare */ window.__mrSaveOk=false; window.__mrSaveErr=e;
     try{ var _n=Date.now(); if(!window.__mrSaveWarnT||_n-window.__mrSaveWarnT>60000){ window.__mrSaveWarnT=_n; toast("Salvataggio non riuscito: spazio pieno o storage bloccato. Esporta un backup da Impostazioni."); } }catch(_){} }
@@ -11761,7 +11781,7 @@ function loadState(){
       mp:Object.assign({deviceId:null, playerName:""},d.mp||{}),
       dmSecrets:d.dmSecrets||{},
       lore:Object.assign(defaultLore(),d.lore||{}),
-      worldMaps:Object.assign(defaultWorldMaps(),d.worldMaps||{}),
+      worldMaps:Object.assign(defaultWorldMaps(),d.worldMaps||{}), worlds:Array.isArray(d.worlds)?d.worlds:[],
       // La modalità (Giocatore/Dungeon Master) NON si ripristina più da sola all'avvio: prima
       // veniva letta dall'ultimo salvataggio e l'app entrava direttamente nell'ultima scelta,
       // saltando la schermata di scelta. L'utente ha chiesto esplicitamente che la scelta venga
@@ -16554,10 +16574,12 @@ function mapPanel(c,opts){
     body.append(optBar,mapWrap,sheet,live,srList);
     if(!opts.bare) body.append(el("div",{style:"margin-top:6px"},
       el("button",{class:"btn ghost sm",onclick:()=>openTable3DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"👁 Vista 3D del Tavolo"),
+      el("button",{class:"btn ghost sm",onclick:()=>openTable25DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"◇ Vista 2.5D"),
       isDm?el("button",{class:"btn ghost sm",style:"margin-left:6px",title:"Schermo pieno senza controlli né segreti: da trascinare su TV o secondo monitor",onclick:()=>openProjectionView(c,map)},"📺 Proiezione"):""));
     if(dmSub&&!opts.dmHost) body.append(dmSub.root);
     if(dmSub&&opts.bare) dmSub.panes.scena.append(el("div",{class:"vtt-row"},
       el("button",{class:"vtt-btn",onclick:()=>openTable3DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"👁 Vista 3D"),
+        el("button",{class:"vtt-btn",onclick:()=>openTable25DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"◇ 2.5D"),
       el("button",{class:"vtt-btn",title:"Schermo pieno senza controlli né segreti: da trascinare su TV o secondo monitor",onclick:()=>openProjectionView(c,map)},"📺 Proiezione")));
     if(isDm&&!opts.readOnly){
       const fileIn=el("input",{type:"file",accept:"image/png,image/jpeg,image/webp,image/gif",style:"display:none","aria-hidden":"true",tabindex:"-1"});
@@ -18151,11 +18173,19 @@ function viewSettings(){
   cRpg.append(el("button",{class:"btn",onclick:()=>go("rpglibrary")},"🔀 Cambia gioco / RPG Library"));
   wrap.append(cRpg);
   }catch(e){ console.error("[Mythrender] card Impostazioni 'RPG Library' non renderizzata:",e); }
+  try{ wrap.append(mrSafetyCard()); }catch(e){ console.error("[Mythrender] card sicurezza",e); }
   try{
   const cLegal=el("div",{class:"card"});
   cLegal.append(el("h3",{style:"color:var(--gold2)"},"⚖ Crediti e note legali"));
   cLegal.append(el("p",{class:"muted",style:"font-size:13px;line-height:1.5"},MYTH_DISCLAIMER));
   cLegal.append(el("p",{class:"muted",style:"font-size:12px;line-height:1.5;margin-top:8px"},SRD_ATTRIBUTION));
+  { const R=mrProvenance();
+    cLegal.append(el("h4",{style:"margin:14px 0 6px;color:var(--gold2)"},"Provenienza dei contenuti"));
+    const g=el("div",{style:"display:grid;grid-template-columns:1fr auto auto auto;gap:4px 12px;font-size:12px"});
+    ["","SRD","Non SRD","Homebrew"].forEach(h=>g.append(el("b",{class:"muted"},h)));
+    R.rows.forEach(r=>{ g.append(el("span",{},r.k),el("span",{},String(r.srd)),el("span",{},String(r.non)),el("span",{},String(r.hb))); });
+    cLegal.append(g,el("p",{class:"muted",style:"font-size:12px;line-height:1.5;margin-top:8px"},R.note));
+    cLegal.append(el("button",{class:"btn ghost sm",style:"margin-top:8px",onclick:()=>{ const b=new Blob([R.txt],{type:"text/plain;charset=utf-8"}); const u=URL.createObjectURL(b); const a=document.createElement("a"); a.href=u; a.download="LICENSES.txt"; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); toast("LICENSES.txt scaricato"); }},"⬇ Scarica LICENSES.txt")); }
   wrap.append(cLegal);
   }catch(e){ console.error("[Mythrender] card Impostazioni 'Crediti' non renderizzata:",e); }
   return wrap;
@@ -39710,6 +39740,113 @@ document.addEventListener("keydown",e=>{
   if(document.readyState!=="loading") mk(); else document.addEventListener("DOMContentLoaded",mk);
 })();
 
+/* === v1.173.0 COPIA SICURA INDEXEDDB + WORLD MANAGER (piano GPT) === */
+const MRIDB={db:null,t:null,
+  open(){ return new Promise((res,rej)=>{ if(this.db) return res(this.db); if(!window.indexedDB) return rej(new Error("no idb"));
+    const r=indexedDB.open("mythrender_db",1);
+    r.onupgradeneeded=()=>{ const d=r.result; if(!d.objectStoreNames.contains("snap")) d.createObjectStore("snap",{keyPath:"id"}); };
+    r.onsuccess=()=>{ this.db=r.result; res(this.db); }; r.onerror=()=>rej(r.error); }); },
+  put(rec){ return this.open().then(d=>new Promise((res,rej)=>{ const tx=d.transaction("snap","readwrite"); tx.objectStore("snap").put(rec); tx.oncomplete=()=>res(true); tx.onerror=()=>rej(tx.error); })); },
+  get(id){ return this.open().then(d=>new Promise((res,rej)=>{ const q=d.transaction("snap").objectStore("snap").get(id); q.onsuccess=()=>res(q.result||null); q.onerror=()=>rej(q.error); })); },
+  mirror(force){ clearTimeout(this.t); const run=()=>{ const js=window.__mrJs||localStorage.getItem(SAVEKEY); if(!js) return;
+      const now=Date.now(); const rec={id:"latest",json:js,t:now,bytes:js.length,v:MR_APP_VERSION};
+      this.put(rec).then(()=>{ window.__mrIdbT=now; window.__mrIdbErr=null;
+        if(!window.__mrBakT||now-window.__mrBakT>600000){ window.__mrBakT=now; const k="bak"+(Math.floor(now/600000)%4); this.put({id:k,json:js,t:now,bytes:js.length,v:MR_APP_VERSION}).catch(()=>{}); } })
+        .catch(e=>{ window.__mrIdbErr=e; }); };
+    if(force) run(); else this.t=setTimeout(run,2000); },
+  async newest(){ const ids=["latest","bak0","bak1","bak2","bak3"]; let best=null; for(const id of ids){ try{ const r=await this.get(id); if(r&&(!best||r.t>best.t)) best=r; }catch(e){} } return best; }
+};
+(function(){ const p0=persist; persist=function(){ const r=p0.apply(this,arguments); try{ MRIDB.mirror(); }catch(e){} return r; };
+  window.addEventListener("online",()=>{ try{ toast("Di nuovo online"); }catch(e){} });
+  window.addEventListener("offline",()=>{ try{ toast("Sei offline: i dati restano salvati sul dispositivo"); }catch(e){} });
+  /* recupero: se il salvataggio principale manca ma esiste la copia sicura, propone il ripristino */
+  const chk=()=>{ try{ if(localStorage.getItem(SAVEKEY)) { MRIDB.mirror(true); return; }
+      MRIDB.newest().then(r=>{ if(r&&r.json&&r.json.length>2000){ confirmModal("Ripristinare i tuoi dati?","È stata trovata una copia sicura del "+new Date(r.t).toLocaleString("it-IT")+". Ripristinare personaggi e campagne?",()=>{ try{ localStorage.setItem(SAVEKEY,r.json); location.reload(); }catch(e){ toast("Ripristino non riuscito"); } },"Ripristina"); } }).catch(()=>{}); }catch(e){} };
+  setTimeout(chk,2500); })();
+function mrSafetyCard(){
+  const c=el("div",{class:"card"}); c.append(el("h3",{style:"color:var(--gold2)"},"🛡 Salvataggio e sincronizzazione"));
+  const st=el("p",{class:"muted",style:"font-size:13px;line-height:1.6"}); c.append(st);
+  const upd=()=>{ MRIDB.newest().then(r=>{ const sz=(localStorage.getItem(SAVEKEY)||"").length;
+      st.innerHTML=""; [
+        ["Connessione",navigator.onLine?"online":"offline"],
+        ["Archivio principale",(sz/1048576).toFixed(2)+" MB su 5 MB circa"+(window.__mrSaveOk===false?" (PIENO: esporta un backup)":"")],
+        ["Copia sicura (IndexedDB)",r?(new Date(r.t).toLocaleString("it-IT")+", "+(r.bytes/1048576).toFixed(2)+" MB"):"non ancora creata"]
+      ].forEach(([k,v])=>{ st.append(el("b",{},k+": "),v,el("br")); }); }).catch(()=>{ st.textContent="Copia sicura non disponibile su questo browser."; }); };
+  upd();
+  c.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},
+    el("button",{class:"btn ghost sm",onclick:()=>{ MRIDB.mirror(true); setTimeout(()=>{upd();toast("Copia sicura creata");},500); }},"Crea copia ora"),
+    el("button",{class:"btn ghost sm",onclick:()=>{ MRIDB.newest().then(r=>{ if(!r){ toast("Nessuna copia trovata"); return; } confirmModal("Ripristinare la copia sicura?","Sostituisce i dati attuali con la copia del "+new Date(r.t).toLocaleString("it-IT")+". Prima viene salvato un backup dei dati attuali.",()=>{ try{ mrSnapshot(); localStorage.setItem(SAVEKEY,r.json); location.reload(); }catch(e){ toast("Ripristino non riuscito"); } },"Ripristina"); }); }},"Ripristina da copia")));
+  return c; }
+
+/* ---- World Manager ---- */
+function mrWorldNew(){ return {id:"w"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:"Nuovo mondo",tagline:"",lore:"",calendar:"",locations:[],npcs:[],factions:[],campaignIds:[],created:Date.now(),updated:Date.now()}; }
+function mrWorldList(){ if(!Array.isArray(STATE.worlds)) STATE.worlds=[]; return STATE.worlds; }
+function mrWorldEntityModal(w,kind,item,done){
+  const isNew=!item; item=item||{id:kind[0]+Date.now().toString(36)};
+  const f={}; const inp=(k,ph,ta)=>{ f[k]=el(ta?"textarea":"input",{placeholder:ph||"",value:item[k]||"",rows:ta?4:null,style:"width:100%"}); if(ta) f[k].value=item[k]||""; return f[k]; };
+  const rows=[fld("Nome",inp("name","Nome"))];
+  if(kind==="locations") rows.push(fld("Tipo (città, rovina, dungeon…)",inp("kind","Tipo")));
+  if(kind==="npcs") rows.push(fld("Ruolo",inp("role","Ruolo")),fld("Fazione",inp("faction","Fazione")));
+  if(kind==="factions") rows.push(fld("Obiettivo",inp("goal","Obiettivo")));
+  rows.push(fld("Descrizione",inp("desc","Descrizione",true)),fld("Note private del DM",inp("dm","Solo per te",true)));
+  const body=el("div",{class:"grid"},...rows,
+    el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},
+      el("button",{class:"btn",onclick:()=>{ ["name","kind","role","faction","goal","desc","dm"].forEach(k=>{ if(f[k]) item[k]=f[k].value.trim(); }); if(!item.name){ toast("Serve un nome"); return; }
+        if(isNew) w[kind].push(item); w.updated=Date.now(); save(); closeModal(); done&&done(); }},"Salva"),
+      isNew?"":el("button",{class:"btn red",onclick:()=>confirmModal("Eliminare?","«"+item.name+"» verrà rimosso dal mondo.",()=>{ w[kind]=w[kind].filter(x=>x!==item); if(kind==="locations")w.locations.forEach(l=>{}); w.updated=Date.now(); save(); closeModal(); done&&done(); },"Elimina")},"Elimina")));
+  modal((isNew?"Nuovo: ":"")+(item.name||{locations:"luogo",npcs:"PNG",factions:"fazione"}[kind]),body); }
+function viewWorlds(){
+  const wrap=el("div",{class:"grid"}); const list=mrWorldList();
+  if(STATE.worldOpen){ const w=list.find(x=>x.id===STATE.worldOpen); if(w) return viewWorldDetail(w); STATE.worldOpen=null; }
+  wrap.append(el("div",{class:"section-header"},el("h1",{style:"margin:0;font:600 29px 'Cormorant Garamond',serif;color:var(--ink)"},"Mondi"),el("p",{class:"muted",style:"margin:5px 0 0;font-size:12px"},"Luoghi, PNG e fazioni delle tue ambientazioni.")));
+  wrap.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},
+    el("button",{class:"btn-primary",style:"width:auto;padding:0 16px",onclick:()=>{ const w=mrWorldNew(); list.push(w); STATE.worldOpen=w.id; save(); render(); }},"＋ Nuovo mondo"),
+    el("button",{class:"btn-secondary",style:"width:auto;padding:0 16px",onclick:()=>{ const i=el("input",{type:"file",accept:".json,application/json"}); i.onchange=()=>{ const fl=i.files[0]; if(!fl)return; fl.text().then(t=>{ try{ const d=JSON.parse(t); if(d.schemaVersion!==1||!d.world||!d.world.id) throw new Error("formato"); const w=d.world; w.locations=w.locations||[];w.npcs=w.npcs||[];w.factions=w.factions||[]; w.campaignIds=[]; if(list.some(x=>x.id===w.id)) w.id=w.id+"i"+Date.now().toString(36); w.updated=Date.now(); list.push(w); save(); render(); toast("Mondo importato"); }catch(e){ toast("File non valido"); } }); }; i.click(); }},"Importa")));
+  if(!list.length) wrap.append(el("div",{class:"empty-state"},el("h3",{},"Nessun mondo ancora"),el("p",{},"Crea il tuo primo mondo e riempilo di luoghi, PNG e fazioni.")));
+  list.slice().sort((a,b)=>b.updated-a.updated).forEach(w=>{
+    wrap.append(el("div",{class:"campaign-card",onclick:()=>{ STATE.worldOpen=w.id; render(); }},
+      el("div",{class:"campaign-card__banner"}),
+      el("div",{class:"campaign-card__content"},el("span",{class:"campaign-card__label"},"MONDO"),el("h2",{},w.name),el("p",{},w.tagline||"Nessun sottotitolo"),
+        el("div",{class:"campaign-card__meta"},el("span",{},"📍 "+w.locations.length),el("span",{},"♟ "+w.npcs.length),el("span",{},"⚑ "+w.factions.length))),
+      el("span",{class:"campaign-card__arrow"},"›"))); });
+  return wrap; }
+function viewWorldDetail(w){
+  const wrap=el("div",{class:"grid"}); const tab=STATE.worldTab||"Panoramica";
+  wrap.append(el("button",{class:"btn ghost sm",onclick:()=>{ STATE.worldOpen=null; render(); }},"‹ Tutti i mondi"));
+  wrap.append(el("h2",{style:"color:var(--gold2);margin:0"},w.name));
+  const tb=el("div",{style:"display:flex;gap:6px;overflow-x:auto"});
+  ["Panoramica","Mappa","Luoghi","PNG","Fazioni"].forEach(t=>tb.append(el("button",{class:"tabbtn"+(tab===t?" active":""),onclick:()=>{ STATE.worldTab=t; render(); }},t)));
+  wrap.append(tb); const card=el("div",{class:"card"});
+  const add=(kind,label)=>el("button",{class:"btn sm",onclick:()=>mrWorldEntityModal(w,kind,null,render)},"＋ "+label);
+  const listOf=(kind,sub)=>{ const box=el("div",{style:"margin-top:10px"}); if(!w[kind].length) box.append(el("p",{class:"muted"},"Ancora niente qui."));
+    w[kind].forEach(x=>box.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>mrWorldEntityModal(w,kind,x,render)},el("span",{},x.name),el("span",{class:"muted",style:"font-size:12px"},sub(x))))); return box; };
+  if(tab==="Panoramica"){
+    const n=el("input",{value:w.name,style:"width:100%"}),t=el("input",{value:w.tagline||"",placeholder:"Sottotitolo",style:"width:100%"}),l=el("textarea",{rows:6,style:"width:100%",placeholder:"Storia, tono, regole del mondo…"}),cal=el("input",{value:w.calendar||"",placeholder:"Calendario (es. Anno 1204 dell'Eclisse)",style:"width:100%"});
+    l.value=w.lore||"";
+    card.append(fld("Nome",n),fld("Sottotitolo",t),fld("Lore",l),fld("Calendario",cal));
+    card.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"},
+      el("button",{class:"btn",onclick:()=>{ w.name=n.value.trim()||"Mondo"; w.tagline=t.value.trim(); w.lore=l.value; w.calendar=cal.value.trim(); w.updated=Date.now(); save(); toast("Salvato"); render(); }},"Salva"),
+      el("button",{class:"btn ghost",onclick:()=>{ const b=new Blob([JSON.stringify({schemaVersion:1,exported:Date.now(),world:w},null,1)],{type:"application/json"}); const u=URL.createObjectURL(b); const a=document.createElement("a"); a.href=u; a.download=(w.name||"mondo").replace(/[^\w-]+/g,"_")+".mythworld.json"; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); }},"⬇ Esporta"),
+      el("button",{class:"btn red",onclick:()=>confirmModal("Eliminare il mondo?","«"+w.name+"» con tutti i suoi luoghi, PNG e fazioni sarà rimosso. Non si può annullare.",()=>{ STATE.worlds=STATE.worlds.filter(x=>x!==w); STATE.worldOpen=null; save(); render(); },"Elimina")},"Elimina")));
+    const camps=STATE.campaigns||[]; const cs=el("div",{style:"margin-top:14px"},el("h4",{style:"margin:0 0 6px"},"Campagne collegate"));
+    if(!camps.length) cs.append(el("p",{class:"muted"},"Nessuna campagna creata."));
+    camps.forEach(c=>{ const on=w.campaignIds.includes(c.id); cs.append(el("label",{style:"display:flex;gap:8px;align-items:center;padding:6px 0"},el("input",{type:"checkbox",checked:on?"checked":null,onchange:e=>{ w.campaignIds=e.target.checked?[...new Set([...w.campaignIds,c.id])]:w.campaignIds.filter(i=>i!==c.id); save(); }}),c.name)); });
+    card.append(cs);
+  } else if(tab==="Mappa"){
+    card.append(el("p",{class:"muted",style:"font-size:12px"},"Tocca la mappa per segnare un nuovo luogo. Tocca un segnaposto per aprirlo."));
+    const map=el("div",{style:"position:relative;width:100%;aspect-ratio:4/3;border:1px solid #C7A45C66;border-radius:12px;overflow:hidden;background:radial-gradient(circle at 30% 30%,#2a3a52,#101827 70%);touch-action:manipulation"});
+    for(let i=1;i<10;i++){ map.append(el("div",{style:"position:absolute;left:"+i*10+"%;top:0;bottom:0;border-left:1px solid #ffffff0d"}),el("div",{style:"position:absolute;top:"+i*10+"%;left:0;right:0;border-top:1px solid #ffffff0d"})); }
+    w.locations.forEach(x=>{ if(typeof x.x!=="number")return; map.append(el("button",{title:x.name,style:"position:absolute;left:"+x.x*100+"%;top:"+x.y*100+"%;transform:translate(-50%,-100%);background:none;border:0;color:#E8D19B;font-size:20px;line-height:1;padding:4px;cursor:pointer",onclick:e=>{ e.stopPropagation(); mrWorldEntityModal(w,"locations",x,render); }},"📍",el("span",{style:"display:block;font-size:10px;color:#D9D2C2;text-shadow:0 1px 2px #000"},x.name))); });
+    map.onclick=e=>{ const r=map.getBoundingClientRect(); const px=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),py=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
+      const it={id:"l"+Date.now().toString(36),x:px,y:py};
+      const nm=el("input",{placeholder:"Nome del luogo",style:"width:100%"});
+      modal("Nuovo luogo",el("div",{class:"grid"},fld("Nome",nm),el("button",{class:"btn",onclick:()=>{ if(!nm.value.trim()){toast("Serve un nome");return;} it.name=nm.value.trim(); it.kind=""; it.desc=""; it.dm=""; w.locations.push(it); w.updated=Date.now(); save(); closeModal(); render(); }},"Aggiungi"))); };
+    card.append(map);
+  } else if(tab==="Luoghi"){ card.append(add("locations","Luogo"),listOf("locations",x=>x.kind||"")); }
+  else if(tab==="PNG"){ card.append(add("npcs","PNG"),listOf("npcs",x=>[x.role,x.faction].filter(Boolean).join(" · "))); }
+  else { card.append(add("factions","Fazione"),listOf("factions",x=>x.goal||"")); }
+  wrap.append(card); return wrap; }
+
 function mrFab(){
   let f=document.getElementById("mrFab");
   if(!f){ f=el("button",{id:"mrFab",type:"button",class:"mr-fab","aria-label":"Crea personaggio",onclick:()=>{ if(typeof wizardInProgress==="function"&&wizardInProgress()) resumeWizard(); else startWizard(); }},"＋"); document.body.append(f); }
@@ -41196,6 +41333,76 @@ async function openCampaignScene3D(c){
    pedina qui dentro" richiesto da Carmine, non solo una vista. */
 const TABLE3D_CELL=2.2; // metri per cella — unita' di misura indipendente da DUNGEON3D_MOD: qui i muri sono blocchi semplici, non moduli KayKit, scala scelta solo per la leggibilita' della vista d'insieme
 const TABLE3D_WALL_H=2.8;
+/* === v1.173.0 VISTA 2.5D DEL TAVOLO (piano GPT): renderer isometrico parallelo, offline, il 2D resta il modello dati === */
+function mrElevStore(map){ STATE.settings=STATE.settings||{}; const s=(STATE.settings.vtt25=STATE.settings.vtt25||{}); return (s[map.id||"m"]=s[map.id||"m"]||{}); }
+function openTable25DView(c,map,tokens,opts){
+  opts=opts||{}; const isDm=c.mpRole==="dm"; const canEdit=!opts.readOnly;
+  const restrict=!isDm||opts.simulatePlayerView; const fogOn=restrict&&map.fog&&map.fog.enabled&&map.fog.revealed;
+  const hidden=(r,k)=>fogOn&&!(map.fog.revealed[r]&&map.fog.revealed[r][k]);
+  const elev=mrElevStore(map); const E=(r,k)=>elev[r+"_"+k]||0;
+  const canCtl=t=>isDm||(t.controlled_by&&t.controlled_by===MP_USER_ID);
+  const host=el("div",{style:"position:fixed;inset:0;z-index:99990;background:#080B13;display:flex;flex-direction:column"});
+  const bar=el("div",{style:"display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid #C7A45C55;background:#101827;flex-wrap:wrap"});
+  const cv=el("canvas",{style:"flex:1;width:100%;touch-action:none;display:block"}); host.append(bar,cv);
+  const info=el("div",{style:"padding:6px 10px;font-size:12px;color:#9BA9BA;background:#101827;border-top:1px solid #C7A45C33",role:"status"},"Tocca una pedina per sceglierla, poi una cella per muoverla. Trascina per spostare la vista.");
+  host.append(info);
+  let mode="move", sel=null, camX=0, camY=0, zoom=1, img=null, imgOk=false;
+  const url=(typeof mpMapImageUrl==="function")?mpMapImageUrl(map):null; if(url){ img=new Image(); img.crossOrigin="anonymous"; img.onload=()=>{ imgOk=true; draw(); }; img.src=url; }
+  const close=()=>{ host.remove(); window.removeEventListener("resize",draw); };
+  bar.append(el("button",{class:"btn sm",onclick:close},"✕ Chiudi"),el("b",{style:"color:#E8D19B;font-family:Cinzel,serif"},"Vista 2.5D"));
+  if(isDm&&canEdit){ const mk=(m,l)=>el("button",{class:"btn ghost sm",onclick:()=>{ mode=m; info.textContent=m==="move"?"Sposta le pedine.":m==="up"?"Tocca una cella per alzarla (max 4). Le altezze sono salvate su questo dispositivo.":"Tocca una cella per abbassarla."; }},l);
+    bar.append(mk("move","Sposta"),mk("up","Alza ▲"),mk("down","Abbassa ▼")); }
+  bar.append(el("button",{class:"btn ghost sm",onclick:()=>{ zoom=1;camX=0;camY=0; draw(); }},"Centra"));
+  document.body.append(host);
+  const TW=64,TH=32,ZH=18;
+  const geom=()=>{ const w=cv.clientWidth,h=cv.clientHeight; const mw=(map.cols+map.rows)*TW/2, mh=(map.cols+map.rows)*TH/2+4*ZH; const fit=Math.min(w/mw,h/mh)*0.92; const s=fit*zoom; return {w,h,s,ox:w/2+camX,oy:(h-mh*fit)/2+4*ZH*fit+camY}; };
+  const P=(g,c,r,z)=>[g.ox+(c-r)*TW/2*g.s, g.oy+(c+r)*TH/2*g.s-(z||0)*ZH*g.s];
+  function draw(){ const dpr=Math.min(2,window.devicePixelRatio||1); const W=cv.clientWidth,H=cv.clientHeight; if(!W) return; if(cv.width!==W*dpr||cv.height!==H*dpr){ cv.width=W*dpr; cv.height=H*dpr; }
+    const x=cv.getContext("2d"); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,W,H); const g=geom();
+    const diamond=(c,r,z)=>{ const a=P(g,c,r,z),b=P(g,c+1,r,z),d=P(g,c+1,r+1,z),e=P(g,c,r+1,z); x.beginPath(); x.moveTo(a[0],a[1]); x.lineTo(b[0],b[1]); x.lineTo(d[0],d[1]); x.lineTo(e[0],e[1]); x.closePath(); };
+    const drawImg=(z)=>{ const iw=img.naturalWidth,ih=img.naturalHeight; const o=P(g,0,0,z); const a=(map.cols/iw)*TW/2*g.s,b=(map.cols/iw)*TH/2*g.s,c2=-(map.rows/ih)*TW/2*g.s,d2=(map.rows/ih)*TH/2*g.s; x.save(); x.setTransform(a*dpr,b*dpr,c2*dpr,d2*dpr,o[0]*dpr,o[1]*dpr); x.drawImage(img,0,0); x.restore(); };
+    /* pavimento */
+    for(let r=0;r<map.rows;r++) for(let k=0;k<map.cols;k++){ if(E(r,k)) continue; diamond(k,r,0); x.fillStyle=((r+k)%2)?"#1b2740":"#16213a"; x.fill(); if(map.layout&&map.layout[r]&&map.layout[r][k]===0){ x.fillStyle="#3a3020"; x.fill(); } }
+    if(img&&imgOk){ x.save(); x.beginPath(); for(let r=0;r<map.rows;r++) for(let k=0;k<map.cols;k++){ if(E(r,k)) continue; const a=P(g,k,r),b=P(g,k+1,r),d=P(g,k+1,r+1),e=P(g,k,r+1); x.moveTo(a[0],a[1]); x.lineTo(b[0],b[1]); x.lineTo(d[0],d[1]); x.lineTo(e[0],e[1]); x.closePath(); } x.clip(); drawImg(0); x.restore(); }
+    x.strokeStyle="rgba(199,164,92,.18)"; x.lineWidth=1; for(let r=0;r<map.rows;r++) for(let k=0;k<map.cols;k++){ if(E(r,k)) continue; diamond(k,r,0); x.stroke(); }
+    /* ordine di profondita: per somma col+row; blocchi e pedine nello stesso passaggio */
+    const byDepth={}; tokens.forEach(t=>{ if(fogOn&&!(t.controlled_by===MP_USER_ID)&&hidden(t.row,t.col)) return; const d=t.col+t.row; (byDepth[d]=byDepth[d]||[]).push(t); });
+    for(let d=0;d<=map.cols+map.rows-2;d++){
+      for(let r=Math.max(0,d-map.cols+1);r<=Math.min(map.rows-1,d);r++){ const k=d-r; const e=E(r,k); if(!e) continue;
+        const top=e; const a=P(g,k,r,top),b=P(g,k+1,r,top),dd=P(g,k+1,r+1,top),ee=P(g,k,r+1,top), a0=P(g,k,r+1,0), b0=P(g,k+1,r+1,0), c0=P(g,k+1,r,0);
+        x.fillStyle="#2a3550"; x.beginPath(); x.moveTo(ee[0],ee[1]); x.lineTo(dd[0],dd[1]); x.lineTo(b0[0],b0[1]); x.lineTo(a0[0],a0[1]); x.closePath(); x.fill();
+        x.fillStyle="#1d2740"; x.beginPath(); x.moveTo(dd[0],dd[1]); x.lineTo(b[0],b[1]); x.lineTo(c0[0],c0[1]); x.lineTo(b0[0],b0[1]); x.closePath(); x.fill();
+        diamond(k,r,top); x.fillStyle=((r+k)%2)?"#3a4a6c":"#33425f"; x.fill(); if(img&&imgOk){ x.save(); diamond(k,r,top); x.clip(); x.globalAlpha=.9; drawImg(top); x.restore(); }
+        diamond(k,r,top); x.strokeStyle="rgba(232,209,155,.55)"; x.stroke(); }
+      (byDepth[d]||[]).forEach(t=>{ const z=E(t.row,t.col); const c0=P(g,t.col+.5,t.row+.5,z); const R=Math.max(10,TH*.62*g.s);
+        x.fillStyle="rgba(0,0,0,.45)"; x.beginPath(); x.ellipse(c0[0],c0[1],R*.9,R*.42,0,0,7); x.fill();
+        const cy=c0[1]-R*1.15; x.beginPath(); x.arc(c0[0],cy,R,0,7); x.fillStyle=t.color||"#c0392b"; x.fill(); x.lineWidth=t===sel?3:1.5; x.strokeStyle=t===sel?"#E8D19B":"#080B13"; x.stroke();
+        x.fillStyle=vttTextOn(t.color||"#c0392b"); x.font="bold "+Math.round(R*.9)+"px sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText((t.label||"?").slice(0,2).toUpperCase(),c0[0],cy); });
+    }
+    if(fogOn||isDm){ for(let r=0;r<map.rows;r++) for(let k=0;k<map.cols;k++){ if(!(map.fog&&map.fog.enabled&&map.fog.revealed)) break; if(!hidden(r,k)&&(map.fog.revealed[r]&&map.fog.revealed[r][k])) continue; diamond(k,r,E(r,k)); x.fillStyle=fogOn?"rgba(4,6,10,.94)":"rgba(4,6,10,.45)"; x.fill(); } }
+  }
+  const pick=(px,py)=>{ const g=geom(); /* inverso proiezione sul piano z=0, poi correzione quota */
+    let best=null; for(let z=4;z>=0;z--){ const X=(px-g.ox)/g.s/(TW/2), Y=(py-g.oy+z*ZH*g.s)/g.s/(TH/2); const col=Math.floor((X+Y)/2), row=Math.floor((Y-X)/2); if(col>=0&&row>=0&&col<map.cols&&row<map.rows&&E(row,col)===z){ best={col,row}; break; } } return best; };
+  let drag=null, moved=false; const ptrs=new Map(); let pinch=0;
+  cv.addEventListener("pointerdown",e=>{ ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); drag={x:e.clientX,y:e.clientY,cx:camX,cy:camY}; moved=false; try{cv.setPointerCapture(e.pointerId);}catch(_){} if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; pinch=Math.hypot(a.x-b.x,a.y-b.y); } });
+  cv.addEventListener("pointermove",e=>{ if(!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); if(pinch){ zoom=Math.max(.5,Math.min(4,zoom*d/pinch)); } pinch=d; moved=true; draw(); return; }
+    if(drag){ const dx=e.clientX-drag.x,dy=e.clientY-drag.y; if(Math.abs(dx)+Math.abs(dy)>6) moved=true; if(moved){ camX=drag.cx+dx; camY=drag.cy+dy; draw(); } } });
+  cv.addEventListener("pointerup",e=>{ ptrs.delete(e.pointerId); if(ptrs.size<2) pinch=0; if(moved||!drag){ drag=null; return; } drag=null;
+    const rect=cv.getBoundingClientRect(); const px=e.clientX-rect.left,py=e.clientY-rect.top; let cell=null; const gg=geom();
+    const hitT=tokens.slice().reverse().find(t=>{ if(fogOn&&!(t.controlled_by===MP_USER_ID)&&hidden(t.row,t.col)) return false; const z=E(t.row,t.col); const c0=P(gg,t.col+.5,t.row+.5,z); const R=Math.max(10,TH*.62*gg.s); return Math.hypot(px-c0[0],py-(c0[1]-R*1.15))<=R*1.1||Math.hypot(px-c0[0],py-c0[1])<=R*.9; });
+    if(hitT&&mode==="move"){ cell={col:hitT.col,row:hitT.row}; } else cell=pick(px,py); if(!cell) return;
+    if(mode==="up"||mode==="down"){ const key=cell.row+"_"+cell.col; const v=Math.max(0,Math.min(4,(elev[key]||0)+(mode==="up"?1:-1))); if(v) elev[key]=v; else delete elev[key]; save(); draw(); return; }
+    const here=tokens.find(t=>t.col===cell.col&&t.row===cell.row&&(!fogOn||!hidden(t.row,t.col)||t.controlled_by===MP_USER_ID));
+    if(here){ sel=(canCtl(here)&&canEdit)?here:null; info.textContent=(here.label||"Pedina")+(sel?": tocca una cella per muoverla.":" (non puoi muoverla)."); draw(); return; }
+    if(sel&&canEdit&&canCtl(sel)){ const t=sel,oc=t.col,orow=t.row; if(hidden(cell.row,cell.col)&&!isDm){ info.textContent="Quella cella è nascosta."; return; }
+      const dz=Math.abs(E(cell.row,cell.col)-E(orow,oc)); if(dz>1&&!isDm){ info.textContent="Dislivello troppo alto: serve una rampa o un salto (max 1 livello)."; return; }
+      t.col=cell.col; t.row=cell.row; draw(); Promise.resolve(mpMoveToken(t.id,cell.col,cell.row)).then(ok=>{ if(ok===false){ t.col=oc; t.row=orow; draw(); info.textContent="Spostamento non salvato."; } else info.textContent=(t.label||"Pedina")+" spostato in "+vttCellName(cell.col,cell.row); }); } });
+  cv.addEventListener("wheel",e=>{ e.preventDefault(); zoom=Math.max(.5,Math.min(4,zoom*Math.exp(-e.deltaY*.0015))); draw(); },{passive:false});
+  window.addEventListener("resize",draw); setTimeout(draw,30); setTimeout(draw,300);
+  return {close,draw};
+}
+
 async function openTable3DView(c,map,tokens,opts){
   // FIX PREVENTIVO (stessa causa di crash trovata e corretta in render3DRoom qui sopra): questa
   // vista usa la STESSA variabile condivisa DUNGEON3D_STATE per il proprio cleanup, e può essere
@@ -41779,6 +41986,8 @@ async function throwPhysicalDice(parts, force){
     parts.forEach(p=>{ bySides[p.sides]=bySides[p.sides]||[]; for(let i=0;i<p.qty;i++) bySides[p.sides].push(rollDie(p.sides)); });
     return {bySides, physical:false, fallbackStage};
   };
+  /* v1.173.0: motore predefinito = RNG sicuro + dado WebGL che atterra sulla faccia esatta (la fisica esterna poteva mostrare un numero diverso dal risultato registrato). Il vecchio motore resta solo se scelto a mano. */
+  if(!(STATE.settings && STATE.settings.dice3dEngine==="physics" && STATE.settings.dice3dRealistic!==false)) return useRng();
   if(STATE.settings && STATE.settings.dice3dRealistic===false) return useRng();
   canvasWrap.style.visibility="visible"; fallbackStage.style.display="none"; fallbackStage.innerHTML="";
   status.textContent="";
@@ -41817,6 +42026,7 @@ async function doRoll(faces,count=1,modv=0,adv=0,force,labelOverride){
   let picked=rolls;
   if(useDouble){ const [a,b]=rolls; picked=[adv>0?Math.max(a,b):Math.min(a,b)]; }
   const sum=picked.reduce((x,y)=>x+y,0)+modv;
+  window.__mrLastFaces=faces;
   const entry={faces,rolls,sum,modv,adv,ts:Date.now(),physical,
     crit:faces===20&&picked.includes(20),fumble:faces===20&&picked.includes(1)};
   ROLL_LOG.unshift(entry); ROLL_LOG=ROLL_LOG.slice(0,40);
@@ -42040,6 +42250,7 @@ async function rollD20Advanced({mode, breakdown, manualMods, bonusDice, label, c
   // dove si buttano tutti i dadi insieme. Più dadi bonus dello stesso tipo si sommano in un unico
   // gruppo (qty), poi distinti per indice in ordine di richiesta (vedi bonusConsumed sotto).
   (bonusDice||[]).forEach(f=>{ const existing=parts.find(p=>p.sides===f); if(existing) existing.qty++; else parts.push({sides:f,qty:1}); });
+  window.__mrLastFaces=20;
   const {bySides,physical}=await throwPhysicalDice(parts,force);
   const rolls=bySides[20];
   let usedIndex=0;
@@ -42074,11 +42285,17 @@ async function rollD20Advanced({mode, breakdown, manualMods, bonusDice, label, c
    Fase 7 (reveal) è .d20-settled; fase 8 (calcolo) è la sequenza rr-line qui
    sotto, in renderD20Result(). */
 function playD20Cinematic(stage, entry, onSettled){
+  if(MRD3.ok!==false && entry.rolls.length<=2){ stage.innerHTML=""; const _h=el("div",{}); stage.append(_h);
+    MRD3.throwTo(_h,20,entry.rolls).then(ok=>{ if(ok===false){ playD20Cinematic0(stage,entry,onSettled,false); return; } setTimeout(()=>playD20Cinematic0(stage,entry,onSettled,true),450); });
+    return; }
+  playD20Cinematic0(stage,entry,onSettled,false);
+}
+function playD20Cinematic0(stage, entry, onSettled, fast){
   stage.innerHTML="";
   const isDual=entry.rolls.length===2;
   const wrap=el("div",{class:"d20-cine-wrap"+(isDual?" dual":"")});
   const dice=entry.rolls.map((v,i)=>{
-    const d=el("div",{class:"d20-3d d20-throwing"},
+    const d=el("div",{class:"d20-3d"+(fast?"":" d20-throwing")},
       el("div",{class:"d20-face"},String(v)),
       el("div",{class:"d20-face d20-face-back"},"✦"));
     d.style.animationDelay=(i*0.08)+"s";
@@ -42087,7 +42304,7 @@ function playD20Cinematic(stage, entry, onSettled){
   dice.forEach(d=>wrap.append(d));
   stage.append(el("div",{},wrap,
     isDual?el("div",{class:"d20-die-caption"},"Due D20 in lancio — verrà usato il "+(entry.adv>0?"più alto":"più basso")):""));
-  const THROW_MS=1450;
+  const THROW_MS=fast?60:1450;
   setTimeout(()=>{
     dice.forEach((d,i)=>{
       d.classList.remove("d20-throwing");
@@ -42143,7 +42360,96 @@ function renderD20Result(container, entry, dieEl){
   }, 90*i));
   setTimeout(()=>totalLine.classList.add("in"), 90*rows.length+120);
 }
+/* === v1.173.0 DADI WEBGL OFFLINE (piano GPT): risultato deciso prima dall'RNG sicuro, l'animazione atterra sulla faccia giusta === */
+const MRD3={ok:null,
+ geo(n){
+  const f=(1+Math.sqrt(5))/2,s=[1,-1],V=[],N=[];
+  const perm=(a,b,c)=>{ s.forEach(x=>s.forEach(y=>V.push([a*x,b*y,c]))); };
+  if(n===4){ V.push([1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]); V.forEach(v=>N.push(v.map(c=>-c))); }
+  else if(n===6){ s.forEach(x=>s.forEach(y=>s.forEach(z=>V.push([x,y,z])))); [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].forEach(a=>N.push(a)); }
+  else if(n===8){ [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].forEach(a=>V.push(a)); s.forEach(x=>s.forEach(y=>s.forEach(z=>N.push([x,y,z])))); }
+  else if(n===12||n===20){
+    const ico=[],dod=[]; s.forEach(a=>s.forEach(b=>{ ico.push([0,a,b*f],[a,b*f,0],[b*f,0,a]); dod.push([0,a*f,b/f],[a/f,0,b*f],[a*f,b/f,0]); })); s.forEach(x=>s.forEach(y=>s.forEach(z=>dod.push([x,y,z]))));
+    if(n===20){ ico.forEach(v=>V.push(v)); dod.forEach(v=>N.push(v)); } else { dod.forEach(v=>V.push(v)); ico.forEach(v=>N.push(v)); } }
+  const faces=[];
+  if(n===10){ const a=0.105,R=[],ring=[]; for(let k=0;k<10;k++){ const t=k*Math.PI/5; ring.push([Math.cos(t),Math.sin(t),k%2?-a:a]); }
+    const A=ring[0],B=ring[1],C=ring[2]; const u=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],w=[C[0]-A[0],C[1]-A[1],C[2]-A[2]];
+    const nx=u[1]*w[2]-u[2]*w[1],ny=u[2]*w[0]-u[0]*w[2],nz=u[0]*w[1]-u[1]*w[0]; const H=A[2]+(nx*A[0]+ny*A[1])/nz;
+    const T=[0,0,H],Bt=[0,0,-H]; for(let i=0;i<5;i++){ faces.push([T,ring[2*i],ring[2*i+1],ring[(2*i+2)%10]]); faces.push([Bt,ring[2*i+1],ring[(2*i+2)%10],ring[(2*i+3)%10]].reverse()); } }
+  else N.forEach(nn=>{ const L=Math.hypot(...nn),nr=nn.map(c=>c/L); let mx=-9; V.forEach(v=>{ mx=Math.max(mx,v[0]*nr[0]+v[1]*nr[1]+v[2]*nr[2]); });
+    const fv=V.filter(v=>v[0]*nr[0]+v[1]*nr[1]+v[2]*nr[2]>mx-1e-4); const c=[0,1,2].map(i=>fv.reduce((a,v)=>a+v[i],0)/fv.length);
+    const u=(()=>{ const d=[fv[0][0]-c[0],fv[0][1]-c[1],fv[0][2]-c[2]],l=Math.hypot(...d); return d.map(x=>x/l); })(); const w=[nr[1]*u[2]-nr[2]*u[1],nr[2]*u[0]-nr[0]*u[2],nr[0]*u[1]-nr[1]*u[0]];
+    fv.sort((p,q)=>Math.atan2((p[0]-c[0])*w[0]+(p[1]-c[1])*w[1]+(p[2]-c[2])*w[2],(p[0]-c[0])*u[0]+(p[1]-c[1])*u[1]+(p[2]-c[2])*u[2])-Math.atan2((q[0]-c[0])*w[0]+(q[1]-c[1])*w[1]+(q[2]-c[2])*w[2],(q[0]-c[0])*u[0]+(q[1]-c[1])*u[1]+(q[2]-c[2])*u[2])); faces.push(fv); });
+  /* normalizza scala e costruisce i triangoli */
+  let mr=0; faces.forEach(fc=>fc.forEach(v=>{ mr=Math.max(mr,Math.hypot(...v)); }));
+  const pos=[],nrm=[],uv=[],fn=[],cols=5,rows=4;
+  faces.forEach((fc,i)=>{ fc=fc.map(v=>v.map(x=>x/mr)); const c=[0,1,2].map(k=>fc.reduce((a,v)=>a+v[k],0)/fc.length);
+    const p0=fc[0],p1=fc[1],p2=fc[2]; let nn=[(p1[1]-p0[1])*(p2[2]-p0[2])-(p1[2]-p0[2])*(p2[1]-p0[1]),(p1[2]-p0[2])*(p2[0]-p0[0])-(p1[0]-p0[0])*(p2[2]-p0[2]),(p1[0]-p0[0])*(p2[1]-p0[1])-(p1[1]-p0[1])*(p2[0]-p0[0])];
+    let l=Math.hypot(...nn); nn=nn.map(x=>x/l); if(nn[0]*c[0]+nn[1]*c[1]+nn[2]*c[2]<0){ fc=fc.slice().reverse(); nn=nn.map(x=>-x); }
+    fn.push(nn); const u=(()=>{ const d=[fc[0][0]-c[0],fc[0][1]-c[1],fc[0][2]-c[2]],q=Math.hypot(...d); return d.map(x=>x/q); })(); const w=[nn[1]*u[2]-nn[2]*u[1],nn[2]*u[0]-nn[0]*u[2],nn[0]*u[1]-nn[1]*u[0]];
+    let R=0; fc.forEach(v=>{ R=Math.max(R,Math.hypot(v[0]-c[0],v[1]-c[1],v[2]-c[2])); });
+    const cx=(i%cols+.5)/cols,cy=(Math.floor(i/cols)+.5)/rows,sx=.40/cols,sy=.40/rows;
+    const uvf=v=>{ const d=[v[0]-c[0],v[1]-c[1],v[2]-c[2]]; return [cx+(d[0]*u[0]+d[1]*u[1]+d[2]*u[2])/R*sx,cy-(d[0]*w[0]+d[1]*w[1]+d[2]*w[2])/R*sy]; };
+    for(let k=1;k<fc.length-1;k++) [fc[0],fc[k],fc[k+1]].forEach(v=>{ pos.push(...v); nrm.push(...nn); uv.push(...uvf(v)); }); });
+  return {pos:new Float32Array(pos),nrm:new Float32Array(nrm),uv:new Float32Array(uv),fn,count:faces.length};
+ },
+ atlas(labels,fs){ const c=document.createElement("canvas"); c.width=640;c.height=512; const x=c.getContext("2d"); x.textAlign="center"; x.textBaseline="middle";
+   labels.forEach((t,i)=>{ const cx=(i%5+.5)*128,cy=(Math.floor(i/5)+.5)*128; const s=String(t); x.font="700 "+Math.round((s.length>1?58:78)*(fs||1))+"px Cinzel,serif"; x.fillStyle="#fff"; x.fillText(s,cx,cy);
+     if(s==="6"||s==="9"){ x.fillRect(cx-22,cy+42,44,6); } }); return c; },
+ rot(q){ const [x,y,z,w]=q; return [1-2*(y*y+z*z),2*(x*y+z*w),2*(x*z-y*w),0, 2*(x*y-z*w),1-2*(x*x+z*z),2*(y*z+x*w),0, 2*(x*z+y*w),2*(y*z-x*w),1-2*(x*x+y*y),0, 0,0,0,1]; },
+ qmul(a,b){ return [a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]]; },
+ qax(ax,ang){ const l=Math.hypot(...ax)||1,s=Math.sin(ang/2)/l; return [ax[0]*s,ax[1]*s,ax[2]*s,Math.cos(ang/2)]; },
+ qalign(n){ /* ruota n verso +Z (camera) */ const d=n[2]; if(d>0.99999) return [0,0,0,1]; if(d<-0.99999) return [1,0,0,0]; const ax=[n[1],-n[0],0]; return MRD3.qax(ax,Math.acos(d)); },
+ /* dadi: [{sides,face(0-based),labels[]}] ; ritorna promise quando atterrato */
+ play(stage,dice,color,sound){
+  return new Promise((resolve)=>{
+   try{
+    const cv=document.createElement("canvas"); const W=Math.max(260,stage.clientWidth||340),H=Math.max(200,Math.min(380,stage.clientHeight||260)); const dpr=Math.min(2,window.devicePixelRatio||1);
+    cv.width=W*dpr; cv.height=H*dpr; cv.style.cssText="width:"+W+"px;height:"+H+"px;display:block;margin:auto"; const gl=cv.getContext("webgl",{alpha:true,antialias:true}); if(!gl) return resolve(false);
+    stage.innerHTML=""; stage.append(cv);
+    const vs="attribute vec3 p;attribute vec3 n;attribute vec2 t;uniform mat4 M;uniform mat4 P;varying vec3 vn;varying vec2 vt;varying vec3 vp;void main(){vec4 w=M*vec4(p,1.);vn=mat3(M)*n;vt=t;vp=w.xyz;gl_Position=P*w;}";
+    const fsrc="precision mediump float;varying vec3 vn;varying vec2 vt;varying vec3 vp;uniform sampler2D tx;uniform vec3 bc;uniform vec3 nc;void main(){vec3 N=normalize(vn);vec3 L=normalize(vec3(-.4,.7,.8));float d=max(dot(N,L),0.);vec3 V=normalize(-vp);float r=pow(1.-max(dot(N,V),0.),3.);float sp=pow(max(dot(reflect(-L,N),V),0.),24.);vec3 c=bc*(.32+.78*d)+vec3(.9,.85,.7)*sp*.35+bc*r*.25;float a=texture2D(tx,vt).a;c=mix(c,nc,a);gl_FragColor=vec4(c,1.);}";
+    const sh=(t,s)=>{ const o=gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); return o; };
+    const pr=gl.createProgram(); gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fsrc)); gl.linkProgram(pr); if(!gl.getProgramParameter(pr,gl.LINK_STATUS)) return resolve(false); gl.useProgram(pr);
+    gl.enable(gl.DEPTH_TEST); gl.clearColor(0,0,0,0); gl.viewport(0,0,cv.width,cv.height);
+    const hex=h=>{ h=String(h||"#e8dcc0").replace("#",""); if(h.length===3) h=h.split("").map(c=>c+c).join(""); return [0,2,4].map(i=>parseInt(h.substr(i,2),16)/255); };
+    const bc=hex(color), lum=bc[0]*.3+bc[1]*.6+bc[2]*.1, nc=lum>.55?[.12,.1,.08]:[.95,.9,.75];
+    const loc=(a)=>gl.getAttribLocation(pr,a),U=(u)=>gl.getUniformLocation(pr,u);
+    const k=dice.length, fov=Math.PI/6, aspect=W/H; const spread=Math.min(2.3,(W/H)*1.9/Math.max(1,k)); const camZ=Math.max(5.2,(k*2.3*0.5+.8)/Math.tan(fov*aspect>1?fov:Math.atan(Math.tan(fov/2)*aspect)*2/2)/1.6);
+    const f1=1/Math.tan(fov/2),Pm=[f1/aspect,0,0,0,0,f1,0,0,0,0,-1.02,-1,0,0,-.2,0];
+    const items=dice.map((d,i)=>{ const g=MRD3.geo(d.sides===100?10:d.sides); const bufs={}; const mk=(name,arr,sz)=>{ const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW); bufs[name]=[b,sz]; };
+      mk("p",g.pos,3); mk("n",g.nrm,3); mk("t",g.uv,2);
+      const tex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,MRD3.atlas(d.labels,{4:.8,8:.8,20:.55,12:.8,10:.6}[d.sides]||1)); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      const qf=MRD3.qmul(MRD3.qax([0,0,1],Math.random()*6.283),MRD3.qalign(g.fn[d.face])); const ax=[Math.random()-.5,Math.random()-.5,Math.random()-.5];
+      return {g,bufs,tex,qf,ax,x:(i-(k-1)/2)*spread,n:g.pos.length/3,turns:5+Math.random()*3,delay:i*0.08}; });
+    const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches; const DUR=reduce?1:1700, t0=performance.now(); let landed=false;
+    const frame=(now)=>{ if(!cv.isConnected) return resolve(true); const T=Math.min(1,(now-t0)/DUR); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      items.forEach(it=>{ const tt=Math.max(0,Math.min(1,(T*DUR-it.delay*DUR*.3)/(DUR*.85))); const e=1-Math.pow(1-tt,3); const ang=it.turns*(1-e); const q=MRD3.qmul(MRD3.qax(it.ax,ang*Math.PI*2),it.qf);
+        const R=MRD3.rot(q); const sc=Math.min(.95,spread*.46), y=Math.abs(Math.sin(tt*Math.PI*3.2))*(1-tt)*1.2, xo=it.x*(0.35+0.65*e)+ (1-e)*(it.x>0?-1:1)*2.2;
+        const M=[R[0]*sc,R[1]*sc,R[2]*sc,0,R[4]*sc,R[5]*sc,R[6]*sc,0,R[8]*sc,R[9]*sc,R[10]*sc,0,xo,y-.3,-camZ,1];
+        gl.uniformMatrix4fv(U("M"),false,M); gl.uniformMatrix4fv(U("P"),false,Pm); gl.uniform3fv(U("bc"),bc); gl.uniform3fv(U("nc"),nc); gl.bindTexture(gl.TEXTURE_2D,it.tex); gl.uniform1i(U("tx"),0);
+        [["p","p"],["n","n"],["t","t"]].forEach(([a,b])=>{ const bb=it.bufs[b]; gl.bindBuffer(gl.ARRAY_BUFFER,bb[0]); const l=loc(a); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l,bb[1],gl.FLOAT,false,0,0); });
+        gl.drawArrays(gl.TRIANGLES,0,it.n); });
+      if(T<1) requestAnimationFrame(frame); else if(!landed){ landed=true; resolve(true); } };
+    requestAnimationFrame(frame);
+   }catch(e){ resolve(false); }
+  }); },
+ /* sides: facce del dado; values: esiti decisi dall'RNG. Ritorna false se non disponibile */
+ async throwTo(stage,sides,values){
+  try{ if(MRD3.ok===false||values.length>8||!document.createElement("canvas").getContext) return false;
+   const lab=(n)=>Array.from({length:n},(_,i)=>i+1);
+   const dice=[]; values.forEach(v=>{ if(sides===100){ const t=(v===100?0:Math.floor(v/10)),u=(v===100?0:v%10); dice.push({sides:10,face:t,labels:Array.from({length:10},(_,i)=>i===0?"00":String(i*10))}); dice.push({sides:10,face:u,labels:Array.from({length:10},(_,i)=>String(i))}); }
+     else dice.push({sides,face:v-1,labels:sides===10?lab(10).map(x=>x===10?"0":x):lab(sides)}); });
+   const col=(STATE.settings&&STATE.settings.diceThemeColor)||"#d9c9a0"; const ok=await MRD3.play(stage,dice,col); if(ok===false) MRD3.ok=false; return ok;
+  }catch(e){ MRD3.ok=false; return false; } }
+};
+
 function playSimpleDiceAnim(stage, results){
+  const _sd=window.__mrLastFaces;
+  if(_sd&&[4,6,8,10,12,20,100].includes(_sd)&&results.length<=6&&MRD3.ok!==false){ stage.innerHTML=""; MRD3.throwTo(stage,_sd,results).then(ok=>{ if(ok===false){ MRD3.ok=false; playSimpleDiceAnim0(stage,results); } }); return; }
+  playSimpleDiceAnim0(stage,results);
+}
+function playSimpleDiceAnim0(stage, results){
   stage.innerHTML="";
   const heavy=results.length>24; // troppi dadi: niente animazione per-dado (regola §41, niente freeze)
   const wrap=el("div",{class:"simple-dice-wrap"});
@@ -42709,6 +43015,7 @@ function render(){
       case "howto": node=viewHowToPlay(); break;
       case "bestiary": node=viewBestiary(); break;
       case "forge": node=viewForge(); break;
+      case "worlds": node=viewWorlds(); break;
       case "rpg": node=viewRpg(); break;
       case "explore": STATE.view="home"; node=viewHome(); break; /* 1.172.0: Esplora Dungeon in solitaria rimosso */
       case "dmscreen": node=viewDMScreen(); break;
@@ -56912,7 +57219,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.172.0";
+    var __me="1.173.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -56956,7 +57263,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.172.0";
+var ROLLONE_CONTENT_VERSION = "1.173.0";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
