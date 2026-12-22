@@ -1,10 +1,10 @@
 {
- "version": "1.173.0",
+ "version": "1.173.1",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "4f861ae5643f234caee534814fbb4c30ff52a56d695895e931931401abe600dc",
+ "sha256": "61e8836974fe33de765704ebc1eca8106a4fb75c8c9a88fdd95e60c416bac6bf",
  "apk": {
   "minVersionName": "1.12.3",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.173.0: dadi 3D con faccia esatta, Mondi, copia sicura offline, Vista 2.5D del Tavolo, crediti SRD."
+  "notice": "Novità 1.173.1: illustrazioni per 24 tesori del Compendio."
  }
 }
