@@ -2791,7 +2791,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){.vtt-sidebar{transition:none}}
 
-/* === v1.157.2 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
+/* === v1.157.3 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
 .rpg-bottomnav{background:linear-gradient(180deg,#304967 0%,#18283F 100%)!important;border-top:2px solid #D8B66A!important;box-shadow:inset 0 1px 0 #405A73,0 -2px 0 #60482B;min-height:68px}
 .rpg-navbtn{color:#AEBAC8!important;font-family:Trebuchet MS,Verdana,sans-serif;font-size:12px;min-height:48px;border-radius:6px;transition:transform .12s,background .12s}
 .rpg-navbtn:active{transform:translateY(1px)}
@@ -2816,7 +2816,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 .dice-preset .sw{width:16px;height:16px;border-radius:50%;border:1px solid #F4D995}
 .dice-preset.on{box-shadow:0 0 0 2px #F4D995}
 
-/* === v1.157.2 VISUAL IDENTITY 2.0 (tema scuro): blu notte + oro antico, schede satinate, bordi sottili, pulsanti con rilievo.
+/* === v1.157.3 VISUAL IDENTITY 2.0 (tema scuro): blu notte + oro antico, schede satinate, bordi sottili, pulsanti con rilievo.
    Palette e proporzioni dalla proposta di ChatGPT: oro solo per valori, selezioni, titoli e azioni primarie. === */
 [data-theme="dark"]{
   --bg:#0B101B; --bg2:#080B13; --parch:#101827; --panel:#101827; --panel2:#0C1422;
@@ -2893,7 +2893,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 [data-theme="dark"] .btn.green{background:linear-gradient(180deg,#2D6B52,#1B4636);border-color:#65B78B;color:#DFF3E8}
 [data-theme="dark"] .hero-stat-val{color:#E8D19B}
 
-/* --- v1.157.2: scheda personaggio come nel mockup (Gemini/GPT): caratteristiche a riquadri oro, cornice ornata, ordine delle sezioni --- */
+/* --- v1.157.3: scheda personaggio come nel mockup (Gemini/GPT): caratteristiche a riquadri oro, cornice ornata, ordine delle sezioni --- */
 [data-theme="dark"] .sheet-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;align-items:start}
 [data-theme="dark"] .sheet-grid>*{grid-column:1/-1;min-width:0}
 [data-theme="dark"] .sheet-grid>.card:nth-child(1){order:0}
@@ -2928,11 +2928,68 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 [data-theme="dark"] #tabs .nav-item{color:#78869A;min-height:56px;font-size:10px;font-weight:600;border-radius:8px;border:0}
 [data-theme="dark"] #tabs .nav-item.active{color:#E8D19B;background:rgba(199,164,92,.07);box-shadow:inset 0 2px 0 #C7A45C}
 [data-theme="dark"] #tabs .nav-item.active .ico{filter:drop-shadow(0 0 6px rgba(199,164,92,.5))}}
+
+.mr-resource-wrap{margin-top:14px}
+.mr-resource-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
+.mr-resource{--rc:#C7A45C;--rg:rgba(199,164,92,.2);min-width:0;padding:10px 12px;border:1px solid rgba(199,164,92,.28);border-radius:9px;background:rgba(10,15,26,.55)}
+.mr-resource-hp{--rc:#D75A61;--rg:rgba(215,90,97,.22)}
+.mr-resource-mp{--rc:#55B9E8;--rg:rgba(85,185,232,.22)}
+.mr-resource-heading{display:flex;align-items:center;gap:7px;min-width:0;margin-bottom:8px}
+.mr-resource-icon{display:inline-flex;flex:0 0 20px;width:20px;height:20px;color:var(--rc)}
+.mr-resource-icon svg{display:block;width:100%;height:100%}
+.mr-resource-name{overflow:hidden;color:#AEB9C9;font-size:11px;font-weight:600;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.04em;text-transform:uppercase}
+.mr-resource-value{margin-left:auto;color:#F0E7D7;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mr-resource-track{height:8px;overflow:hidden;border-radius:20px;background:#273346;border:1px solid rgba(199,164,92,.25)}
+.mr-resource-fill{display:block;width:var(--resource-progress,0%);height:100%;border-radius:inherit;background:var(--rc);box-shadow:0 0 9px var(--rg);transition:width .25s ease}
+.mr-resource-hp .mr-resource-fill{background:linear-gradient(90deg,#8E3942,#D66A70)}
+.mr-resource-xp .mr-resource-fill{background:linear-gradient(90deg,#967238,#D9B76C)}
+.mr-quick-row{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px;border-top:1px solid rgba(199,164,92,.2);padding-top:10px}
+.mr-quick{display:flex;flex-direction:column;align-items:center;gap:2px;border-left:1px solid rgba(199,164,92,.15)}
+.mr-quick:first-child{border-left:0}
+.mr-quick span{font-size:12px;color:#8E9BB0}.mr-quick b{font-size:17px;color:#E9E5DC;font-variant-numeric:tabular-nums}
+@media(max-width:699px){.mr-resource-list{grid-template-columns:1fr;gap:8px}}
+
+/* Barra dadi flottante */
+.mr-dice-bar{position:fixed;z-index:900;right:24px;bottom:24px;display:flex;align-items:center;padding:6px;border:1px solid rgba(199,164,92,.65);border-radius:14px;background:#101827;color:#C7A45C;
+  box-shadow:0 8px 28px rgba(0,0,0,.45),inset 0 1px rgba(255,255,255,.035)}
+.mr-dice-list{display:flex;align-items:center;gap:3px}
+.mr-die-button,.mr-dice-toggle{min-width:46px;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid transparent;border-radius:9px;background:transparent;color:#C7A45C;font:inherit;cursor:pointer;transition:background .15s,border-color .15s}
+.mr-die-button span,.mr-dice-toggle span{font-size:10px;font-weight:700;letter-spacing:.04em}
+.mr-die-button:hover,.mr-dice-toggle:hover{background:rgba(199,164,92,.13);border-color:rgba(199,164,92,.4)}
+.mr-die-button:active,.mr-dice-toggle:active{transform:scale(.94)}
+.mr-dice-toggle{display:none}
+.mr-dice-bar.is-collapsed .mr-dice-list{display:none}
+body.rpg-active .mr-dice-bar,body.mode-gate .mr-dice-bar,body.game-gate .mr-dice-bar{display:none}
+@media(max-width:899px){.mr-dice-bar{right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px))}}
+@media(max-width:699px){.mr-dice-toggle{display:flex;min-width:48px;min-height:48px}.mr-dice-list{gap:1px}.mr-die-button{min-width:38px;min-height:46px}.mr-die-button svg{width:20px;height:20px}.mr-dice-bar{max-width:calc(100vw - 24px)}}
+
+/* Sezioni collassabili su mobile (solo scheda personaggio) */
+.sheet-grid>.card>.section-title .mr-chev{display:none}
+@media(max-width:699px){
+  .sheet-grid>.card>.section-title{cursor:pointer;min-height:44px;display:flex;align-items:center}
+  .sheet-grid>.card>.section-title .mr-chev{display:inline-block;margin-left:auto;transition:transform .2s;color:#C7A45C}
+  .sheet-grid>.card.mr-closed>.section-title .mr-chev{transform:rotate(-90deg)}
+  .sheet-grid>.card.mr-closed>*:not(.section-title){display:none!important}
+}
+/* Usabilita mobile (indicazioni GPT, adattate) */
+html,body{max-width:100%;overflow-x:clip}
+input,select,textarea{max-width:100%}
+@media(max-width:699px){
+  input,select,textarea{font-size:16px}
+  .btn{min-height:44px}
+  .modal-back{align-items:flex-end;padding:0}
+  .modal{max-height:88dvh;width:100%;border-radius:16px 16px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  main,#main,.main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+  .card,.sheet-grid>*{min-width:0;max-width:100%}
+  table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+}
+button,a,[role=button]{touch-action:manipulation}
+@media(max-width:899px){.sb-profile.has-char{display:none}.sidebar{padding-right:8px}}
 @keyframes viScreenIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 [data-theme="dark"] #app>*:first-child,[data-theme="dark"] main>*:first-child{animation:viScreenIn .22s cubic-bezier(.16,1,.3,1)}
 @media (prefers-reduced-motion:reduce){[data-theme="dark"] .btn,[data-theme="dark"] .nav-item{transition:none}[data-theme="dark"] #app>*:first-child,[data-theme="dark"] main>*:first-child{animation:none}}
 
-/* --- allineamento puntuale alle specifiche di GPT (v1.157.2) --- */
+/* --- allineamento puntuale alle specifiche di GPT (v1.157.3) --- */
 [data-theme="dark"] .card{background:linear-gradient(145deg,rgba(255,255,255,.025),transparent 60%),#101827;border:1px solid #202C3E;border-radius:14px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 3px 8px rgba(0,0,0,.25)}
 [data-theme="dark"] .card:hover{border-color:rgba(199,164,92,.4)}
@@ -2952,7 +3009,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
   border:1px solid rgba(199,164,92,.3);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 12px 30px rgba(0,0,0,.3)}
 [data-theme="dark"] .hero-title,[data-theme="dark"] .sheet-head h1,[data-theme="dark"] .sheet-head h2{font-family:Georgia,"Times New Roman",serif;color:#E8D19B;font-weight:700}
 [data-theme="dark"] .pill,[data-theme="dark"] .tag{background:rgba(199,164,92,.13);border:1px solid rgba(199,164,92,.28);color:#E8D19B;border-radius:5px;font-weight:700}
-[data-theme="dark"] .sidebar{width:260px}
+@media(min-width:900px){[data-theme="dark"] .sidebar{width:260px}}
 [data-theme="dark"] .section-title{font-family:Georgia,"Times New Roman",serif;font-weight:600}
 [data-theme="dark"] body::before{content:"";position:fixed;right:-90px;top:-90px;width:280px;height:280px;border-radius:50%;pointer-events:none;z-index:0;
   border:1px solid rgba(199,164,92,.08);background:repeating-conic-gradient(from 0deg,transparent 0 14deg,rgba(199,164,92,.035) 14deg 15deg);opacity:.6;mix-blend-mode:normal}
@@ -6432,7 +6489,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.157.2"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.157.3"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7912,7 +7969,7 @@ function speciesClassArtUrl(specieIt,classeIt,gender){
   // 2) ritratto generato apposta per l'app principale (chiave italiana), quando esiste
   const keyIt=specieIt+"|"+classeIt+suffix;
   if(SPECIES_CLASS_ART.has(keyIt)) return SPECIES_CLASS_ART_BASE+monsterSplashSlug(keyIt.replace(/\|/g,"_"))+".jpg";
-  // 3) ritratto di specie (v1.157.2): un volto M e uno F per ogni specie senza arte di classe
+  // 3) ritratto di specie (v1.157.3): un volto M e uno F per ogni specie senza arte di classe
   const sl=SPECIES_ONLY_ART[specieIt];
   if(sl) return SPECIES_CLASS_ART_BASE+"sp_"+sl+(gender==="F"?"_f":"")+".jpg";
   return null; // nessun ritratto: chi chiama ricade sulla sagoma SVG di sempre
@@ -9452,7 +9509,7 @@ function rpgViewShop(){
 }
 
 
-/* ================= MERCATO NERO (v1.157.2) =================
+/* ================= MERCATO NERO (v1.157.3) =================
    Stock a rotazione ogni 6 ore reali, deterministico (seed = finestra da 6 h), prezzi 2-4x, sblocco liv. 8.
    Nessun reroll gratuito; 10% merce rubata (ricercato), 5% maledetta. Niente backend: il seed rende lo stock uguale a ogni apertura. */
 const RPG_BM_WINDOW_MS=6*3600*1000;
@@ -35251,7 +35308,7 @@ const TAC_PASSIVES = [
   {id:"ira_interiore",job:"barbaro",name:"Ira Interiore",ap:140,gen:true,mulAtk:0.12,below:0.5,desc:"+12% attacco sotto metà PF."}
 ];
 var TAC_JOB_KIND_ADV,TAC_PROFILE_ADV;
-/* ---------- 1.157.2: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
+/* ---------- 1.157.3: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
 Object.assign(TAC_JOBS,{
   paladino:{name:"Paladino",from:"Fighter",adv:["guerriero","chierico"],role:"Tank/cura",res:"pt",mov:4,jmp:2,spd:0,hp:1.25,atk:0.95,mat:0.85,def:1.25,rsd:1.15,weapons:["spada","mazza","lancia"],armor:["media","pesante"]},
   duellante:{name:"Duellante",from:"Fighter",adv:["guerriero","ladro"],role:"Mischia/mobilità",res:"pt",mov:5,jmp:3,spd:2,hp:1.0,atk:1.15,mat:0.5,def:1.0,rsd:0.95,weapons:["spada","pugnale","lancia"],armor:["leggera","media"]},
@@ -35489,7 +35546,7 @@ const DEPLOY3={cripta_01:[[1,7],[2,7],[3,7],[4,7],[1,6],[2,6],[3,6],[4,6]],bosco
 
 Object.assign(TAC_MAPS,MAPS7);
 (function(){ const ex={cripta_01:{lv:[4,6],par:10},bosco_02:{lv:[4,6],par:10},fogne_03:{lv:[4,6],par:12}}; Object.keys(DEPLOY3).forEach(id=>{ TAC_MAPS[id].d=DEPLOY3[id]; Object.assign(TAC_MAPS[id],ex[id]); }); TAC_MAPS.cripta_01.name="Cripta Sommersa"; })();
-(function(){ /* 1.157.2: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
+(function(){ /* 1.157.3: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
   const pick={cripta_01:2,bosco_02:2,fogne_03:3,miniere_04:2,fortezza_07:3,santuario_08:2};
   Object.keys(pick).forEach(id=>{ const M=TAC_MAPS[id]; if(!M||!M.t) return; const occ=(M.a||[]).concat((M.e||[]).map(e=>[e[0],e[1]])).concat(M.d||[]); const cand=[];
     for(let y=1;y<M.h-1;y++) for(let x=1;x<M.w-1;x++){ const ch=M.t[y][x]; if(ch!=="s"&&ch!=="g") continue; if((()=>{ for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++){ const r=M.t[y+dy]; const c=r&&r[x+dx]; if(c&&"wbc".indexOf(c)>=0) return true; } return false; })()) continue; /* mai su passaggi obbligati vicino ad acqua o muri */ if(occ.some(o=>Math.abs(o[0]-x)+Math.abs(o[1]-y)<=2)) continue; cand.push([x,y,(x*31+y*17+id.length*7)%23]); }
@@ -38759,7 +38816,7 @@ function coEmporio(root){
 }
 
 
-/* ---------- 1.157.2: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
+/* ---------- 1.157.3: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
 const EXP_DEFS=[
   {id:"pattuglia",n:"Pattuglia dei sentieri",d:1,min:10,txt:"Una ronda attorno al villaggio contro banditi e lupi."},
   {id:"scorta",n:"Scorta della carovana",d:2,min:30,txt:"Accompagna un mercante fino al passo di montagna."},
@@ -40181,7 +40238,7 @@ const CLASS_CREST_COLOR={
 };
 function crestColorFor(c){ return CLASS_CREST_COLOR[c&&c.cls]||0x9c6b3a; }
 const CREST3D_ACTIVE=new WeakMap(); // elemento contenitore -> {stop}
-/* ---- Emblemi di classe 3D (v1.157.2): medaglione ottagonale in oro anticato con simbolo estruso ---- */
+/* ---- Emblemi di classe 3D (v1.157.3): medaglione ottagonale in oro anticato con simbolo estruso ---- */
 const CREST_ACCENT={Barbaro:0x762C32,Bardo:0x694B8B,Chierico:0xE5D9B6,Druido:0x416C4D,Guerriero:0x68798D,Monaco:0xB78A43,Paladino:0xD5BD78,Ranger:0x65734A,Ladro:0x454653,Stregone:0x854D79,Warlock:0x356B70,Mago:0x526DB5,Artificiere:0xA66B42};
 function crestSymbolShapes(T,cls){
   const P=(pts)=>{ const s=new T.Shape(); pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1])); s.closePath(); return s; };
@@ -41181,7 +41238,7 @@ async function startHomeEmbers3D(container){
    generatore casuale dell'app SENZA mostrare il riquadro 3D (il chiamante userà la cinematica 2D
    esistente con questi stessi valori, quindi resta comunque sempre accurata al 100%).
    Ritorna {bySides:{20:[v,v],6:[v]}, physical:bool}. */
-/* v1.157.2: scintille al 20 naturale, bagliore rosso al 1 (solo presentazione, nessun effetto sul tiro) */
+/* v1.157.3: scintille al 20 naturale, bagliore rosso al 1 (solo presentazione, nessun effetto sul tiro) */
 function diceBurst(host,kind){
   const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
   const layer=el("div",{class:"dice-burst "+kind}); host.append(layer);
@@ -42138,7 +42195,7 @@ function render(){
       case "bestiary": node=viewBestiary(); break;
       case "forge": node=viewForge(); break;
       case "rpg": node=viewRpg(); break;
-      case "explore": STATE.view="home"; node=viewHome(); break; /* 1.157.2: Esplora Dungeon in solitaria rimosso */
+      case "explore": STATE.view="home"; node=viewHome(); break; /* 1.157.3: Esplora Dungeon in solitaria rimosso */
       case "dmscreen": node=viewDMScreen(); break;
       case "tavolo": node=aiFeatureGate("tavoloEnabled","Tavolo",viewTavolo); break;
       case "community": node=viewCommunity(); break;
@@ -42349,6 +42406,29 @@ function viewHome(){
 /* =========================================================================
    VISTA: SCHEDA PERSONAGGIO
    ========================================================================= */
+
+/* v1.157.3: barre risorsa con icona (PF, XP) e riga di valori sintetici, come nel mockup */
+function mrResourceBars(c,d){
+  const ico={hp:'<svg viewBox="0 0 24 24"><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+    xp:'<svg viewBox="0 0 24 24"><path d="m12 2 3 6.1 6.7 1-4.8 4.7 1.1 6.7L12 17.3l-6 3.2 1.1-6.7-4.8-4.7 6.7-1L12 2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>'};
+  const bar=(kind,name,cur,max)=>{
+    const pct=max>0?Math.max(0,Math.min(100,cur/max*100)):0;
+    const r=el("div",{class:"mr-resource mr-resource-"+kind},
+      el("div",{class:"mr-resource-heading"},
+        el("span",{class:"mr-resource-icon"}),el("span",{class:"mr-resource-name"},name),
+        el("strong",{class:"mr-resource-value"},cur.toLocaleString("it-IT")+" / "+max.toLocaleString("it-IT"))),
+      el("div",{class:"mr-resource-track",role:"progressbar","aria-label":name,"aria-valuemin":"0","aria-valuemax":String(max),"aria-valuenow":String(cur)},
+        el("span",{class:"mr-resource-fill",style:"--resource-progress:"+pct+"%"})));
+    r.querySelector(".mr-resource-icon").innerHTML=ico[kind]; return r;
+  };
+  const list=el("div",{class:"mr-resource-list"});
+  list.append(bar("hp","Punti Ferita",c.hpCur|0,d.hpMax|0));
+  const nx=xpToNextLevel(c);
+  if(nx) list.append(bar("xp","Esperienza",c.xp|0,nx.needed|0));
+  const q=(l,v)=>el("div",{class:"mr-quick"},el("span",{},l),el("b",{},String(v)));
+  const row=el("div",{class:"mr-quick-row"},q("CA",d.ac),q("Iniziativa",sign(d.initiative)),q("Velocità",d.speed+"m"),q("Bonus comp.",sign(d.prof)));
+  const box=el("div",{class:"mr-resource-wrap"}); box.append(list,row); return box;
+}
 function viewSheet(){
   const c=STATE.characters.find(x=>x.id===STATE.current);
   if(!c) return viewHome();
@@ -42403,6 +42483,7 @@ function viewSheet(){
         el("button",{class:"btn ghost sm",onclick:()=>editBasics(c)},"✎ Modifica"),
         el("button",{class:"btn ghost sm",onclick:()=>exportCharacterPdf(c)},"🖨 Stampa scheda"),
         el("button",{class:"btn ghost sm",onclick:()=>go("home")},"← Indietro"))));
+  head.append(mrResourceBars(c,d));
   wrap.append(head);
   wrap.append(characterProgressionTimeline(c, d.totalLevel));
   // BUG FIX (2026-09-01): il "consulente IA in background" interveniva/appariva anche sulla
@@ -56044,7 +56125,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.157.2";
+    var __me="1.157.3";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -56088,7 +56169,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.157.2";
+var ROLLONE_CONTENT_VERSION = "1.157.3";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
@@ -57450,6 +57531,54 @@ var ROLLONE_CONTENT_VERSION = "1.157.2";
     else if(e.shiftKey&&(a===first||a===box)){ e.preventDefault(); last.focus(); }
     else if(!e.shiftKey&&a===last){ e.preventDefault(); first.focus(); }
   },true);
+})();
+</script>
+
+<script>
+/* v1.157.3: barra dadi flottante e sezioni collassabili (progettate con ChatGPT, adattate a Mythrender) */
+(function(){
+  if(window.__mrUi) return; window.__mrUi=1;
+  const dice=[[4,"12,3 22,20 2,20"],[6,"5,3 19,3 23,17 12,23 1,17"],[8,"12,2 22,12 12,22 2,12"],[10,"12,1 21,8 18,21 6,21 3,8"],[12,"12,1 21,6 23,17 12,23 1,17 3,6"],[20,"12,1 22,7 22,17 12,23 2,17 2,7"],[100,"12,1 22,7 22,17 12,23 2,17 2,7"]];
+  const ic=(p,x)=>'<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><polygon points="'+p+'" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><path d="M12 2L12 22M3 7L21 17M21 7L3 17" fill="none" stroke="currentColor" stroke-width=".75" opacity=".5"/></svg>';
+  async function quickDie(f){
+    try{
+      if(DICE_ROLLING) return;
+      DICE_ROLLING=true;
+      const r=await doRoll(f,1,0,0);
+      DICE_ROLLING=false;
+      showOverlayResult(el("div",{class:"rr-total in"},"d"+f+": "+r.sum+(r.crit?" — CRITICO":r.fumble?" — 1 NATURALE":"")));
+      if(!r.physical) playFallback2D(function(stage){playSimpleDiceAnim(stage,r.rolls)});
+      registerDiceTapAction(function(){quickDie(f)});
+    }catch(e){ try{DICE_ROLLING=false}catch(_){} }
+  }
+  function build(){
+    if(document.getElementById("mr-dice-bar")) return;
+    const bar=document.createElement("div"); bar.id="mr-dice-bar"; bar.className="mr-dice-bar"; bar.setAttribute("aria-label","Barra dei dadi");
+    bar.innerHTML='<button class="mr-dice-toggle" type="button" aria-expanded="false" aria-label="Apri la barra dei dadi">'+ic(dice[5][1])+'<span>Dadi</span></button><div class="mr-dice-list" role="group" aria-label="Scegli un dado">'+
+      dice.map(function(d){return '<button class="mr-die-button" type="button" data-die="'+d[0]+'" aria-label="Lancia d'+d[0]+'">'+ic(d[1])+'<span>d'+d[0]+'</span></button>'}).join("")+'</div>';
+    document.body.appendChild(bar);
+    const tg=bar.querySelector(".mr-dice-toggle");
+    const mq=window.matchMedia("(max-width:699px)");
+    if(mq.matches) bar.classList.add("is-collapsed");
+    tg.addEventListener("click",function(){const c=bar.classList.toggle("is-collapsed");tg.setAttribute("aria-expanded",String(!c));});
+    bar.addEventListener("click",function(e){const b=e.target.closest("[data-die]"); if(!b) return; quickDie(+b.dataset.die);});
+  }
+  const closed=new Set();
+  function enhance(){
+    document.querySelectorAll(".sheet-grid>.card").forEach(function(card){
+      const t=card.querySelector(":scope>.section-title"); if(!t||t.dataset.mr) return; t.dataset.mr="1";
+      const key=t.textContent.trim();
+      const ch=document.createElement("span"); ch.className="mr-chev"; ch.setAttribute("aria-hidden","true");
+      ch.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      t.appendChild(ch); t.setAttribute("role","button"); t.tabIndex=0;
+      if(closed.has(key)) card.classList.add("mr-closed");
+      const tog=function(){ if(!window.matchMedia("(max-width:699px)").matches) return; const c=card.classList.toggle("mr-closed"); if(c) closed.add(key); else closed.delete(key); t.setAttribute("aria-expanded",String(!c)); };
+      t.addEventListener("click",tog); t.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();tog();}});
+    });
+  }
+  let tm=0;
+  function boot(){ build(); enhance(); new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(function(){build();enhance();},120);}).observe(document.body,{childList:true,subtree:true}); }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",boot); else boot();
 })();
 </script>
 </body>

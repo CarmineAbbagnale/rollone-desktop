@@ -1,10 +1,10 @@
 {
-  "version": "1.157.2",
+  "version": "1.157.3",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "41b91ab15bb32e4cdbfbe5c00f3e71afb371537d77cb989b6d757382362fbd52",
+  "sha256": "56c6af9cda05358bb3aa06e45a54211eb7e83b4ad9cf086f5cf3bdf74f7bff83",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.157: nuova identità grafica blu notte e oro, emblemi di classe 3D, set dadi e scintille."
+    "notice": "Novità 1.157: nuova grafica blu notte e oro, scheda personaggio rifatta, barra dadi flottante, sezioni collassabili su mobile."
   }
 }
