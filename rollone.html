@@ -6267,7 +6267,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.153.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.154.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -35004,6 +35004,66 @@ const TAC_PASSIVES = [
   {id:"pelle_orso",job:"barbaro",name:"Pelle d'Orso",ap:120,gen:true,mulDef:0.10,below:0.5,desc:"+10% difesa sotto metà PF."},
   {id:"ira_interiore",job:"barbaro",name:"Ira Interiore",ap:140,gen:true,mulAtk:0.12,below:0.5,desc:"+12% attacco sotto metà PF."}
 ];
+var TAC_JOB_KIND_ADV,TAC_PROFILE_ADV;
+/* ---------- 1.154.0: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
+Object.assign(TAC_JOBS,{
+  paladino:{name:"Paladino",from:"Fighter",adv:["guerriero","chierico"],role:"Tank/cura",res:"pt",mov:4,jmp:2,spd:0,hp:1.25,atk:0.95,mat:0.85,def:1.25,rsd:1.15,weapons:["spada","mazza","lancia"],armor:["media","pesante"]},
+  duellante:{name:"Duellante",from:"Fighter",adv:["guerriero","ladro"],role:"Mischia/mobilità",res:"pt",mov:5,jmp:3,spd:2,hp:1.0,atk:1.15,mat:0.5,def:1.0,rsd:0.95,weapons:["spada","pugnale","lancia"],armor:["leggera","media"]},
+  arcimago:{name:"Arcimago",from:"Wizard",adv:["mago","chierico"],role:"Magia superiore",res:"pm",mov:4,jmp:2,spd:0,hp:0.9,atk:0.5,mat:1.3,def:0.85,rsd:1.35,weapons:["bastone"],armor:["stoffa"]},
+  assassino:{name:"Assassino",from:"Rogue",adv:["ladro","ranger"],role:"Colpi letali",res:"pt",mov:5,jmp:4,spd:3,hp:0.9,atk:1.2,mat:0.55,def:0.85,rsd:0.9,weapons:["pugnale","arco"],armor:["leggera"]},
+  custode:{name:"Custode della Foresta",from:"Ranger",adv:["ranger","barbaro"],role:"Distanza/natura",res:"pt",mov:5,jmp:3,spd:1,hp:1.05,atk:1.1,mat:0.7,def:1.0,rsd:1.0,weapons:["arco","lancia","ascia"],armor:["leggera","media"]},
+  signoreguerra:{name:"Signore della Guerra",from:"Barbarian",adv:["barbaro","guerriero"],role:"Danni di massa",res:"pt",mov:4,jmp:2,spd:0,hp:1.35,atk:1.2,mat:0.4,def:1.1,rsd:0.9,weapons:["ascia","martello","spada"],armor:["media","pesante"]}
+});
+TAC_JOB_KIND_ADV=Object.assign({},{paladino:["melee",1,1],duellante:["melee",1,1],arcimago:["magic",1,4],assassino:["melee",1,1],custode:["ranged",2,5],signoreguerra:["melee",1,1]});
+TAC_PROFILE_ADV=Object.assign({},{paladino:"supporto",duellante:"aggressivo",arcimago:"cacciatore",assassino:"cacciatore",custode:"cacciatore",signoreguerra:"aggressivo"});
+TAC_SKILLS.push(
+ S("castigo","paladino","Castigo",160,"mag",{pm:4},R("mischia",1,1,2),A("singolo"),1.3,{elem:"luce"},"Colpo di spada consacrato."),
+ S("mano_guaritrice","paladino","Mano Guaritrice",170,"cura",{pm:5},R("bersaglio",0,1,2),A("singolo"),1.4,{elem:"luce"},"Imponi le mani: cura un alleato adiacente."),
+ S("baluardo_sacro","paladino","Baluardo Sacro",190,"supp",{pt:3},R("bersaglio",0,2,2),A("cerchio",1),0,{buff:{def:0.3,rsd:0.3,dur:2}},"+30% difesa e resistenza a te e agli alleati vicini."),
+ S("giuramento","paladino","Giuramento",200,"supp",{pt:3},R("bersaglio",1,3,2),A("singolo"),0,{taunt:2,buff:{def:0.2,dur:2}},"Costringi il nemico ad attaccarti e ti rafforzi."),
+ S("vendetta_divina","paladino","Vendetta Divina",240,"fis",{pt:6},R("mischia",1,1,2),A("singolo"),1.8,{elem:"luce",status:{id:"debolezza",chance:70}},"Colpo devastante che indebolisce."),
+ S("stoccata","duellante","Stoccata",160,"fis",{pt:2},R("linea",1,2,2),A("linea",2),1.25,{critAdd:15},"Affondo in linea con +15% critico."),
+ S("parata_risposta","duellante","Parata e Risposta",170,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),1.1,{buff:{def:0.2,dur:1}},"Colpisci e alzi la guardia."),
+ S("danza_lame","duellante","Danza di Lame",190,"fis",{pt:4},R("mischia",1,1,2),A("singolo"),0.65,{hits:3},"Tre fendenti rapidi."),
+ S("finta","duellante","Finta",180,"supp",{pt:3},R("mischia",1,1,2),A("singolo"),0.6,{status:{id:"fragilita",chance:85}},"Apri la guardia: bersaglio fragile."),
+ S("colpo_duello","duellante","Colpo del Duello",240,"fis",{pt:6},R("mischia",1,1,2),A("singolo"),1.9,{critAdd:30},"Un solo colpo, preciso e mortale."),
+ S("tempesta_arcana","arcimago","Tempesta Arcana",170,"mag",{pm:8},R("bersaglio",2,5,4),A("cerchio",2),1.2,{elem:"fulmine",conductive_bonus:0.25},"Una tempesta di fulmini su un'area."),
+ S("lancia_gelida","arcimago","Lancia Gelida",170,"mag",{pm:7},R("bersaglio",1,5,4),A("linea",3),1.25,{elem:"gelo",status:{id:"rallentato",chance:70}},"Lancia di ghiaccio in linea."),
+ S("muro_fiamme","arcimago","Muro di Fiamme",190,"mag",{pm:8},R("bersaglio",2,4,4),A("croce",2),1.1,{elem:"fiamma",status:{id:"bruciatura",chance:80}},"Fiamme a croce che bruciano."),
+ S("sigillo_silenzio","arcimago","Sigillo del Silenzio",180,"supp",{pm:6},R("bersaglio",1,4,4),A("cerchio",1),0,{status:{id:"silenzio",chance:80},hostile:true},"Zittisce i nemici vicini."),
+ S("cataclisma","arcimago","Cataclisma",250,"mag",{pm:14},R("bersaglio",3,6,4),A("cerchio",3),1.9,{elem:"fiamma"},"Distruzione su una vasta area."),
+ S("lama_ombra","assassino","Lama d'Ombra",160,"fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.2,{backBonus:0.4},"+40% se colpisci alle spalle."),
+ S("passo_fantasma","assassino","Passo Fantasma",170,"supp",{pt:3},R("bersaglio",1,4,3),A("singolo"),0,{teleport:true,noLos:true},"Ti sposti alle spalle del nemico."),
+ S("dardo_avvelenato","assassino","Dardo Avvelenato",170,"dist",{pt:3},R("arco",2,5,5),A("singolo"),0.9,{status:{id:"veleno",chance:90}},"Dardo con veleno potente."),
+ S("recisione","assassino","Recisione",200,"fis",{pt:4},R("mischia",1,1,2),A("singolo"),1.2,{status:{id:"sanguinamento",chance:90},critAdd:20},"Taglio profondo che sanguina."),
+ S("esecuzione","assassino","Esecuzione",250,"fis",{pt:7},R("mischia",1,1,2),A("singolo"),2.0,{backBonus:0.6,critAdd:40},"Il colpo finale dell'assassino."),
+ S("richiamo_selvaggio","custode","Richiamo Selvaggio",160,"supp",{pt:3},R("se",0,0,0),A("cerchio",2),0,{buff:{atk:0.2,def:0.1,dur:3}},"Rafforza te e gli alleati vicini."),
+ S("spine_vive","custode","Spine Vive",170,"dist",{pt:3},R("bersaglio",1,4,4),A("singolo"),0.9,{status:{id:"immobile",chance:75}},"Radici e spine bloccano il bersaglio."),
+ S("freccia_tuono","custode","Freccia del Tuono",190,"dist",{pt:5},R("arco",2,6,5),A("croce",1),1.1,{elem:"fulmine"},"Freccia che esplode in una croce di fulmini."),
+ S("guarigione_bosco","custode","Guarigione del Bosco",180,"cura",{pt:3},R("bersaglio",0,3,3),A("singolo"),1.2,{elem:"luce"},"Erbe e linfa curano un alleato."),
+ S("cacciatore_supremo","custode","Cacciatore Supremo",250,"dist",{pt:7},R("arco",2,7,5),A("singolo"),2.0,{critAdd:30},"Il tiro perfetto del custode."),
+ S("grido_guerra","signoreguerra","Grido di Guerra",160,"supp",{pt:3},R("se",0,0,0),A("cerchio",3),0,{buff:{atk:0.25,dur:3}},"+25% attacco agli alleati nel raggio."),
+ S("spaccamondo","signoreguerra","Spaccamondo",190,"fis",{pt:5},R("se",0,0,0),A("cerchio",2),1.05,{ignoreFacing:true,status:{id:"prono",chance:60}},"Una scossa che atterra tutti."),
+ S("sfondamento","signoreguerra","Sfondamento",180,"fis",{pt:4},R("linea",1,3,2),A("linea",3),1.2,{push:2},"Travolge in linea e spinge di 2."),
+ S("trucida","signoreguerra","Trucida",200,"fis",{pt:5},R("mischia",1,1,2),A("singolo"),1.6,{status:{id:"sanguinamento",chance:80}},"Colpo mostruoso che lacera."),
+ S("annientamento","signoreguerra","Annientamento",250,"fis",{pt:7},R("mischia",1,1,2),A("singolo"),2.2,{status:{id:"fragilita",chance:90}},"Un colpo che sfonda ogni difesa.")
+);
+TAC_REACTIONS.push(
+ {id:"scudo_fede",job:"paladino",name:"Scudo della Fede",ap:200,chance:35,magReduce:0.45,desc:"35%: -45% danno magico subito."},
+ {id:"controparata",job:"duellante",name:"Controparata",ap:200,chance:40,pow:0.9,desc:"40% di rispondere in mischia al 90%."},
+ {id:"specchio_arcano",job:"arcimago",name:"Specchio Arcano",ap:200,chance:30,magReduce:0.5,desc:"30%: -50% danno magico subito."},
+ {id:"evasione_totale",job:"assassino",name:"Evasione Totale",ap:200,chance:45,dodge:true,desc:"45% di evitare un colpo fisico."},
+ {id:"tiro_vendetta",job:"custode",name:"Tiro di Vendetta",ap:200,chance:40,pow:1.0,range:true,desc:"40% di rispondere con un tiro al 100%."},
+ {id:"furia_vendicativa",job:"signoreguerra",name:"Furia Vendicativa",ap:200,chance:45,pow:1.0,desc:"45% di rispondere in mischia al 100%."}
+);
+TAC_PASSIVES.push(
+ {id:"aura_sacra",job:"paladino",name:"Aura Sacra",ap:180,heal:0.12,desc:"+12% cure."},
+ {id:"stile_duellante",job:"duellante",name:"Stile del Duellante",ap:180,flankCrit:20,desc:"+20% critico su fianco e spalle."},
+ {id:"mente_suprema",job:"arcimago",name:"Mente Suprema",ap:180,mat:0.15,desc:"+15% potenza magica."},
+ {id:"ombra_viva",job:"assassino",name:"Ombra Viva",ap:180,flankCrit:25,desc:"+25% critico su fianco e spalle."},
+ {id:"occhio_falco",job:"custode",name:"Occhio di Falco",ap:180,range:1,desc:"+1 portata agli attacchi a distanza."},
+ {id:"sete_sangue",job:"signoreguerra",name:"Sete di Sangue",ap:180,lowHpDef:0.2,desc:"+20% difesa fisica sotto metà PF."}
+);
 ["provocazione","trappola","marchio","ruggito"].forEach(id=>{ TAC_SKILLS.find(s=>s.id===id).hostile=true; });
 ["freccia_precisa","raffica","freccia_esplosiva","marchio"].forEach(id=>{ TAC_SKILLS.find(s=>s.id===id).req="arco"; });
 TAC_SKILLS.find(s=>s.id==="passo_ombra").noLos=true;
@@ -35265,7 +35325,7 @@ function tacEnemyOpts(enemy, mon, heroLevel, depth){
   };
 }
 /* eroe: d = rpgDerivedHero(...); gregario: stats base */
-const TAC_JOB_KIND = {guerriero:["melee",1,1], mago:["magic",1,4], ladro:["melee",1,1], chierico:["melee",1,1], ranger:["ranged",2,5], barbaro:["melee",1,1]};
+const TAC_JOB_KIND = Object.assign({guerriero:["melee",1,1], mago:["magic",1,4], ladro:["melee",1,1], chierico:["melee",1,1], ranger:["ranged",2,5], barbaro:["melee",1,1]},TAC_JOB_KIND_ADV);
 function tacLoadoutOf(tac, klass, level){
   if(!tac||tac.v!==TAC_VERSION){ tac={v:TAC_VERSION,level:level}; const t2={klass:klass,level:level||1}; tacMigrateChar(t2); tac=t2.tac; }
   const sl=tacCleanSlots(tac,level); return {skills:sl.act, rea:sl.rea[0]||null, pas:sl.pas, job:tac.job};
@@ -35490,8 +35550,9 @@ function tacGainJobXp(tac,amount){
   if(nl>old){ tac.jobLv[j]=nl; up=true; }
   const added=tacGrantJobUnlocks(tac); return {up, lv:tac.jobLv[j], added};
 }
+function tacJobUnlocked(tac,job){ const J=TAC_JOBS[job]; if(!J||!J.from) return false; if(!J.adv) return true; return J.adv.every(b=>((tac.jobLv&&tac.jobLv[b])||0)>=3); }
 function tacSetJob(tac,job){
-  if(!TAC_JOBS[job]||!TAC_JOBS[job].from) return false;
+  if(!TAC_JOBS[job]||!TAC_JOBS[job].from||!tacJobUnlocked(tac,job)) return false;
   tac.job=job; if(!tac.jobLv[job]) tac.jobLv[job]=1; if(tac.jobXp[job]==null) tac.jobXp[job]=0;
   tacGrantJobUnlocks(tac); tac.slots=tacAutoSlots(tac,tac.lvl); return true;
 }
@@ -36046,7 +36107,7 @@ const TAC_PROFILES={
   boss:      {D:1.30,U:1.10,C:1.20,P:1.10,R:0.75}
 };
 const TAC_CTRL_VALUE={immobile:35,congelamento:45,paralisi:30,prono:20,paura:20,rallentato:12,fragilita:20,cecita:15,silenzio:25,debolezza:15,bruciatura:12,veleno:12,marchio:20,provocato:10};
-const TAC_PROFILE_BY_JOB={guerriero:"difensivo",mago:"cacciatore",ladro:"cacciatore",chierico:"supporto",ranger:"cacciatore",barbaro:"aggressivo"};
+const TAC_PROFILE_BY_JOB=Object.assign({guerriero:"difensivo",mago:"cacciatore",ladro:"cacciatore",chierico:"supporto",ranger:"cacciatore",barbaro:"aggressivo"},TAC_PROFILE_ADV);
 function tacHash(a,b,c){ let h=Math.imul((a|0)^0x9E3779B9,0x85EBCA6B)^Math.imul((b|0)+0x27D4EB2F,0xC2B2AE35)^Math.imul((c|0)+0x165667B1,0x27D4EB2F); h^=h>>>15; h=Math.imul(h,0x2C1B3C6D); h^=h>>>12; return h>>>0; }
 function tacIdNum(id){ let n=0; for(let i=0;i<id.length;i++) n=(n*31+id.charCodeAt(i))|0; return n; }
 function tacAiActs(st,u){
@@ -36604,7 +36665,7 @@ function tacMissionUnlocked(tm,idx){ if(idx<=0) return true; const prev=TAC_MISS
 const TAC4X={tacBasicSkill,TAC_LAWS,TAC_LAW_IDS,TAC_OBJS,TAC_RANKS,TAC_MISSIONS,TAC_BOSSES,TAC_GRADES,tacSpecCreature,tacMissionEnemies,tacBossOpts,tacBossEnemy,tacLevelFor,tacLawCheckAct,tacLawsFor,tacPenalize,tacDeployCells,tacDeployMove,tacDeployAuto,tacDeployEnd,tacFaceFoes,tacObjCells,tacObjProgress,tacObjText,tacRoundTick,tacCheckPhases,tacBossPhaseOf,tacGradeOf,tacBattleMuls,tacLawsRespected,tacMissionReward,tacRankOf,tacMissionUnlocked,tacXpNeed,TAC_CUT,tacCutter};
 
 return {tacComboInfo,TAC_PV,TAC_SLOT_LV,tacGrantAll,tacSlotMax,tacSlotNextLv,TAC_AP_TIER,TAC_RARITY_NAME,TAC_JOB_RATE,TAC_STONE_AP,tacApNeed,tacBattlePa,tacDiffMul,tacWeaponKind,tacTeachesOf,tacEquippedItems,tacWkOf,tacLearning,tacGainAp,tacApplyStone,tacMasteredJobs,tacMasteryMul,tacGearStats,TAC_ITEMS,tacItemTemplate,tacItemPrice,tacShopStock,tacDropItem,tacUpgradePv,tacHashStr,TAC_POOL,tacSkillText,tacRng,tacP,tacC,TAC_JOBS,TAC_SKILLS,TAC_REACTIONS,TAC_PASSIVES,TAC_SKILL_BY_ID,TAC_MAPS,TAC_TERRAINS,TAC_STATUS,TAC_FAMILY_AFFINITY,TAC_FACING,TAC_DIRS,TAC_MONSTER_TABLE,TAC_ROLES,TAC_CLASS_TO_JOB,TAC_ELEMENTS,tacDerive,tacFacingClass,tacHeightBonus,tacHitChance,tacDamage,tacRoll,tacNextActor,tacForecast,tacParseMap,tacReach,tacEnemyOpts,tacEnemyLevel,tacHeroOpts,tacGregarioOpts,tacMapOf,tacCell,tacKey,tacMakeUnit,tacCreateBattle,tacUnit,tacAlive,tacAt,tacMoveArea,tacPathTo,tacDirTo,tacLos,tacAttackInfo,tacTargetsFrom,tacCalc,tacBeginTurn,tacPatchBattle,tacStartActivation,tacRefreshSpd,tacAddStatus,tacRemoveStatus,tacEndActivation,tacKill,tacDispatch,tacAiPlan,tacRunAiTurn,tacStart,tacSimulate,tacMapCheck,TAC_VERSION,
- TAC_MON_SKILLS,TAC_MON_SKILL_BY_ID,TAC_MON_SKILLS_OF,TAC_PROFILES,TAC_REA_BY_ID,TAC_PAS_BY_ID,TAC_JOBLV_UNLOCK,TAC_JOBLV_REA,TAC_JOBLV_PAS,TAC_LEVEL_UNLOCK,tacAbility,tacAbilityKind,tacJobSkills,tacUnlockedBy,tacMigrateChar,tacGrantJobUnlocks,tacGainJobXp,tacSetJob,tacSetSlot,tacCleanSlots,tacAutoSlots,tacGenRecruit,tacMemberOpts,tacMemberLevelUp,tacMemberXpForLevel,TAC_RECRUIT_COSTS,TAC_COMPANY_MAX,TAC_SLOT_MAX,tacEff,tacTer,tacRangeCells,tacAreaCells,tacCellInRange,tacSkillCheck,tacPreviewSkill,tacCalcSkill,tacSkillUsable,tacBasicSkill,tacSkillCost,tacJobXpToReach,tacJobLevelOf,tacStatusChance,tacCrystalAt,tacAiActs,tacIsHostile,tacLoadoutOf,TAC_STATUS_BOSS,tacAddStatus,tacKill,tacSelfDamage,tacEndActivation,tacHash,tacCanMove,tacSilenced,tacIsHostileStatus,tacCellFree,tacLandingFor,tacRefreshSpd,TAC_PT_MAX,tacActCheck,tacHasPas,tacTerrOf,TAC_MAPS,TAC_MAP_ORDER,tacMapCheck,tacPatchBattle,tacCheckEnd,tacDispatch,tacDispatch0,tacMapOf,...TAC4X};
+ TAC_MON_SKILLS,TAC_MON_SKILL_BY_ID,TAC_MON_SKILLS_OF,TAC_PROFILES,TAC_REA_BY_ID,TAC_PAS_BY_ID,tacJobUnlocked,TAC_JOBLV_UNLOCK,TAC_JOBLV_REA,TAC_JOBLV_PAS,TAC_LEVEL_UNLOCK,tacAbility,tacAbilityKind,tacJobSkills,tacUnlockedBy,tacMigrateChar,tacGrantJobUnlocks,tacGainJobXp,tacSetJob,tacSetSlot,tacCleanSlots,tacAutoSlots,tacGenRecruit,tacMemberOpts,tacMemberLevelUp,tacMemberXpForLevel,TAC_RECRUIT_COSTS,TAC_COMPANY_MAX,TAC_SLOT_MAX,tacEff,tacTer,tacRangeCells,tacAreaCells,tacCellInRange,tacSkillCheck,tacPreviewSkill,tacCalcSkill,tacSkillUsable,tacBasicSkill,tacSkillCost,tacJobXpToReach,tacJobLevelOf,tacStatusChance,tacCrystalAt,tacAiActs,tacIsHostile,tacLoadoutOf,TAC_STATUS_BOSS,tacAddStatus,tacKill,tacSelfDamage,tacEndActivation,tacHash,tacCanMove,tacSilenced,tacIsHostileStatus,tacCellFree,tacLandingFor,tacRefreshSpd,TAC_PT_MAX,tacActCheck,tacHasPas,tacTerrOf,TAC_MAPS,TAC_MAP_ORDER,tacMapCheck,tacPatchBattle,tacCheckEnd,tacDispatch,tacDispatch0,tacMapOf,...TAC4X};
 })();
 if(typeof module!=="undefined") module.exports=MRTAC_CORE;
 /*TAC_CORE_END*/
@@ -36789,6 +36850,9 @@ const BASES=["https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop
 const SUBJ=["guerriero","mago","ladro","chierico","ranger","barbaro","goblin","scheletro","orco","negromante"], POSE=["idle","back","atk","ko"];
 const NAMES=["tac_top_a","tac_top_b","tac_top_w","tac_wall_l","tac_wall_r","tac_bg_cripta"]; SUBJ.concat(["lupo","ragno","zombi","ghoul","ogre","bandito","cultista","demone","drago","golem","spettro","mimic","vampiro","viverna","idra","beholder"]).forEach(s=>POSE.forEach(p=>NAMES.push(s+"_"+p)));
 ["spuntoni","ruota","glifo","fossa","piastra","fiamma","rete","ossa","barile","cassa","torcia","cristallo","funghi","acqua","lava","tossico"].forEach(n=>NAMES.push("prop_"+n));
+["grulk","vhal","molvath","kaelthas","colosso","nihil"].forEach(n=>NAMES.push("boss_"+n+"_idle"));
+const BOSSK={"Grulk":"boss_grulk","Vhal":"boss_vhal","Molvath":"boss_molvath","Kaelthas":"boss_kaelthas","Colossus":"boss_colosso","Nihil":"boss_nihil"};
+const BOSSS={orc:"boss_grulk",gnoll:"boss_grulk",lich:"boss_vhal",demon:"boss_molvath",dragon:"boss_kaelthas",golem:"boss_colosso",wraith:"boss_nihil"};
 const CN="mr-tac-art-v1", img={}, cbs=[]; let started=false;
 const A={ok:false, loaded:0, total:NAMES.length};
 async function blobOf(name){
@@ -36802,8 +36866,9 @@ const PKK={guerriero:1,mago:1,ladro:.95,chierico:1,ranger:1,barbaro:1.08,goblin:
 const DKK={ogre:1.35,demone:1.3,drago:1.8,golem:1.5,viverna:1.5,idra:1.7,beholder:1.4};
 const HKK={Fighter:"guerriero",Paladin:"guerriero",Barbarian:"barbaro",Wizard:"mago",Sorcerer:"mago",Warlock:"mago",Rogue:"ladro",Bard:"ladro",Cleric:"chierico",Druid:"chierico",Monk:"chierico",Ranger:"ranger"};
 const EKK={goblin:"goblin",skeleton:"scheletro",orc:"orco",gnoll:"orco",lich:"negromante",beast:"lupo",hound:"lupo",spider:"ragno",demon:"demone",dragon:"drago",golem:"golem",wraith:"spettro",troll:"ogre",basilisk:"viverna",zombie:"zombi",ghoul:"ghoul",bandit:"bandito",cultist:"cultista",ogre:"ogre",vampire:"vampiro",wyvern:"viverna",hydra:"idra",beholder:"beholder"};
+Object.keys(BOSSK).forEach(k=>{ DKK[BOSSK[k]]=1.15; });
 A.k=PKK; A.d=function(s){ return DKK[s]||PKK[s]||1; };
-A.slugOf=function(u){ if(!A.ok) return null; let s=null; if(u.sprite==="hero") s=HKK[u.klass||"Fighter"]||"guerriero"; else if(u.ref&&u.ref.baseName==="Mimic") s="mimic"; else s=EKK[u.sprite]||null; return (s&&img[s+"_idle"])?s:null; };
+A.slugOf=function(u){ if(!A.ok) return null; let s=null; if(u.sprite==="hero") s=HKK[u.klass||"Fighter"]||"guerriero"; else if(u.ref&&u.ref.baseName==="Mimic") s="mimic"; else s=EKK[u.sprite]||null; if(u.boss&&BOSSS[u.sprite]&&img[BOSSS[u.sprite]+"_idle"]) s=BOSSS[u.sprite]; if(u.boss&&u.name){ for(const k in BOSSK){ if(u.name.indexOf(k)>=0&&img[BOSSK[k]+"_idle"]){ s=BOSSK[k]; break; } } } return (s&&img[s+"_idle"])?s:null; };
 A.get=function(n){ return img[n]||null; };
 A.load=function(){ if(started||typeof createImageBitmap!=="function"||typeof fetch!=="function") return; started=true;
   const first=NAMES.slice(0,6), rest=NAMES.slice(6);
@@ -38251,7 +38316,7 @@ function bindInput(){
 const gtoast=t=>{ try{ if(typeof window.toast==="function") window.toast(t); }catch(e){} };
 let coTab="compagnia", coSel="hero", coPick=null, coRoot=null, coTimer=0;
 function comp(){ const h=rpgHero(); if(!h.company) h.company={m:[],dep:[]}; return h.company; }
-function deployed(){ const c=comp(); return (c.dep||[]).map(id=>c.m.find(m=>m.id===id)).filter(Boolean).slice(0,5); }
+function deployed(){ const c=comp(); return (c.dep||[]).map(id=>c.m.find(m=>m.id===id)).filter(m=>m&&!(m.away>Date.now())).slice(0,5); }
 function charOf(id){ if(id==="hero") return rpgHero(); return comp().m.find(m=>m.id===id)||null; }
 function jobOfChar(ch){ return (ch.tac&&ch.tac.job)||C.TAC_CLASS_TO_JOB[ch.klass]||"guerriero"; }
 function jobLvOf(ch){ return (ch.tac&&ch.tac.jobLv&&ch.tac.jobLv[jobOfChar(ch)])||1; }
@@ -38269,7 +38334,7 @@ function coRedraw(){ if(!coRoot) return; const keep=coRoot.parentNode&&coRoot.pa
 function coHead(ch,sub){ const hd=$("div","head"); hd.appendChild(portraitFor(ch)); const t=$("div","t"); t.innerHTML='<div class="n">'+esc(ch.name)+'</div><div class="s">'+esc(sub)+'</div>'; hd.appendChild(t); return hd; }
 function xpBar(cur,need,cls){ const b=$("div","bar"+(cls?" "+cls:"")); const i=$("i"); i.style.width=Math.max(2,Math.min(100,Math.round(100*cur/Math.max(1,need))))+"%"; b.appendChild(i); return b; }
 function coTabs(root){
-  const t=$("div","tac-tabs"); [["compagnia","Compagnia"],["mestieri","Mestieri"],["padronanza","Padronanza"],["equip","Equipaggio"],["emporio","Emporio"],["reclute","Reclute"]].forEach(([k,n])=>{ const b=$("button","tac-tab"+(k===coTab?" on":""),n); b.type="button"; b.onclick=()=>{ coTab=k; coPick=null; coRedraw(); }; t.appendChild(b); }); root.appendChild(t);
+  const t=$("div","tac-tabs"); [["compagnia","Compagnia"],["mestieri","Mestieri"],["padronanza","Padronanza"],["equip","Equipaggio"],["spedizioni","Spedizioni"],["emporio","Emporio"],["reclute","Reclute"]].forEach(([k,n])=>{ const b=$("button","tac-tab"+(k===coTab?" on":""),n); b.type="button"; b.onclick=()=>{ coTab=k; coPick=null; coRedraw(); }; t.appendChild(b); }); root.appendChild(t);
 }
 function coCompagnia(root){
   const h=rpgHero(), c=comp(), jn=j=>C.TAC_JOBS[j].name;
@@ -38295,8 +38360,9 @@ function coMestieri(root){
   const pick=$("div","sl"); all.forEach(([id,x])=>{ const b=coBtn(x.name,()=>{ coSel=id; coPick=null; coRedraw(); },id===coSel?"on":""); b.style.minWidth="30%"; pick.appendChild(b); }); root.appendChild(pick);
   const job=jobOfChar(ch); root.appendChild($("h3",null,"Mestiere di "+ch.name));
   const g=$("div","jobs"); Object.keys(C.TAC_JOBS).forEach(j=>{ const J=C.TAC_JOBS[j]; if(!J.from) return; const card=$("div","card"); card.style.margin="0";
-    card.innerHTML='<div class="n" style="font:700 14px Cinzel,serif">'+esc(J.name)+'</div><div class="muted">'+esc(J.role)+'<br>Liv. mestiere '+((tac.jobLv&&tac.jobLv[j])||0)+' · MOV '+J.mov+' SAL '+J.jmp+'</div>';
-    const a=$("div","acts"); a.appendChild(coBtn(j===job?"In uso":"Scegli",()=>{ C.tacSetJob(tac,j); try{persist();}catch(e){} coPick=null; coRedraw(); },j===job?"g on":"",j===job)); card.appendChild(a); g.appendChild(card); }); root.appendChild(g);
+    const lk=!C.tacJobUnlocked(tac,j); card.innerHTML='<div class="n" style="font:700 14px Cinzel,serif">'+esc(J.name)+(J.adv?' <small>(avanzato)</small>':'')+'</div><div class="muted">'+esc(J.role)+'<br>Liv. mestiere '+((tac.jobLv&&tac.jobLv[j])||0)+' · MOV '+J.mov+' SAL '+J.jmp+(J.adv?'<br>'+(lk?'Richiede liv. 3 in: ':'Sbloccato (')+J.adv.map(b=>C.TAC_JOBS[b].name).join(' e ')+(lk?'':')'):'')+'</div>';
+    if(lk) card.style.opacity=".55";
+    const a=$("div","acts"); a.appendChild(coBtn(lk?"Bloccato":(j===job?"In uso":"Scegli"),()=>{ C.tacSetJob(tac,j); try{persist();}catch(e){} coPick=null; coRedraw(); },j===job?"g on":"",j===job||lk)); card.appendChild(a); g.appendChild(card); }); root.appendChild(g);
   tac.lvl=ch.level; const sl=C.tacCleanSlots(tac,ch.level); root.appendChild($("h3",null,"Abilità equipaggiate"));
   [["act","Azioni"],["rea","Reazioni"],["pas","Passive"]].forEach(([k,label])=>{ const n=C.tacSlotMax(k,ch.level), nx=C.tacSlotNextLv(k,ch.level); root.appendChild($("div","muted",label+" ("+n+(nx?" · altro slot al livello "+nx:"")+")")); const row=$("div","sl");
     for(let i=0;i<n;i++){ const id=sl[k][i], b=coBtn("",()=>{ coPick=(coPick&&coPick.k===k&&coPick.i===i)?null:{k,i}; coRedraw(); },(coPick&&coPick.k===k&&coPick.i===i)?"on":""); const a=id&&C.tacAbility(id); b.innerHTML=id?(esc(a?a.name:id)+"<small>"+esc(k==="act"?costLabel(a):(a&&a.desc)||"")+"</small>"):"<small>vuoto</small>"; row.appendChild(b); }
@@ -38426,7 +38492,48 @@ function coEmporio(root){
     const a=$("div","acts"); a.appendChild(coBtn("Compra · "+price+" oro",()=>{ if(h.gold<price) return; h.gold-=price; STATE.rpg.inventory.push(makeItem(tpl)); try{persist();}catch(e){} gtoast(tpl.n+" nello zaino."); coRedraw(); },"",h.gold<price)); card.appendChild(a); root.appendChild(card); });
 }
 
-function coBuild(root){ coTabs(root); sweepEq(); if(coTab==="mestieri") coMestieri(root); else if(coTab==="padronanza") coPadronanza(root); else if(coTab==="equip") coEquip(root); else if(coTab==="emporio") coEmporio(root); else if(coTab==="reclute") coReclute(root); else coCompagnia(root); }
+
+/* ---------- 1.154.0: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
+const EXP_DEFS=[
+  {id:"pattuglia",n:"Pattuglia dei sentieri",d:1,min:10,txt:"Una ronda attorno al villaggio contro banditi e lupi."},
+  {id:"scorta",n:"Scorta della carovana",d:2,min:30,txt:"Accompagna un mercante fino al passo di montagna."},
+  {id:"ricognizione",n:"Ricognizione della cripta",d:2,min:45,txt:"Mappa i corridoi esterni e conta i non morti."},
+  {id:"caccia",n:"Caccia alla bestia",d:3,min:60,txt:"Una belva razzia le fattorie: va fermata prima del raccolto."},
+  {id:"reliquia",n:"Recupero della reliquia",d:4,min:90,txt:"Un santuario crollato custodisce un oggetto sacro."},
+  {id:"covo",n:"Assedio del covo",d:5,min:120,txt:"Il covo dei razziatori è al limite: serve una squadra scelta."}
+];
+function expState(){ const t=tms(); if(!t.exp||typeof t.exp!=="object") t.exp={act:[],n:0,ok:0}; if(!Array.isArray(t.exp.act)) t.exp.act=[]; return t.exp; }
+function expLevel(def){ return Math.max(1,Math.round(rpgHero().level*0.85+def.d*2-1)); }
+function expChance(def,members){ if(!members.length) return 0; const L=expLevel(def), avg=members.reduce((a,m)=>a+(m.level||1)+Math.floor(jobLvOf(m)/4),0)/members.length; return Math.max(0.15,Math.min(0.95,0.5+(avg-L)*0.04+0.08*(members.length-1))); }
+function expFmt(ms){ const m=Math.max(0,Math.ceil(ms/60000)); return m>=60?Math.floor(m/60)+" h "+(m%60?(m%60)+" min":""):m+" min"; }
+function expCollect(a){ const E=expState(), def=EXP_DEFS.find(d=>d.id===a.def), c=comp(), h=rpgHero(), mem=a.m.map(id=>c.m.find(x=>x.id===id)).filter(Boolean);
+  const roll=((C.tacHashStr(a.def+"|"+a.start+"|"+a.m.join(","))%1000)/1000), win=roll<a.ch, L=expLevel(def);
+  const gold=Math.round((24+L*10)*def.d*(win?1:0.25)); h.gold+=gold;
+  mem.forEach(m=>{ delete m.away; if(!win) m.hp=0.4; if(m.tac){ const j=jobOfChar(m); m.tac.jobXp[j]=(m.tac.jobXp[j]||0)+(win?18:6)*def.d; } });
+  let extra=""; if(win&&def.d>=3){ try{ giveStone(1); extra=" e una Pietra di Studio"; }catch(e){} }
+  E.act=E.act.filter(x=>x!==a); E.n++; if(win) E.ok++; try{persist();}catch(e){}
+  gtoast((win?"Spedizione riuscita: ":"Spedizione fallita: ")+def.n+" · +"+gold+" oro"+extra+".");
+}
+function coSpedizioni(root){
+  const E=expState(), c=comp(), now=Date.now();
+  E.act.filter(a=>a.end<=now).forEach(expCollect);
+  root.appendChild($("h3",null,"Spedizioni"));
+  root.appendChild($("p","muted","Manda da 1 a 3 reclute in missione a tempo: tornano con oro, punti abilità e, nelle imprese difficili, una Pietra di Studio. Mentre sono via non scendono in battaglia. Riuscite "+E.ok+" su "+E.n+"."));
+  if(E.act.length){ root.appendChild($("h3",null,"In corso")); E.act.forEach(a=>{ const def=EXP_DEFS.find(d=>d.id===a.def), card=$("div","card"), names=a.m.map(id=>{ const m=c.m.find(x=>x.id===id); return m?m.name:"?"; }).join(", ");
+    card.innerHTML="<b style='font:700 14px Cinzel,serif'>"+esc(def.n)+"</b><div class='muted'>"+esc(names)+" · rientro fra "+expFmt(a.end-now)+" · successo stimato "+Math.round(a.ch*100)+"%</div>"; card.appendChild(xpBar(now-a.start,a.end-a.start,"x"));
+    const ac=$("div","acts"); ac.appendChild(coBtn("Richiama (fallisce)",()=>{ a.end=Date.now(); a.ch=0; coRedraw(); })); card.appendChild(ac); root.appendChild(card); });
+    if(E.act.some(a=>a.end>now)) setTimeout(()=>{ if(coRoot===root&&coTab==="spedizioni") coRedraw(); },30000); }
+  const free=c.m.filter(m=>!(m.away>now));
+  root.appendChild($("h3",null,"Disponibili"));
+  if(!c.m.length){ root.appendChild($("div","card muted","Servono reclute: assumile in Locanda.")); return; }
+  if(window.__expSel==null||!Array.isArray(window.__expSel)) window.__expSel=[]; window.__expSel=window.__expSel.filter(id=>free.some(m=>m.id===id));
+  const pick=$("div","sl"); free.forEach(m=>{ const on=window.__expSel.indexOf(m.id)>=0, b=coBtn(m.name+" · "+(jobLvOf(m)),()=>{ const i=window.__expSel.indexOf(m.id); if(i>=0) window.__expSel.splice(i,1); else if(window.__expSel.length<3) window.__expSel.push(m.id); coRedraw(); },on?"on":""); b.style.minWidth="30%"; pick.appendChild(b); }); root.appendChild(pick);
+  const sel=window.__expSel.map(id=>c.m.find(m=>m.id===id)).filter(Boolean);
+  EXP_DEFS.forEach(def=>{ const ch=expChance(def,sel), L=expLevel(def), card=$("div","card");
+    card.innerHTML="<b style='font:700 14px Cinzel,serif'>"+esc(def.n)+"</b> <small>(liv. "+L+" · difficoltà "+def.d+")</small><div class='muted'>"+esc(def.txt)+"<br>Durata "+expFmt(def.min*60000)+" · ricompensa circa "+((24+L*10)*def.d)+" oro"+(def.d>=3?" + Pietra di Studio":"")+(sel.length?" · successo "+Math.round(ch*100)+"%":"")+"</div>";
+    const ac=$("div","acts"); ac.appendChild(coBtn(sel.length?"Invia ("+sel.length+")":"Scegli le reclute",()=>{ const t=Date.now(); sel.forEach(m=>{ m.away=t+def.min*60000; c.dep=c.dep.filter(x=>x!==m.id); }); E.act.push({def:def.id,start:t,end:t+def.min*60000,m:sel.map(m=>m.id),ch:ch}); window.__expSel=[]; try{persist();}catch(e){} coRedraw(); },"",!sel.length)); card.appendChild(ac); root.appendChild(card); });
+}
+function coBuild(root){ coTabs(root); sweepEq(); if(coTab==="mestieri") coMestieri(root); else if(coTab==="padronanza") coPadronanza(root); else if(coTab==="equip") coEquip(root); else if(coTab==="spedizioni") coSpedizioni(root); else if(coTab==="emporio") coEmporio(root); else if(coTab==="reclute") coReclute(root); else coCompagnia(root); }
 function companyView(tab){ ensureCss(); migrate(); if(tab) coTab=tab; coPick=null; const root=$("div","tac-co"); coRoot=root; coBuild(root); return root; }
 function setCompanyTab(t){ coTab=t; }
 
@@ -55613,7 +55720,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.153.0";
+    var __me="1.154.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -55657,7 +55764,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.153.0";
+var ROLLONE_CONTENT_VERSION = "1.154.0";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
