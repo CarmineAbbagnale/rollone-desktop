@@ -1,10 +1,1 @@
-{
- "version": "1.151.0",
- "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "6dcc9e1b5b927beb21fb59777002f4726d417277ae34e49d4044c7f9cc13ec64",
- "apk": {
-  "minVersionName": "1.12.3",
-  "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.151.0: Bestiario esteso con 9 nuovi mostri (zombi, bandito, ghoul, cultista, ogre, viverna, vampiro, idra, beholder) e tutti i mostri con grafica dipinta."
- }
-}
+{"version": "1.152.0", "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html", "sha256": "3495f4fc77dfbaa5b4a9ef222a4d1fbb37141167387d45f76bd0ae2c8b4fab54", "apk": {"minVersionName": "1.12.3", "downloadUrl": "https://mythrender.it/la-mia-app/#download", "notice": "Novità 1.152.0: tutti i 10 ambienti della tattica sono dipinti (bosco, fogne, miniere, gelo, cimitero, fortezza, santuario, ponte, trono) con fondali, pavimenti e muri propri."}}

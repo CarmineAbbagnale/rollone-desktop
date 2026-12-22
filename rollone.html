@@ -6267,7 +6267,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.151.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.152.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -36808,6 +36808,12 @@ A.load=function(){ if(started||typeof createImageBitmap!=="function"||typeof fet
   const first=NAMES.slice(0,6), rest=NAMES.slice(6);
   Promise.all(first.map(one)).then(()=>{ A.ok=!!(img.tac_top_a&&img.tac_wall_l&&img.tac_wall_r); return Promise.all(rest.map(one)); })
    .then(()=>{ A.ok=!!(img.tac_top_a&&img.tac_wall_l&&img.tac_wall_r); cbs.slice().forEach(f=>{ try{ f(); }catch(e){} }); }).catch(()=>{}); };
+const BIO=["bosco","fogne","miniere","gelo","cimitero","fortezza","santuario","ponte","trono"], bdone={}, bprom={};
+A.biomeNames=function(b){ const n=["tac_top_a_"+b,"tac_top_b_"+b,"tac_top_w_"+b,"tac_bg_"+b]; if(b!=="ponte"&&b!=="trono"){ n.push("tac_wall_l_"+b,"tac_wall_r_"+b); } return n; };
+A.loadBiome=function(b){ if(b==="cripta"||BIO.indexOf(b)<0) return Promise.resolve(); if(bprom[b]) return bprom[b]; return bprom[b]=Promise.all(A.biomeNames(b).map(one)).then(()=>{ bdone[b]=1; }).catch(()=>{ bdone[b]=1; }); };
+A.biomeReady=function(b){ return b==="cripta"||BIO.indexOf(b)<0||!!bdone[b]; };
+A.gb=function(n,b){ return (b&&b!=="cripta"&&img[n+"_"+b])||img[n]||null; };
+A.hasOwn=function(n,b){ return !!(b&&b!=="cripta"&&img[n+"_"+b]); };
 A.on=function(f){ cbs.push(f); if(A.ok&&started&&A.loaded>=A.total-2) try{ f(); }catch(e){} };
 A.off=function(f){ const i=cbs.indexOf(f); if(i>=0) cbs.splice(i,1); };
 return A;
@@ -36907,7 +36913,7 @@ function buildTile(map,biome,c){
   const D=Math.max(DL,DR,0), cv=document.createElement("canvas"); cv.width=32; cv.height=OBJ_UP+17+D+2;
   const g=cv.getContext("2d",{willReadFrequently:true}), seed=c.x*53+c.y*17+c.z*3;
   const grassy=(tid==="erba"||tid==="bosco"), lip=grassy?[(BIOME[biome]||BIOME.cripta).grass[1],(BIOME[biome]||BIOME.cripta).grass[0]]:null;
-  const P=!!(window.MRTAC_ART&&window.MRTAC_ART.ok);
+  const P=!!(window.MRTAC_ART&&window.MRTAC_ART.ok&&window.MRTAC_ART.biomeReady(biome));
   if(!P){ for(let x=0;x<16;x++){ if(DL) wallCol(g,0,OBJ_UP,x,DL,cols[3],shade(cols[3],-18),seed,false,lip); }
   for(let x=0;x<16;x++){ if(DR) wallCol(g,0,OBJ_UP,x,DR,cols[4],shade(cols[4],-20),seed+9,true,lip); } }
   const sty=(tid==="erba"||tid==="bosco")?"grass":(tid==="acqua_bassa"||tid==="acqua_profonda"||tid==="palude")?"water":tid==="lava"?"lava":tid==="ghiaccio"?"ice":tid==="sabbia"||tid==="precipizio"?"plain":tid==="brace"?"plain":"stone";
@@ -36948,21 +36954,22 @@ function tintedTop(name,col,flip){ const A=window.MRTAC_ART, k=name+col+flip; if
   x.imageSmoothingEnabled=true; if(flip){ x.translate(128,0); x.scale(-1,1); } x.drawImage(im,0,0,128,64); x.setTransform(1,0,0,1,0,0);
   if(col){ x.globalCompositeOperation="multiply"; x.fillStyle=col; x.fillRect(0,0,128,64); x.globalCompositeOperation="destination-in"; if(flip){ x.translate(128,0); x.scale(-1,1); } x.drawImage(im,0,0,128,64); x.setTransform(1,0,0,1,0,0); x.globalCompositeOperation="source-over"; }
   return _tt[k]=c; }
-function block(g,T,A,fw,hh,seed){ const wl=A.get("tac_wall_l"), wr=A.get("tac_wall_r"), cy=OBJ_UP+8;
+function block(g,T,A,fw,hh,seed,biome){ const wl=A.gb("tac_wall_l",biome), wr=A.gb("tac_wall_r",biome), cy=OBJ_UP+8;
   function face(im,x0,y0,sl,w){ if(!im) return; for(let y=0;y<hh;y+=16){ const q=Math.min(16,hh-y); g.setTransform(T,sl*T,0,T,x0*T,(y0+y)*T); g.drawImage(im,0,0,im.width,im.height*q/16,0,0,w,q+0.3); } g.setTransform(1,0,0,1,0,0); }
   g.fillStyle="rgba(0,0,0,.28)"; g.beginPath(); g.moveTo(16*T,(cy-fw/2+1)*T); g.lineTo((16+fw+2)*T,(cy+1)*T); g.lineTo(16*T,(cy+fw/2+3)*T); g.lineTo((16-fw-2)*T,(cy+1)*T); g.closePath(); g.fill();
   face(wl,16-fw,cy-hh,0.5,fw); face(wr,16,cy-hh+fw/2,-0.5,fw);
-  const tp=tintedTop("tac_top_b","#c8c0b0",(seed&1)?1:0); g.drawImage(tp,(16-fw)*T,(cy-hh-fw/2)*T,2*fw*T,fw*T); }
+  const tpn=A.hasOwn("tac_top_b",biome)?"tac_top_b_"+biome:"tac_top_b", tp=tintedTop(tpn,"#c8c0b0",(seed&1)?1:0); g.drawImage(tp,(16-fw)*T,(cy-hh-fw/2)*T,2*fw*T,fw*T); }
 function paintTile(pc,DL,DR,tid,biome,seed,light,shim){
   const A=window.MRTAC_ART, T=4, Hh=pc.height, h=document.createElement("canvas"); h.width=32*T; h.height=Hh*T;
   const g=h.getContext("2d"); g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high";
-  const wl=A.get("tac_wall_l"), wr=A.get("tac_wall_r");
+  const wl=A.gb("tac_wall_l",biome), wr=A.gb("tac_wall_r",biome);
   function wall(im,x0,y0,sl,H){ if(!im||!H) return; for(let y=0;y<H;y+=16){ const hh=Math.min(16,H-y); g.setTransform(T,sl*T,0,T,x0*T,(y0+y)*T); g.drawImage(im,0,0,im.width,im.height*hh/16,0,0,16,hh+0.3); } g.setTransform(1,0,0,1,0,0); }
   wall(wl,0,OBJ_UP+8,0.5,DL); wall(wr,16,OBJ_UP+16,-0.5,DR);
   const water=(tid==="acqua_bassa"||tid==="acqua_profonda"||tid==="palude");
-  const nm=water?"tac_top_w":(((seed*7)%5)<3?"tac_top_a":"tac_top_b"), top=A.get(nm)?tintedTop(nm,TT[tid]||"",(seed&1)?1:0):null;
+  const own=A.hasOwn("tac_top_a",biome), liquid=water||(own&&(tid==="lava"||tid==="ghiaccio"));
+  const base=liquid?"tac_top_w":(((seed*7)%5)<3?"tac_top_a":"tac_top_b"), nm=own?base+"_"+biome:base, top=A.get(nm)?tintedTop(nm,own?"":(TT[tid]||""),(seed&1)?1:0):null;
   if(top) g.drawImage(top,0,OBJ_UP*T,128,64);
-  if(tid==="rovine") block(g,T,A,15,11,seed); else if(tid==="colonna") block(g,T,A,8.5,26,seed);
+  if(tid==="rovine") block(g,T,A,15,11,seed,biome); else if(tid==="colonna") block(g,T,A,8.5,26,seed,biome);
   g.drawImage(pc,0,0,32*T,Hh*T);
   return {cv:h,hr:T,up:OBJ_UP+8,light,shim,seed};
 }
@@ -37057,6 +37064,7 @@ function create(host, opt){
   R.setBattle=function(state){
     st=state; map=C.tacMapOf(st.mapId); biome=C.TAC_MAPS[st.mapId].biome||"cripta";
     HLS=HLS||{}; [1,2,3,4,5,6,7,8,9,10].forEach(k=>{ if(!HLS[k]) HLS[k]=mkHL(k); });
+    try{ const A_=window.MRTAC_ART; if(A_&&!A_.biomeReady(biome)){ const b0=biome; A_.loadBiome(b0).then(()=>{ if(st&&biome===b0) R.artReady(); }); } }catch(e){}
     tiles=[]; for(let y=0;y<map.h;y++){ for(let x=0;x<map.w;x++){ tiles.push(tileAt(x,y)); } }
     vis.clear(); st.units.forEach(u=>R.syncUnit(u)); castFx=null; auto=true; panned=false;
     hl.clear(); q.length=0; cur=null; floats.forEach(f=>f.on=0); parts.on.fill(0); fxs.forEach(f=>f.on=0); dls.forEach(f=>f.on=0); collectLights(); fogCv=null; vigCv=null; bannerT=null; bannerAge=0;
@@ -37368,7 +37376,7 @@ function create(host, opt){
   const BGC={cripta:"#1a1e3a",bosco:"#18280f",fogne:"#222812",miniere:"#341a08",gelo:"#183048",cimitero:"#231a3c",fortezza:"#241a3a",santuario:"#123022",ponte:"#34200e",trono:"#2e1248"};
   let bgCv=null, bgKey="";
   function mkBg(){ const c=document.createElement("canvas"); c.width=cv.width; c.height=cv.height; const x=c.getContext("2d"); x.scale(cv.width/W,cv.height/H); const gr=x.createRadialGradient(W/2,H*0.52,0,W/2,H*0.52,Math.max(W,H)*0.72); gr.addColorStop(0,BGC[biome]||"#14101a"); gr.addColorStop(1,"#070504"); x.fillStyle=gr; x.fillRect(0,0,W,H);
-    const A=window.MRTAC_ART, im=A&&A.ok&&biome==="cripta"?A.get("tac_bg_cripta"):null;
+    const A=window.MRTAC_ART, im=A&&A.ok?A.get(biome==="cripta"?"tac_bg_cripta":"tac_bg_"+biome):null;
     if(im){ x.imageSmoothingEnabled=true; x.imageSmoothingQuality="high"; const k=Math.max(W/im.width,H/im.height); const w=im.width*k, h=im.height*k; x.globalAlpha=0.9; x.drawImage(im,(W-w)/2,(H-h)/2,w,h); x.globalAlpha=1; x.fillStyle="rgba(7,5,4,.35)"; x.fillRect(0,0,W,H); }
     return c; }
   function mkVig(){ const c=document.createElement("canvas"); c.width=W; c.height=H; const x=c.getContext("2d"), vg=x.createRadialGradient(W/2,H/2,Math.min(W,H)*0.42,W/2,H/2,Math.max(W,H)*0.78); vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(7,5,4,.6)"); x.fillStyle=vg; x.fillRect(0,0,W,H); return c; }
@@ -37452,7 +37460,7 @@ function create(host, opt){
   function draw(now){
     const sxo=(shake&&!reduced)?Math.round((Math.random()-0.5)*2*shake):0, syo=(shake&&!reduced)?Math.round((Math.random()-0.5)*2*shake):0;
     g.setTransform(cv.width/W,0,0,cv.height/H,0,0); g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high";
-    const _pk=biome+W+"x"+H+"|"+cv.width+(window.MRTAC_ART&&window.MRTAC_ART.ok?"p":"");
+    const _pk=biome+W+"x"+H+"|"+cv.width+(window.MRTAC_ART&&window.MRTAC_ART.ok?"p"+(window.MRTAC_ART.biomeReady(biome)?"b":""):"");
     if(!bgCv||bgKey!==_pk){ bgCv=mkBg(); bgKey=_pk; } g.drawImage(bgCv,0,0,W,H); g.imageSmoothingEnabled=false;
     const ccx=Math.round(cam.x)-sxo, ccy=Math.round(cam.y)-syo, ox=W/2-ccx, oy=H/2-ccy, fl=!reduced;
     order.length=0; trapMap.clear(); (st.traps||[]).forEach(t=>trapMap.set(t.x+","+t.y,t.team));
@@ -55599,7 +55607,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.151.0";
+    var __me="1.152.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -55642,7 +55650,8 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.148.6"; // 2026-12-17: niente compagni automatici in battaglia, oro iniziale 1000
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
-var ROLLONE_CONTENT_VERSION = "1.151.0";
+// var ROLLONE_CONTENT_VERSION = "1.151.0";
+var ROLLONE_CONTENT_VERSION = "1.152.0";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
