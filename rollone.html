@@ -6267,7 +6267,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.152.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.153.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -36788,6 +36788,7 @@ var MRTAC_ART=(function(){
 const BASES=["https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/tactics/","https://cdn.jsdelivr.net/gh/CarmineAbbagnale/rollone-desktop@main/assets/tactics/"];
 const SUBJ=["guerriero","mago","ladro","chierico","ranger","barbaro","goblin","scheletro","orco","negromante"], POSE=["idle","back","atk","ko"];
 const NAMES=["tac_top_a","tac_top_b","tac_top_w","tac_wall_l","tac_wall_r","tac_bg_cripta"]; SUBJ.concat(["lupo","ragno","zombi","ghoul","ogre","bandito","cultista","demone","drago","golem","spettro","mimic","vampiro","viverna","idra","beholder"]).forEach(s=>POSE.forEach(p=>NAMES.push(s+"_"+p)));
+["spuntoni","ruota","glifo","fossa","piastra","fiamma","rete","ossa","barile","cassa","torcia","cristallo","funghi","acqua","lava","tossico"].forEach(n=>NAMES.push("prop_"+n));
 const CN="mr-tac-art-v1", img={}, cbs=[]; let started=false;
 const A={ok:false, loaded:0, total:NAMES.length};
 async function blobOf(name){
@@ -36923,7 +36924,7 @@ function buildTile(map,biome,c){
   else if(tid==="bosco") drawTree(g,16,OBJ_UP+7,seed);
   else if(tid==="colonna"){ if(!P) drawColumn(g,16,OBJ_UP+9,seed); if(!P&&!/bosco|gelo|santuario/.test(biome)){ px(g,20,OBJ_UP-8,4,1,"#1a100c"); px(g,20,OBJ_UP-7,1,2,"#1a100c"); px(g,23,OBJ_UP-7,1,2,"#1a100c"); light={k:"amber",r:46,dx:5,dy:-18,fl:1}; } if(P&&!/bosco|gelo|santuario/.test(biome)) light={k:"amber",r:46,dx:0,dy:-22,fl:0}; }
   else if(tid==="palude"){ drawMarsh(g,16,cy,seed); shim=1; }
-  else if(tid==="trappola"){ px(g,12,OBJ_UP+7,8,2,"#7a1a12"); px(g,14,OBJ_UP+6,4,1,"#ff5a3c"); }
+  else if(tid==="trappola"){ if(!P){ px(g,12,OBJ_UP+7,8,2,"#7a1a12"); px(g,14,OBJ_UP+6,4,1,"#ff5a3c"); } }
   else if(tid==="lava"){ drawLava(g,16,cy,seed); light={k:"lava",r:26,dx:0,dy:-3}; shim=2; }
   else if(tid==="ghiaccio"){ drawIce(g,16,cy,seed); if(h1>0.8) light={k:"cold",r:26,dx:0,dy:-3}; }
   else if(tid==="acqua_bassa"||tid==="acqua_profonda") shim=1;
@@ -36969,7 +36970,12 @@ function paintTile(pc,DL,DR,tid,biome,seed,light,shim){
   const own=A.hasOwn("tac_top_a",biome), liquid=water||(own&&(tid==="lava"||tid==="ghiaccio"));
   const base=liquid?"tac_top_w":(((seed*7)%5)<3?"tac_top_a":"tac_top_b"), nm=own?base+"_"+biome:base, top=A.get(nm)?tintedTop(nm,own?"":(TT[tid]||""),(seed&1)?1:0):null;
   if(top) g.drawImage(top,0,OBJ_UP*T,128,64);
-  if(tid==="rovine") block(g,T,A,15,11,seed,biome); else if(tid==="colonna") block(g,T,A,8.5,26,seed,biome);
+  function spr(n,bw,sc,cx,by){ const im=A.get("prop_"+n); if(!im) return false; const w=bw?bw*T:im.width*sc, hh=im.height*(w/im.width); g.imageSmoothingEnabled=true; g.drawImage(im,cx*T-w/2,by*T-hh,w,hh); return true; }
+  const sh=((seed*2654435761)>>>0)%1000;
+  let done=false;
+  if(tid==="trappola"){ const L=["spuntoni","glifo","fossa","piastra","fiamma","ruota"]; const n=L[sh%6]; done=spr(n,n==="ruota"||n==="fiamma"?30:32,0,16,OBJ_UP+16.5); }
+  else if(tid==="rovine"&&sh%2===0){ const p=/miniere/.test(biome)?(sh%4===0?"barile":"cassa"):/gelo|santuario/.test(biome)?"cristallo":/bosco|fogne/.test(biome)?"funghi":null; if(p){ const wd={barile:13,cassa:16,cristallo:17,funghi:15}[p]; done=spr(p,wd,0,16,OBJ_UP+12); } }
+  if(!done){ if(tid==="rovine") block(g,T,A,15,11,seed,biome); else if(tid==="colonna") block(g,T,A,8.5,26,seed,biome); }
   g.drawImage(pc,0,0,32*T,Hh*T);
   return {cv:h,hr:T,up:OBJ_UP+8,light,shim,seed};
 }
@@ -55607,7 +55613,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.152.0";
+    var __me="1.153.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -55651,7 +55657,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.152.0";
+var ROLLONE_CONTENT_VERSION = "1.153.0";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
