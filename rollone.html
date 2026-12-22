@@ -2791,7 +2791,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){.vtt-sidebar{transition:none}}
 
-/* === v1.158.0 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
+/* === v1.159.0 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
 .rpg-bottomnav{background:linear-gradient(180deg,#304967 0%,#18283F 100%)!important;border-top:2px solid #D8B66A!important;box-shadow:inset 0 1px 0 #405A73,0 -2px 0 #60482B;min-height:68px}
 .rpg-navbtn{color:#AEBAC8!important;font-family:Trebuchet MS,Verdana,sans-serif;font-size:12px;min-height:48px;border-radius:6px;transition:transform .12s,background .12s}
 .rpg-navbtn:active{transform:translateY(1px)}
@@ -2816,7 +2816,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 .dice-preset .sw{width:16px;height:16px;border-radius:50%;border:1px solid #F4D995}
 .dice-preset.on{box-shadow:0 0 0 2px #F4D995}
 
-/* === v1.158.0 VISUAL IDENTITY 2.0 (tema scuro): blu notte + oro antico, schede satinate, bordi sottili, pulsanti con rilievo.
+/* === v1.159.0 VISUAL IDENTITY 2.0 (tema scuro): blu notte + oro antico, schede satinate, bordi sottili, pulsanti con rilievo.
    Palette e proporzioni dalla proposta di ChatGPT: oro solo per valori, selezioni, titoli e azioni primarie. === */
 [data-theme="dark"]{
   --bg:#0B101B; --bg2:#080B13; --parch:#101827; --panel:#101827; --panel2:#0C1422;
@@ -2893,7 +2893,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 [data-theme="dark"] .btn.green{background:linear-gradient(180deg,#2D6B52,#1B4636);border-color:#65B78B;color:#DFF3E8}
 [data-theme="dark"] .hero-stat-val{color:#E8D19B}
 
-/* --- v1.158.0: scheda personaggio come nel mockup (Gemini/GPT): caratteristiche a riquadri oro, cornice ornata, ordine delle sezioni --- */
+/* --- v1.159.0: scheda personaggio come nel mockup (Gemini/GPT): caratteristiche a riquadri oro, cornice ornata, ordine delle sezioni --- */
 .sheet-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;align-items:start}
 .sheet-grid>*{grid-column:1/-1;min-width:0}
 .sheet-grid>.card:nth-child(1){order:0}
@@ -2988,7 +2988,7 @@ button,a,[role=button]{touch-action:manipulation}
 @media(max-width:899px){.sb-profile.has-char{display:none}.sidebar{padding-right:8px}}
 
 .mr-art-portrait{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
-/* === v1.158.0 Visual Identity 2.0, variante chiara "Pergamena": stessa struttura del tema scuro, colori carta e oro === */
+/* === v1.159.0 Visual Identity 2.0, variante chiara "Pergamena": stessa struttura del tema scuro, colori carta e oro === */
 :root:not([data-theme="dark"]) .card{background:linear-gradient(145deg,rgba(255,255,255,.7),rgba(255,250,240,.35) 60%),#FBF5EA;border:1px solid #E1CFA6;border-radius:14px;
   box-shadow:0 3px 10px rgba(120,90,50,.12),inset 0 1px 0 rgba(255,255,255,.8)}
 :root:not([data-theme="dark"]) .btn{background:#FFFDF8;border:1px solid #D8BF8F;color:#4A3410;border-radius:8px;font-weight:650;box-shadow:0 1px 2px rgba(120,90,50,.15)}
@@ -3024,7 +3024,7 @@ button,a,[role=button]{touch-action:manipulation}
 [data-theme="dark"] #app>*:first-child,[data-theme="dark"] main>*:first-child{animation:viScreenIn .22s cubic-bezier(.16,1,.3,1)}
 @media (prefers-reduced-motion:reduce){[data-theme="dark"] .btn,[data-theme="dark"] .nav-item{transition:none}[data-theme="dark"] #app>*:first-child,[data-theme="dark"] main>*:first-child{animation:none}}
 
-/* --- allineamento puntuale alle specifiche di GPT (v1.158.0) --- */
+/* --- allineamento puntuale alle specifiche di GPT (v1.159.0) --- */
 [data-theme="dark"] .card{background:linear-gradient(145deg,rgba(255,255,255,.025),transparent 60%),#101827;border:1px solid #202C3E;border-radius:14px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 3px 8px rgba(0,0,0,.25)}
 [data-theme="dark"] .card:hover{border-color:rgba(199,164,92,.4)}
@@ -3957,7 +3957,7 @@ const COND_INFO = {
   "Trattenuto":{d:"La sua velocità diventa 0 e non può beneficiare di bonus alla velocità. Ha svantaggio ai tiri per colpire e ai tiri salvezza su Destrezza. I tiri per colpire contro di lei hanno vantaggio.",hb:false},
   "Stordito":{d:"È incapacitata, non può muoversi e parla solo in modo confuso e a stento. Fallisce automaticamente i tiri salvezza su Forza e Destrezza. I tiri per colpire contro di lei hanno vantaggio.",hb:false},
   "Privo di sensi":{d:"È incapacitata, non può muoversi né parlare ed è inconsapevole di ciò che la circonda. Lascia cadere tutto ciò che impugna e cade prona. Fallisce automaticamente i tiri salvezza su Forza e Destrezza. I tiri per colpire contro di lei hanno vantaggio e ogni colpo a segno entro 1,5 m è un critico.",hb:false},
-  "Sfinimento":{d:"Misurato in livelli da 1 a 6 (indebolimento): 1 svantaggio alle prove di caratteristica, 2 velocità dimezzata, 3 svantaggio a tiri per colpire e tiri salvezza, 4 punti ferita massimi dimezzati, 5 velocità ridotta a 0, 6 morte. Gli effetti dei livelli inferiori si sommano. Un riposo lungo (con cibo e acqua) riduce il livello di 1.",hb:false},
+  "Sfinimento":{d:"Misurato in livelli da 1 a 6 (indebolimento): 1 svantaggio alle prove di caratteristica, 2 velocità dimezzata, 3 svantaggio a tiri per colpire e tiri salvezza, 4 punti ferita massimi dimezzati, 5 velocità ridotta a 0, 6 morte. Gli effetti dei livelli inferiori si sommano. Un riposo lungo (con cibo e acqua) riduce il livello di 1. Regole 2024 (SRD 5.2.1, «Indebolimento»): ogni livello dà −2 a tutti i tiri di d20 e −1,5 m di velocità; al 6° livello si muore. I due modelli non si convertono livello per livello: la scheda usa quello 2024.",hb:false},
   "Sanguinamento":{d:"(Homebrew) All'inizio di ogni suo turno subisce 1d4 danni continuativi finché non riceve cure o un trattamento (azione, prova di Saggezza Medicina CD 10, o qualunque guarigione magica). Utile per rendere più minacciosi colpi taglienti o morsi di predatori.",hb:true},
   "In fiamme":{d:"(Homebrew) All'inizio di ogni suo turno subisce 1d4 danni da fuoco finché non spende un'azione per rotolarsi a terra o immergersi in acqua/liquido non infiammabile (estingue automaticamente le fiamme).",hb:true},
   "Malato":{d:"(Homebrew) Ha svantaggio alle prove di Costituzione e non recupera più di metà dei punti ferita da qualunque effetto di guarigione, finché non viene curata con magia o supera un tiro salvezza su Costituzione (CD indicata da chi ha applicato la condizione, tipicamente 10-15) al termine di un riposo lungo.",hb:true},
@@ -6530,7 +6530,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.158.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.159.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -8010,7 +8010,7 @@ function speciesClassArtUrl(specieIt,classeIt,gender){
   // 2) ritratto generato apposta per l'app principale (chiave italiana), quando esiste
   const keyIt=specieIt+"|"+classeIt+suffix;
   if(SPECIES_CLASS_ART.has(keyIt)) return SPECIES_CLASS_ART_BASE+monsterSplashSlug(keyIt.replace(/\|/g,"_"))+".jpg";
-  // 3) ritratto di specie (v1.158.0): un volto M e uno F per ogni specie senza arte di classe
+  // 3) ritratto di specie (v1.159.0): un volto M e uno F per ogni specie senza arte di classe
   const sl=SPECIES_ONLY_ART[specieIt];
   if(sl) return SPECIES_CLASS_ART_BASE+"sp_"+sl+(gender==="F"?"_f":"")+".jpg";
   return null; // nessun ritratto: chi chiama ricade sulla sagoma SVG di sempre
@@ -9550,7 +9550,7 @@ function rpgViewShop(){
 }
 
 
-/* ================= MERCATO NERO (v1.158.0) =================
+/* ================= MERCATO NERO (v1.159.0) =================
    Stock a rotazione ogni 6 ore reali, deterministico (seed = finestra da 6 h), prezzi 2-4x, sblocco liv. 8.
    Nessun reroll gratuito; 10% merce rubata (ricercato), 5% maledetta. Niente backend: il seed rende lo stock uguale a ogni apertura. */
 const RPG_BM_WINDOW_MS=6*3600*1000;
@@ -35353,7 +35353,7 @@ const TAC_PASSIVES = [
   {id:"ira_interiore",job:"barbaro",name:"Ira Interiore",ap:140,gen:true,mulAtk:0.12,below:0.5,desc:"+12% attacco sotto metà PF."}
 ];
 var TAC_JOB_KIND_ADV,TAC_PROFILE_ADV;
-/* ---------- 1.158.0: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
+/* ---------- 1.159.0: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
 Object.assign(TAC_JOBS,{
   paladino:{name:"Paladino",from:"Fighter",adv:["guerriero","chierico"],role:"Tank/cura",res:"pt",mov:4,jmp:2,spd:0,hp:1.25,atk:0.95,mat:0.85,def:1.25,rsd:1.15,weapons:["spada","mazza","lancia"],armor:["media","pesante"]},
   duellante:{name:"Duellante",from:"Fighter",adv:["guerriero","ladro"],role:"Mischia/mobilità",res:"pt",mov:5,jmp:3,spd:2,hp:1.0,atk:1.15,mat:0.5,def:1.0,rsd:0.95,weapons:["spada","pugnale","lancia"],armor:["leggera","media"]},
@@ -35591,7 +35591,7 @@ const DEPLOY3={cripta_01:[[1,7],[2,7],[3,7],[4,7],[1,6],[2,6],[3,6],[4,6]],bosco
 
 Object.assign(TAC_MAPS,MAPS7);
 (function(){ const ex={cripta_01:{lv:[4,6],par:10},bosco_02:{lv:[4,6],par:10},fogne_03:{lv:[4,6],par:12}}; Object.keys(DEPLOY3).forEach(id=>{ TAC_MAPS[id].d=DEPLOY3[id]; Object.assign(TAC_MAPS[id],ex[id]); }); TAC_MAPS.cripta_01.name="Cripta Sommersa"; })();
-(function(){ /* 1.158.0: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
+(function(){ /* 1.159.0: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
   const pick={cripta_01:2,bosco_02:2,fogne_03:3,miniere_04:2,fortezza_07:3,santuario_08:2};
   Object.keys(pick).forEach(id=>{ const M=TAC_MAPS[id]; if(!M||!M.t) return; const occ=(M.a||[]).concat((M.e||[]).map(e=>[e[0],e[1]])).concat(M.d||[]); const cand=[];
     for(let y=1;y<M.h-1;y++) for(let x=1;x<M.w-1;x++){ const ch=M.t[y][x]; if(ch!=="s"&&ch!=="g") continue; if((()=>{ for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++){ const r=M.t[y+dy]; const c=r&&r[x+dx]; if(c&&"wbc".indexOf(c)>=0) return true; } return false; })()) continue; /* mai su passaggi obbligati vicino ad acqua o muri */ if(occ.some(o=>Math.abs(o[0]-x)+Math.abs(o[1]-y)<=2)) continue; cand.push([x,y,(x*31+y*17+id.length*7)%23]); }
@@ -38861,7 +38861,7 @@ function coEmporio(root){
 }
 
 
-/* ---------- 1.158.0: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
+/* ---------- 1.159.0: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
 const EXP_DEFS=[
   {id:"pattuglia",n:"Pattuglia dei sentieri",d:1,min:10,txt:"Una ronda attorno al villaggio contro banditi e lupi."},
   {id:"scorta",n:"Scorta della carovana",d:2,min:30,txt:"Accompagna un mercante fino al passo di montagna."},
@@ -40283,7 +40283,7 @@ const CLASS_CREST_COLOR={
 };
 function crestColorFor(c){ return CLASS_CREST_COLOR[c&&c.cls]||0x9c6b3a; }
 const CREST3D_ACTIVE=new WeakMap(); // elemento contenitore -> {stop}
-/* ---- Emblemi di classe 3D (v1.158.0): medaglione ottagonale in oro anticato con simbolo estruso ---- */
+/* ---- Emblemi di classe 3D (v1.159.0): medaglione ottagonale in oro anticato con simbolo estruso ---- */
 const CREST_ACCENT={Barbaro:0x762C32,Bardo:0x694B8B,Chierico:0xE5D9B6,Druido:0x416C4D,Guerriero:0x68798D,Monaco:0xB78A43,Paladino:0xD5BD78,Ranger:0x65734A,Ladro:0x454653,Stregone:0x854D79,Warlock:0x356B70,Mago:0x526DB5,Artificiere:0xA66B42};
 function crestSymbolShapes(T,cls){
   const P=(pts)=>{ const s=new T.Shape(); pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1])); s.closePath(); return s; };
@@ -41283,7 +41283,7 @@ async function startHomeEmbers3D(container){
    generatore casuale dell'app SENZA mostrare il riquadro 3D (il chiamante userà la cinematica 2D
    esistente con questi stessi valori, quindi resta comunque sempre accurata al 100%).
    Ritorna {bySides:{20:[v,v],6:[v]}, physical:bool}. */
-/* v1.158.0: scintille al 20 naturale, bagliore rosso al 1 (solo presentazione, nessun effetto sul tiro) */
+/* v1.159.0: scintille al 20 naturale, bagliore rosso al 1 (solo presentazione, nessun effetto sul tiro) */
 function diceBurst(host,kind){
   const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
   const layer=el("div",{class:"dice-burst "+kind}); host.append(layer);
@@ -42240,7 +42240,7 @@ function render(){
       case "bestiary": node=viewBestiary(); break;
       case "forge": node=viewForge(); break;
       case "rpg": node=viewRpg(); break;
-      case "explore": STATE.view="home"; node=viewHome(); break; /* 1.158.0: Esplora Dungeon in solitaria rimosso */
+      case "explore": STATE.view="home"; node=viewHome(); break; /* 1.159.0: Esplora Dungeon in solitaria rimosso */
       case "dmscreen": node=viewDMScreen(); break;
       case "tavolo": node=aiFeatureGate("tavoloEnabled","Tavolo",viewTavolo); break;
       case "community": node=viewCommunity(); break;
@@ -42452,7 +42452,7 @@ function viewHome(){
    VISTA: SCHEDA PERSONAGGIO
    ========================================================================= */
 
-/* v1.158.0: barre risorsa con icona (PF, XP) e riga di valori sintetici, come nel mockup */
+/* v1.159.0: barre risorsa con icona (PF, XP) e riga di valori sintetici, come nel mockup */
 function mrResourceBars(c,d){
   const ico={mp:'<svg viewBox="0 0 24 24"><path d="M13 2 5 13h6l-1 9 9-12h-6l0-8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
     hp:'<svg viewBox="0 0 24 24"><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
@@ -45632,7 +45632,7 @@ function openArchivePicker(c){
 /* =========================================================================
    VISTA: FORGIA, crea oggetti e mostri custom
    ========================================================================= */
-let FORGE_TAB="Arma";
+let FORGE_TAB="Bottega";
 /* ---- Modifica universale delle creazioni della Forgia (2026-09-24, richiesta esplicita) ----
    Prima ogni creazione (tranne gli oggetti, che si potevano già sovrascrivere per nome) restava
    fissa per sempre una volta forgiata: per cambiare anche un solo dettaglio bisognava cancellarla
@@ -45642,19 +45642,120 @@ let FORGE_TAB="Arma";
 let FORGE_EDIT=null; // {type:'weapon'|'armor'|'item'|'spell'|'monster'|'subclass'|'class'|'feat', index}
 function forgeStartEdit(type,tab,index){ FORGE_EDIT={type,index}; FORGE_TAB=tab; render(); }
 function forgeCancelEdit(){ FORGE_EDIT=null; render(); }
+
+/* ================= BOTTEGA: crafting unificato (v1.159.0) =================
+   Regole: PHB 2014, 2014 + Xanathar, 2024. Le ricette non cambiano, cambia il profilo.
+   Dati e formule da ChatGPT (sezione crafting) e dalle regole ufficiali. */
+const CRAFT_PROFILES={"5e_2014":"PHB 2014","5e_2014_xge":"PHB 2014 + Xanathar","5e_2024":"Regole 2024"};
+const CRAFT_MAGIC={ // [giorni2024,mat2024,mo2014,livello2014,sett_xge,mo_xge]
+  "Comune":[5,50,100,3,1,50],"Non comune":[10,200,500,3,2,200],"Raro":[50,2000,5000,6,10,2000],
+  "Molto raro":[125,20000,50000,11,25,20000],"Leggendario":[250,100000,500000,17,50,100000]};
+const CRAFT_SCROLL=[[1,15],[1,25],[3,100],[5,150],[10,1000],[25,1500],[40,10000],[50,12500],[60,15000],[120,50000]];
+const CRAFT_QUAL={"Grezza":[.75,.75],"Standard":[1,1],"Pregiata":[1.5,1.5],"Eccellente":[2,2.5],"Magistrale":[3,4]};
+const CRAFT_DC={"Semplice":10,"Ordinaria":12,"Avanzata":15,"Complessa":18,"Eccezionale":20,"Leggendaria":25};
+const CRAFT_TOOLS={"Arma":"Attrezzi da fabbro","Armatura":"Attrezzi da fabbro","Oggetto alchemico":"Scorte da alchimista","Oggetto":"Attrezzi da artigiano adatti","Pozione":"Kit da erborista","Pergamena":"Forniture da calligrafo","Veleno":"Kit da avvelenatore","Cibo":"Utensili da cuoco","Trappola":"Attrezzi da fabbro, carpentiere o ingegnere","Oggetto magico":"Arcana + attrezzo adatto"};
+function craftParseMo(cost){ const m=String(cost||"").match(/([\d.,]+)\s*(mr|ma|me|mo|mp)/i); if(!m) return 0; const n=parseFloat(m[1].replace(/\./g,"").replace(",","."))||0; return n*({mr:.01,ma:.1,me:.5,mo:1,mp:10}[m[2].toLowerCase()]); }
+function craftCalc(o){ // o:{prof,kind,price,rarity,scrollLvl,workers,quality,complexity,consumable,homebrew}
+  const p=o.prof, w=Math.max(1,o.workers|0), out={mat:0,days:0,note:[]};
+  if(o.kind==="Pergamena"){ const t=CRAFT_SCROLL[Math.max(0,Math.min(9,o.scrollLvl|0))]; out.days=t[0]; out.mat=t[1]; out.note.push("Richiede Arcana o forniture da calligrafo, incantesimo preparato."); }
+  else if(o.kind==="Oggetto magico"){ const r=CRAFT_MAGIC[o.rarity]||CRAFT_MAGIC["Comune"];
+    if(p==="5e_2024"){ out.days=r[0]; out.mat=r[1]; if(o.consumable){out.days=Math.ceil(out.days/2);out.mat=Math.floor(out.mat/2);} out.note.push("Arcana e attrezzo adatto, 8 ore al giorno. Se l'oggetto lancia un incantesimo, va preparato ogni giorno di lavoro.");}
+    else if(p==="5e_2014_xge"){ out.days=r[4]*7; out.mat=r[5]; if(o.consumable){out.mat=Math.floor(out.mat/2);} out.note.push("Xanathar: 25 mo al giorno di lavoro; incantatore con livello minimo "+r[3]+" per la rarità."); }
+    else { out.days=Math.ceil(r[0]*0+ (r[2]/25)); out.mat=r[2]; if(o.consumable) out.mat=Math.floor(out.mat/2); out.note.push("DMG 2014: costo in mo, 25 mo di progresso al giorno, livello minimo "+r[3]+"."); }
+  } else { const price=o.price||0;
+    if(p==="5e_2024"){ out.mat=Math.floor(price/2); out.days=Math.max(1,Math.ceil(price/10)); }
+    else { out.mat=price/2; out.days=Math.max(1,Math.ceil(price/5)); }
+    out.note.push("Serve competenza nello strumento. Prezzo di mercato "+price+" mo."); }
+  if(o.homebrew && o.kind!=="Pergamena" && o.kind!=="Oggetto magico"){ const q=CRAFT_QUAL[o.quality]||[1,1]; out.days=Math.ceil(out.days*q[0]); out.mat=Math.round(out.mat*q[1]*100)/100; }
+  out.days=Math.max(1,Math.ceil(out.days/w)); out.mat=Math.round(out.mat*100)/100;
+  out.dc=CRAFT_DC[o.complexity]||12; return out; }
+function craftTrackAdd(c,pr){ c.craftProjects=c.craftProjects||[]; c.craftProjects.push(pr); }
+function forgeCraft(){
+  const box=el("div",{});
+  const c=STATE.characters.find(x=>x.id===STATE.current);
+  box.append(el("div",{class:"section-title"},"Bottega: crafting",el("span",{class:"ln"})));
+  box.append(el("div",{class:"muted",style:"font-size:13px;margin-bottom:8px"},"Una sola ricetta, tre profili di regole. Costi e tempi seguono il manuale scelto; qualità e CD sono estensioni Mythrender, opzionali."));
+  if(!c){ box.append(el("p",{},"Seleziona un personaggio per avviare un progetto.")); }
+  const arch=getArchive().filter(i=>["Arma","Armatura","Oggetto","Oggetto alchemico","Strumento"].includes(i.cat)&&craftParseMo(i.cost)>0);
+  const names=arch.map(i=>i.name).sort((a,b)=>a.localeCompare(b));
+  const kinds=["Oggetto comune","Pergamena","Oggetto magico"];
+  const prof=styleSelect(el("select",{},...Object.entries(CRAFT_PROFILES).map(([k,v])=>el("option",{value:k},v))));
+  const kind=styleSelect(el("select",{},...kinds.map(k=>el("option",{},k))));
+  const item=styleSelect(el("select",{},...names.map(n=>el("option",{},n))));
+  const rar=styleSelect(el("select",{},...Object.keys(CRAFT_MAGIC).map(k=>el("option",{},k))));
+  const sl=styleSelect(el("select",{},...[0,1,2,3,4,5,6,7,8,9].map(k=>el("option",{value:k},k===0?"Trucchetto":k+"° livello"))));
+  const wk=el("input",{type:"number",min:"1",value:"1"});
+  const cons=el("input",{type:"checkbox"});
+  const hb=el("input",{type:"checkbox"});
+  const ql=styleSelect(el("select",{},...Object.keys(CRAFT_QUAL).map(k=>el("option",{selected:k==="Standard"?"selected":null},k))));
+  const cx=styleSelect(el("select",{},...Object.keys(CRAFT_DC).map(k=>el("option",{selected:k==="Ordinaria"?"selected":null},k+" (CD "+CRAFT_DC[k]+")"))));
+  const nm=el("input",{placeholder:"Nome dell'oggetto magico (facoltativo)"});
+  const res=el("div",{class:"card",style:"margin-top:10px;background:rgba(199,164,92,.07)"});
+  const rows=el("div",{});
+  const grid=el("div",{class:"twocol"},fld("Profilo regole",prof),fld("Tipo di lavoro",kind),
+    fld("Oggetto",item),fld("Rarità",rar),fld("Livello incantesimo",sl),fld("Artigiani (tempo diviso)",wk),
+    el("label",{class:"fld"},el("span",{},"Consumabile"),el("span",{},cons," metà costo e tempo")),
+    el("label",{class:"fld"},el("span",{},"Estensioni Mythrender"),el("span",{},hb," qualità e CD")),
+    fld("Qualità",ql),fld("Complessità",cx),fld("Nome personalizzato",nm));
+  box.append(grid,res);
+  let last=null;
+  const upd=()=>{
+    const k=kind.value; item.parentNode.style.display=k==="Oggetto comune"?"":"none"; rar.parentNode.style.display=k==="Oggetto magico"?"":"none";
+    sl.parentNode.style.display=k==="Pergamena"?"":"none"; nm.parentNode.style.display=k==="Oggetto magico"?"":"none";
+    ql.parentNode.style.display=cx.parentNode.style.display=hb.checked?"":"none";
+    cons.parentNode.parentNode.style.display=k==="Oggetto magico"?"":"none";
+    const it=arch.find(i=>i.name===item.value);
+    const o={prof:prof.value,kind:k==="Oggetto comune"?"Oggetto":k==="Oggetto magico"?"Oggetto magico":"Pergamena",price:it?craftParseMo(it.cost):0,rarity:rar.value,scrollLvl:+sl.value,workers:+wk.value||1,quality:ql.value,complexity:cx.value.replace(/ \(.*/,""),consumable:cons.checked,homebrew:hb.checked};
+    const r=craftCalc(o); last={o,r,name:k==="Oggetto comune"?(it&&it.name):k==="Pergamena"?"Pergamena ("+(+sl.value===0?"trucchetto":sl.value+"° livello")+")":(nm.value||("Oggetto magico "+rar.value.toLowerCase()))};
+    const tool=k==="Oggetto comune"?(CRAFT_TOOLS[it&&it.cat]||CRAFT_TOOLS.Oggetto):k==="Pergamena"?CRAFT_TOOLS.Pergamena:CRAFT_TOOLS["Oggetto magico"];
+    res.innerHTML="";
+    res.append(el("div",{style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px"},
+      ...[["Materiali",r.mat+" mo"],["Tempo",r.days+(r.days===1?" giorno":" giorni")],["Strumento",tool],...(hb.checked?[["Prova",r.dc+" CD"]]:[])].map(([a,b])=>el("div",{},el("div",{class:"muted",style:"font-size:11px;text-transform:uppercase;letter-spacing:.08em"},a),el("div",{style:"font-family:var(--serif,Cinzel,serif);font-size:18px;color:var(--gold2)"},b)))));
+    r.note.forEach(n=>res.append(el("div",{class:"muted",style:"font-size:12px;margin-top:6px"},n)));
+    if(c){ res.append(el("button",{class:"btn gold",style:"margin-top:10px",onclick:()=>{
+        if((c.gold||0)<last.r.mat) return toast("Servono "+last.r.mat+" mo di materiali: ne hai "+(c.gold||0)+".");
+        c.gold=(c.gold||0)-last.r.mat;
+        craftTrackAdd(c,{id:"cp"+Date.now(),name:last.name,days:last.r.days,done:0,dc:hb.checked?last.r.dc:0,mat:last.r.mat,prof:last.o.prof});
+        save(); toast("Progetto avviato: "+last.name); render(); }},"Avvia il progetto (spendi i materiali)")); }
+  };
+  [prof,kind,item,rar,sl,wk,cons,hb,ql,cx,nm].forEach(x=>{x.addEventListener("change",upd);x.addEventListener("input",upd);});
+  upd();
+  // progetti in corso
+  if(c){ const list=c.craftProjects||[];
+    box.append(el("div",{class:"section-title",style:"margin-top:16px"},"Progetti in corso",el("span",{class:"ln"})));
+    if(!list.length) box.append(el("p",{class:"muted"},"Nessun progetto in corso."));
+    list.forEach(pr=>{ const pct=Math.min(100,Math.round(pr.done/pr.days*100));
+      const adv=el("input",{type:"number",min:"1",value:"1",style:"width:70px"});
+      box.append(el("div",{class:"list-line",style:"flex-wrap:wrap;gap:8px"},
+        el("div",{style:"flex:1;min-width:200px"},el("b",{},pr.name),el("div",{class:"muted",style:"font-size:12px"},pr.done+" / "+pr.days+" giorni"+(pr.dc?" · prova CD "+pr.dc:"")),
+          el("div",{style:"height:6px;border-radius:4px;background:rgba(255,255,255,.08);margin-top:4px;overflow:hidden"},el("div",{style:"height:100%;width:"+pct+"%;background:linear-gradient(90deg,#B9944E,#DFC486)"}))),
+        adv,
+        el("button",{class:"btn",onclick:()=>{ pr.done=Math.min(pr.days,pr.done+(+adv.value||1)); save(); render(); }},"Lavora"),
+        pr.done>=pr.days?el("button",{class:"btn gold",onclick:()=>{
+            let ok=true,msg="";
+            if(pr.dc){ const roll=Math.floor(Math.random()*20)+1; const bonus=(derived(c).prof||0); const tot=roll+bonus; ok=tot>=pr.dc; msg=" (prova: "+roll+"+"+bonus+" = "+tot+" contro CD "+pr.dc+")"; }
+            if(ok){ c.inventory=c.inventory||[]; const ex=c.inventory.find(i=>i.name===pr.name); if(ex) ex.qty=(ex.qty||1)+1; else c.inventory.push({name:pr.name,cat:"Oggetto",qty:1,equipped:false,crafted:true});
+              c.craftProjects=c.craftProjects.filter(x=>x!==pr); toast("Completato: "+pr.name+msg); }
+            else { pr.done=Math.max(0,pr.days-Math.ceil(pr.days/4)); toast("Prova fallita"+msg+": perdi un quarto del lavoro."); }
+            save(); render(); }},"Completa"):null,
+        el("button",{class:"btn",onclick:()=>{ if(!confirm("Abbandonare il progetto? I materiali spesi non tornano.")) return; c.craftProjects=c.craftProjects.filter(x=>x!==pr); save(); render(); }},"Abbandona")));
+    }); }
+  return box;
+}
 function viewForge(){
   const wrap=el("div",{class:"grid"});
   wrap.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"},
     el("h2",{style:"color:var(--gold2)"},"⚒ La Forgia"),
     el("span",{class:"muted"},"Crea armi, armature, artefatti, oggetti, incantesimi, talenti e mostri. Tutto finisce nell'archivio, ed è sempre modificabile in seguito.")));
   const tabbar=el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"});
-  ["Arma","Armatura","Artefatto/Oggetto","Incantesimo","Talento","Mostro/Boss","Sottoclasse","Classe","Importa PDF"].forEach(t=>{
+  ["Bottega","Arma","Armatura","Artefatto/Oggetto","Incantesimo","Talento","Mostro/Boss","Sottoclasse","Classe","Importa PDF"].forEach(t=>{
     tabbar.append(el("button",{class:"tabbtn"+(FORGE_TAB===t?" active":""),
       onclick:()=>{FORGE_TAB=t;FORGE_EDIT=null;render();}},t));
   });
   wrap.append(tabbar);
   const card=el("div",{class:"card"});
-  if(FORGE_TAB==="Arma")card.append(forgeWeapon());
+  if(FORGE_TAB==="Bottega")card.append(forgeCraft());
+  else if(FORGE_TAB==="Arma")card.append(forgeWeapon());
   else if(FORGE_TAB==="Armatura")card.append(forgeArmor());
   else if(FORGE_TAB==="Artefatto/Oggetto")card.append(forgeItem());
   else if(FORGE_TAB==="Incantesimo")card.append(forgeSpell());
@@ -45665,7 +45766,7 @@ function viewForge(){
   else card.append(forgeMonster());
   wrap.append(card);
   // elenco creazioni
-  wrap.append(forgeLibrary());
+  if(FORGE_TAB!=="Bottega") wrap.append(forgeLibrary());
   return wrap;
 }
 /* Campi dei modificatori strutturati applicati automaticamente quando l'oggetto è equipaggiato
@@ -56179,7 +56280,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.158.0";
+    var __me="1.159.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -56223,7 +56324,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.158.0";
+var ROLLONE_CONTENT_VERSION = "1.159.0";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
@@ -57589,7 +57690,7 @@ var ROLLONE_CONTENT_VERSION = "1.158.0";
 </script>
 
 <script>
-/* v1.158.0: barra dadi flottante e sezioni collassabili (progettate con ChatGPT, adattate a Mythrender) */
+/* v1.159.0: barra dadi flottante e sezioni collassabili (progettate con ChatGPT, adattate a Mythrender) */
 (function(){
   if(window.__mrUi) return; window.__mrUi=1;
   const dice=[[4,"12,3 22,20 2,20"],[6,"5,3 19,3 23,17 12,23 1,17"],[8,"12,2 22,12 12,22 2,12"],[10,"12,1 21,8 18,21 6,21 3,8"],[12,"12,1 21,6 23,17 12,23 1,17 3,6"],[20,"12,1 22,7 22,17 12,23 2,17 2,7"],[100,"12,1 22,7 22,17 12,23 2,17 2,7"]];

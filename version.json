@@ -1,10 +1,10 @@
 {
- "version": "1.158.0",
+ "version": "1.159.0",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "9cbea4d47c2db137cab01a44b9b427b67e0a46ec6796a26485841b6ed4768f39",
+ "sha256": "ee62ebf49b8916f91a07464561f4dc73c3a87341431bf4d6096ed200338211ad",
  "apk": {
   "minVersionName": "1.12.3",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.158: tesori accorpati al compendio con miniature per rarità, ritratti illustrati di specie e classe, barra slot incantesimo, tema chiaro «Pergamena»."
+  "notice": "Novità 1.159: Bottega di crafting unificata nella Forgia (regole 2014, Xanathar, 2024), progetti a giorni con prova finale, testo Indebolimento 2024."
  }
 }
