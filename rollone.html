@@ -2791,7 +2791,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){.vtt-sidebar{transition:none}}
 
-/* === v1.159.0 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
+/* === v1.160.0 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
 .rpg-bottomnav{background:linear-gradient(180deg,#304967 0%,#18283F 100%)!important;border-top:2px solid #D8B66A!important;box-shadow:inset 0 1px 0 #405A73,0 -2px 0 #60482B;min-height:68px}
 .rpg-navbtn{color:#AEBAC8!important;font-family:Trebuchet MS,Verdana,sans-serif;font-size:12px;min-height:48px;border-radius:6px;transition:transform .12s,background .12s}
 .rpg-navbtn:active{transform:translateY(1px)}
@@ -2816,7 +2816,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 .dice-preset .sw{width:16px;height:16px;border-radius:50%;border:1px solid #F4D995}
 .dice-preset.on{box-shadow:0 0 0 2px #F4D995}
 
-/* === v1.159.0 VISUAL IDENTITY 2.0 (tema scuro): blu notte + oro antico, schede satinate, bordi sottili, pulsanti con rilievo.
+/* === v1.160.0 VISUAL IDENTITY 2.0 (tema scuro): blu notte + oro antico, schede satinate, bordi sottili, pulsanti con rilievo.
    Palette e proporzioni dalla proposta di ChatGPT: oro solo per valori, selezioni, titoli e azioni primarie. === */
 [data-theme="dark"]{
   --bg:#0B101B; --bg2:#080B13; --parch:#101827; --panel:#101827; --panel2:#0C1422;
@@ -2893,7 +2893,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 [data-theme="dark"] .btn.green{background:linear-gradient(180deg,#2D6B52,#1B4636);border-color:#65B78B;color:#DFF3E8}
 [data-theme="dark"] .hero-stat-val{color:#E8D19B}
 
-/* --- v1.159.0: scheda personaggio come nel mockup (Gemini/GPT): caratteristiche a riquadri oro, cornice ornata, ordine delle sezioni --- */
+/* --- v1.160.0: scheda personaggio come nel mockup (Gemini/GPT): caratteristiche a riquadri oro, cornice ornata, ordine delle sezioni --- */
 .sheet-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;align-items:start}
 .sheet-grid>*{grid-column:1/-1;min-width:0}
 .sheet-grid>.card:nth-child(1){order:0}
@@ -2988,7 +2988,7 @@ button,a,[role=button]{touch-action:manipulation}
 @media(max-width:899px){.sb-profile.has-char{display:none}.sidebar{padding-right:8px}}
 
 .mr-art-portrait{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
-/* === v1.159.0 Visual Identity 2.0, variante chiara "Pergamena": stessa struttura del tema scuro, colori carta e oro === */
+/* === v1.160.0 Visual Identity 2.0, variante chiara "Pergamena": stessa struttura del tema scuro, colori carta e oro === */
 :root:not([data-theme="dark"]) .card{background:linear-gradient(145deg,rgba(255,255,255,.7),rgba(255,250,240,.35) 60%),#FBF5EA;border:1px solid #E1CFA6;border-radius:14px;
   box-shadow:0 3px 10px rgba(120,90,50,.12),inset 0 1px 0 rgba(255,255,255,.8)}
 :root:not([data-theme="dark"]) .btn{background:#FFFDF8;border:1px solid #D8BF8F;color:#4A3410;border-radius:8px;font-weight:650;box-shadow:0 1px 2px rgba(120,90,50,.15)}
@@ -3024,7 +3024,7 @@ button,a,[role=button]{touch-action:manipulation}
 [data-theme="dark"] #app>*:first-child,[data-theme="dark"] main>*:first-child{animation:viScreenIn .22s cubic-bezier(.16,1,.3,1)}
 @media (prefers-reduced-motion:reduce){[data-theme="dark"] .btn,[data-theme="dark"] .nav-item{transition:none}[data-theme="dark"] #app>*:first-child,[data-theme="dark"] main>*:first-child{animation:none}}
 
-/* --- allineamento puntuale alle specifiche di GPT (v1.159.0) --- */
+/* --- allineamento puntuale alle specifiche di GPT (v1.160.0) --- */
 [data-theme="dark"] .card{background:linear-gradient(145deg,rgba(255,255,255,.025),transparent 60%),#101827;border:1px solid #202C3E;border-radius:14px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 3px 8px rgba(0,0,0,.25)}
 [data-theme="dark"] .card:hover{border-color:rgba(199,164,92,.4)}
@@ -6530,7 +6530,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.159.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.160.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -8010,7 +8010,7 @@ function speciesClassArtUrl(specieIt,classeIt,gender){
   // 2) ritratto generato apposta per l'app principale (chiave italiana), quando esiste
   const keyIt=specieIt+"|"+classeIt+suffix;
   if(SPECIES_CLASS_ART.has(keyIt)) return SPECIES_CLASS_ART_BASE+monsterSplashSlug(keyIt.replace(/\|/g,"_"))+".jpg";
-  // 3) ritratto di specie (v1.159.0): un volto M e uno F per ogni specie senza arte di classe
+  // 3) ritratto di specie (v1.160.0): un volto M e uno F per ogni specie senza arte di classe
   const sl=SPECIES_ONLY_ART[specieIt];
   if(sl) return SPECIES_CLASS_ART_BASE+"sp_"+sl+(gender==="F"?"_f":"")+".jpg";
   return null; // nessun ritratto: chi chiama ricade sulla sagoma SVG di sempre
@@ -9550,7 +9550,7 @@ function rpgViewShop(){
 }
 
 
-/* ================= MERCATO NERO (v1.159.0) =================
+/* ================= MERCATO NERO (v1.160.0) =================
    Stock a rotazione ogni 6 ore reali, deterministico (seed = finestra da 6 h), prezzi 2-4x, sblocco liv. 8.
    Nessun reroll gratuito; 10% merce rubata (ricercato), 5% maledetta. Niente backend: il seed rende lo stock uguale a ogni apertura. */
 const RPG_BM_WINDOW_MS=6*3600*1000;
@@ -14157,9 +14157,92 @@ function socLanding(){
     el("p",{class:"muted",style:"font-size:12px;margin-top:8px"},"L'account è facoltativo: il resto dell'app funziona anche senza. Versione contenuti "+(typeof ROLLONE_CONTENT_VERSION!=="undefined"?ROLLONE_CONTENT_VERSION:"1.111.1")+"."));
   w.append(c); return w;
 }
+
+/* ================= STAFF COMMUNITY (v1.160.0) =================
+   Ruoli nel database (user_roles), controlli solo lato server (RPC SECURITY DEFINER).
+   Il client mostra il pannello in base a my_staff_role(), ma ogni azione è riautorizzata dal DB. */
+const MR_STAFF={role:null,loaded:false,tab:"Staff",data:{},msg:""};
+const STAFF_LABEL={owner:"Proprietario",co_admin:"Co-admin",moderator:"Moderatore",helper:"Helper"};
+const STAFF_LEVEL={owner:4,co_admin:3,moderator:2,helper:1};
+async function staffLoadRole(force){
+  if(MR_STAFF.loaded&&!force) return; const sb=mpClient(); if(!sb||!MP_USER_ID) return;
+  try{ const {data}=await sb.rpc("my_staff_role"); MR_STAFF.role=data||null; }catch(e){ MR_STAFF.role=null; }
+  MR_STAFF.loaded=true; if(MR_STAFF.role&&STATE.view==="community") render();
+}
+async function staffRedeemFromUrl(){
+  try{ const u=new URL(location.href); const t=u.searchParams.get("invito"); if(!t||!MP_USER_ID||staffRedeemFromUrl.done) return;
+    staffRedeemFromUrl.done=true; const sb=mpClient(); const {data,error}=await sb.rpc("redeem_role_invite",{p_token:t});
+    u.searchParams.delete("invito"); history.replaceState(null,"",u.pathname+u.search+u.hash);
+    if(error) toast(error.message||"Invito non valido"); else { toast("Ruolo staff attivato: "+(STAFF_LABEL[data]||data)); await staffLoadRole(true); }
+  }catch(e){}
+}
+async function staffCall(fn,args){ const sb=mpClient(); const {data,error}=await sb.rpc(fn,args||{}); if(error){ toast(error.message||"Operazione non consentita"); return null; } return data===null?true:data; }
+async function staffFetch(kind){
+  const map={Staff:"staff_list",Inviti:"admin_list_invites",Segnalazioni:"admin_list_reports",Registro:"admin_audit_list"};
+  const sb=mpClient(); const {data,error}=await sb.rpc(map[kind]); MR_STAFF.data[kind]=error?[]:(data||[]); if(error) MR_STAFF.msg=error.message; render();
+}
+function staffPanel(){
+  if(!MR_STAFF.role) return null;
+  const lvl=STAFF_LEVEL[MR_STAFF.role]; const card=el("div",{class:"card",style:"margin-top:14px"});
+  card.append(el("div",{class:"section-title"},"Staff Mythrender · "+STAFF_LABEL[MR_STAFF.role],el("span",{class:"ln"})));
+  const tabs=["Staff","Segnalazioni"]; if(lvl>=3){tabs.push("Inviti","Registro");}
+  const bar=el("div",{style:"display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"});
+  tabs.forEach(t=>bar.append(el("button",{class:"tabbtn"+(MR_STAFF.tab===t?" active":""),onclick:()=>{MR_STAFF.tab=t;MR_STAFF.data[t]=null;render();}},t)));
+  card.append(bar);
+  const d=MR_STAFF.data[MR_STAFF.tab];
+  if(d===null||d===undefined){ card.append(el("p",{class:"muted"},"Caricamento…")); staffFetch(MR_STAFF.tab); return card; }
+  const t=MR_STAFF.tab;
+  if(t==="Staff"){
+    d.forEach(m=>{ const canEdit=lvl>=3&&m.role!=="owner"&&m.user_id!==MP_USER_ID&&(MR_STAFF.role==="owner"||m.role!=="co_admin");
+      const sel=styleSelect(el("select",{style:"padding:6px"},...["co_admin","moderator","helper"].filter(r=>MR_STAFF.role==="owner"||r!=="co_admin").map(r=>el("option",{value:r,selected:m.role===r?"selected":null},STAFF_LABEL[r]))));
+      card.append(el("div",{class:"list-line",style:"gap:8px;flex-wrap:wrap"},
+        el("span",{},el("b",{},m.display_name||"Utente")),
+        el("span",{class:"muted",style:"font-size:12px"},STAFF_LABEL[m.role]||m.role),
+        canEdit?el("span",{style:"display:flex;gap:6px;align-items:center"},sel,
+          el("button",{class:"btn sm",onclick:async()=>{ if(await staffCall("admin_set_user_role",{p_target:m.user_id,p_role:sel.value})){toast("Ruolo aggiornato");MR_STAFF.data.Staff=null;render();} }},"Cambia"),
+          el("button",{class:"btn ghost sm",onclick:async()=>{ if(!confirm("Revocare il ruolo a "+(m.display_name||"questo utente")+"?")) return; if(await staffCall("admin_set_user_role",{p_target:m.user_id,p_role:null})){toast("Ruolo revocato");MR_STAFF.data.Staff=null;render();} }},"Revoca")):null));
+    });
+  } else if(t==="Inviti"){
+    const mail=el("input",{type:"email",placeholder:"Email della persona da invitare"});
+    const roles=MR_STAFF.role==="owner"?["co_admin","moderator","helper"]:["moderator","helper"];
+    const role=styleSelect(el("select",{},...roles.map(r=>el("option",{value:r},STAFF_LABEL[r]))));
+    const out=el("div",{style:"margin-top:8px"});
+    card.append(el("div",{class:"twocol"},fld("Email",mail),fld("Ruolo (scelto ora, modificabile dopo)",role)),
+      el("button",{class:"btn gold",style:"margin-top:8px",onclick:async()=>{
+        const tok=await staffCall("admin_create_invite",{p_email:mail.value,p_role:role.value}); if(!tok) return;
+        const link="https://mythrender.it/app/?invito="+tok; out.innerHTML="";
+        out.append(el("p",{class:"muted",style:"font-size:12px"},"Invito valido 72 ore e riscattabile solo con l'account che usa questa email. Il link si vede una volta sola."),
+          el("input",{value:link,readonly:"readonly",onclick:e=>e.target.select()}),
+          el("div",{style:"display:flex;gap:8px;margin-top:6px"},
+            el("button",{class:"btn sm",onclick:()=>{navigator.clipboard&&navigator.clipboard.writeText(link);toast("Link copiato");}},"Copia link"),
+            el("a",{class:"btn sm",href:"mailto:"+encodeURIComponent(mail.value)+"?subject="+encodeURIComponent("Invito staff Mythrender")+"&body="+encodeURIComponent("Ti ho invitato nello staff della community di Mythrender come "+STAFF_LABEL[role.value]+". Accedi con questo indirizzo email e apri il link entro 72 ore: "+link)},"Apri nella posta")));
+        MR_STAFF.data.Inviti=null; }},"Crea invito"),out);
+    card.append(el("div",{class:"muted",style:"margin-top:12px;font-size:12px"},"Inviti recenti"));
+    d.forEach(i=>card.append(el("div",{class:"list-line"},el("span",{},i.email+" · "+(STAFF_LABEL[i.role]||i.role)),el("span",{class:"muted",style:"font-size:12px"},i.state+" ",
+      i.state==="in attesa"?el("button",{class:"btn ghost sm",onclick:async()=>{ await staffCall("admin_revoke_invite",{p_id:i.id}); MR_STAFF.data.Inviti=null; render(); }},"Revoca"):null))));
+  } else if(t==="Segnalazioni"){
+    if(!d.length) card.append(el("p",{class:"muted"},"Nessuna segnalazione."));
+    d.forEach(r=>{ const note=el("input",{placeholder:"Nota interna (facoltativa)",value:""});
+      card.append(el("div",{class:"card",style:"margin:8px 0;padding:10px"},
+        el("div",{style:"display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"},el("b",{},r.kind+" di "+(r.author_name||"utente")),el("span",{class:"muted",style:"font-size:12px"},r.status+(r.hidden?" · nascosto":""))),
+        el("div",{style:"margin:6px 0;font-size:13px"},(r.content||"(contenuto non più disponibile)").slice(0,300)),
+        el("div",{class:"muted",style:"font-size:12px"},"Motivo: "+(r.reason||"—")),note,
+        el("div",{style:"display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"},
+          lvl>=2&&r.content_id?el("button",{class:"btn sm",onclick:async()=>{ if(await staffCall("admin_moderate",{p_kind:r.kind==="post"?"post":"comment",p_id:r.content_id,p_action:r.hidden?"restore":"hide",p_reason:note.value})){MR_STAFF.data.Segnalazioni=null;render();} }},r.hidden?"Ripristina":"Nascondi"):null,
+          lvl>=3&&r.content_id?el("button",{class:"btn ghost sm",onclick:async()=>{ if(!confirm("Eliminare definitivamente il contenuto?")) return; if(await staffCall("admin_moderate",{p_kind:r.kind==="post"?"post":"comment",p_id:r.content_id,p_action:"delete",p_reason:note.value})){MR_STAFF.data.Segnalazioni=null;render();} }},"Elimina"):null,
+          el("button",{class:"btn ghost sm",onclick:async()=>{ if(await staffCall("admin_resolve_report",{p_id:r.id,p_status:"resolved",p_note:note.value})){MR_STAFF.data.Segnalazioni=null;render();} }},"Risolta"),
+          el("button",{class:"btn ghost sm",onclick:async()=>{ if(await staffCall("admin_resolve_report",{p_id:r.id,p_status:"dismissed",p_note:note.value})){MR_STAFF.data.Segnalazioni=null;render();} }},"Archivia"))));
+    });
+  } else if(t==="Registro"){
+    if(!d.length) card.append(el("p",{class:"muted"},"Nessuna azione registrata."));
+    d.forEach(a=>card.append(el("div",{class:"list-line",style:"font-size:12px;gap:8px;flex-wrap:wrap"},el("span",{},new Date(a.created_at).toLocaleString("it-IT")),el("b",{},a.actor||"sistema"),el("span",{},a.action),el("span",{class:"muted"},a.target||""))));
+  }
+  return card;
+}
 function viewCommunity(){
   if(!MP_USER_ID) return socLanding();
-  const w=el("div",{class:"view"}); w.append(el("h2",{},"🌐 Community")); w.append(socView()); return w;
+  staffRedeemFromUrl().then(()=>staffLoadRole());
+  const w=el("div",{class:"view"}); w.append(el("h2",{},"🌐 Community")); w.append(socView()); const sp=staffPanel(); if(sp) w.append(sp); return w;
 }
 function viewCommunityClassic(){
   const wrap=el("div",{class:"view"});
@@ -35353,7 +35436,7 @@ const TAC_PASSIVES = [
   {id:"ira_interiore",job:"barbaro",name:"Ira Interiore",ap:140,gen:true,mulAtk:0.12,below:0.5,desc:"+12% attacco sotto metà PF."}
 ];
 var TAC_JOB_KIND_ADV,TAC_PROFILE_ADV;
-/* ---------- 1.159.0: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
+/* ---------- 1.160.0: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
 Object.assign(TAC_JOBS,{
   paladino:{name:"Paladino",from:"Fighter",adv:["guerriero","chierico"],role:"Tank/cura",res:"pt",mov:4,jmp:2,spd:0,hp:1.25,atk:0.95,mat:0.85,def:1.25,rsd:1.15,weapons:["spada","mazza","lancia"],armor:["media","pesante"]},
   duellante:{name:"Duellante",from:"Fighter",adv:["guerriero","ladro"],role:"Mischia/mobilità",res:"pt",mov:5,jmp:3,spd:2,hp:1.0,atk:1.15,mat:0.5,def:1.0,rsd:0.95,weapons:["spada","pugnale","lancia"],armor:["leggera","media"]},
@@ -35591,7 +35674,7 @@ const DEPLOY3={cripta_01:[[1,7],[2,7],[3,7],[4,7],[1,6],[2,6],[3,6],[4,6]],bosco
 
 Object.assign(TAC_MAPS,MAPS7);
 (function(){ const ex={cripta_01:{lv:[4,6],par:10},bosco_02:{lv:[4,6],par:10},fogne_03:{lv:[4,6],par:12}}; Object.keys(DEPLOY3).forEach(id=>{ TAC_MAPS[id].d=DEPLOY3[id]; Object.assign(TAC_MAPS[id],ex[id]); }); TAC_MAPS.cripta_01.name="Cripta Sommersa"; })();
-(function(){ /* 1.159.0: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
+(function(){ /* 1.160.0: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
   const pick={cripta_01:2,bosco_02:2,fogne_03:3,miniere_04:2,fortezza_07:3,santuario_08:2};
   Object.keys(pick).forEach(id=>{ const M=TAC_MAPS[id]; if(!M||!M.t) return; const occ=(M.a||[]).concat((M.e||[]).map(e=>[e[0],e[1]])).concat(M.d||[]); const cand=[];
     for(let y=1;y<M.h-1;y++) for(let x=1;x<M.w-1;x++){ const ch=M.t[y][x]; if(ch!=="s"&&ch!=="g") continue; if((()=>{ for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++){ const r=M.t[y+dy]; const c=r&&r[x+dx]; if(c&&"wbc".indexOf(c)>=0) return true; } return false; })()) continue; /* mai su passaggi obbligati vicino ad acqua o muri */ if(occ.some(o=>Math.abs(o[0]-x)+Math.abs(o[1]-y)<=2)) continue; cand.push([x,y,(x*31+y*17+id.length*7)%23]); }
@@ -38861,7 +38944,7 @@ function coEmporio(root){
 }
 
 
-/* ---------- 1.159.0: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
+/* ---------- 1.160.0: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
 const EXP_DEFS=[
   {id:"pattuglia",n:"Pattuglia dei sentieri",d:1,min:10,txt:"Una ronda attorno al villaggio contro banditi e lupi."},
   {id:"scorta",n:"Scorta della carovana",d:2,min:30,txt:"Accompagna un mercante fino al passo di montagna."},
@@ -40283,7 +40366,7 @@ const CLASS_CREST_COLOR={
 };
 function crestColorFor(c){ return CLASS_CREST_COLOR[c&&c.cls]||0x9c6b3a; }
 const CREST3D_ACTIVE=new WeakMap(); // elemento contenitore -> {stop}
-/* ---- Emblemi di classe 3D (v1.159.0): medaglione ottagonale in oro anticato con simbolo estruso ---- */
+/* ---- Emblemi di classe 3D (v1.160.0): medaglione ottagonale in oro anticato con simbolo estruso ---- */
 const CREST_ACCENT={Barbaro:0x762C32,Bardo:0x694B8B,Chierico:0xE5D9B6,Druido:0x416C4D,Guerriero:0x68798D,Monaco:0xB78A43,Paladino:0xD5BD78,Ranger:0x65734A,Ladro:0x454653,Stregone:0x854D79,Warlock:0x356B70,Mago:0x526DB5,Artificiere:0xA66B42};
 function crestSymbolShapes(T,cls){
   const P=(pts)=>{ const s=new T.Shape(); pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1])); s.closePath(); return s; };
@@ -41283,7 +41366,7 @@ async function startHomeEmbers3D(container){
    generatore casuale dell'app SENZA mostrare il riquadro 3D (il chiamante userà la cinematica 2D
    esistente con questi stessi valori, quindi resta comunque sempre accurata al 100%).
    Ritorna {bySides:{20:[v,v],6:[v]}, physical:bool}. */
-/* v1.159.0: scintille al 20 naturale, bagliore rosso al 1 (solo presentazione, nessun effetto sul tiro) */
+/* v1.160.0: scintille al 20 naturale, bagliore rosso al 1 (solo presentazione, nessun effetto sul tiro) */
 function diceBurst(host,kind){
   const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
   const layer=el("div",{class:"dice-burst "+kind}); host.append(layer);
@@ -42240,7 +42323,7 @@ function render(){
       case "bestiary": node=viewBestiary(); break;
       case "forge": node=viewForge(); break;
       case "rpg": node=viewRpg(); break;
-      case "explore": STATE.view="home"; node=viewHome(); break; /* 1.159.0: Esplora Dungeon in solitaria rimosso */
+      case "explore": STATE.view="home"; node=viewHome(); break; /* 1.160.0: Esplora Dungeon in solitaria rimosso */
       case "dmscreen": node=viewDMScreen(); break;
       case "tavolo": node=aiFeatureGate("tavoloEnabled","Tavolo",viewTavolo); break;
       case "community": node=viewCommunity(); break;
@@ -42452,7 +42535,7 @@ function viewHome(){
    VISTA: SCHEDA PERSONAGGIO
    ========================================================================= */
 
-/* v1.159.0: barre risorsa con icona (PF, XP) e riga di valori sintetici, come nel mockup */
+/* v1.160.0: barre risorsa con icona (PF, XP) e riga di valori sintetici, come nel mockup */
 function mrResourceBars(c,d){
   const ico={mp:'<svg viewBox="0 0 24 24"><path d="M13 2 5 13h6l-1 9 9-12h-6l0-8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
     hp:'<svg viewBox="0 0 24 24"><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
@@ -45643,7 +45726,7 @@ let FORGE_EDIT=null; // {type:'weapon'|'armor'|'item'|'spell'|'monster'|'subclas
 function forgeStartEdit(type,tab,index){ FORGE_EDIT={type,index}; FORGE_TAB=tab; render(); }
 function forgeCancelEdit(){ FORGE_EDIT=null; render(); }
 
-/* ================= BOTTEGA: crafting unificato (v1.159.0) =================
+/* ================= BOTTEGA: crafting unificato (v1.160.0) =================
    Regole: PHB 2014, 2014 + Xanathar, 2024. Le ricette non cambiano, cambia il profilo.
    Dati e formule da ChatGPT (sezione crafting) e dalle regole ufficiali. */
 const CRAFT_PROFILES={"5e_2014":"PHB 2014","5e_2014_xge":"PHB 2014 + Xanathar","5e_2024":"Regole 2024"};
@@ -56280,7 +56363,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.159.0";
+    var __me="1.160.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -56324,7 +56407,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.159.0";
+var ROLLONE_CONTENT_VERSION = "1.160.0";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
@@ -57690,7 +57773,7 @@ var ROLLONE_CONTENT_VERSION = "1.159.0";
 </script>
 
 <script>
-/* v1.159.0: barra dadi flottante e sezioni collassabili (progettate con ChatGPT, adattate a Mythrender) */
+/* v1.160.0: barra dadi flottante e sezioni collassabili (progettate con ChatGPT, adattate a Mythrender) */
 (function(){
   if(window.__mrUi) return; window.__mrUi=1;
   const dice=[[4,"12,3 22,20 2,20"],[6,"5,3 19,3 23,17 12,23 1,17"],[8,"12,2 22,12 12,22 2,12"],[10,"12,1 21,8 18,21 6,21 3,8"],[12,"12,1 21,6 23,17 12,23 1,17 3,6"],[20,"12,1 22,7 22,17 12,23 2,17 2,7"],[100,"12,1 22,7 22,17 12,23 2,17 2,7"]];

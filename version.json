@@ -1,10 +1,10 @@
 {
- "version": "1.159.0",
+ "version": "1.160.0",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "ee62ebf49b8916f91a07464561f4dc73c3a87341431bf4d6096ed200338211ad",
+ "sha256": "6e41c735a3ce7016fe92d5dba99f39601cf0e615eaaa085287c8608c56ea2d8b",
  "apk": {
   "minVersionName": "1.12.3",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.159: Bottega di crafting unificata nella Forgia (regole 2014, Xanathar, 2024), progetti a giorni con prova finale, testo Indebolimento 2024."
+  "notice": "Novità 1.160: staff della community con ruoli (proprietario, co-admin, moderatore, helper), inviti con ruolo scelto all'invio, segnalazioni e registro azioni."
  }
 }
