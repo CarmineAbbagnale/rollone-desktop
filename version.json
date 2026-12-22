@@ -1,1 +1,10 @@
-{"version": "1.154.0", "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html", "sha256": "bfb92f0ff54d3d72e014d44a4ea7d991c4ad27d2147e9d4e439094c9a99cb8a5", "apk": {"minVersionName": "1.12.3", "downloadUrl": "https://mythrender.it/la-mia-app/#download", "notice": "Novità 1.154.0: 6 mestieri avanzati (Paladino, Duellante, Arcimago, Assassino, Custode della Foresta, Signore della Guerra), Spedizioni a tempo per le reclute e 6 boss dipinti."}}
+{
+ "version": "1.155.0",
+ "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
+ "sha256": "d9311404a5759c14c45d199940690f2c0bedca68eed7995ba8721a62209b6598",
+ "apk": {
+  "minVersionName": "1.12.3",
+  "downloadUrl": "https://mythrender.it/la-mia-app/#download",
+  "notice": "Novit\u00e0 1.154.0: 6 mestieri avanzati (Paladino, Duellante, Arcimago, Assassino, Custode della Foresta, Signore della Guerra), Spedizioni a tempo per le reclute e 6 boss dipinti."
+ }
+}

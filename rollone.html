@@ -2790,6 +2790,20 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
   .vtt-sb-section h4,.vtt-msg .who{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){.vtt-sidebar{transition:none}}
+
+/* === v1.155.0 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
+.rpg-bottomnav{background:linear-gradient(180deg,#304967 0%,#18283F 100%)!important;border-top:2px solid #D8B66A!important;box-shadow:inset 0 1px 0 #405A73,0 -2px 0 #60482B;min-height:68px}
+.rpg-navbtn{color:#AEBAC8!important;font-family:Trebuchet MS,Verdana,sans-serif;font-size:12px;min-height:48px;border-radius:6px;transition:transform .12s,background .12s}
+.rpg-navbtn:active{transform:translateY(1px)}
+.rpg-navbtn.active{color:#F4D995!important;background:linear-gradient(180deg,#496B8C,#263D58)!important;box-shadow:inset 0 0 0 1px #D8B66A}
+.rpg-navbtn-ico{font-size:22px;filter:drop-shadow(0 1px 0 #18283F)}
+.pixel-panel.rpg-panel,.rpg-panel{background:linear-gradient(180deg,#304967 0%,#18283F 100%)!important;border:2px solid #D8B66A!important;outline:2px solid #60482B;border-radius:7px!important;box-shadow:inset 0 0 0 1px #405A73!important;color:#F4EBD5}
+.rpg-title,.panel-heading{font-family:Georgia,serif;color:#F4D995}
+.pixel-btn,.rpg-b44-price{background:linear-gradient(180deg,#496B8C 0%,#263D58 100%)!important;border:1px solid #D8B66A!important;border-radius:6px!important;color:#F4EBD5!important;font-family:Trebuchet MS,Verdana,sans-serif;min-height:48px;box-shadow:inset 0 1px 0 #6F8FB0,0 2px 0 #60482B;transition:transform .12s}
+.pixel-btn:active,.rpg-b44-price:active{background:linear-gradient(180deg,#263D58,#496B8C)!important;transform:translateY(1px);box-shadow:inset 0 1px 0 #18283F}
+.pixel-btn:disabled,.rpg-b44-price.cant{filter:grayscale(.8);opacity:.45;color:#687383!important}
+.rpg-town-tile{background:linear-gradient(180deg,#304967,#18283F)!important;border:2px solid #D8B66A!important;border-radius:7px!important;color:#F4EBD5!important;min-height:64px}
+@media (prefers-reduced-motion:reduce){.pixel-btn,.rpg-navbtn,.rpg-b44-price{transition:none}}
 </style>
 
 <!-- Multiplayer opzionale (Supabase): salvataggio cloud e sincronizzazione in tempo reale delle
@@ -6267,7 +6281,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.154.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.155.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7661,8 +7675,8 @@ const RPG_PORTRAIT_ART = {
    pacchetti CC0/CC-BY trovati su OpenGameArt/itch.io sono o sprite pixel-art minuscoli o in stile
    "RPG Maker" pulito, entrambi stonerebbero visibilmente accanto a questi 72 già esistenti: niente
    di adatto da riusare oltre al recupero dal mini-gioco già fatto. */
-const ITALIAN_SPECIES_TO_MINIGAME_RACE={ "Umano":"Human", "Elfo":"Elf", "Nano":"Dwarf", "Halfling":"Halfling", "Dragonide":"Dragonborn", "Tiefling":"Tiefling" };
-const ITALIAN_CLASS_TO_MINIGAME_CLASS={ "Guerriero":"Fighter", "Mago":"Wizard", "Ladro":"Rogue", "Chierico":"Cleric", "Ranger":"Ranger", "Barbaro":"Barbarian" };
+const ITALIAN_SPECIES_TO_MINIGAME_RACE={ "Umano":"Human", "Elfo":"Elf", "Nano":"Dwarf", "Halfling":"Halfling", "Dragonide":"Dragonborn", "Tiefling":"Tiefling", "Mezzelfo":"Elf", "Gnomo":"Halfling", "Semidrago":"Dragonborn", "Aasimar":"Human", "Duergar":"Dwarf", "Genasi del Fuoco":"Tiefling", "Mezzorco":"Human" };
+const ITALIAN_CLASS_TO_MINIGAME_CLASS={ "Guerriero":"Fighter", "Mago":"Wizard", "Ladro":"Rogue", "Chierico":"Cleric", "Ranger":"Ranger", "Barbaro":"Barbarian", "Bardo":"Rogue", "Druido":"Ranger", "Monaco":"Fighter", "Paladino":"Fighter", "Stregone":"Wizard", "Warlock":"Wizard", "Artificiere":"Wizard" };
 const SPECIES_CLASS_ART_BASE="https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/portraits/";
 const SPECIES_CLASS_ART=new Set([
   // vuoto per ora: popolato mano a mano con chiavi "Specie|Classe" o "Specie|Classe|F" (stesso slug
@@ -8600,10 +8614,11 @@ function viewRpg(){
   switch(STATE.rpg.screen){
     case "town": return rpgViewTown();
     case "shop": return rpgViewShop();
+    case "blackmarket": return rpgViewBlackMarket();
     case "forge": return rpgViewForge();
     case "guild": return rpgViewGuild();
     case "inn": return rpgViewInn();
-    case "company": case "company_m": case "company_r": case "company_p": case "company_e": return rpgViewCompany(STATE.rpg.screen);
+    case "company": case "company_s": case "company_m": case "company_r": case "company_p": case "company_e": return rpgViewCompany(STATE.rpg.screen);
     case "temple": return rpgViewTemple();
     case "dungeonSelect": return rpgViewDungeonSelect();
     case "dungeon": return rpgViewDungeon();
@@ -9153,7 +9168,7 @@ function rpgViewHome(){
    per ADVENTURE LOG nell'editor originale. */
 function rpgViewCompany(scr){
   const hero = rpgDerivedHero(rpgHero(), rpgInv());
-  const tab = scr==="company_m"?"mestieri":scr==="company_r"?"reclute":scr==="company_p"?"padronanza":scr==="company_e"?"equip":"compagnia";
+  const tab = scr==="company_m"?"mestieri":scr==="company_r"?"reclute":scr==="company_p"?"padronanza":scr==="company_e"?"equip":scr==="company_s"?"spedizioni":"compagnia";
   return rpgScreen(hero, MRTAC.companyView(tab), {active:"town"});
 }
 function rpgViewTown(){
@@ -9163,9 +9178,15 @@ function rpgViewTown(){
     ["forge","🔨","La Forgia","Rinforza & pota l'equip"],
     ["inn","🛏","Locanda","Riposa & guarisci"],
     ["temple","⛪","Tempio","Benedizione & resurrezione"],
+    ["blackmarket","🕶","Mercato nero","Merce rara, prezzi alti"],
     ["company","⚔","Compagnia","Mestieri, abilità, equipaggio, reclute"]
   ];
-  const grid = el("div",{class:"rpg-grid"}, ...cards.map(([k,ic,title,sub])=>
+  const SC=[["guild","Gilda",49,22],["forge","Forgia",17,31],["temple","Tempio",85,24],["shop","Mercante",12,80],["blackmarket","Mercato nero",26,62],["inn","Locanda",51,84],["company","Compagnia",81,70],["company_s","Spedizioni",84,90],["dungeonSelect","Dungeon",66,12]];
+  const townImg=el("img",{src:"https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/tactics/tac_town.webp",alt:"Hollowmark, vista dall'alto",style:"width:100%;display:block;border-radius:6px;image-rendering:auto"});
+  let _tf=0; townImg.onerror=()=>{ if(!_tf){ _tf=1; townImg.src="https://cdn.jsdelivr.net/gh/CarmineAbbagnale/rollone-desktop@main/assets/tactics/tac_town.webp"; } else { scene.style.display="none"; grid.style.display=""; } };
+  const scene=el("div",{style:"position:relative;margin-bottom:10px;border:2px solid var(--rpg-bronze,#b98a52);border-radius:8px;overflow:hidden;background:#120c14"},townImg,
+    ...SC.map(([k,t,x,y])=>el("button",{type:"button","aria-label":t,onclick:()=>{ if(k==="dungeonSelect"&&rpgIsSleeping(STATE.rpg.hero)) return rpgGo(k); rpgGo(k); },style:"position:absolute;left:"+x+"%;top:"+y+"%;transform:translate(-50%,-50%);min-width:44px;min-height:36px;padding:2px 6px;border:1px solid #e0a83c;border-radius:6px;background:rgba(20,14,10,.78);color:#f1e7d4;font:700 9px Cinzel,serif;box-shadow:0 0 8px rgba(224,168,60,.55);cursor:pointer"},t)));
+  const grid = el("div",{class:"rpg-grid",style:"display:none"}, ...cards.map(([k,ic,title,sub])=>
     el("button",{class:"pixel-stat-box rpg-town-tile", onclick:()=>rpgGo(k)},
       el("div",{class:"rpg-tile-ico"},ic), el("div",{class:"rpg-tile-title"},title), el("div",{class:"rpg-tile-sub"},sub))));
   const logLines = (STATE.rpg.log||[]).slice(0,8);
@@ -9182,7 +9203,7 @@ function rpgViewTown(){
         el("p",{class:"rpg-footnote", style:"margin:4px 0 0"},"Giorno "+rpgHeroGameDay(STATE.rpg.hero))),
       sleeping ? el("div",{class:"rpg-footnote", style:"color:var(--gold2);font-weight:700;text-align:center;margin-bottom:8px"},
         "😴 Sto riposando, non disturbare. ("+rpgSleepRemainingLabel(STATE.rpg.hero)+")") : null,
-      grid,
+      scene, grid,
       el("div",{class:"rpg-checkpoint-note"},"Checkpoint · Profondità "+hero.checkpointDepth+" — riparti da qui"),
       el("button",{class:"pixel-btn", disabled:sleeping, style:"margin-top:8px", onclick:()=>rpgGo("dungeonSelect")},
         sleeping?"😴 Stai riposando...":"Scendi — scegli un dungeon")),
@@ -9272,6 +9293,67 @@ function rpgViewShop(){
     el("div",{class:"panel-heading", style:"margin-top:12px"},"Armature"), el("div",{class:"rune-divider"}), ...armorRows,
     el("div",{class:"rpg-footnote"},"«La bancarella si rinnova tra "+minutesLeft+" minuti.»"),
     el("button",{class:"pixel-btn ghost", style:"margin-top:14px", onclick:()=>rpgGo("town")}, "← Torna a Hollowmark"));
+  return rpgScreen(hero, content, {active:"town"});
+}
+
+
+/* ================= MERCATO NERO (v1.155.0) =================
+   Stock a rotazione ogni 6 ore reali, deterministico (seed = finestra da 6 h), prezzi 2-4x, sblocco liv. 8.
+   Nessun reroll gratuito; 10% merce rubata (ricercato), 5% maledetta. Niente backend: il seed rende lo stock uguale a ogni apertura. */
+const RPG_BM_WINDOW_MS=6*3600*1000;
+function rpgBmRng(seed){ let a=seed>>>0; return function(){ a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; }; }
+function rpgBmStock(level){
+  const win=Math.floor(Date.now()/RPG_BM_WINDOW_MS), rnd=rpgBmRng(win*2654435761);
+  const real=Math.random; Math.random=rnd;
+  let wares=[];
+  try{ wares=rpgRollShopWares(level+4); }catch(_e){ wares=[]; } finally{ Math.random=real; }
+  const mult=k=> k==="legendary"?6 : (k==="equip"?3.5 : 2+Math.floor(rnd()*3)*0.5);
+  wares=wares.filter(w=>w.key!=="potion").map((w,i)=>Object.assign({},w,{id:win+"-"+i,cost:{gold:Math.max(40,Math.round(w.cost.gold*mult(w.key)))},black:true}));
+  const pick=[]; const pool=wares.slice();
+  while(pool.length && pick.length<6){ pick.push(pool.splice(Math.floor(rnd()*pool.length),1)[0]); }
+  return {win, wares:pick};
+}
+function rpgViewBlackMarket(){
+  const hero = rpgDerivedHero(rpgHero(), rpgInv());
+  const back=el("button",{class:"pixel-btn ghost", style:"margin-top:14px", onclick:()=>rpgGo("town")}, "← Torna a Hollowmark");
+  if(hero.level<8){
+    return rpgScreen(hero, el("div",{class:"pixel-panel frame-ornate rpg-panel"},
+      el("div",{class:"rpg-panel-title"}, el("h3",{class:"rpg-title"},"Mercato nero"), el("p",{class:"muted"},"La tenda viola è chiusa. «Torna quando avrai un nome, ragazzo.»")),
+      el("p",{class:"rpg-footnote"},"Si sblocca al livello 8 (ora sei al "+hero.level+")."), back), {active:"town"});
+  }
+  const st=rpgBmStock(hero.level);
+  if(!STATE.rpg.bmSold || STATE.rpg.bmSold.win!==st.win) STATE.rpg.bmSold={win:st.win, ids:[]};
+  const left=st.wares.filter(w=>!STATE.rpg.bmSold.ids.includes(w.id));
+  const minutes=Math.max(0,Math.ceil(((st.win+1)*RPG_BM_WINDOW_MS-Date.now())/60000));
+  function buy(w){
+    if(hero.gold<w.cost.gold) return toast("Ti mancano "+(w.cost.gold-hero.gold)+" monete d'oro.");
+    const r=Math.random();
+    STATE.rpg.hero.gold-=w.cost.gold;
+    STATE.rpg.bmSold.ids.push(w.id);
+    let msg="Hai acquistato "+w.name+".";
+    if(r<0.05){ msg="La merce era maledetta: "+w.name+" si è sbriciolata in cenere nera."; }
+    else {
+      if(w.key==="herbBundle") STATE.rpg.hero.herbs=(STATE.rpg.hero.herbs||0)+4;
+      else if(w.key==="oreBundle") STATE.rpg.hero.ore=(STATE.rpg.hero.ore||0)+3;
+      else if(w.key==="guardpotion") STATE.rpg.hero.acBonus=(STATE.rpg.hero.acBonus||0)+2;
+      else if(w.key==="warhorn") STATE.rpg.hero.atkBonus=(STATE.rpg.hero.atkBonus||0)+2;
+      else if(w.key==="equip"){ STATE.rpg.inventory.push(rpgMakeEquip(w.tpl)); }
+      else if(w.key==="legendary"){ STATE.rpg.inventory.push(w.legendaryItem); if(!STATE.rpg.legendaryCodex) STATE.rpg.legendaryCodex=[]; STATE.rpg.legendaryCodex.push({name:w.legendaryItem.name,grade:w.legendaryItem.legendaryGrade,slot:w.legendaryItem.slot,ts:Date.now()}); }
+      else STATE.rpg.hero.potions=(STATE.rpg.hero.potions||0)+1;
+      if(r<0.15) msg+=" Era merce rubata: le guardie ti hanno visto, sii prudente.";
+    }
+    try{ (STATE.rpg.log=STATE.rpg.log||[]).unshift("Mercato nero: "+msg); }catch(_e){}
+    rpgGo("blackmarket"); toast(msg);
+  }
+  const rows=left.map(w=>el("div",{class:"rpg-b44-row"},
+    el("div",{class:"rpg-b44-row-main"}, el("div",{class:"rpg-b44-row-name"},w.name), el("div",{class:"rpg-b44-row-sub"},w.sub||"")),
+    el("button",{class:"rpg-b44-price"+(hero.gold<w.cost.gold?" cant":""), onclick:()=>buy(w)}, "🪙"+w.cost.gold)));
+  const content=el("div",{class:"pixel-panel frame-ornate rpg-panel"},
+    el("div",{class:"rpg-panel-title"}, el("h3",{class:"rpg-title"},"Mercato nero"), el("p",{class:"muted"},"«Niente domande, niente ricevute.»")),
+    el("div",{class:"rpg-resline"}, el("span",{},"🪙 "+hero.gold)),
+    el("div",{class:"panel-heading"},"Merce rara"), el("div",{class:"rune-divider"}),
+    rows.length? el("div",{},...rows) : el("p",{class:"muted small"},"Hai ripulito la tenda. Torna alla prossima rotazione."),
+    el("div",{class:"rpg-footnote"},"Prezzi alti e qualche rischio: il 10% della merce è rubata, il 5% è maledetta. Nuova merce tra "+Math.floor(minutes/60)+" h "+(minutes%60)+" min."), back);
   return rpgScreen(hero, content, {active:"town"});
 }
 
@@ -35005,7 +35087,7 @@ const TAC_PASSIVES = [
   {id:"ira_interiore",job:"barbaro",name:"Ira Interiore",ap:140,gen:true,mulAtk:0.12,below:0.5,desc:"+12% attacco sotto metà PF."}
 ];
 var TAC_JOB_KIND_ADV,TAC_PROFILE_ADV;
-/* ---------- 1.154.0: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
+/* ---------- 1.155.0: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
 Object.assign(TAC_JOBS,{
   paladino:{name:"Paladino",from:"Fighter",adv:["guerriero","chierico"],role:"Tank/cura",res:"pt",mov:4,jmp:2,spd:0,hp:1.25,atk:0.95,mat:0.85,def:1.25,rsd:1.15,weapons:["spada","mazza","lancia"],armor:["media","pesante"]},
   duellante:{name:"Duellante",from:"Fighter",adv:["guerriero","ladro"],role:"Mischia/mobilità",res:"pt",mov:5,jmp:3,spd:2,hp:1.0,atk:1.15,mat:0.5,def:1.0,rsd:0.95,weapons:["spada","pugnale","lancia"],armor:["leggera","media"]},
@@ -35243,6 +35325,12 @@ const DEPLOY3={cripta_01:[[1,7],[2,7],[3,7],[4,7],[1,6],[2,6],[3,6],[4,6]],bosco
 
 Object.assign(TAC_MAPS,MAPS7);
 (function(){ const ex={cripta_01:{lv:[4,6],par:10},bosco_02:{lv:[4,6],par:10},fogne_03:{lv:[4,6],par:12}}; Object.keys(DEPLOY3).forEach(id=>{ TAC_MAPS[id].d=DEPLOY3[id]; Object.assign(TAC_MAPS[id],ex[id]); }); TAC_MAPS.cripta_01.name="Cripta Sommersa"; })();
+(function(){ /* 1.155.0: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
+  const pick={cripta_01:2,bosco_02:2,fogne_03:3,miniere_04:2,fortezza_07:3,santuario_08:2};
+  Object.keys(pick).forEach(id=>{ const M=TAC_MAPS[id]; if(!M||!M.t) return; const occ=(M.a||[]).concat((M.e||[]).map(e=>[e[0],e[1]])).concat(M.d||[]); const cand=[];
+    for(let y=1;y<M.h-1;y++) for(let x=1;x<M.w-1;x++){ const ch=M.t[y][x]; if(ch!=="s"&&ch!=="g") continue; if(occ.some(o=>Math.abs(o[0]-x)+Math.abs(o[1]-y)<=2)) continue; cand.push([x,y,(x*31+y*17+id.length*7)%23]); }
+    cand.sort((a,b)=>a[2]-b[2]); const used=[]; for(const c of cand){ if(used.length>=pick[id]) break; if(used.some(u=>Math.abs(u[0]-c[0])+Math.abs(u[1]-c[1])<3)) continue; used.push(c); const row=M.t[c[1]]; M.t[c[1]]=row.slice(0,c[0])+"t"+row.slice(c[0]+1); } });
+})();
 const TAC_MAP_ORDER=["cripta_01","bosco_02","fogne_03","miniere_04","gelo_05","cimitero_06","fortezza_07","santuario_08","ponte_09","trono_10"];
 function tacParseMap(m){
   const g = [];
@@ -37388,12 +37476,12 @@ function create(host, opt){
     g.globalAlpha=v.alpha; }
   function drawPainted(u,v,now,ps,sx,sy,flip,back){
     const A=window.MRTAC_ART, dead=!u.alive||v.rot>0;
-    const im=A.get(ps+"_"+(dead?"ko":v.pp>0?"atk":back?"back":"idle"))||A.get(ps+"_idle"); if(!im) return;
+    const im=A.get(ps+"_"+(dead?"ko":v.pp>0?"atk":back?"back":"idle"))||A.get(ps+"_idle"); if(!im) return; const noPose=!A.get(ps+"_ko");
     const sc=pScale(ps,u), w=im.width*sc, h=im.height*sc, fy=255/264*h;
     const bob=(v.walk>0&&!reduced)?-Math.abs(Math.sin(now/105))*1.5:0, br=(!v.walk&&!v.pp&&u.alive&&!reduced)?1+0.012*Math.sin(now/520+v.ph):1;
     const flash=v.flash>0, base=flash?SPR().flash(im):im;
     g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high"; g.globalAlpha=v.alpha;
-    g.save(); g.translate(sx,sy+3+bob); if(flip) g.scale(-1,1); g.scale(1,br); g.drawImage(base,-w/2,-fy,w,h);
+    g.save(); g.translate(sx,sy+3+bob); if(flip) g.scale(-1,1); if(noPose&&dead){ g.rotate(1.45); g.globalAlpha=v.alpha*0.85; } else if(noPose&&v.pp>0){ g.translate(Math.sin(v.pp*3)*5,-2); } g.scale(1,br); g.drawImage(base,-w/2,-fy,w,h);
     if(!flash&&u.alive&&u.status){ const ch=u.status.congelamento, pa=u.status.paralisi&&(((now/90)|0)&3)===0, col=ch?"#bfe6ff":pa?"#ffe85a":null; if(col){ g.globalAlpha=(ch?0.28:0.35)*v.alpha; g.drawImage(tinted(im,col),-w/2,-fy,w,h); } }
     g.restore(); g.globalAlpha=1; g.imageSmoothingEnabled=false; }
   function drawUnit(u,v,now){
@@ -37668,7 +37756,18 @@ function play(name){
     master.gain.value=0.22*c.vol*2.2; f(); return true;
   }catch(e){ return false; }
 }
-return {play,unlock,ready,has(){ return !!ctx; },names:Object.keys(SND),cfg,level(){ return master?master.gain.value:null; }};
+/* musica a 8-bit procedurale (opzionale, spenta di default, nasce solo dopo un gesto dell'utente) */
+let mTmr=0, mStep=0, mNext=0, mGain=null;
+const SCALE=[0,2,3,5,7,8,10], PROG=[[57,0],[53,0],[48,0],[55,0]];
+function mnote(m,t,d,type,v){ const os=ctx.createOscillator(); os.type=type; os.frequency.value=440*Math.pow(2,(m-69)/12); const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v,t+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+d); os.connect(g); g.connect(mGain); os.start(t); os.stop(t+d+0.05); }
+function mtick(){ if(!ctx||ctx.state!=="running"||!mGain){ return; } const sp=0.19; while(mNext<ctx.currentTime+0.35){ const bar=(mStep>>4)&3, st=mStep&15, root=PROG[bar][0]; const rn=[0,4,7,12];
+    if(st%4===0) mnote(root-12,mNext,sp*3.5,"triangle",0.5);
+    if(st%2===0) mnote(root+[0,7,12,7][(st>>1)&3]+(bar===1?0:0),mNext,sp*1.6,"square",0.09);
+    const h=((mStep*2654435761)>>>0)%100; if(st%4===2||h<22){ const deg=SCALE[((mStep>>1)+bar*2+(h%3))%7]; mnote(root+12+deg,mNext,sp*2,"triangle",0.16); }
+    mNext+=sp; mStep++; } }
+function music(on){ try{ if(!on){ if(mTmr){ clearInterval(mTmr); mTmr=0; } if(mGain){ try{ mGain.gain.value=0; }catch(e){} } return; } if(!ctx||ctx.state!=="running") return; const c=cfg(); const t=(STATE.rpg&&STATE.rpg.tfx)||{}; if(!c.on||t.music!==true) return;
+  if(!mGain){ mGain=ctx.createGain(); mGain.connect(ctx.destination); } mGain.gain.value=0.045*(c.vol*1.4+0.1); if(mTmr) return; mNext=ctx.currentTime+0.05; mStep=0; mTmr=setInterval(mtick,120); }catch(e){} }
+return {play,music,unlock,ready,has(){ return !!ctx; },names:Object.keys(SND),cfg,level(){ return master?master.gain.value:null; }};
 })();
 
 var MRTAC=(function(){
@@ -37951,9 +38050,9 @@ function build(tb){
   setTimeout(()=>{ sizeNow(); R.fit(); pump(); },30);
   refresh();
 }
-function teardown(){ if(!M) return; try{ M.ro&&M.ro.disconnect(); document.removeEventListener("keydown",M.kd); M.R.destroy(); M.root.remove(); }catch(e){} M=null; }
+function teardown(){ if(!M) return; try{ M.ro&&M.ro.disconnect(); document.removeEventListener("keydown",M.kd); M.R.destroy(); M.root.remove(); }catch(e){} M=null; try{ MRTAC_SFX.music(false); }catch(e){} }
 function sizeNow(){ if(!M) return; const r=M.stage.getBoundingClientRect(); if(r.width>50&&r.height>50) M.R.size(r.width,r.height); }
-function btn(t,label,fn,cls){ const b=$("button",cls||"tac-btn",t); b.type="button"; if(label) b.setAttribute("aria-label",label); b.onclick=function(e){ MRTAC_SFX.unlock(); MRTAC_SFX.play("ui"); return fn.call(this,e); }; return b; }
+function btn(t,label,fn,cls){ const b=$("button",cls||"tac-btn",t); b.type="button"; if(label) b.setAttribute("aria-label",label); b.onclick=function(e){ MRTAC_SFX.unlock(); MRTAC_SFX.play("ui"); try{ MRTAC_SFX.music(!!M); }catch(_){} return fn.call(this,e); }; return b; }
 function actor(){ return C.tacUnit(M.st,M.st.active); }
 function actorXY(){ const a=actor(); return a?[a.x,a.y]:[0,0]; }
 function isMine(){ const a=actor(); return a&&a.ally&&!M.st.over; }
@@ -38288,6 +38387,7 @@ function openMenu(){
   row.append(btn("Auto (questa unità)","Auto",()=>{closeModal();auto();},"tac-btn cx"),
     btn(rpgSfxOn()?"Audio: sì":"Audio: no","Audio",()=>{ STATE.rpg.sfxOn=!rpgSfxOn(); persist(); closeModal(); },"tac-btn cx"),
     btn((STATE.rpg.tfx&&STATE.rpg.tfx.fx==="low")?"Effetti: ridotti":"Effetti: pieni","Effetti",()=>{ const t=tfxS(); t.fx=t.fx==="low"?"full":"low"; M.R.setFx(t.fx); persist(); closeModal(); },"tac-btn cx"),
+    btn((STATE.rpg.tfx&&STATE.rpg.tfx.music===true)?"Musica: sì":"Musica: no","Musica",()=>{ const t=tfxS(); t.music=!t.music; persist(); try{ MRTAC_SFX.music(!!t.music); }catch(e){} closeModal(); },"tac-btn cx"),
     btn("Obiettivo e leggi","Obiettivo",()=>{ closeModal(); openLaws(); },"tac-btn cx"),
     btn("Ritirata","Ritirata",()=>{ if(!window.confirm("Ti ritiri dalla battaglia? Perdi il 10% dell'oro e nessuna ricompensa."+(M.meta&&M.meta.mission?" L'incarico resta disponibile.":" I nemici restano sulla mappa."))) return; retreat(); },"tac-btn cx"),
     btn("Continua","Continua",closeModal,"tac-btn"));
@@ -38493,7 +38593,7 @@ function coEmporio(root){
 }
 
 
-/* ---------- 1.154.0: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
+/* ---------- 1.155.0: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
 const EXP_DEFS=[
   {id:"pattuglia",n:"Pattuglia dei sentieri",d:1,min:10,txt:"Una ronda attorno al villaggio contro banditi e lupi."},
   {id:"scorta",n:"Scorta della carovana",d:2,min:30,txt:"Accompagna un mercante fino al passo di montagna."},
@@ -55720,7 +55820,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.154.0";
+    var __me="1.155.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -55764,7 +55864,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.154.0";
+var ROLLONE_CONTENT_VERSION = "1.155.0";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
