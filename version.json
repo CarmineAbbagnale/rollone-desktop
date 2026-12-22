@@ -1,1 +1,10 @@
-{"version": "1.166.0", "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html", "sha256": "90a4cc299a9fd7f38064ca1e4564554787f0b25e5082b2037441c317600c6eeb", "apk": {"minVersionName": "1.12.3", "downloadUrl": "https://mythrender.it/la-mia-app/#download", "notice": "Novità 1.166: dungeon isometrico con la grafica dipinta della battaglia tattica, nuovi oggetti e barra azioni."}}
+{
+  "version": "1.167.0",
+  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
+  "sha256": "2c58fd446dfce894669bed7dd9181cd756b285b7377598a467609a4711f7d175",
+  "apk": {
+    "minVersionName": "1.12.3",
+    "downloadUrl": "https://mythrender.it/la-mia-app/#download",
+    "notice": "Novità 1.166: dungeon isometrico con la grafica dipinta della battaglia tattica, nuovi oggetti e barra azioni."
+  }
+}
