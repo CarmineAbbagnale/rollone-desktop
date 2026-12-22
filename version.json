@@ -1,10 +1,1 @@
-{
- "version": "1.163.0",
- "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "058866fe25429b03491ec96b1fc978d929514b9d9ba6b911e4c0d6dda6420d46",
- "apk": {
-  "minVersionName": "1.12.3",
-  "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.163: gestione community dal profilo utente con silenzio a ore, ban a giorni e ban permanente."
- }
-}
+{"version": "1.164.0", "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html", "sha256": "c7429d908a9d0186bdc5d065758b3480000174d98e3a61437cdc5cb072bfd9c5", "apk": {"minVersionName": "1.12.3", "downloadUrl": "https://mythrender.it/la-mia-app/#download", "notice": "Novità 1.164: auto play in battaglia, 5000 monete iniziali, primi livelli più equilibrati e personaggi che non affondano più nel terreno."}}

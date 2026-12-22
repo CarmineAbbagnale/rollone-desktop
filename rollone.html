@@ -2791,7 +2791,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){.vtt-sidebar{transition:none}}
 
-/* === v1.163.0 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
+/* === v1.164.0 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
 .rpg-bottomnav{background:linear-gradient(180deg,#304967 0%,#18283F 100%)!important;border-top:2px solid #D8B66A!important;box-shadow:inset 0 1px 0 #405A73,0 -2px 0 #60482B;min-height:68px}
 .rpg-navbtn{color:#AEBAC8!important;font-family:Trebuchet MS,Verdana,sans-serif;font-size:12px;min-height:48px;border-radius:6px;transition:transform .12s,background .12s}
 .rpg-navbtn:active{transform:translateY(1px)}
@@ -2816,7 +2816,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 .dice-preset .sw{width:16px;height:16px;border-radius:50%;border:1px solid #F4D995}
 .dice-preset.on{box-shadow:0 0 0 2px #F4D995}
 
-/* === v1.163.0 VISUAL IDENTITY 2.0 (tema scuro): blu notte + oro antico, schede satinate, bordi sottili, pulsanti con rilievo.
+/* === v1.164.0 VISUAL IDENTITY 2.0 (tema scuro): blu notte + oro antico, schede satinate, bordi sottili, pulsanti con rilievo.
    Palette e proporzioni dalla proposta di ChatGPT: oro solo per valori, selezioni, titoli e azioni primarie. === */
 [data-theme="dark"]{
   --bg:#0B101B; --bg2:#080B13; --parch:#101827; --panel:#101827; --panel2:#0C1422;
@@ -2893,7 +2893,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 [data-theme="dark"] .btn.green{background:linear-gradient(180deg,#2D6B52,#1B4636);border-color:#65B78B;color:#DFF3E8}
 [data-theme="dark"] .hero-stat-val{color:#E8D19B}
 
-/* --- v1.163.0: scheda personaggio come nel mockup (Gemini/GPT): caratteristiche a riquadri oro, cornice ornata, ordine delle sezioni --- */
+/* --- v1.164.0: scheda personaggio come nel mockup (Gemini/GPT): caratteristiche a riquadri oro, cornice ornata, ordine delle sezioni --- */
 .sheet-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;align-items:start}
 .sheet-grid>*{grid-column:1/-1;min-width:0}
 .sheet-grid>.card:nth-child(1){order:0}
@@ -2988,7 +2988,7 @@ button,a,[role=button]{touch-action:manipulation}
 @media(max-width:899px){.sb-profile.has-char{display:none}.sidebar{padding-right:8px}}
 
 .mr-art-portrait{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
-/* === v1.163.0 Visual Identity 2.0, variante chiara "Pergamena": stessa struttura del tema scuro, colori carta e oro === */
+/* === v1.164.0 Visual Identity 2.0, variante chiara "Pergamena": stessa struttura del tema scuro, colori carta e oro === */
 :root:not([data-theme="dark"]) .card{background:linear-gradient(145deg,rgba(255,255,255,.7),rgba(255,250,240,.35) 60%),#FBF5EA;border:1px solid #E1CFA6;border-radius:14px;
   box-shadow:0 3px 10px rgba(120,90,50,.12),inset 0 1px 0 rgba(255,255,255,.8)}
 :root:not([data-theme="dark"]) .btn{background:#FFFDF8;border:1px solid #D8BF8F;color:#4A3410;border-radius:8px;font-weight:650;box-shadow:0 1px 2px rgba(120,90,50,.15)}
@@ -3024,7 +3024,7 @@ button,a,[role=button]{touch-action:manipulation}
 [data-theme="dark"] #app>*:first-child,[data-theme="dark"] main>*:first-child{animation:viScreenIn .22s cubic-bezier(.16,1,.3,1)}
 @media (prefers-reduced-motion:reduce){[data-theme="dark"] .btn,[data-theme="dark"] .nav-item{transition:none}[data-theme="dark"] #app>*:first-child,[data-theme="dark"] main>*:first-child{animation:none}}
 
-/* --- allineamento puntuale alle specifiche di GPT (v1.163.0) --- */
+/* --- allineamento puntuale alle specifiche di GPT (v1.164.0) --- */
 [data-theme="dark"] .card{background:linear-gradient(145deg,rgba(255,255,255,.025),transparent 60%),#101827;border:1px solid #202C3E;border-radius:14px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 3px 8px rgba(0,0,0,.25)}
 [data-theme="dark"] .card:hover{border-color:rgba(199,164,92,.4)}
@@ -6530,7 +6530,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.163.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.164.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7655,7 +7655,7 @@ function rpgNewHero(name, race, klass, scores, gender){
   const hp = cls.hpBase + mod(stats.con);
   return {
     name, race, klass, gender: (gender==="F"?"F":"M"), title:"Viandante di Hollowmark", backstory: rpgGenerateBackstory(name, race, klass), level:1, xp:0,
-    gold:1000, potions:1, herbs:0, ore:0,
+    gold:5000, potions:1, herbs:0, ore:0,
     str:stats.str, dex:stats.dex, con:stats.con, int:stats.int, wis:stats.wis, cha:stats.cha,
     maxHp:hp, hp, ac:10+mod(stats.dex),
     weapon:cls.weapon, weaponTier:0, weaponPlus:0, armorTier:0, armorPlus:0,
@@ -8010,7 +8010,7 @@ function speciesClassArtUrl(specieIt,classeIt,gender){
   // 2) ritratto generato apposta per l'app principale (chiave italiana), quando esiste
   const keyIt=specieIt+"|"+classeIt+suffix;
   if(SPECIES_CLASS_ART.has(keyIt)) return SPECIES_CLASS_ART_BASE+monsterSplashSlug(keyIt.replace(/\|/g,"_"))+".jpg";
-  // 3) ritratto di specie (v1.163.0): un volto M e uno F per ogni specie senza arte di classe
+  // 3) ritratto di specie (v1.164.0): un volto M e uno F per ogni specie senza arte di classe
   const sl=SPECIES_ONLY_ART[specieIt];
   if(sl) return SPECIES_CLASS_ART_BASE+"sp_"+sl+(gender==="F"?"_f":"")+".jpg";
   return null; // nessun ritratto: chi chiama ricade sulla sagoma SVG di sempre
@@ -8750,7 +8750,7 @@ function rpgAdventureLogPanel(n){
     el("div",{class:"rpg-adventure-log-title"},"Diario di viaggio"),
     ...lines.map(t=>el("div",{class:"rpg-adventure-log-line"}, t)));
 }
-function rpgHero(){ return STATE.rpg.hero; }
+function rpgHero(){ const h=STATE.rpg.hero; if(h&&!STATE.rpg.gold5k){ STATE.rpg.gold5k=1; if((h.level||1)<=5&&(h.gold||0)<5000) h.gold=5000; } return h; }
 function rpgInv(){ return STATE.rpg.inventory; }
 function rpgEquipped(hero, slot){ const id=hero.equipment&&hero.equipment[slot]; return id ? rpgInv().find(i=>i.id===id) : null; }
 
@@ -9550,7 +9550,7 @@ function rpgViewShop(){
 }
 
 
-/* ================= MERCATO NERO (v1.163.0) =================
+/* ================= MERCATO NERO (v1.164.0) =================
    Stock a rotazione ogni 6 ore reali, deterministico (seed = finestra da 6 h), prezzi 2-4x, sblocco liv. 8.
    Nessun reroll gratuito; 10% merce rubata (ricercato), 5% maledetta. Niente backend: il seed rende lo stock uguale a ogni apertura. */
 const RPG_BM_WINDOW_MS=6*3600*1000;
@@ -14164,7 +14164,7 @@ function socLanding(){
   w.append(c); return w;
 }
 
-/* ================= STAFF COMMUNITY (v1.163.0) =================
+/* ================= STAFF COMMUNITY (v1.164.0) =================
    Ruoli nel database (user_roles), controlli solo lato server (RPC SECURITY DEFINER).
    Il client mostra il pannello in base a my_staff_role(), ma ogni azione è riautorizzata dal DB. */
 const MR_STAFF={role:null,loaded:false,tab:"Staff",data:{},msg:""};
@@ -14246,7 +14246,7 @@ function staffPanel(){
   return card;
 }
 
-/* ===== Gestione utente per lo staff (sanzioni) v1.163.0 ===== */
+/* ===== Gestione utente per lo staff (sanzioni) v1.164.0 ===== */
 async function staffMySanctions(){ const sb=mpClient(); if(!sb||!MP_USER_ID||MR_STAFF.sanLoaded) return; MR_STAFF.sanLoaded=true;
   try{ const {data}=await sb.rpc("my_sanctions"); MR_STAFF.mine=data||[]; if(MR_STAFF.mine.length&&STATE.view==="community") render(); }catch(e){} }
 function staffSanctionBanner(){
@@ -35475,7 +35475,7 @@ const TAC_PASSIVES = [
   {id:"ira_interiore",job:"barbaro",name:"Ira Interiore",ap:140,gen:true,mulAtk:0.12,below:0.5,desc:"+12% attacco sotto metà PF."}
 ];
 var TAC_JOB_KIND_ADV,TAC_PROFILE_ADV;
-/* ---------- 1.163.0: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
+/* ---------- 1.164.0: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
 Object.assign(TAC_JOBS,{
   paladino:{name:"Paladino",from:"Fighter",adv:["guerriero","chierico"],role:"Tank/cura",res:"pt",mov:4,jmp:2,spd:0,hp:1.25,atk:0.95,mat:0.85,def:1.25,rsd:1.15,weapons:["spada","mazza","lancia"],armor:["media","pesante"]},
   duellante:{name:"Duellante",from:"Fighter",adv:["guerriero","ladro"],role:"Mischia/mobilità",res:"pt",mov:5,jmp:3,spd:2,hp:1.0,atk:1.15,mat:0.5,def:1.0,rsd:0.95,weapons:["spada","pugnale","lancia"],armor:["leggera","media"]},
@@ -35713,7 +35713,7 @@ const DEPLOY3={cripta_01:[[1,7],[2,7],[3,7],[4,7],[1,6],[2,6],[3,6],[4,6]],bosco
 
 Object.assign(TAC_MAPS,MAPS7);
 (function(){ const ex={cripta_01:{lv:[4,6],par:10},bosco_02:{lv:[4,6],par:10},fogne_03:{lv:[4,6],par:12}}; Object.keys(DEPLOY3).forEach(id=>{ TAC_MAPS[id].d=DEPLOY3[id]; Object.assign(TAC_MAPS[id],ex[id]); }); TAC_MAPS.cripta_01.name="Cripta Sommersa"; })();
-(function(){ /* 1.163.0: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
+(function(){ /* 1.164.0: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
   const pick={cripta_01:2,bosco_02:2,fogne_03:3,miniere_04:2,fortezza_07:3,santuario_08:2};
   Object.keys(pick).forEach(id=>{ const M=TAC_MAPS[id]; if(!M||!M.t) return; const occ=(M.a||[]).concat((M.e||[]).map(e=>[e[0],e[1]])).concat(M.d||[]); const cand=[];
     for(let y=1;y<M.h-1;y++) for(let x=1;x<M.w-1;x++){ const ch=M.t[y][x]; if(ch!=="s"&&ch!=="g") continue; if((()=>{ for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++){ const r=M.t[y+dy]; const c=r&&r[x+dx]; if(c&&"wbc".indexOf(c)>=0) return true; } return false; })()) continue; /* mai su passaggi obbligati vicino ad acqua o muri */ if(occ.some(o=>Math.abs(o[0]-x)+Math.abs(o[1]-y)<=2)) continue; cand.push([x,y,(x*31+y*17+id.length*7)%23]); }
@@ -35782,7 +35782,7 @@ const TAC_MONSTER_TABLE = {
 const TAC_TIER_MUL = {"Comune":1.0,"Non comune":1.08,"Raro":1.18,"Epico":1.32,"Leggendario":1.5};
 const TAC_HP_ENEMY = 0.85;
 
-function tacEnemyLevel(heroLevel, depth){ return Math.max(1, Math.round(0.75*heroLevel + 1.5*depth)); }
+function tacEnemyLevel(heroLevel, depth){ if(heroLevel<=3) return Math.max(1, Math.round(0.7*heroLevel + 1.1*depth - 0.4)); return Math.max(1, Math.round(0.75*heroLevel + 1.5*depth)); }
 
 /* enemy: oggetto di rpgScaleMonster/rpgRollBoss; mon: riga di RPG_MONSTERS (o null per i boss) */
 function tacEnemyOpts(enemy, mon, heroLevel, depth){
@@ -35795,7 +35795,7 @@ function tacEnemyOpts(enemy, mon, heroLevel, depth){
     str:10,dex:10,con:10,int:10,wis:10,cha:10,
     kind: row[0]==="e_mago" ? "magic" : (row[5]>1 ? "ranged" : "melee"),
     rmin:row[5], rmax:row[6], mov:row[1], jmp:row[2], spdAdd:row[3], elem:row[4],
-    hpMul: TAC_HP_ENEMY*tier*(elite?1.6:1)*(boss?4:1)*(1+Math.min(0.32,heroLevel*0.009)), atkMul: (elite?1.2:1)*(boss?1.15:1)*(0.9+0.1*tier)*(1+Math.min(0.08,heroLevel*0.003)),
+    hpMul: TAC_HP_ENEMY*tier*(elite?1.6:1)*(boss?4:1)*(1+Math.min(0.32,heroLevel*0.009))*((heroLevel<=3&&!boss)?0.82:1), atkMul: (elite?1.2:1)*(boss?1.15:1)*(0.9+0.1*tier)*(1+Math.min(0.08,heroLevel*0.003)),
     sprite: enemy.sprite||"goblin", family: (mon&&mon.family)||"Umanoidi", elite, boss, ref:enemy,
     baseName:nm, skills: (TAC_MON_SKILLS_OF[nm]||(boss?["frantumaossa_o","grido_guerra"]:["randellata"])).slice(), profile: boss?"boss":(TAC_MON_PROFILE[nm]||"aggressivo"), permRegen: nm==="Troll"
   };
@@ -36997,7 +36997,7 @@ function tacSpecCreature(spec, L, idx){
 }
 /* nemici di una missione: elenco di {enemy,mon,dl} pronto per tacEnemyOpts (nessun Math.random) */
 function tacMissionEnemies(mapId, L, rank, nAl){
-  const M=TAC_MAPS[mapId], out=[], isB=M.e.some(e=>/boss:/.test(e[2])), want=isB?Math.max(3,Math.min(M.e.length,(nAl||3)-1)):Math.max(4,Math.min(M.e.length,(nAl||3)+2));
+  const M=TAC_MAPS[mapId], out=[], isB=M.e.some(e=>/boss:/.test(e[2])), early=(L<=3), want=isB?Math.max(early?2:3,Math.min(M.e.length,(nAl||3)-1)):Math.max(early?2:4,Math.min(M.e.length,(nAl||3)+(early?0:2)));
   const bossI=[], rest=[]; M.e.forEach((e,i)=>{ (/boss:/.test(e[2])?bossI:rest).push(i); });
   const sel=bossI.concat(rest).slice(0,want).sort((a,b)=>a-b), depth=1+0.55*(rank-1);
   sel.forEach(i=>{ const e=M.e[i], c=tacSpecCreature(e[2],L,i), dl=e[3]|0;
@@ -38014,7 +38014,7 @@ function create(host, opt){
     const ccx=Math.round(cam.x)-sxo, ccy=Math.round(cam.y)-syo, ox=W/2-ccx, oy=H/2-ccy, fl=!reduced;
     order.length=0; trapMap.clear(); (st.traps||[]).forEach(t=>trapMap.set(t.x+","+t.y,t.team));
     st.units.forEach(u=>{ let v=vis.get(u.id); if(!v){ R.syncUnit(u); v=vis.get(u.id); v.alpha=0; } if(v.alpha>0.01||(u.crystal&&!u.alive&&!u.gone)) order.push(u); });
-    order.sort((a,b)=>{const va=vis.get(a.id),vb=vis.get(b.id);return rdep(va.x,va.y)-rdep(vb.x,vb.y)||va.z-vb.z;});
+    order.sort((a,b)=>{const va=vis.get(a.id),vb=vis.get(b.id);return (va.y+va.x)*0+rdep(va.x,va.y)-rdep(vb.x,vb.y)||va.z-vb.z;});
     let ui=0; const rw=rot%2?map.h:map.w, rh=rot%2?map.w:map.h, nd=rw+rh-1, ph=(now/210)|0;
     for(let d=0;d<nd;d++){
       for(let X=Math.max(0,d-rh+1);X<=Math.min(rw-1,d);X++){
@@ -38029,7 +38029,7 @@ function create(host, opt){
         if(trapMap.size&&trapMap.has(x+","+y)){ const ty2=ty+t.up-8; g.fillStyle="#0b0706"; g.fillRect(tx+11,ty2+5,10,6); g.fillStyle=trapMap.get(x+","+y)==="a"?"#7fd06a":"#e0553c"; g.fillRect(tx+12,ty2+6,8,1); g.fillRect(tx+12,ty2+9,8,1); g.fillRect(tx+15,ty2+5,2,6); }
         if(cursor&&cursor.x===x&&cursor.y===y){ drawHL(6,tx,ty+t.up-8); }
       }
-      while(ui<order.length){ const v=vis.get(order[ui].id); if(Math.round(rdep(v.x,v.y))>d && !(d===nd-1)) break; if(Math.round(rdep(v.x,v.y))>d) break; drawUnit(order[ui],v,now); ui++; }
+      while(ui<order.length){ const v=vis.get(order[ui].id); if(Math.ceil(rdep(v.x,v.y)-1e-6)>d) break; drawUnit(order[ui],v,now); ui++; }
     }
     while(ui<order.length){ drawUnit(order[ui],vis.get(order[ui].id),now); ui++; }
     /* torce: fiamme animate sulle colonne */
@@ -38362,9 +38362,9 @@ function startFromDungeon(key, enemy){
   const keys=[key], list=[enemy];
   if(map&&map.monsters&&!enemy.boss){
     const [tx,ty]=key.split(",").map(Number);
-    Object.keys(map.monsters).forEach(k=>{ if(k===key||list.length>=slots-1) return; const m=map.monsters[k]; if(!m||m.boss||!m.alert) return; const [x,y]=k.split(",").map(Number); if(Math.abs(x-tx)+Math.abs(y-ty)<=3){ keys.push(k); list.push(m); } });
+    Object.keys(map.monsters).forEach(k=>{ if(k===key||list.length>=slots-1||(hero.level<=3&&list.length>=2)) return; const m=map.monsters[k]; if(!m||m.boss||!m.alert) return; const [x,y]=k.split(",").map(Number); if(Math.abs(x-tx)+Math.abs(y-ty)<=3){ keys.push(k); list.push(m); } });
   }
-  const want=Math.min(slots,nAl+((depth>=3&&!enemy.boss)?1:0));
+  const early=(hero.level<=3&&!enemy.boss); const want=Math.min(slots,early?Math.max(2,nAl-1):nAl+((depth>=3&&!enemy.boss)?1:0));
   const pool=(dg&&dg.pool&&dg.pool.length)?dg.pool:["Goblin"];
   while(list.length<want){ const nm=pool[Math.floor(Math.random()*pool.length)]; const e=rpgScaleMonster(rpgMonsterData(nm),depth,dg,false); list.push(e); }
   const lv=hero.level, rank=Math.max(1,Math.min(10,Math.ceil(depth/2)));
@@ -38386,7 +38386,7 @@ function startMission(id){
   const mi=C.TAC_MISSIONS.findIndex(m=>m.id===id), M0=C.TAC_MAPS[id]; if(mi<0||!M0) return false;
   if(!C.tacMissionUnlocked(tms(),mi)) { gtoast("Incarico ancora bloccato."); return false; }
   const derived=rpgDerivedHero(hero,rpgInv()); if(hero.hp<Math.max(1,derived.maxHp*0.3)){ gtoast("Sei troppo ferito: riposa prima di partire."); return false; }
-  const L=hero.level, rank=mi+1, seed=(Math.random()*4294967296)>>>0, members=deployed(), nAl=Math.max(3,1+members.length);
+  const L=hero.level, rank=mi+1, seed=(Math.random()*4294967296)>>>0, members=deployed(), nAl=Math.max(L<=3?2:3,1+members.length);
   const allies=buildAllies(derived,hero,seed,L,members);
   const enemies=C.tacMissionEnemies(id,L,rank,nAl).map(it=>{ let o; if(it.boss) o=C.tacBossOpts(it.boss,L+(it.dl|0),rank,{bossObj:M0.obj&&M0.obj.k==="boss"}); else o=C.tacEnemyOpts(it.enemy,it.mon,L+(it.dl|0),it.depth); o.slot=it.slot; return o; });
   const reinf=[]; if(M0.obj&&M0.obj.k==="sopravvivi"){ const base=enemies.filter(o=>!o.boss), at=M0.e.slice(0,2).map(c=>[c[0],c[1]]); [3,6].forEach(rr=>{ const o=base.slice(0,2).map(x=>{ const c=clone(x); delete c.slot; return c; }); if(o.length) reinf.push({r:rr,o,at}); }); }
@@ -38431,7 +38431,7 @@ function build(tb){
   M.info=$("div","tac-info"); M.cmd=$("div","tac-cmd");
   M.left=$("div","tac-left"); M.right=$("div","tac-right"); M.info2=$("div","tac-info"); M.log=$("div","tac-log"); M.right.append(M.info2,M.log);
   root.append(top,M.ct,M.stage,M.info,M.cmd,M.left,M.right);
-  const R=R0.create(M.stage,{onArt:()=>{ try{ M.portraits={}; refresh(); }catch(e){} },sfx:n=>MRTAC_SFX.play(n),haptic:ms=>{ try{ if(STATE.settings&&STATE.settings.haptics===false) return; if(typeof mrHaptic==="function") mrHaptic(ms); else if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} },fx:(STATE.rpg.tfx&&STATE.rpg.tfx.fx)||"full"}); M.R=R; root.addEventListener("pointerdown",()=>MRTAC_SFX.unlock(),true); root.addEventListener("keydown",()=>MRTAC_SFX.unlock(),true); M.fl=$("div","tac-float"); M.bLaw=btn("⚖","Obiettivo e leggi",openLaws,"tac-ib law"); M.fl.append(M.bSpeed,M.bZoom,btn("⟲","Ruota la vista a sinistra (Q)",()=>{M.R.rotate(-1);},"tac-ib"),btn("⟳","Ruota la vista a destra (E)",()=>{M.R.rotate(1);},"tac-ib"),btn("◎","Centra",()=>{M.R.fit();},"tac-ib"),M.bSkip,M.bLaw); M.stage.appendChild(M.fl); R.setSpeed(M.speed); R.setBattle(st); R.setIdle(()=>pump());
+  const R=R0.create(M.stage,{onArt:()=>{ try{ M.portraits={}; refresh(); }catch(e){} },sfx:n=>MRTAC_SFX.play(n),haptic:ms=>{ try{ if(STATE.settings&&STATE.settings.haptics===false) return; if(typeof mrHaptic==="function") mrHaptic(ms); else if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} },fx:(STATE.rpg.tfx&&STATE.rpg.tfx.fx)||"full"}); M.R=R; root.addEventListener("pointerdown",()=>MRTAC_SFX.unlock(),true); root.addEventListener("keydown",()=>MRTAC_SFX.unlock(),true); M.fl=$("div","tac-float"); M.bLaw=btn("⚖","Obiettivo e leggi",openLaws,"tac-ib law"); M.bAuto=btn("🤖","Auto play: l'IA gioca i tuoi personaggi (tocca per riprendere il controllo)",toggleAuto,"tac-ib"); M.fl.append(M.bAuto,M.bSpeed,M.bZoom,btn("⟲","Ruota la vista a sinistra (Q)",()=>{M.R.rotate(-1);},"tac-ib"),btn("⟳","Ruota la vista a destra (E)",()=>{M.R.rotate(1);},"tac-ib"),btn("◎","Centra",()=>{M.R.fit();},"tac-ib"),M.bSkip,M.bLaw); M.stage.appendChild(M.fl); R.setSpeed(M.speed); R.setBattle(st); R.setIdle(()=>pump());
   window.MRTAC_SPR_READY=1;
   bindInput(); sizeNow(); updateMarks(); { const mi=M.meta&&M.meta.mission&&C.TAC_MISSIONS.find(m=>m.id===M.meta.mission), o=C.TAC_OBJS[(st.obj||{k:"annienta"}).k]; R.intro(mi?mi.title:(M.meta&&M.meta.depth>=1&&st.obj&&st.obj.k==="boss"?"Il guardiano":"Battaglia"),o?o.name:""); }
   if(typeof ResizeObserver!=="undefined"){ M.ro=new ResizeObserver(()=>sizeNow()); M.ro.observe(M.stage); }
@@ -38494,7 +38494,7 @@ function pump(){
   if(st.deploying){ refresh(); return; }
   if(st.over){ M.ended=true; setTimeout(finish,250); return; }
   const a=actor(); if(!a) return;
-  if(!a.ally){
+  if(!a.ally||autoOn()){
     if(M.aiBusy) return; M.aiBusy=true;
     const ev=C.tacRunAiTurn(st); ev.forEach(logEv); M.R.play(ev); sfxFor(ev); M.aiBusy=false; refresh(); M.R.wake(); setTimeout(()=>{ if(!M.R.busy()) pump(); },0); return;
   }
@@ -38503,6 +38503,8 @@ function pump(){
   refresh();
   if(M.stage) { const need=[...document.querySelectorAll(".tac-root")]; }
 }
+function autoOn(){ return !!(STATE.rpg&&STATE.rpg.tacAuto); }
+function toggleAuto(){ STATE.rpg.tacAuto=!STATE.rpg.tacAuto; persist(); if(M){ closeModal(); M.mode="idle"; M.pend=null; clearHL(); refresh(); toast(STATE.rpg.tacAuto?"Auto play attivo: l'IA gioca i tuoi personaggi.":"Controllo manuale ripreso."); if(STATE.rpg.tacAuto) setTimeout(()=>{ if(M&&!M.R.busy()) pump(); },0); } }
 function snapshot(){ STATE.rpg.tbattle={v:1,st:clone(M.st),meta:M.meta}; M.tb=STATE.rpg.tbattle; try{persist();}catch(e){} }
 function auto(){ if(!isMine()||M.R.busy()) return; const ev=C.tacRunAiTurn(M.st); ev.forEach(logEv); M.R.play(ev); sfxFor(ev); M.mode="idle"; M.pend=null; clearHL(); refresh(); M.R.wake(); }
 
@@ -38683,7 +38685,7 @@ function refresh(){
   const map=C.TAC_MAPS[st.mapId];
   M.title.innerHTML=(M.meta&&M.meta.mission?"Incarico":"Battaglia Tattica")+"<small>"+esc(map.name)+" · "+(st.deploying?"Schieramento":"Giro "+((st.round||0)+1))+" · "+esc(C.tacObjText(st))+((st.ammTot)?" · Ammonizioni "+st.ammTot:"")+"</small>";
   if(M.bLaw){ const bd=M.bLaw.querySelector(".bd"); if(st.ammTot){ if(bd) bd.textContent=st.ammTot; else M.bLaw.appendChild($("span","bd",String(st.ammTot))); } else if(bd) bd.remove(); }
-  M.bSpeed.textContent=M.speed+"×";
+  M.bSpeed.textContent=M.speed+"×"; if(M.bAuto){ M.bAuto.classList.toggle("on",autoOn()); M.bAuto.setAttribute("aria-pressed",autoOn()?"true":"false"); M.bAuto.style.outline=autoOn()?"2px solid #ffd36a":""; M.bAuto.style.background=autoOn()?"rgba(255,211,106,.28)":""; }
   /* barra CT */
   const fc=C.tacForecast(C.tacAlive(st).map(u=>Object.assign({},u,{ct:u.id===st.active?u.ct-100:u.ct})),7);
   const seq=a?[a].concat(fc.map(x=>C.tacUnit(st,x.id))):fc.map(x=>C.tacUnit(st,x.id));
@@ -38983,7 +38985,7 @@ function coEmporio(root){
 }
 
 
-/* ---------- 1.163.0: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
+/* ---------- 1.164.0: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
 const EXP_DEFS=[
   {id:"pattuglia",n:"Pattuglia dei sentieri",d:1,min:10,txt:"Una ronda attorno al villaggio contro banditi e lupi."},
   {id:"scorta",n:"Scorta della carovana",d:2,min:30,txt:"Accompagna un mercante fino al passo di montagna."},
@@ -40405,7 +40407,7 @@ const CLASS_CREST_COLOR={
 };
 function crestColorFor(c){ return CLASS_CREST_COLOR[c&&c.cls]||0x9c6b3a; }
 const CREST3D_ACTIVE=new WeakMap(); // elemento contenitore -> {stop}
-/* ---- Emblemi di classe 3D (v1.163.0): medaglione ottagonale in oro anticato con simbolo estruso ---- */
+/* ---- Emblemi di classe 3D (v1.164.0): medaglione ottagonale in oro anticato con simbolo estruso ---- */
 const CREST_ACCENT={Barbaro:0x762C32,Bardo:0x694B8B,Chierico:0xE5D9B6,Druido:0x416C4D,Guerriero:0x68798D,Monaco:0xB78A43,Paladino:0xD5BD78,Ranger:0x65734A,Ladro:0x454653,Stregone:0x854D79,Warlock:0x356B70,Mago:0x526DB5,Artificiere:0xA66B42};
 function crestSymbolShapes(T,cls){
   const P=(pts)=>{ const s=new T.Shape(); pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1])); s.closePath(); return s; };
@@ -41405,7 +41407,7 @@ async function startHomeEmbers3D(container){
    generatore casuale dell'app SENZA mostrare il riquadro 3D (il chiamante userà la cinematica 2D
    esistente con questi stessi valori, quindi resta comunque sempre accurata al 100%).
    Ritorna {bySides:{20:[v,v],6:[v]}, physical:bool}. */
-/* v1.163.0: scintille al 20 naturale, bagliore rosso al 1 (solo presentazione, nessun effetto sul tiro) */
+/* v1.164.0: scintille al 20 naturale, bagliore rosso al 1 (solo presentazione, nessun effetto sul tiro) */
 function diceBurst(host,kind){
   const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
   const layer=el("div",{class:"dice-burst "+kind}); host.append(layer);
@@ -42362,7 +42364,7 @@ function render(){
       case "bestiary": node=viewBestiary(); break;
       case "forge": node=viewForge(); break;
       case "rpg": node=viewRpg(); break;
-      case "explore": STATE.view="home"; node=viewHome(); break; /* 1.163.0: Esplora Dungeon in solitaria rimosso */
+      case "explore": STATE.view="home"; node=viewHome(); break; /* 1.164.0: Esplora Dungeon in solitaria rimosso */
       case "dmscreen": node=viewDMScreen(); break;
       case "tavolo": node=aiFeatureGate("tavoloEnabled","Tavolo",viewTavolo); break;
       case "community": node=viewCommunity(); break;
@@ -42574,7 +42576,7 @@ function viewHome(){
    VISTA: SCHEDA PERSONAGGIO
    ========================================================================= */
 
-/* v1.163.0: barre risorsa con icona (PF, XP) e riga di valori sintetici, come nel mockup */
+/* v1.164.0: barre risorsa con icona (PF, XP) e riga di valori sintetici, come nel mockup */
 function mrResourceBars(c,d){
   const ico={mp:'<svg viewBox="0 0 24 24"><path d="M13 2 5 13h6l-1 9 9-12h-6l0-8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
     hp:'<svg viewBox="0 0 24 24"><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
@@ -45765,7 +45767,7 @@ let FORGE_EDIT=null; // {type:'weapon'|'armor'|'item'|'spell'|'monster'|'subclas
 function forgeStartEdit(type,tab,index){ FORGE_EDIT={type,index}; FORGE_TAB=tab; render(); }
 function forgeCancelEdit(){ FORGE_EDIT=null; render(); }
 
-/* ================= BOTTEGA: crafting unificato (v1.163.0) =================
+/* ================= BOTTEGA: crafting unificato (v1.164.0) =================
    Regole: PHB 2014, 2014 + Xanathar, 2024. Le ricette non cambiano, cambia il profilo.
    Dati e formule da ChatGPT (sezione crafting) e dalle regole ufficiali. */
 const CRAFT_PROFILES={"5e_2014":"PHB 2014","5e_2014_xge":"PHB 2014 + Xanathar","5e_2024":"Regole 2024"};
@@ -49313,7 +49315,7 @@ function genLootTextManual(wealthLevel,categoryRoll,rarityRoll,qtyRoll){
   return formatLootResult(t,"Tesoro (Ricchezza "+wealthLevelLabel(wealthLevel)+critTxt+")");
 }
 
-/* ================= COSTRUTTORE DI INCONTRI (v1.163.0) =================
+/* ================= COSTRUTTORE DI INCONTRI (v1.164.0) =================
    Due motori separati. 2014: soglie per PG, moltiplicatore sul numero di mostri. 2024: budget XP per PG, nessun moltiplicatore. */
 const ENC_2014=[[25,50,75,100],[50,100,150,200],[75,150,225,400],[125,250,375,500],[250,500,750,1100],[300,600,900,1400],[350,750,1100,1700],[450,900,1400,2100],[550,1100,1600,2400],[600,1200,1900,2800],[800,1600,2400,3600],[1000,2000,3000,4500],[1100,2200,3400,5100],[1250,2500,3800,5700],[1400,2800,4300,6400],[1600,3200,4800,7200],[2000,3900,5900,8800],[2100,4200,6300,9500],[2400,4900,7300,10900],[2800,5700,8500,12700]];
 const ENC_2024=[[50,75,100],[100,150,200],[150,225,400],[250,375,500],[500,750,1100],[600,1000,1400],[750,1300,1700],[1000,1700,2100],[1300,2000,2600],[1600,2300,3100],[1900,2900,4100],[2200,3700,4700],[2600,4200,5400],[2900,4900,6200],[3300,5400,7800],[3800,6100,9800],[4500,7200,11700],[5000,8700,14200],[5500,10700,17200],[6400,13200,22000]];
@@ -51087,7 +51089,7 @@ async function advanceWorldTime(w,hoursToAdd){
   persist();
 }
 
-/* ================= KIT DEL MONDO: calendario, orologi, eventi per bioma (v1.163.0) =================
+/* ================= KIT DEL MONDO: calendario, orologi, eventi per bioma (v1.164.0) =================
    Dati locali al salvataggio (STATE.worldKit), operazioni di orologio come incrementi: pronto per la sync a operazioni. */
 const WK_BIOMES={"Foresta":["Un cervo bianco attraversa il sentiero e sparisce nella nebbia.","Tracce di lupo fresche, e ai lati degli alberi pende una trappola da cacciatore.","Un boscaiolo ferito chiede aiuto: dice che gli alberi si sono mossi.","Un accampamento abbandonato con la cena ancora calda.","Un ruscello scorre al contrario per qualche metro."],
  "Palude":["Una luce fatua attira i viaggiatori verso un acquitrino.","Un barcaiolo offre un passaggio a un prezzo troppo basso.","Dal fango emerge un'armatura antica con un anello al dito.","Un villaggio su palafitte in lutto per una barca mai tornata.","Nube di zanzare: prova di Costituzione CD 12 o un livello di indebolimento se si dorme all'aperto."],
@@ -56496,7 +56498,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.163.0";
+    var __me="1.164.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -56540,7 +56542,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.163.0";
+var ROLLONE_CONTENT_VERSION = "1.164.0";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
@@ -57906,7 +57908,7 @@ var ROLLONE_CONTENT_VERSION = "1.163.0";
 </script>
 
 <script>
-/* v1.163.0: barra dadi flottante e sezioni collassabili (progettate con ChatGPT, adattate a Mythrender) */
+/* v1.164.0: barra dadi flottante e sezioni collassabili (progettate con ChatGPT, adattate a Mythrender) */
 (function(){
   if(window.__mrUi) return; window.__mrUi=1;
   const dice=[[4,"12,3 22,20 2,20"],[6,"5,3 19,3 23,17 12,23 1,17"],[8,"12,2 22,12 12,22 2,12"],[10,"12,1 21,8 18,21 6,21 3,8"],[12,"12,1 21,6 23,17 12,23 1,17 3,6"],[20,"12,1 22,7 22,17 12,23 2,17 2,7"],[100,"12,1 22,7 22,17 12,23 2,17 2,7"]];
