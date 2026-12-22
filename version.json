@@ -1,10 +1,10 @@
 {
-  "version": "1.157.0",
+  "version": "1.157.1",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "1a072ad7291ac5f9ea123905dced27d832a3fd12c4868f5a4b464107c7749ec3",
+  "sha256": "d64007b0d2e8bdcb8e7f1a1773726731f86167c23dbb64b543c9cb52f102f98c",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.154.0: 6 mestieri avanzati (Paladino, Duellante, Arcimago, Assassino, Custode della Foresta, Signore della Guerra), Spedizioni a tempo per le reclute e 6 boss dipinti."
+    "notice": "Novità 1.157: nuova identità grafica blu notte e oro, emblemi di classe 3D, set dadi e scintille."
   }
 }
