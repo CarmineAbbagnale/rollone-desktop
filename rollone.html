@@ -88,7 +88,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   /* ---- livello dark fantasy "Reliquia Arcana": nero più profondo, oro/bronzo più freddo,
      pensato per riportare "Grimorio notturno" verso l'estetica della reference (d20 nero/oro/ambra) ---- */
   --rpg-void:#040302; --rpg-obsidian:#080604; --rpg-bronze:#8a6638; --rpg-bronze-bright:#b98a52;
-  --rpg-ember:#ff5a3c; --rpg-glow-gold:rgba(217,138,82,.28); --rpg-glow-ember:rgba(255,59,48,.4);
+  --rpg-ember:#ff5a3c; --rpg-glow-gold:rgba(217,138,82,.28); --rpg-glow-ember:rgba(199,164,92,.4);
 }
 /* ---- Alias --rpg-* -> token esistenti (Design System, vedi restyle-audit/fase1_analisi.md).
    Additivi: nessuna regola esistente viene ridefinita, solo nuovi nomi che puntano ai valori
@@ -190,7 +190,7 @@ body::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
 [data-theme="dark"] body::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
   box-shadow:inset 0 0 220px 40px rgba(0,0,0,.75);}
 [data-theme="dark"] .modal-back{background:radial-gradient(circle at 50% 40%,rgba(0,0,0,.55),rgba(0,0,0,.72))}
-[data-theme="dark"] ::selection{background:rgba(255,59,48,.28)}
+[data-theme="dark"] ::selection{background:rgba(199,164,92,.28)}
 
 /* ---- FASE 5-6 restyling: "Reliquia Arcana" applicata ai componenti base
    del tema scuro (task #65). Solo tema scuro: il tema chiaro "Pergamena
@@ -199,24 +199,24 @@ body::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
    sulle superfici, non come copia letterale dell'immagine. ---- */
 [data-theme="dark"] body{
   background:
-    radial-gradient(1100px 820px at 50% -8%, rgba(200,20,20,.20), transparent 60%),
-    radial-gradient(900px 700px at 15% -10%, rgba(255,59,48,.07), transparent 55%),
+    radial-gradient(1100px 820px at 50% -8%, rgba(40,61,100,.20), transparent 60%),
+    radial-gradient(900px 700px at 15% -10%, rgba(199,164,92,.07), transparent 55%),
     radial-gradient(1100px 900px at 105% 115%, rgba(138,15,15,.16), transparent 55%),
     linear-gradient(180deg, var(--rpg-obsidian), var(--rpg-void));
 }
 [data-theme="dark"] .card{
   background:
-    radial-gradient(140% 90% at 85% -10%, rgba(255,59,48,.05), transparent 55%),
+    radial-gradient(140% 90% at 85% -10%, rgba(199,164,92,.05), transparent 55%),
     linear-gradient(180deg, var(--panelA), var(--cardB));
   box-shadow:var(--shadow), 0 0 0 1px rgba(0,0,0,.4);
 }
 [data-theme="dark"] .card::before{
   /* cerchio arcano sottile invece della semplice cornice interna, eco della
      reference senza ricopiarla: due anelli concentrici appena percettibili */
-  border-color:rgba(255,59,48,.14);
+  border-color:rgba(199,164,92,.14);
   background:
-    radial-gradient(circle at 50% 50%, transparent 55%, rgba(255,59,48,.03) 56%, transparent 58%),
-    radial-gradient(circle at 50% 50%, transparent 70%, rgba(255,59,48,.025) 71%, transparent 73%);
+    radial-gradient(circle at 50% 50%, transparent 55%, rgba(199,164,92,.03) 56%, transparent 58%),
+    radial-gradient(circle at 50% 50%, transparent 70%, rgba(199,164,92,.025) 71%, transparent 73%);
 }
 /* ---- diamante sul bordo superiore "Reliquia Arcana": rivisto dopo confronto
    diretto con la reference RPG COMPANION (il rombo lì non è nell'angolo, è
@@ -229,14 +229,14 @@ body::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
   background:linear-gradient(135deg,var(--panelA),var(--cardB));
   width:11px;height:11px;border-radius:2px;top:-6px;left:50%;right:auto;
   transform:translateX(-50%) rotate(45deg);
-  box-shadow:0 0 6px rgba(255,59,48,.45)}
+  box-shadow:0 0 6px rgba(199,164,92,.45)}
 [data-theme="dark"] .section-title::before{content:"◆";color:var(--amber-l);font-size:11px;
-  filter:drop-shadow(0 0 4px rgba(255,59,48,.5));margin-right:2px}
-[data-theme="dark"] .modal{box-shadow:var(--shadow), 0 0 0 1px rgba(255,59,48,.08), var(--rpg-glow)}
-[data-theme="dark"] .pill{box-shadow:inset 0 0 0 1px rgba(255,59,48,.08)}
-[data-theme="dark"] .tag:hover{border-color:var(--amber-l);box-shadow:0 0 8px rgba(255,59,48,.2)}
-[data-theme="dark"] .opt.sel{box-shadow:0 0 0 1px var(--gold2) inset, 0 0 20px rgba(255,59,48,.25), 0 8px 20px rgba(0,0,0,.4)}
-[data-theme="dark"] .btn.ghost{box-shadow:0 0 0 1px rgba(255,59,48,.06) inset}
+  filter:drop-shadow(0 0 4px rgba(199,164,92,.5));margin-right:2px}
+[data-theme="dark"] .modal{box-shadow:var(--shadow), 0 0 0 1px rgba(199,164,92,.08), var(--rpg-glow)}
+[data-theme="dark"] .pill{box-shadow:inset 0 0 0 1px rgba(199,164,92,.08)}
+[data-theme="dark"] .tag:hover{border-color:var(--amber-l);box-shadow:0 0 8px rgba(199,164,92,.2)}
+[data-theme="dark"] .opt.sel{box-shadow:0 0 0 1px var(--gold2) inset, 0 0 20px rgba(199,164,92,.25), 0 8px 20px rgba(0,0,0,.4)}
+[data-theme="dark"] .btn.ghost{box-shadow:0 0 0 1px rgba(199,164,92,.06) inset}
 h1,h2,h3,h4{font-family:"Cinzel","Trajan Pro","Georgia",serif;letter-spacing:.06em;margin:.2em 0;font-weight:600;color:var(--amber-d)}
 button{font-family:inherit;cursor:pointer}
 /* Rimozione del riquadro blu lampeggiante (2026-08-31): il browser mostra di default un contorno
@@ -263,7 +263,7 @@ a{color:var(--amber)}
 body.mode-gate .app-shell{display:none}
 body.game-gate .app-shell{display:none}
 .mode-choice.disabled{cursor:default}
-.mode-choice.disabled:hover{transform:none;box-shadow:0 0 0 1px rgba(255,59,48,.12) inset,0 18px 40px rgba(0,0,0,.5)}
+.mode-choice.disabled:hover{transform:none;box-shadow:0 0 0 1px rgba(199,164,92,.12) inset,0 18px 40px rgba(0,0,0,.5)}
 /* Schermata iniziale (mode-gate): sfondo fotografico fornito dall'utente (MODEGATE_BG_IMG,
    applicato via style inline in renderModeGate per non duplicare il base64 anche qui in CSS),
    con un velo scuro sopra per mantenere il testo leggibile su qualunque punto dell'immagine. */
@@ -286,19 +286,19 @@ body.game-gate .app-shell{display:none}
   color:var(--ink2);text-shadow:0 2px 10px rgba(0,0,0,.8)}
 .mode-choices{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:28px}
 @media(max-width:640px){.mode-choices{grid-template-columns:1fr}}
-.mode-choice{padding:30px 22px;border-radius:14px;border:1px solid rgba(255,59,48,.4);cursor:pointer;position:relative;overflow:hidden;
+.mode-choice{padding:30px 22px;border-radius:14px;border:1px solid rgba(199,164,92,.4);cursor:pointer;position:relative;overflow:hidden;
   background:linear-gradient(180deg,rgba(8,6,3,.72),rgba(8,6,3,.6));backdrop-filter:blur(3px);
-  box-shadow:0 0 0 1px rgba(255,59,48,.12) inset,0 18px 40px rgba(0,0,0,.5);
+  box-shadow:0 0 0 1px rgba(199,164,92,.12) inset,0 18px 40px rgba(0,0,0,.5);
   transition:transform .2s,box-shadow .25s,border-color .2s;text-align:center}
-.mode-choice::before{content:"";position:absolute;inset:6px;border:1px solid rgba(255,59,48,.22);border-radius:8px;pointer-events:none}
+.mode-choice::before{content:"";position:absolute;inset:6px;border:1px solid rgba(199,164,92,.22);border-radius:8px;pointer-events:none}
 .mode-choice::after{content:"";position:absolute;left:50%;bottom:-6px;width:11px;height:11px;border:1px solid var(--amber-l);
   background:linear-gradient(135deg,rgba(8,6,3,.9),rgba(20,14,6,.9));transform:translateX(-50%) rotate(45deg);
-  box-shadow:0 0 8px rgba(255,59,48,.5);opacity:.9;transition:opacity .25s}
-.mode-choice:hover{border-color:var(--amber);transform:translateY(-4px);box-shadow:0 0 0 1px rgba(255,59,48,.25) inset,0 22px 46px rgba(0,0,0,.6),0 0 26px rgba(255,59,48,.22)}
+  box-shadow:0 0 8px rgba(199,164,92,.5);opacity:.9;transition:opacity .25s}
+.mode-choice:hover{border-color:var(--amber);transform:translateY(-4px);box-shadow:0 0 0 1px rgba(199,164,92,.25) inset,0 22px 46px rgba(0,0,0,.6),0 0 26px rgba(199,164,92,.22)}
 .mode-choice:hover::after{opacity:1}
 .mode-choice .mc-ico{width:64px;height:64px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:30px;
-  background:radial-gradient(circle at 35% 28%,rgba(255,59,48,.16),rgba(8,6,3,.4));border:1px solid var(--amber-l);
-  box-shadow:0 0 16px rgba(255,59,48,.25)}
+  background:radial-gradient(circle at 35% 28%,rgba(199,164,92,.16),rgba(8,6,3,.4));border:1px solid var(--amber-l);
+  box-shadow:0 0 16px rgba(199,164,92,.25)}
 .mode-choice h3{margin:4px 0;color:var(--gold2);font-size:19px}
 .mode-choice p{font-size:13px;color:var(--ink2);line-height:1.55;margin:0}
 .app-shell{display:flex;min-height:100vh;position:relative;z-index:1}
@@ -307,7 +307,7 @@ body.game-gate .app-shell{display:none}
   border-right:1px solid var(--line);box-shadow:2px 0 20px rgba(120,90,50,.08);position:sticky;overflow:hidden}
 .sidebar::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.5;
   background:repeating-linear-gradient(180deg,rgba(217,138,43,.05) 0px,rgba(217,138,43,.05) 1px,transparent 1px,transparent 3px)}
-[data-theme="dark"] .sidebar::after{opacity:.9;background:repeating-linear-gradient(180deg,rgba(255,59,48,.045) 0px,rgba(255,59,48,.045) 1px,transparent 1px,transparent 3px)}
+[data-theme="dark"] .sidebar::after{opacity:.9;background:repeating-linear-gradient(180deg,rgba(199,164,92,.045) 0px,rgba(199,164,92,.045) 1px,transparent 1px,transparent 3px)}
 .sb-brand{display:flex;align-items:center;gap:12px;padding:22px 18px 16px;border-bottom:1px solid var(--line);position:relative;z-index:1}
 .sb-brand .sigil{width:46px;height:46px;display:grid;place-items:center;flex:0 0 auto;position:relative;
   clip-path:polygon(50% 0%,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%);
@@ -424,11 +424,11 @@ body.game-gate .app-shell{display:none}
 .sb-profile{display:none}
 .sb-profile.has-char{display:block;margin-bottom:10px;padding:10px;border:1px solid var(--line2);
   border-radius:10px;background:linear-gradient(180deg,var(--navactiveA),var(--navactiveB));
-  box-shadow:inset 0 0 0 1px rgba(255,59,48,.06)}
+  box-shadow:inset 0 0 0 1px rgba(199,164,92,.06)}
 .sb-profile-row{display:flex;align-items:center;gap:10px}
 .sb-profile-portrait{width:38px;height:38px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;
   font-size:19px;background:radial-gradient(circle at 35% 30%,var(--avatarA),var(--avatarC));
-  border:1px solid var(--amber-l);box-shadow:0 0 8px rgba(255,59,48,.25)}
+  border:1px solid var(--amber-l);box-shadow:0 0 8px rgba(199,164,92,.25)}
 .sb-profile-portrait.has-portrait{background:var(--bg2);overflow:hidden}
 .sb-profile-portrait.has-portrait img{width:100%;height:100%;object-fit:cover;display:block}
 .sb-profile-info{min-width:0;flex:1}
@@ -438,7 +438,7 @@ body.game-gate .app-shell{display:none}
 .sb-xpbar{margin-top:8px;height:5px;border-radius:999px;background:var(--emptybg,rgba(0,0,0,.15));
   overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.3)}
 .sb-xpbar-fill{height:100%;background:linear-gradient(90deg,var(--amber),var(--amber-l));
-  box-shadow:0 0 6px rgba(255,59,48,.5)}
+  box-shadow:0 0 6px rgba(199,164,92,.5)}
 .sb-xp-lbl{margin-top:4px;font-size:11px;color:var(--muted);letter-spacing:.04em;text-align:right}
 .main-col{flex:1;min-width:0;display:flex;flex-direction:column}
 
@@ -888,20 +888,20 @@ label.fld > span{display:block;font-size:12px;color:var(--muted);margin-bottom:6
 .feat-drawer-close:hover{border-color:var(--rpg-gold);color:var(--rpg-gold-bright)}
 .feat-search{width:100%;padding:9px 12px;border-radius:var(--rpg-radius-sm);border:1px solid var(--rpg-border);
   background:var(--inputbg);color:var(--rpg-text-primary);font-family:inherit;font-size:14px}
-.feat-search:focus{outline:none;border-color:var(--rpg-gold);box-shadow:0 0 0 3px var(--rpg-glow-gold, rgba(255,59,48,.25))}
+.feat-search:focus{outline:none;border-color:var(--rpg-gold);box-shadow:0 0 0 3px var(--rpg-glow-gold, rgba(199,164,92,.25))}
 .feat-catbar{display:flex;gap:6px;flex-wrap:wrap}
 .feat-catbtn{border:1px solid var(--rpg-border);background:transparent;color:var(--rpg-text-secondary);
   padding:5px 11px;border-radius:999px;font-size:12px;font-family:"Cinzel",serif;letter-spacing:.03em;cursor:pointer;transition:var(--rpg-transition-fast)}
 .feat-catbtn:hover{border-color:var(--rpg-gold);color:var(--rpg-gold-bright)}
-.feat-catbtn.on{border-color:var(--rpg-gold);color:var(--rpg-gold-bright);background:rgba(255,59,48,.1);box-shadow:0 0 10px var(--rpg-glow-gold,rgba(255,59,48,.2))}
+.feat-catbtn.on{border-color:var(--rpg-gold);color:var(--rpg-gold-bright);background:rgba(199,164,92,.1);box-shadow:0 0 10px var(--rpg-glow-gold,rgba(199,164,92,.2))}
 .feat-toggle-row{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--rpg-text-muted)}
 .feat-toggle-row label{display:flex;align-items:center;gap:6px;cursor:pointer}
 .feat-drawer-list{flex:1;overflow:auto;padding:6px 10px}
 .feat-item{display:flex;align-items:center;gap:10px;padding:10px 8px;border-radius:8px;cursor:pointer;
   border:1px solid transparent;transition:var(--rpg-transition-fast)}
 .feat-item:hover{background:var(--rpg-panel-hover)}
-.feat-item.on{border-color:var(--rpg-gold);background:rgba(255,59,48,.08);box-shadow:inset 0 0 0 1px rgba(255,59,48,.15)}
-.feat-item.selected{border-color:var(--rpg-gold-bright);background:rgba(255,59,48,.14)}
+.feat-item.on{border-color:var(--rpg-gold);background:rgba(199,164,92,.08);box-shadow:inset 0 0 0 1px rgba(199,164,92,.15)}
+.feat-item.selected{border-color:var(--rpg-gold-bright);background:rgba(199,164,92,.14)}
 .feat-item.locked{opacity:.5}
 .feat-item.locked:hover{opacity:.75}
 .feat-item .feat-item-icon{width:30px;height:30px;flex:0 0 30px;border-radius:7px;display:grid;place-items:center;
@@ -931,7 +931,7 @@ label.fld > span{display:block;font-size:12px;color:var(--muted);margin-bottom:6
   color:var(--rpg-text-muted);text-align:center;padding:30px;gap:8px}
 .feat-preview-footer{padding:14px 22px;border-top:1px solid var(--rpg-border);display:flex;gap:10px;justify-content:flex-end;
   background:var(--rpg-panel)}
-.feat-confirm-box{padding:16px 18px;border:1px solid var(--rpg-gold);border-radius:10px;background:rgba(255,59,48,.06);margin-top:16px}
+.feat-confirm-box{padding:16px 18px;border:1px solid var(--rpg-gold);border-radius:10px;background:rgba(199,164,92,.06);margin-top:16px}
 .feat-confirm-box p{margin:0 0 12px;font-size:14px;color:var(--rpg-text-secondary)}
 @media (max-width:768px){
   .feat-drawer{top:auto;left:0;right:0;bottom:0;width:100%;max-height:92vh;border-left:none;border-top:1px solid var(--rpg-border-bright);
@@ -956,8 +956,8 @@ label.fld > span{display:block;font-size:12px;color:var(--muted);margin-bottom:6
    mobile (colonne impilate) — richiesta esplicita dell'utente (2026-09-02). */
 .companion-rollcol{display:flex;flex-direction:column;gap:20px}
 .companion-card{position:relative}
-.companion-card::before{content:"";position:absolute;inset:6px;border:1px solid rgba(255,59,48,.14);border-radius:8px;pointer-events:none}
-[data-theme="dark"] .companion-card::before{border-color:rgba(255,59,48,.16)}
+.companion-card::before{content:"";position:absolute;inset:6px;border:1px solid rgba(199,164,92,.14);border-radius:8px;pointer-events:none}
+[data-theme="dark"] .companion-card::before{border-color:rgba(199,164,92,.16)}
 .cc-avatar-row{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .cc-avatar-row .avatar{width:56px;height:56px;font-size:26px}
 .cc-scoregrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:12px 0}
@@ -1028,13 +1028,13 @@ label.fld > span{display:block;font-size:12px;color:var(--muted);margin-bottom:6
 .companion-modlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:6px}
 .companion-modcard{cursor:pointer;text-align:center;padding:0 0 14px;border-radius:12px;border:1px solid var(--line);
   overflow:hidden;background:linear-gradient(180deg,var(--panelA),var(--cardB));transition:.18s}
-.companion-modcard:hover{border-color:var(--amber-l);box-shadow:0 0 16px rgba(255,59,48,.2);transform:translateY(-2px)}
+.companion-modcard:hover{border-color:var(--amber-l);box-shadow:0 0 16px rgba(199,164,92,.2);transform:translateY(-2px)}
 .companion-modcard .ico-frame{width:100%;aspect-ratio:16/10;display:grid;place-items:center;margin-bottom:10px;
   background:
-    radial-gradient(120% 140% at 50% 20%, rgba(255,59,48,.16), transparent 65%),
+    radial-gradient(120% 140% at 50% 20%, rgba(199,164,92,.16), transparent 65%),
     linear-gradient(180deg,var(--headA),var(--headB));
   border-bottom:1px solid var(--line)}
-.companion-modcard .ico{width:34px;height:34px;color:var(--amber-d);filter:drop-shadow(0 0 8px rgba(255,59,48,.4))}
+.companion-modcard .ico{width:34px;height:34px;color:var(--amber-d);filter:drop-shadow(0 0 8px rgba(199,164,92,.4))}
 .companion-modcard .ico svg{width:100%;height:100%}
 .companion-modcard .lbl{font-family:"Cinzel",serif;font-size:12px;letter-spacing:.05em;color:var(--gold2);padding:0 10px}
 .companion-modcard .desc{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.4;padding:0 12px}
@@ -1135,7 +1135,7 @@ label.fld > span{display:block;font-size:12px;color:var(--muted);margin-bottom:6
 .qty-stepper .qty-val{min-width:28px;text-align:center;font-weight:700;font-family:"Cinzel",serif;color:var(--gold2);font-size:16px}
 /* ---- Palcoscenico del lancio: dove avviene l'animazione ---- */
 .dice-stage{min-height:150px;display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap;
-  padding:18px 10px;border-radius:14px;background:radial-gradient(120% 140% at 50% 20%,rgba(255,59,48,.08),transparent 65%),
+  padding:18px 10px;border-radius:14px;background:radial-gradient(120% 140% at 50% 20%,rgba(199,164,92,.08),transparent 65%),
   linear-gradient(180deg,var(--headA),var(--headB));border:1px solid var(--line)}
 /* NUOVO (2026-09-02, richiesta esplicita utente: "anima in 3d anche il tiro dei dadi"): prima
    il dado ruotava solo su Z (un piatto "giro di moneta" sul tavolo, come diceva il commento
@@ -1179,7 +1179,7 @@ label.fld > span{display:block;font-size:12px;color:var(--muted);margin-bottom:6
 @keyframes d20Reveal{0%{transform:rotateX(720deg) rotateY(1080deg) scale(1.22)}60%{transform:rotateX(720deg) rotateY(1080deg) scale(.94)}100%{transform:rotateX(720deg) rotateY(1080deg) scale(1)}}
 .d20-cine-wrap.dual .d20-3d{--d20-size:78px}
 .d20-discarded{opacity:.4;filter:grayscale(.6) drop-shadow(0 6px 10px rgba(0,0,0,.35));transform:scale(.88)}
-.d20-chosen .d20-face{box-shadow:inset 0 0 0 2px rgba(255,255,255,.35),0 0 0 3px var(--amber) ,0 0 22px 6px rgba(255,59,48,.65)}
+.d20-chosen .d20-face{box-shadow:inset 0 0 0 2px rgba(255,255,255,.35),0 0 0 3px var(--amber) ,0 0 22px 6px rgba(199,164,92,.65)}
 .d20-chosen{animation:d20ChosenPop .5s cubic-bezier(.2,.9,.3,1.3) both}
 @keyframes d20ChosenPop{0%{transform:scale(1)}50%{transform:scale(1.16)}100%{transform:scale(1.06)}}
 .d20-crit .d20-face{background:linear-gradient(155deg,#fff2c4,#ffd876 45%,#a06a10 100%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.5),0 0 26px 8px rgba(255,196,60,.75)}
@@ -1255,7 +1255,7 @@ label.fld > span{display:block;font-size:12px;color:var(--muted);margin-bottom:6
 #homeEmbers3d canvas{display:block;width:100%!important;height:100%!important}
 .boot-splash{position:fixed;inset:0;z-index:9999;background:#070504;display:flex;align-items:center;justify-content:center;transition:opacity .3s ease;cursor:pointer}
 .boot-splash.out{opacity:0;pointer-events:none}
-.boot-splash-glow{position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,rgba(255,90,60,.35),transparent 60%)}
+.boot-splash-glow{position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,rgba(199,164,92,.35),transparent 60%)}
 .boot-splash-logo{position:relative;font-family:"Cinzel","Georgia",serif;font-size:clamp(28px,6vw,48px);color:var(--ink,#e9dcc2);letter-spacing:.08em;animation:bootSplashPop .9s ease}
 @keyframes bootSplashPop{0%{opacity:0;transform:scale(.85)}60%{opacity:1;transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}
 .roll-result .rr-line{opacity:0;transform:translateY(4px);transition:opacity .25s ease,transform .25s ease;display:flex;justify-content:space-between;padding:3px 0;font-size:13px;color:var(--muted)}
@@ -1622,7 +1622,7 @@ html.platform-desktop[data-theme="dark"]{--muted:#c2ac82}
   background:radial-gradient(circle at var(--btn-px,50%) var(--btn-py,50%),rgba(255,255,255,.55),transparent 60%);
   opacity:0;transform:scale(.4);transition:opacity .45s ease,transform .45s ease}
 .btn:active::after{opacity:1;transform:scale(1.6);transition:opacity 0s,transform 0s}
-[data-theme="dark"] .btn::after{background:radial-gradient(circle at var(--btn-px,50%) var(--btn-py,50%),rgba(255,59,48,.35),transparent 60%)}
+[data-theme="dark"] .btn::after{background:radial-gradient(circle at var(--btn-px,50%) var(--btn-py,50%),rgba(199,164,92,.35),transparent 60%)}
 @media(prefers-reduced-motion:reduce){.btn::after{display:none}}
 
 /* ---- Card/charcard: lieve sollevamento al passaggio del mouse, solo su
@@ -1631,7 +1631,7 @@ html.platform-desktop[data-theme="dark"]{--muted:#c2ac82}
 @media(hover:hover) and (pointer:fine){
   .card{transition:transform .22s ease,box-shadow .22s ease}
   .card:hover{transform:translateY(-3px);box-shadow:var(--shadow),0 14px 32px rgba(0,0,0,.12)}
-  [data-theme="dark"] .card:hover{box-shadow:var(--shadow),0 14px 32px rgba(0,0,0,.55),0 0 0 1px rgba(255,59,48,.12)}
+  [data-theme="dark"] .card:hover{box-shadow:var(--shadow),0 14px 32px rgba(0,0,0,.55),0 0 0 1px rgba(199,164,92,.12)}
   .charcard:hover{box-shadow:0 14px 30px rgba(0,0,0,.18)}
 }
 @media(prefers-reduced-motion:reduce){.card,.charcard{transition:none!important}}
@@ -1655,14 +1655,14 @@ html.platform-desktop[data-theme="dark"]{--muted:#c2ac82}
    applicato per ora SOLO al Tarrasque (GS 30, il mostro piu' potente del nostro bestiario SRD) come
    singolo esempio da mostrare a Carmine prima di decidere se estendere al resto del bestiario/PG. */
 .charcard-legend{position:relative;border-color:var(--gold2);overflow:hidden;
-  background:radial-gradient(circle at 80% -10%,rgba(255,59,48,.18),transparent 55%),
+  background:radial-gradient(circle at 80% -10%,rgba(199,164,92,.18),transparent 55%),
     linear-gradient(160deg,rgba(150,30,10,.16),transparent 62%),var(--panel)}
 .charcard-legend::before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
-  box-shadow:inset 0 0 0 1px rgba(255,59,48,.35),inset 0 0 46px rgba(180,40,10,.14)}
+  box-shadow:inset 0 0 0 1px rgba(199,164,92,.35),inset 0 0 46px rgba(120,86,40,.14)}
 .charcard-legend h3{color:var(--gold2)}
 .avatar-legend{width:54px;height:54px;border-radius:10px;display:grid;place-items:center;
   background:radial-gradient(circle at 32% 25%,#7a2410,#2b0b06 72%);border:1px solid var(--gold2);
-  box-shadow:0 0 14px rgba(255,59,48,.35)}
+  box-shadow:0 0 14px rgba(199,164,92,.35)}
 .avatar-legend svg{width:34px;height:34px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 .pill-legend{border-color:var(--gold2)!important;color:var(--gold2)!important;font-weight:700}
 /* Icona di tipologia (umanoide/bestia/non morto/…) dentro il riquadro .avatar standard delle card
@@ -1675,7 +1675,7 @@ html.platform-desktop[data-theme="dark"]{--muted:#c2ac82}
 .feat-icon{width:18px;height:18px;flex:0 0 auto;color:var(--amber-d);opacity:.85}
 .priv-icon{font-size:15px;flex:0 0 auto;line-height:1}
 @media(hover:hover) and (pointer:fine){
-  .charcard-legend:hover{box-shadow:var(--shadow),0 16px 36px rgba(180,40,10,.3)}
+  .charcard-legend:hover{box-shadow:var(--shadow),0 16px 36px rgba(120,86,40,.3)}
 }
 
 /* ---- Festeggiamento "Sali di livello": overlay BREVE (si autorimuove da
@@ -1686,12 +1686,12 @@ html.platform-desktop[data-theme="dark"]{--muted:#c2ac82}
    personaggio (mai festeggiato finora). ---- */
 .levelup-burst{position:fixed;inset:0;z-index:500;display:grid;place-items:center;pointer-events:none}
 .levelup-burst .lu-ring{width:140px;height:140px;border-radius:50%;border:2px solid var(--gold2);
-  box-shadow:0 0 40px 10px rgba(255,59,48,.45);animation:luRing 1.1s ease-out forwards}
+  box-shadow:0 0 40px 10px rgba(199,164,92,.45);animation:luRing 1.1s ease-out forwards}
 .levelup-burst .lu-text{position:absolute;font-family:"Cinzel",serif;font-weight:700;font-size:clamp(22px,6vw,34px);
-  color:var(--gold2);text-shadow:0 0 18px rgba(255,59,48,.8);letter-spacing:.04em;
+  color:var(--gold2);text-shadow:0 0 18px rgba(199,164,92,.8);letter-spacing:.04em;
   opacity:0;animation:luText 1.3s ease-out forwards .1s;text-align:center;white-space:nowrap}
 .levelup-burst .lu-spark{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--amber-l);
-  box-shadow:0 0 8px 2px rgba(255,59,48,.8);animation:luSpark 1s ease-out forwards}
+  box-shadow:0 0 8px 2px rgba(199,164,92,.8);animation:luSpark 1s ease-out forwards}
 @keyframes luRing{0%{transform:scale(.3);opacity:0}30%{opacity:1}100%{transform:scale(2.2);opacity:0}}
 @keyframes luText{0%{transform:scale(.7);opacity:0}30%{transform:scale(1.08);opacity:1}70%{transform:scale(1);opacity:1}100%{opacity:0}}
 @keyframes luSpark{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--lux,0),var(--luy,0)) scale(0);opacity:0}}
@@ -1947,7 +1947,7 @@ html.platform-desktop[data-theme="dark"]{--muted:#c2ac82}
 /* ---- sconfitta / salita di livello ---- */
 .rpg-dead{text-align:center;padding-top:30px}
 .rpg-dead-banner{font-family:"Cinzel",serif;font-size:26px;letter-spacing:.08em;color:var(--red2);
-  text-shadow:0 0 24px rgba(255,59,48,.4);margin-bottom:10px}
+  text-shadow:0 0 24px rgba(199,164,92,.4);margin-bottom:10px}
 .rpg-dead-banner.good{color:var(--rpg-gold-bright);text-shadow:0 0 24px var(--rpg-glow-gold,rgba(217,138,43,.5))}
 .rpg-levelup{padding-top:16px;text-align:center}
 .rpg-spoils{text-align:center;padding-top:26px}
@@ -2791,7 +2791,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){.vtt-sidebar{transition:none}}
 
-/* === v1.156.0 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
+/* === v1.157.0 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
 .rpg-bottomnav{background:linear-gradient(180deg,#304967 0%,#18283F 100%)!important;border-top:2px solid #D8B66A!important;box-shadow:inset 0 1px 0 #405A73,0 -2px 0 #60482B;min-height:68px}
 .rpg-navbtn{color:#AEBAC8!important;font-family:Trebuchet MS,Verdana,sans-serif;font-size:12px;min-height:48px;border-radius:6px;transition:transform .12s,background .12s}
 .rpg-navbtn:active{transform:translateY(1px)}
@@ -2815,6 +2815,86 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 .dice-preset{min-width:76px;min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid #D8B66A;background:linear-gradient(180deg,#496B8C,#263D58);color:#F4EBD5;font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer}
 .dice-preset .sw{width:16px;height:16px;border-radius:50%;border:1px solid #F4D995}
 .dice-preset.on{box-shadow:0 0 0 2px #F4D995}
+
+/* === v1.157.0 VISUAL IDENTITY 2.0 (tema scuro): blu notte + oro antico, schede satinate, bordi sottili, pulsanti con rilievo.
+   Palette e proporzioni dalla proposta di ChatGPT: oro solo per valori, selezioni, titoli e azioni primarie. === */
+[data-theme="dark"]{
+  --bg:#0B101B; --bg2:#080B13; --parch:#101827; --panel:#101827; --panel2:#0C1422;
+  --line:#25334A; --line2:#3A4B66; --ink:#E9E5DC; --ink2:#C3CAD6; --muted:#8E9BB0;
+  --amber:#C7A45C; --amber-d:#E8D19B; --amber-l:#D7B978; --gold:#C7A45C; --gold2:#E8D19B;
+  --red:#D66A70; --red2:#E08086; --blood:#6A2A33; --magic:#8FB0E8; --arcane:#A18AD8; --emerald:#65B78B;
+  --green:#65B78B; --purple:#A18AD8;
+  --shadow:0 8px 24px rgba(0,0,0,.4), 0 1px 2px rgba(0,0,0,.3);
+  --panelA:#141E31; --panelB:#0E1624; --panelSelA:#1B2940; --panelSelB:#162135; --optB:#0E1624;
+  --cardB:#0E1624; --stepA:#131D2F; --stepB:#0E1624; --optSelB:#1B2940; --toastB:#162135;
+  --dieA:#141E31; --dieB:#0E1624; --dieAltB:#101827; --headA:#162135; --headB:#101827;
+  --inputbg:#0C1422; --chipbg:#162135; --navhover:#162135; --navactiveA:#1B2940; --navactiveB:#162135;
+  --sigilA:#E8D19B; --sigilB:#C7A45C; --sigilC:#73562E; --sigilD:#9B783E;
+  --avatarA:#1B2940; --avatarB:#0E1624; --avatarC:#162135;
+  --hpbarbg:#2A1D25; --hpbarborder:#45242B; --emptybg:rgba(255,255,255,.025); --fixedvalbg:rgba(255,255,255,.04);
+  --glassA:rgba(10,15,26,.88); --glassB:rgba(16,24,39,.80);
+  --glassTopA:rgba(10,15,26,.94); --glassTopB:rgba(16,24,39,.86);
+  --scrolltrack:#0C1422; --scrolltrackborder:#25334A;
+  --tagamber:#2D2615; --tagpurple:#232044;
+  --rpg-void:#080B13; --rpg-obsidian:#0B101B; --rpg-bronze:#9B783E; --rpg-bronze-bright:#C7A45C;
+  --rpg-ember:#D7B978; --rpg-glow-gold:rgba(199,164,92,.22); --rpg-glow-ember:rgba(199,164,92,.30);
+  --r-bg-void:#080B13; --r-bg-deep:#0B101B; --r-surface-dark:#101827; --r-surface-raised:#162135; --r-surface-active:#1B2940;
+  --r-border-dark:#202C3E; --r-border-gold:#8F713E; --r-gold-bright:#E8D19B;
+  --r-shadow-gold:0 0 18px rgba(199,164,92,.14); --r-shadow-crimson:0 0 20px rgba(82,111,167,.15);
+  --rpg-glow:0 0 18px rgba(199,164,92,.18);
+}
+[data-theme="dark"] body{
+  background:
+    radial-gradient(1000px 700px at 50% -10%, rgba(40,61,100,.26), transparent 62%),
+    radial-gradient(900px 700px at 105% 115%, rgba(30,46,74,.16), transparent 58%),
+    linear-gradient(180deg,#0B101B,#080B13);
+}
+[data-theme="dark"] body::after{background:none}
+[data-theme="dark"] ::selection{background:rgba(199,164,92,.30)}
+[data-theme="dark"] .card{
+  background:linear-gradient(145deg,rgba(255,255,255,.028),transparent 55%),linear-gradient(180deg,#141E31,#0E1624);
+  border:1px solid #25334A; border-radius:14px;
+  box-shadow:0 8px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.045);
+}
+[data-theme="dark"] .card::before{border-color:rgba(199,164,92,.10);
+  background:radial-gradient(circle at 50% 50%,transparent 55%,rgba(199,164,92,.025) 56%,transparent 58%),
+             radial-gradient(circle at 50% 50%,transparent 70%,rgba(199,164,92,.02) 71%,transparent 73%)}
+[data-theme="dark"] .card::after{border:1px solid #9B783E;background:linear-gradient(135deg,#E8D19B,#9B783E);
+  box-shadow:0 0 8px rgba(199,164,92,.35)}
+[data-theme="dark"] .section-title::before{color:#C7A45C;filter:drop-shadow(0 0 4px rgba(199,164,92,.45))}
+[data-theme="dark"] .modal{background:linear-gradient(180deg,#162135,#0E1624);border:1px solid #8F713E;border-radius:16px;
+  box-shadow:0 16px 48px rgba(0,0,0,.5),0 0 18px rgba(199,164,92,.12),inset 0 1px 0 rgba(255,255,255,.05)}
+[data-theme="dark"] .modal-back{background:radial-gradient(circle at 50% 40%,rgba(3,6,12,.62),rgba(3,6,12,.82));backdrop-filter:blur(4px)}
+[data-theme="dark"] .btn{background:linear-gradient(180deg,#1E2D47,#141E31);border:1px solid #42516A;color:#E9E5DC;
+  border-radius:9px;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 2px 4px rgba(0,0,0,.3);
+  min-height:44px;transition:transform .12s cubic-bezier(.2,.8,.2,1),border-color .18s,box-shadow .18s,background .18s}
+[data-theme="dark"] .btn:hover{border-color:#8F713E;box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 0 14px rgba(199,164,92,.14)}
+[data-theme="dark"] .btn:active{transform:translateY(1px) scale(.97)}
+[data-theme="dark"] .btn.primary,[data-theme="dark"] .btn.gold,[data-theme="dark"] .btn.danger-no{background:linear-gradient(180deg,#DFC486,#B9944E);
+  border-color:#E6CB91;color:#101827;font-weight:650;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 14px rgba(199,164,92,.22)}
+[data-theme="dark"] .btn.ghost{background:transparent;border-color:#2B3A50;box-shadow:none}
+[data-theme="dark"] .btn.ghost:hover{background:rgba(199,164,92,.08)}
+[data-theme="dark"] .btn.danger{background:#421E27;border-color:#7A3640;color:#F1C4C5}
+[data-theme="dark"] input,[data-theme="dark"] select,[data-theme="dark"] textarea{background:#0C1422;border:1px solid #2B3A50;border-radius:8px;color:#E9E5DC}
+[data-theme="dark"] input:focus,[data-theme="dark"] select:focus,[data-theme="dark"] textarea:focus{outline:none;border-color:#C7A45C;box-shadow:0 0 0 3px rgba(199,164,92,.16)}
+[data-theme="dark"] :focus-visible{outline:2px solid #E8D19B;outline-offset:3px}
+[data-theme="dark"] .sidebar{background:linear-gradient(180deg,#101827,#0B101B);border-right:1px solid #25334A}
+[data-theme="dark"] .nav-item{border-radius:10px;border:1px solid transparent;transition:background .18s,border-color .18s,color .18s}
+[data-theme="dark"] .nav-item:hover{background:#162135;border-color:#2B3A50}
+[data-theme="dark"] .nav-item.active{background:linear-gradient(90deg,rgba(199,164,92,.14),rgba(199,164,92,.04));border-color:#8F713E;color:#E8D19B;
+  box-shadow:inset 3px 0 0 #C7A45C}
+[data-theme="dark"] h1,[data-theme="dark"] h2,[data-theme="dark"] .section-title{color:#E8D19B}
+[data-theme="dark"] .sheet-head .avatar{border:1px solid #8F713E;box-shadow:0 0 18px rgba(199,164,92,.15)}
+[data-theme="dark"] .hpbar>i,[data-theme="dark"] .hp-fill{background:linear-gradient(90deg,#8E3942,#D66A70)}
+[data-theme="dark"] .tag,[data-theme="dark"] .chip{border-radius:6px}
+[data-theme="dark"] .toast{border-left:3px solid #C7A45C;background:linear-gradient(180deg,#162135,#101827);border-radius:10px}
+[data-theme="dark"] .btn.red{background:linear-gradient(180deg,#DFC486,#B9944E);border-color:#E6CB91;color:#101827;font-weight:650;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 14px rgba(199,164,92,.22)}
+[data-theme="dark"] .btn.red:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 20px rgba(199,164,92,.35)}
+[data-theme="dark"] .btn.green{background:linear-gradient(180deg,#2D6B52,#1B4636);border-color:#65B78B;color:#DFF3E8}
+[data-theme="dark"] .hero-stat-val{color:#E8D19B}
+@keyframes viScreenIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+[data-theme="dark"] #app>*:first-child,[data-theme="dark"] main>*:first-child{animation:viScreenIn .22s cubic-bezier(.16,1,.3,1)}
+@media (prefers-reduced-motion:reduce){[data-theme="dark"] .btn,[data-theme="dark"] .nav-item{transition:none}[data-theme="dark"] #app>*:first-child,[data-theme="dark"] main>*:first-child{animation:none}}
 </style>
 
 <!-- Multiplayer opzionale (Supabase): salvataggio cloud e sincronizzazione in tempo reale delle
@@ -6291,7 +6371,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.156.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.157.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7771,7 +7851,7 @@ function speciesClassArtUrl(specieIt,classeIt,gender){
   // 2) ritratto generato apposta per l'app principale (chiave italiana), quando esiste
   const keyIt=specieIt+"|"+classeIt+suffix;
   if(SPECIES_CLASS_ART.has(keyIt)) return SPECIES_CLASS_ART_BASE+monsterSplashSlug(keyIt.replace(/\|/g,"_"))+".jpg";
-  // 3) ritratto di specie (v1.156.0): un volto M e uno F per ogni specie senza arte di classe
+  // 3) ritratto di specie (v1.157.0): un volto M e uno F per ogni specie senza arte di classe
   const sl=SPECIES_ONLY_ART[specieIt];
   if(sl) return SPECIES_CLASS_ART_BASE+"sp_"+sl+(gender==="F"?"_f":"")+".jpg";
   return null; // nessun ritratto: chi chiama ricade sulla sagoma SVG di sempre
@@ -9311,7 +9391,7 @@ function rpgViewShop(){
 }
 
 
-/* ================= MERCATO NERO (v1.156.0) =================
+/* ================= MERCATO NERO (v1.157.0) =================
    Stock a rotazione ogni 6 ore reali, deterministico (seed = finestra da 6 h), prezzi 2-4x, sblocco liv. 8.
    Nessun reroll gratuito; 10% merce rubata (ricercato), 5% maledetta. Niente backend: il seed rende lo stock uguale a ogni apertura. */
 const RPG_BM_WINDOW_MS=6*3600*1000;
@@ -35110,7 +35190,7 @@ const TAC_PASSIVES = [
   {id:"ira_interiore",job:"barbaro",name:"Ira Interiore",ap:140,gen:true,mulAtk:0.12,below:0.5,desc:"+12% attacco sotto metà PF."}
 ];
 var TAC_JOB_KIND_ADV,TAC_PROFILE_ADV;
-/* ---------- 1.156.0: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
+/* ---------- 1.157.0: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
 Object.assign(TAC_JOBS,{
   paladino:{name:"Paladino",from:"Fighter",adv:["guerriero","chierico"],role:"Tank/cura",res:"pt",mov:4,jmp:2,spd:0,hp:1.25,atk:0.95,mat:0.85,def:1.25,rsd:1.15,weapons:["spada","mazza","lancia"],armor:["media","pesante"]},
   duellante:{name:"Duellante",from:"Fighter",adv:["guerriero","ladro"],role:"Mischia/mobilità",res:"pt",mov:5,jmp:3,spd:2,hp:1.0,atk:1.15,mat:0.5,def:1.0,rsd:0.95,weapons:["spada","pugnale","lancia"],armor:["leggera","media"]},
@@ -35348,7 +35428,7 @@ const DEPLOY3={cripta_01:[[1,7],[2,7],[3,7],[4,7],[1,6],[2,6],[3,6],[4,6]],bosco
 
 Object.assign(TAC_MAPS,MAPS7);
 (function(){ const ex={cripta_01:{lv:[4,6],par:10},bosco_02:{lv:[4,6],par:10},fogne_03:{lv:[4,6],par:12}}; Object.keys(DEPLOY3).forEach(id=>{ TAC_MAPS[id].d=DEPLOY3[id]; Object.assign(TAC_MAPS[id],ex[id]); }); TAC_MAPS.cripta_01.name="Cripta Sommersa"; })();
-(function(){ /* 1.156.0: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
+(function(){ /* 1.157.0: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
   const pick={cripta_01:2,bosco_02:2,fogne_03:3,miniere_04:2,fortezza_07:3,santuario_08:2};
   Object.keys(pick).forEach(id=>{ const M=TAC_MAPS[id]; if(!M||!M.t) return; const occ=(M.a||[]).concat((M.e||[]).map(e=>[e[0],e[1]])).concat(M.d||[]); const cand=[];
     for(let y=1;y<M.h-1;y++) for(let x=1;x<M.w-1;x++){ const ch=M.t[y][x]; if(ch!=="s"&&ch!=="g") continue; if((()=>{ for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++){ const r=M.t[y+dy]; const c=r&&r[x+dx]; if(c&&"wbc".indexOf(c)>=0) return true; } return false; })()) continue; /* mai su passaggi obbligati vicino ad acqua o muri */ if(occ.some(o=>Math.abs(o[0]-x)+Math.abs(o[1]-y)<=2)) continue; cand.push([x,y,(x*31+y*17+id.length*7)%23]); }
@@ -38618,7 +38698,7 @@ function coEmporio(root){
 }
 
 
-/* ---------- 1.156.0: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
+/* ---------- 1.157.0: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
 const EXP_DEFS=[
   {id:"pattuglia",n:"Pattuglia dei sentieri",d:1,min:10,txt:"Una ronda attorno al villaggio contro banditi e lupi."},
   {id:"scorta",n:"Scorta della carovana",d:2,min:30,txt:"Accompagna un mercante fino al passo di montagna."},
@@ -40040,7 +40120,7 @@ const CLASS_CREST_COLOR={
 };
 function crestColorFor(c){ return CLASS_CREST_COLOR[c&&c.cls]||0x9c6b3a; }
 const CREST3D_ACTIVE=new WeakMap(); // elemento contenitore -> {stop}
-/* ---- Emblemi di classe 3D (v1.156.0): medaglione ottagonale in oro anticato con simbolo estruso ---- */
+/* ---- Emblemi di classe 3D (v1.157.0): medaglione ottagonale in oro anticato con simbolo estruso ---- */
 const CREST_ACCENT={Barbaro:0x762C32,Bardo:0x694B8B,Chierico:0xE5D9B6,Druido:0x416C4D,Guerriero:0x68798D,Monaco:0xB78A43,Paladino:0xD5BD78,Ranger:0x65734A,Ladro:0x454653,Stregone:0x854D79,Warlock:0x356B70,Mago:0x526DB5,Artificiere:0xA66B42};
 function crestSymbolShapes(T,cls){
   const P=(pts)=>{ const s=new T.Shape(); pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1])); s.closePath(); return s; };
@@ -41017,7 +41097,7 @@ async function startHomeEmbers3D(container){
   }
   const geo=new THREE.BufferGeometry();
   geo.setAttribute("position",new THREE.BufferAttribute(positions,3));
-  const mat=new THREE.PointsMaterial({color:0xff5a3c,size:3,transparent:true,opacity:0.8});
+  const mat=new THREE.PointsMaterial({color:0xE8D19B,size:3,transparent:true,opacity:0.8});
   const points=new THREE.Points(geo,mat); scene.add(points);
   let stopped=false, last=performance.now();
   (function tick(now){
@@ -41040,7 +41120,7 @@ async function startHomeEmbers3D(container){
    generatore casuale dell'app SENZA mostrare il riquadro 3D (il chiamante userà la cinematica 2D
    esistente con questi stessi valori, quindi resta comunque sempre accurata al 100%).
    Ritorna {bySides:{20:[v,v],6:[v]}, physical:bool}. */
-/* v1.156.0: scintille al 20 naturale, bagliore rosso al 1 (solo presentazione, nessun effetto sul tiro) */
+/* v1.157.0: scintille al 20 naturale, bagliore rosso al 1 (solo presentazione, nessun effetto sul tiro) */
 function diceBurst(host,kind){
   const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
   const layer=el("div",{class:"dice-burst "+kind}); host.append(layer);
@@ -41997,7 +42077,7 @@ function render(){
       case "bestiary": node=viewBestiary(); break;
       case "forge": node=viewForge(); break;
       case "rpg": node=viewRpg(); break;
-      case "explore": STATE.view="home"; node=viewHome(); break; /* 1.156.0: Esplora Dungeon in solitaria rimosso */
+      case "explore": STATE.view="home"; node=viewHome(); break; /* 1.157.0: Esplora Dungeon in solitaria rimosso */
       case "dmscreen": node=viewDMScreen(); break;
       case "tavolo": node=aiFeatureGate("tavoloEnabled","Tavolo",viewTavolo); break;
       case "community": node=viewCommunity(); break;
@@ -42177,7 +42257,7 @@ function viewHome(){
         ? el("span",{style:"display:flex;gap:8px;flex-wrap:wrap"},
             el("button",{class:"btn",onclick:resumeWizard},"▶ Riprendi creazione"),
             el("button",{class:"btn ghost",onclick:()=>{ confirmModal("Conferma","Ricominciare da zero? Il personaggio in creazione verrà scartato.",()=>{startWizard();}) }},"＋ Nuovo"))
-        : el("button",{class:"btn",onclick:startWizard},"＋ Nuovo Personaggio"),
+        : el("button",{class:"btn red",onclick:startWizard},"＋ Nuovo Personaggio"),
       el("button",{class:"btn ghost",onclick:importCharacterPdfModal},"📄 Importa da PDF"),
       el("button",{class:"btn ghost",onclick:()=>go("howto")},"📖 Come si gioca"))));
   if(!STATE.characters.length){
@@ -55903,7 +55983,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.156.0";
+    var __me="1.157.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -55947,7 +56027,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.156.0";
+var ROLLONE_CONTENT_VERSION = "1.157.0";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
