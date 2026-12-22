@@ -1,10 +1,10 @@
 {
-  "version": "1.157.3",
-  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "56c6af9cda05358bb3aa06e45a54211eb7e83b4ad9cf086f5cf3bdf74f7bff83",
-  "apk": {
-    "minVersionName": "1.12.3",
-    "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.157: nuova grafica blu notte e oro, scheda personaggio rifatta, barra dadi flottante, sezioni collassabili su mobile."
-  }
+ "version": "1.158.0",
+ "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
+ "sha256": "9cbea4d47c2db137cab01a44b9b427b67e0a46ec6796a26485841b6ed4768f39",
+ "apk": {
+  "minVersionName": "1.12.3",
+  "downloadUrl": "https://mythrender.it/la-mia-app/#download",
+  "notice": "Novità 1.158: tesori accorpati al compendio con miniature per rarità, ritratti illustrati di specie e classe, barra slot incantesimo, tema chiaro «Pergamena»."
+ }
 }

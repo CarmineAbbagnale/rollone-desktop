@@ -2791,7 +2791,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){.vtt-sidebar{transition:none}}
 
-/* === v1.157.3 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
+/* === v1.158.0 RESTYLING FFT ADVANCE: finestre blu notte con bordo oro, pulsanti a rilievo === */
 .rpg-bottomnav{background:linear-gradient(180deg,#304967 0%,#18283F 100%)!important;border-top:2px solid #D8B66A!important;box-shadow:inset 0 1px 0 #405A73,0 -2px 0 #60482B;min-height:68px}
 .rpg-navbtn{color:#AEBAC8!important;font-family:Trebuchet MS,Verdana,sans-serif;font-size:12px;min-height:48px;border-radius:6px;transition:transform .12s,background .12s}
 .rpg-navbtn:active{transform:translateY(1px)}
@@ -2816,7 +2816,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 .dice-preset .sw{width:16px;height:16px;border-radius:50%;border:1px solid #F4D995}
 .dice-preset.on{box-shadow:0 0 0 2px #F4D995}
 
-/* === v1.157.3 VISUAL IDENTITY 2.0 (tema scuro): blu notte + oro antico, schede satinate, bordi sottili, pulsanti con rilievo.
+/* === v1.158.0 VISUAL IDENTITY 2.0 (tema scuro): blu notte + oro antico, schede satinate, bordi sottili, pulsanti con rilievo.
    Palette e proporzioni dalla proposta di ChatGPT: oro solo per valori, selezioni, titoli e azioni primarie. === */
 [data-theme="dark"]{
   --bg:#0B101B; --bg2:#080B13; --parch:#101827; --panel:#101827; --panel2:#0C1422;
@@ -2893,26 +2893,26 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 [data-theme="dark"] .btn.green{background:linear-gradient(180deg,#2D6B52,#1B4636);border-color:#65B78B;color:#DFF3E8}
 [data-theme="dark"] .hero-stat-val{color:#E8D19B}
 
-/* --- v1.157.3: scheda personaggio come nel mockup (Gemini/GPT): caratteristiche a riquadri oro, cornice ornata, ordine delle sezioni --- */
-[data-theme="dark"] .sheet-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;align-items:start}
-[data-theme="dark"] .sheet-grid>*{grid-column:1/-1;min-width:0}
-[data-theme="dark"] .sheet-grid>.card:nth-child(1){order:0}
-[data-theme="dark"] .sheet-grid>.card:nth-child(5){order:1}
-[data-theme="dark"] .sheet-grid>.card:nth-child(6){order:2}
-[data-theme="dark"] .sheet-grid>*:nth-child(7){order:3}
-[data-theme="dark"] .sheet-grid>*:nth-child(8){order:4}
-[data-theme="dark"] .sheet-grid>*:nth-child(9){order:5}
-[data-theme="dark"] .sheet-grid>*:nth-child(10){order:6}
-[data-theme="dark"] .sheet-grid>.card:nth-child(2){order:7}
-[data-theme="dark"] .sheet-grid>.card:nth-child(3){order:8}
-[data-theme="dark"] .sheet-grid>.card:nth-child(4){order:9}
-[data-theme="dark"] .sheet-grid>*:nth-child(n+11){order:10}
-@media(max-width:900px){[data-theme="dark"] .sheet-grid>.card:nth-child(5),[data-theme="dark"] .sheet-grid>.card:nth-child(6){grid-column:1/-1}}
-[data-theme="dark"] .sheet-grid>.card:nth-child(1){border:1px solid rgba(199,164,92,.45);outline:1px solid rgba(199,164,92,.12);outline-offset:3px;border-radius:10px}
-[data-theme="dark"] .sheet-grid>.card:nth-child(1) .sheet-head{border:0;box-shadow:none;background:none}
+/* --- v1.158.0: scheda personaggio come nel mockup (Gemini/GPT): caratteristiche a riquadri oro, cornice ornata, ordine delle sezioni --- */
+.sheet-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;align-items:start}
+.sheet-grid>*{grid-column:1/-1;min-width:0}
+.sheet-grid>.card:nth-child(1){order:0}
+.sheet-grid>.card:nth-child(5){order:1}
+.sheet-grid>.card:nth-child(6){order:2}
+.sheet-grid>*:nth-child(7){order:3}
+.sheet-grid>*:nth-child(8){order:4}
+.sheet-grid>*:nth-child(9){order:5}
+.sheet-grid>*:nth-child(10){order:6}
+.sheet-grid>.card:nth-child(2){order:7}
+.sheet-grid>.card:nth-child(3){order:8}
+.sheet-grid>.card:nth-child(4){order:9}
+.sheet-grid>*:nth-child(n+11){order:10}
+@media(max-width:900px){.sheet-grid>.card:nth-child(5),.sheet-grid>.card:nth-child(6){grid-column:1/-1}}
+.sheet-grid>.card:nth-child(1){border:1px solid rgba(199,164,92,.45);outline:1px solid rgba(199,164,92,.12);outline-offset:3px;border-radius:10px}
+.sheet-grid>.card:nth-child(1) .sheet-head{border:0;box-shadow:none;background:none}
 [data-theme="dark"] .sheet-head .avatar{border-radius:50%;border:2px solid #C7A45C;box-shadow:0 0 0 4px rgba(199,164,92,.12),0 0 24px rgba(82,111,167,.25)}
-[data-theme="dark"] .abil-grid{grid-template-columns:repeat(6,1fr);gap:12px}
-@media(max-width:700px){[data-theme="dark"] .abil-grid{grid-template-columns:repeat(3,1fr)}}
+.abil-grid{grid-template-columns:repeat(6,1fr);gap:12px}
+@media(max-width:700px){.abil-grid{grid-template-columns:repeat(3,1fr)}}
 [data-theme="dark"] .abil{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px 16px;border-radius:12px;
   background:linear-gradient(180deg,#162135,#0E1624);border:1px solid #8F713E;box-shadow:inset 0 0 0 3px #0E1624,inset 0 0 0 4px rgba(199,164,92,.25),0 3px 8px rgba(0,0,0,.25)}
 [data-theme="dark"] .abil .name{order:1;font-size:13px;color:#C3CAD6;letter-spacing:.06em}
@@ -2930,7 +2930,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 [data-theme="dark"] #tabs .nav-item.active .ico{filter:drop-shadow(0 0 6px rgba(199,164,92,.5))}}
 
 .mr-resource-wrap{margin-top:14px}
-.mr-resource-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%}
+.mr-resource-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;width:100%}
 .mr-resource{--rc:#C7A45C;--rg:rgba(199,164,92,.2);min-width:0;padding:10px 12px;border:1px solid rgba(199,164,92,.28);border-radius:9px;background:rgba(10,15,26,.55)}
 .mr-resource-hp{--rc:#D75A61;--rg:rgba(215,90,97,.22)}
 .mr-resource-mp{--rc:#55B9E8;--rg:rgba(85,185,232,.22)}
@@ -2942,6 +2942,7 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
 .mr-resource-track{height:8px;overflow:hidden;border-radius:20px;background:#273346;border:1px solid rgba(199,164,92,.25)}
 .mr-resource-fill{display:block;width:var(--resource-progress,0%);height:100%;border-radius:inherit;background:var(--rc);box-shadow:0 0 9px var(--rg);transition:width .25s ease}
 .mr-resource-hp .mr-resource-fill{background:linear-gradient(90deg,#8E3942,#D66A70)}
+.mr-resource-mp .mr-resource-fill{background:linear-gradient(90deg,#405D9C,#7799DE)}
 .mr-resource-xp .mr-resource-fill{background:linear-gradient(90deg,#967238,#D9B76C)}
 .mr-quick-row{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px;border-top:1px solid rgba(199,164,92,.2);padding-top:10px}
 .mr-quick{display:flex;flex-direction:column;align-items:center;gap:2px;border-left:1px solid rgba(199,164,92,.15)}
@@ -2985,11 +2986,45 @@ input,select,textarea{max-width:100%}
 }
 button,a,[role=button]{touch-action:manipulation}
 @media(max-width:899px){.sb-profile.has-char{display:none}.sidebar{padding-right:8px}}
+
+.mr-art-portrait{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+/* === v1.158.0 Visual Identity 2.0, variante chiara "Pergamena": stessa struttura del tema scuro, colori carta e oro === */
+:root:not([data-theme="dark"]) .card{background:linear-gradient(145deg,rgba(255,255,255,.7),rgba(255,250,240,.35) 60%),#FBF5EA;border:1px solid #E1CFA6;border-radius:14px;
+  box-shadow:0 3px 10px rgba(120,90,50,.12),inset 0 1px 0 rgba(255,255,255,.8)}
+:root:not([data-theme="dark"]) .btn{background:#FFFDF8;border:1px solid #D8BF8F;color:#4A3410;border-radius:8px;font-weight:650;box-shadow:0 1px 2px rgba(120,90,50,.15)}
+:root:not([data-theme="dark"]) .btn:hover{background:#FBF1DF;border-color:#B58A33}
+:root:not([data-theme="dark"]) .btn.red,:root:not([data-theme="dark"]) .btn.primary{background:linear-gradient(180deg,#E3C98C,#B9944E);border-color:#9B783E;color:#2B1E08;box-shadow:0 3px 10px rgba(155,120,62,.25),inset 0 1px 0 rgba(255,255,255,.4)}
+:root:not([data-theme="dark"]) .btn.ghost{background:transparent;border-color:#E1CFA6;color:#6A4E1B}
+:root:not([data-theme="dark"]) .modal{border:1px solid #B58A33;border-radius:16px;box-shadow:0 16px 48px rgba(80,55,20,.3)}
+:root:not([data-theme="dark"]) .abil{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px 16px;border-radius:12px;background:linear-gradient(180deg,#FFFBF1,#F3E6C8);border:1px solid #B58A33;box-shadow:inset 0 0 0 3px #FBF5EA,inset 0 0 0 4px rgba(155,120,62,.35)}
+:root:not([data-theme="dark"]) .abil .name{order:1;font-size:13px;color:#6A4E1B;letter-spacing:.06em}
+:root:not([data-theme="dark"]) .abil .score{order:2;font-family:Georgia,"Times New Roman",serif!important;font-size:36px;font-weight:700;color:#7A5411;line-height:1}
+:root:not([data-theme="dark"]) .abil .mod{order:3;font-size:12px;font-weight:700;color:#5A3E0E;border:1px solid #B58A33;background:#FFFDF8;border-radius:999px;padding:1px 12px;line-height:1.5;position:relative;margin-bottom:-26px;top:6px}
+:root:not([data-theme="dark"]) .sheet-grid>.card:nth-child(1){border:1px solid #B58A33;outline:1px solid rgba(155,120,62,.25);outline-offset:3px;border-radius:10px}
+:root:not([data-theme="dark"]) .sheet-head .avatar{border-radius:50%;border:2px solid #B58A33;box-shadow:0 0 0 4px rgba(181,138,51,.15)}
+:root:not([data-theme="dark"]) .statbox{background:linear-gradient(180deg,#FFFBF1,#F6ECD6);border:1px solid #E1CFA6;border-radius:10px}
+:root:not([data-theme="dark"]) .statbox .big{font-family:Georgia,"Times New Roman",serif!important;color:#7A5411}
+:root:not([data-theme="dark"]) .mr-resource{background:rgba(255,253,248,.75);border-color:#D8BF8F}
+:root:not([data-theme="dark"]) .mr-resource-name{color:#6A4E1B}
+:root:not([data-theme="dark"]) .mr-resource-value{color:#2E2211}
+:root:not([data-theme="dark"]) .mr-resource-track{background:#EADCBB;border-color:#D8BF8F}
+:root:not([data-theme="dark"]) .mr-quick span{color:#6A4E1B}:root:not([data-theme="dark"]) .mr-quick b{color:#2E2211}
+:root:not([data-theme="dark"]) .mr-dice-bar{background:#FBF5EA;border-color:#B58A33;color:#7A5411;box-shadow:0 8px 24px rgba(80,55,20,.3)}
+:root:not([data-theme="dark"]) .mr-die-button,:root:not([data-theme="dark"]) .mr-dice-toggle{color:#7A5411}
+:root:not([data-theme="dark"]) #tabs{background:linear-gradient(180deg,#FFFBF1,#F3E6C8);border-top:1px solid #D8BF8F}
+:root:not([data-theme="dark"]) .sidebar{border-right:1px solid #E1CFA6}
+:root:not([data-theme="dark"]) h1,:root:not([data-theme="dark"]) .section-title{font-family:Georgia,"Times New Roman",serif}
+
+.mr-tile{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:0 0 44px;border-radius:10px;color:var(--tc,#8E9BB0);
+  background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--tc) 28%,transparent),rgba(10,15,26,.55));border:1px solid color-mix(in srgb,var(--tc) 55%,transparent);box-shadow:0 0 10px color-mix(in srgb,var(--tc) 18%,transparent)}
+.mr-tile svg{width:26px;height:26px;fill:var(--tc);color:var(--tc)}
+.mr-tile svg [fill]:not([fill="none"]){fill:var(--tc)}
+.mr-tile svg [stroke]:not([stroke="none"]){stroke:var(--tc)}
 @keyframes viScreenIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 [data-theme="dark"] #app>*:first-child,[data-theme="dark"] main>*:first-child{animation:viScreenIn .22s cubic-bezier(.16,1,.3,1)}
 @media (prefers-reduced-motion:reduce){[data-theme="dark"] .btn,[data-theme="dark"] .nav-item{transition:none}[data-theme="dark"] #app>*:first-child,[data-theme="dark"] main>*:first-child{animation:none}}
 
-/* --- allineamento puntuale alle specifiche di GPT (v1.157.3) --- */
+/* --- allineamento puntuale alle specifiche di GPT (v1.158.0) --- */
 [data-theme="dark"] .card{background:linear-gradient(145deg,rgba(255,255,255,.025),transparent 60%),#101827;border:1px solid #202C3E;border-radius:14px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 3px 8px rgba(0,0,0,.25)}
 [data-theme="dark"] .card:hover{border-color:rgba(199,164,92,.4)}
@@ -3519,7 +3554,6 @@ button.rpg-comp-card:active{transform:scale(.98)}
     <div class="nav-divider game-dnd"></div>
     <div class="nav-chapter game-dnd">Archivi</div>
     <button class="nav-item game-dnd" data-view="compendium"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h9a2 2 0 0 1 2 2v13a1.5 1.5 0 0 0-1.5-1.5H7A2 2 0 0 1 5 15.5V6a2 2 0 0 1 2-2z"/><path d="M9 8h6M9 11h6"/></svg></span><span class="label">Compendio</span></button>
-      <button class="nav-item game-dnd" data-view="treasure"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8l3-4h12l3 4"/><path d="M3 8v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8"/><path d="M3 8h18"/><path d="M12 4v16"/><path d="M9.5 12.5h5"/></svg></span><span class="label">Tesori</span></button>
       <button class="nav-item game-dnd" data-view="epic"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2l2.4 5 5.6.6-4.2 3.8 1.2 5.6L12 19.8 6.9 22.6l1.2-5.6L4 13.2l5.6-.6z"/></svg></span><span class="label">Epici</span></button>
     <div class="nav-chapter game-pf" style="display:none">Pathfinder 2e</div>
     <button class="nav-item game-pf" style="display:none" data-view="pfhome"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.2-2.9 7.3-7 8.7C7.9 18.3 5 15.2 5 11V6l7-3z"/><path d="M9.5 12l1.7 1.7L15 9.8"/></svg></span><span class="label">Pathfinder</span></button>
@@ -3849,7 +3883,14 @@ async function compressImageToDataURL(file,maxDim,quality){
    ripetere il controllo in ogni punto che disegna un avatar (lista personaggi, scheda, sidebar,
    Companion). La classe "has-portrait" toglie lo sfondo/i padding pensati per un'emoji. */
 function avatarClass(c,extra){ return "avatar"+(c&&c.portraitData?" has-portrait":"")+(extra?" "+extra:""); }
-function avatarChildren(c){ return c&&c.portraitData?[el("img",{src:c.portraitData,alt:""})]:[(c&&c.icon&&typeof decodeNumericHtmlEntities==="function")?decodeNumericHtmlEntities(String(c.icon)):(c&&c.icon)||"🛡"]; }
+function avatarChildren(c){
+  if(c&&c.portraitData) return [el("img",{src:c.portraitData,alt:""})];
+  try{
+    const u=c&&c.race&&c.cls&&typeof speciesClassArtUrl==="function"?speciesClassArtUrl(c.race,c.cls,c.gender||"M"):null;
+    if(u){ const fb=(c.icon&&typeof decodeNumericHtmlEntities==="function")?decodeNumericHtmlEntities(String(c.icon)):(c.icon||"🛡");
+      const im=el("img",{src:u,alt:"",loading:"lazy",class:"mr-art-portrait"}); im.onerror=function(){ const p=im.parentNode; if(p){ im.remove(); p.append(document.createTextNode(fb)); } }; return [im]; }
+  }catch(e){}
+  return [(c&&c.icon&&typeof decodeNumericHtmlEntities==="function")?decodeNumericHtmlEntities(String(c.icon)):(c&&c.icon)||"🛡"]; }
 // "carica un'immagine che l'IA applica a tutta l'app traendone ispirazione" (richiesta utente
 // 2026-09-02): questa è un'analisi ALGORITMICA dei pixel dell'immagine (media circolare delle
 // tonalità, pesata per saturazione per l'accento e per oscurità per lo sfondo), NON una chiamata
@@ -6489,7 +6530,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.157.3"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.158.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7969,7 +8010,7 @@ function speciesClassArtUrl(specieIt,classeIt,gender){
   // 2) ritratto generato apposta per l'app principale (chiave italiana), quando esiste
   const keyIt=specieIt+"|"+classeIt+suffix;
   if(SPECIES_CLASS_ART.has(keyIt)) return SPECIES_CLASS_ART_BASE+monsterSplashSlug(keyIt.replace(/\|/g,"_"))+".jpg";
-  // 3) ritratto di specie (v1.157.3): un volto M e uno F per ogni specie senza arte di classe
+  // 3) ritratto di specie (v1.158.0): un volto M e uno F per ogni specie senza arte di classe
   const sl=SPECIES_ONLY_ART[specieIt];
   if(sl) return SPECIES_CLASS_ART_BASE+"sp_"+sl+(gender==="F"?"_f":"")+".jpg";
   return null; // nessun ritratto: chi chiama ricade sulla sagoma SVG di sempre
@@ -9509,7 +9550,7 @@ function rpgViewShop(){
 }
 
 
-/* ================= MERCATO NERO (v1.157.3) =================
+/* ================= MERCATO NERO (v1.158.0) =================
    Stock a rotazione ogni 6 ore reali, deterministico (seed = finestra da 6 h), prezzi 2-4x, sblocco liv. 8.
    Nessun reroll gratuito; 10% merce rubata (ricercato), 5% maledetta. Niente backend: il seed rende lo stock uguale a ogni apertura. */
 const RPG_BM_WINDOW_MS=6*3600*1000;
@@ -34261,7 +34302,9 @@ function fmtMech(t){
   return box;
 }
 function showTreasure(it){
+  const _im=artThumb(artSlug("tes",it.n)); if(_im){ _im.style.cssText="width:100%;max-height:260px;object-fit:cover;border-radius:10px;margin-bottom:10px"; }
   modal(it.n, el("div",{},
+    _im||"",
     el("p",{},el("span",{class:"pill"},it.cat),
       el("span",{class:"pill",style:"margin-left:6px;color:"+(RAR_COLOR[it.rar]||"var(--ink)")},it.rar)),
     it.type?el("p",{class:"muted",style:"margin-top:8px;font-size:12px"},it.type):"",
@@ -34273,25 +34316,28 @@ function showTreasure(it){
         if(ex) ex.qty=(ex.qty||1)+1; else c.inventory.push({name:it.n,cat:"Oggetto",qty:1,equipped:false});
         save(); toast(it.n+" aggiunto all'inventario di "+c.name); }},"🎒 Aggiungi a "+c.name); })());
 }
-function viewTreasure(){
-  const wrap=el("div",{class:"grid"});
-  wrap.append(el("h2",{style:"color:var(--gold2)"},"💎 Tesori (Treasure Untold)"));
-  wrap.append(el("p",{class:"muted",style:"font-size:13px"},TREASURE.length+" tesori dal compendio Treasure Untold: ogni oggetto ha storia, tipo, rarità e meccaniche pronte all'uso (5e/2024)."));
+function mrTile(rar,inner){
+  const col={"comune":"#8E9BB0","non comune":"#65B78B","raro":"#5f92c9","molto raro":"#A18AD8","leggendario":"#E8D19B","artefatto":"#E08086"}[rar]||"#8E9BB0";
+  const t=el("span",{class:"mr-tile",style:"--tc:"+col}); t.innerHTML=inner; return t;
+}
+function mrTreasureThumb(t){
+  return artThumb(artSlug("tes",t.n)) || mrTile(t.rar, itemIconFor({name:t.n+" "+(t.type||""),cat:"Oggetto"}));
+}
+function treasureBody(card){
   const cats=["Tutte",...[...new Set(TREASURE.map(t=>t.cat))].sort()];
   const rars=["Tutte",...[...new Set(TREASURE.map(t=>t.rar))].sort((a,b)=>(RAR_ORDER[a]??9)-(RAR_ORDER[b]??9))];
-  const card=el("div",{class:"card"});
   const search=el("input",{placeholder:"Cerca un tesoro per nome…",value:TREAS.q});
   const list=el("div",{style:"margin-top:12px;display:grid;gap:6px"});
   const count=el("div",{class:"muted",style:"font-size:13px;margin-top:8px"});
-  const mk=(label,val,opts,onch)=>{ const s=styleSelect(el("select",{style:"padding:8px"},...opts.map(o=>el("option",{value:o,selected:o===val?"selected":null},o)))); s.onchange=()=>{onch(s.value);draw();}; return el("label",{class:"fld"},el("span",{class:"muted",style:"font-size:12px"},label),s); };
+  const mk=(label,val,opts,onch)=>{ const s=styleSelect(el("select",{style:"padding:8px"},...opts.map(o=>el("option",{value:o,selected:o===val?"selected":null},o)))); s.onchange=()=>{onch(s.value);draw();}; return el("label",{style:"font-size:12px"},label,el("br"),s); };
   const draw=()=>{
     list.innerHTML="";
     const res=TREASURE.filter(t=>t.n.toLowerCase().includes(TREAS.q.toLowerCase())
        &&(TREAS.cat==="Tutte"||t.cat===TREAS.cat)&&(TREAS.rar==="Tutte"||t.rar===TREAS.rar))
        .sort((a,b)=>a.n.localeCompare(b.n));
-    count.textContent=res.length+" tesori";
+    count.textContent=res.length+" tesori dal compendio Treasure Untold";
     res.forEach(t=>list.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>showTreasure(t)},
-      el("span",{},t.n),
+      el("span",{style:"display:flex;align-items:center;gap:10px"},mrTreasureThumb(t),t.n),
       el("span",{class:"muted",style:"font-size:12px"},t.cat+" · ",el("b",{style:"color:"+(RAR_COLOR[t.rar]||"var(--ink)")},t.rar)))));
   };
   search.oninput=()=>{TREAS.q=search.value;draw();};
@@ -34299,10 +34345,9 @@ function viewTreasure(){
     el("div",{style:"flex:1;min-width:180px"},search),
     mk("Categoria",TREAS.cat,cats,v=>TREAS.cat=v),
     mk("Rarità",TREAS.rar,rars,v=>TREAS.rar=v)));
-  card.append(count); card.append(list);
-  wrap.append(card); draw();
-  return wrap;
+  card.append(count); card.append(list); draw();
 }
+function viewTreasure(){ COMP_TAB="Tesori"; return viewCompendium(); }
 
 /* =========================================================================
    LIVELLI EPICI, Epic Characters (progressione 21-30, adattata in italiano)
@@ -35308,7 +35353,7 @@ const TAC_PASSIVES = [
   {id:"ira_interiore",job:"barbaro",name:"Ira Interiore",ap:140,gen:true,mulAtk:0.12,below:0.5,desc:"+12% attacco sotto metà PF."}
 ];
 var TAC_JOB_KIND_ADV,TAC_PROFILE_ADV;
-/* ---------- 1.157.3: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
+/* ---------- 1.158.0: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
 Object.assign(TAC_JOBS,{
   paladino:{name:"Paladino",from:"Fighter",adv:["guerriero","chierico"],role:"Tank/cura",res:"pt",mov:4,jmp:2,spd:0,hp:1.25,atk:0.95,mat:0.85,def:1.25,rsd:1.15,weapons:["spada","mazza","lancia"],armor:["media","pesante"]},
   duellante:{name:"Duellante",from:"Fighter",adv:["guerriero","ladro"],role:"Mischia/mobilità",res:"pt",mov:5,jmp:3,spd:2,hp:1.0,atk:1.15,mat:0.5,def:1.0,rsd:0.95,weapons:["spada","pugnale","lancia"],armor:["leggera","media"]},
@@ -35546,7 +35591,7 @@ const DEPLOY3={cripta_01:[[1,7],[2,7],[3,7],[4,7],[1,6],[2,6],[3,6],[4,6]],bosco
 
 Object.assign(TAC_MAPS,MAPS7);
 (function(){ const ex={cripta_01:{lv:[4,6],par:10},bosco_02:{lv:[4,6],par:10},fogne_03:{lv:[4,6],par:12}}; Object.keys(DEPLOY3).forEach(id=>{ TAC_MAPS[id].d=DEPLOY3[id]; Object.assign(TAC_MAPS[id],ex[id]); }); TAC_MAPS.cripta_01.name="Cripta Sommersa"; })();
-(function(){ /* 1.157.3: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
+(function(){ /* 1.158.0: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
   const pick={cripta_01:2,bosco_02:2,fogne_03:3,miniere_04:2,fortezza_07:3,santuario_08:2};
   Object.keys(pick).forEach(id=>{ const M=TAC_MAPS[id]; if(!M||!M.t) return; const occ=(M.a||[]).concat((M.e||[]).map(e=>[e[0],e[1]])).concat(M.d||[]); const cand=[];
     for(let y=1;y<M.h-1;y++) for(let x=1;x<M.w-1;x++){ const ch=M.t[y][x]; if(ch!=="s"&&ch!=="g") continue; if((()=>{ for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++){ const r=M.t[y+dy]; const c=r&&r[x+dx]; if(c&&"wbc".indexOf(c)>=0) return true; } return false; })()) continue; /* mai su passaggi obbligati vicino ad acqua o muri */ if(occ.some(o=>Math.abs(o[0]-x)+Math.abs(o[1]-y)<=2)) continue; cand.push([x,y,(x*31+y*17+id.length*7)%23]); }
@@ -38816,7 +38861,7 @@ function coEmporio(root){
 }
 
 
-/* ---------- 1.157.3: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
+/* ---------- 1.158.0: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
 const EXP_DEFS=[
   {id:"pattuglia",n:"Pattuglia dei sentieri",d:1,min:10,txt:"Una ronda attorno al villaggio contro banditi e lupi."},
   {id:"scorta",n:"Scorta della carovana",d:2,min:30,txt:"Accompagna un mercante fino al passo di montagna."},
@@ -40238,7 +40283,7 @@ const CLASS_CREST_COLOR={
 };
 function crestColorFor(c){ return CLASS_CREST_COLOR[c&&c.cls]||0x9c6b3a; }
 const CREST3D_ACTIVE=new WeakMap(); // elemento contenitore -> {stop}
-/* ---- Emblemi di classe 3D (v1.157.3): medaglione ottagonale in oro anticato con simbolo estruso ---- */
+/* ---- Emblemi di classe 3D (v1.158.0): medaglione ottagonale in oro anticato con simbolo estruso ---- */
 const CREST_ACCENT={Barbaro:0x762C32,Bardo:0x694B8B,Chierico:0xE5D9B6,Druido:0x416C4D,Guerriero:0x68798D,Monaco:0xB78A43,Paladino:0xD5BD78,Ranger:0x65734A,Ladro:0x454653,Stregone:0x854D79,Warlock:0x356B70,Mago:0x526DB5,Artificiere:0xA66B42};
 function crestSymbolShapes(T,cls){
   const P=(pts)=>{ const s=new T.Shape(); pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1])); s.closePath(); return s; };
@@ -41238,7 +41283,7 @@ async function startHomeEmbers3D(container){
    generatore casuale dell'app SENZA mostrare il riquadro 3D (il chiamante userà la cinematica 2D
    esistente con questi stessi valori, quindi resta comunque sempre accurata al 100%).
    Ritorna {bySides:{20:[v,v],6:[v]}, physical:bool}. */
-/* v1.157.3: scintille al 20 naturale, bagliore rosso al 1 (solo presentazione, nessun effetto sul tiro) */
+/* v1.158.0: scintille al 20 naturale, bagliore rosso al 1 (solo presentazione, nessun effetto sul tiro) */
 function diceBurst(host,kind){
   const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
   const layer=el("div",{class:"dice-burst "+kind}); host.append(layer);
@@ -42195,7 +42240,7 @@ function render(){
       case "bestiary": node=viewBestiary(); break;
       case "forge": node=viewForge(); break;
       case "rpg": node=viewRpg(); break;
-      case "explore": STATE.view="home"; node=viewHome(); break; /* 1.157.3: Esplora Dungeon in solitaria rimosso */
+      case "explore": STATE.view="home"; node=viewHome(); break; /* 1.158.0: Esplora Dungeon in solitaria rimosso */
       case "dmscreen": node=viewDMScreen(); break;
       case "tavolo": node=aiFeatureGate("tavoloEnabled","Tavolo",viewTavolo); break;
       case "community": node=viewCommunity(); break;
@@ -42211,7 +42256,7 @@ function render(){
       case "pfitems": node=viewPfItems(); break;
       case "pfcompendio": node=viewPfCompendio(); break;
       case "pfforge": node=viewPfForge(); break;
-      case "treasure": node=viewTreasure(); break;
+      case "treasure": COMP_TAB="Tesori"; STATE.view="compendium"; node=viewCompendium(); break;
       case "epic": node=viewEpic(); break;
       default: node=viewHome();
     }
@@ -42407,9 +42452,10 @@ function viewHome(){
    VISTA: SCHEDA PERSONAGGIO
    ========================================================================= */
 
-/* v1.157.3: barre risorsa con icona (PF, XP) e riga di valori sintetici, come nel mockup */
+/* v1.158.0: barre risorsa con icona (PF, XP) e riga di valori sintetici, come nel mockup */
 function mrResourceBars(c,d){
-  const ico={hp:'<svg viewBox="0 0 24 24"><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+  const ico={mp:'<svg viewBox="0 0 24 24"><path d="M13 2 5 13h6l-1 9 9-12h-6l0-8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+    hp:'<svg viewBox="0 0 24 24"><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
     xp:'<svg viewBox="0 0 24 24"><path d="m12 2 3 6.1 6.7 1-4.8 4.7 1.1 6.7L12 17.3l-6 3.2 1.1-6.7-4.8-4.7 6.7-1L12 2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>'};
   const bar=(kind,name,cur,max)=>{
     const pct=max>0?Math.max(0,Math.min(100,cur/max*100)):0;
@@ -42423,6 +42469,12 @@ function mrResourceBars(c,d){
   };
   const list=el("div",{class:"mr-resource-list"});
   list.append(bar("hp","Punti Ferita",c.hpCur|0,d.hpMax|0));
+  try{
+    const sl=d&&d.slots; if(sl){ const arr=Array.isArray(sl)?sl:(sl.arr||[]); let tot=0,usd=0;
+      arr.forEach((n,i)=>{ if(n){ tot+=n; usd+=Math.min(n,Math.round(Number((c.slotsUsed||[])[i])||0)); } });
+      if(!Array.isArray(sl)&&sl.pact){ const p=typeof sl.pact==="object"?sl.pact.num:sl.num; if(p){ tot+=p; usd+=Math.min(p,Math.round(Number((c.slotsUsed||[])[9])||0)); } }
+      if(tot>0) list.append(bar("mp","Slot incantesimo",tot-usd,tot)); }
+  }catch(e){}
   const nx=xpToNextLevel(c);
   if(nx) list.append(bar("xp","Esperienza",c.xp|0,nx.needed|0));
   const q=(l,v)=>el("div",{class:"mr-quick"},el("span",{},l),el("b",{},String(v)));
@@ -47131,13 +47183,15 @@ function viewCompendium(){
   const wrap=el("div",{class:"grid"});
   wrap.append(el("h2",{style:"color:var(--gold2)"},"📜 Compendio"));
   const tabs=el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"});
-  ["Incantesimi","Talenti","Privilegi","Abilità","Specie","Background","Oggetti","Condizioni","Regole rapide"].forEach(t=>{
+  ["Incantesimi","Talenti","Privilegi","Abilità","Specie","Background","Oggetti","Tesori","Condizioni","Regole rapide"].forEach(t=>{
     tabs.append(el("button",{class:"tabbtn"+(COMP_TAB===t?" active":""),
       onclick:()=>{COMP_TAB=t;render();}},t));
   });
   wrap.append(tabs);
   const card=el("div",{class:"card"});
-  if(COMP_TAB==="Talenti"){
+  if(COMP_TAB==="Tesori"){
+    treasureBody(card);
+  }else if(COMP_TAB==="Talenti"){
     const search=el("input",{placeholder:"Cerca talento…",value:COMPF.featQ});
     const list=el("div",{style:"margin-top:12px"});
     const count=el("div",{class:"muted",style:"font-size:13px;margin-top:8px"});
@@ -47265,7 +47319,7 @@ function viewCompendium(){
       }).sort((a,b)=>a.cat.localeCompare(b.cat)||a.name.localeCompare(b.name));
       count.textContent=res.length+" oggetti";
       res.forEach(i=>{
-        const icon=el("span",{class:"item-icon"}); icon.innerHTML=itemIconFor(i);
+        const icon=mrTile(i.rarity&&String(i.rarity).toLowerCase(), itemIconFor(i));
         const _t=artThumb(artSlug("ogg",i.name));
         list.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>showItemDetail(i)},
           el("span",{style:"display:flex;align-items:center;gap:10px"},_t||icon,el("span",{class:"pill",style:"font-size:12px;margin-right:6px"},i.cat),i.name),
@@ -56125,7 +56179,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.157.3";
+    var __me="1.158.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -56169,7 +56223,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.157.3";
+var ROLLONE_CONTENT_VERSION = "1.158.0";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
@@ -57535,7 +57589,7 @@ var ROLLONE_CONTENT_VERSION = "1.157.3";
 </script>
 
 <script>
-/* v1.157.3: barra dadi flottante e sezioni collassabili (progettate con ChatGPT, adattate a Mythrender) */
+/* v1.158.0: barra dadi flottante e sezioni collassabili (progettate con ChatGPT, adattate a Mythrender) */
 (function(){
   if(window.__mrUi) return; window.__mrUi=1;
   const dice=[[4,"12,3 22,20 2,20"],[6,"5,3 19,3 23,17 12,23 1,17"],[8,"12,2 22,12 12,22 2,12"],[10,"12,1 21,8 18,21 6,21 3,8"],[12,"12,1 21,6 23,17 12,23 1,17 3,6"],[20,"12,1 22,7 22,17 12,23 2,17 2,7"],[100,"12,1 22,7 22,17 12,23 2,17 2,7"]];
