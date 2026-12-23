@@ -15,7 +15,7 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "it.mythrender.app",
+    "appId": "it.solocaffe.rollone.desktop",
     "productName": "Mythrender",
     "directories": {
       "output": "dist",
