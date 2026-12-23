@@ -3275,6 +3275,63 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
  html body .mr-hero-card .mr-hero-main h3{font-size:19px}
  html body #app .view .card{border-radius:12px}
 }
+/* v1.174.3: card Bestiario e Compendio (specifica GPT) */
+.mr-monster-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:600px){.mr-monster-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:900px){.mr-monster-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.mr-monster-card{--mr-type:#929BAD;--mr-type-glow:rgba(146,155,173,.18);min-width:0;overflow:hidden;position:relative;border-radius:12px;background:#101827;border:1px solid rgba(199,164,92,.20);box-shadow:0 5px 16px rgba(0,0,0,.22);cursor:pointer;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.mr-type-aberrazione{--mr-type:#A58ACB;--mr-type-glow:rgba(165,138,203,.2)}.mr-type-bestia{--mr-type:#A9A16B;--mr-type-glow:rgba(169,161,107,.2)}.mr-type-celestiale{--mr-type:#E8D19B;--mr-type-glow:rgba(232,209,155,.24)}.mr-type-costrutto{--mr-type:#9C9C9C;--mr-type-glow:rgba(156,156,156,.2)}.mr-type-drago{--mr-type:#C77D58;--mr-type-glow:rgba(199,125,88,.23)}.mr-type-elementale{--mr-type:#65A9C6;--mr-type-glow:rgba(101,169,198,.2)}.mr-type-fatato{--mr-type:#8DBA9A;--mr-type-glow:rgba(141,186,154,.2)}.mr-type-immondo{--mr-type:#C66B67;--mr-type-glow:rgba(198,107,103,.22)}.mr-type-gigante{--mr-type:#B39A77;--mr-type-glow:rgba(179,154,119,.2)}.mr-type-umanoide{--mr-type:#9BABC7;--mr-type-glow:rgba(155,171,199,.18)}.mr-type-mostruosita{--mr-type:#A47B9D;--mr-type-glow:rgba(164,123,157,.2)}.mr-type-melma{--mr-type:#83B5A2;--mr-type-glow:rgba(131,181,162,.2)}.mr-type-pianta{--mr-type:#83A86F;--mr-type-glow:rgba(131,168,111,.2)}.mr-type-nonmorto{--mr-type:#9B91B9;--mr-type-glow:rgba(155,145,185,.22)}
+.mr-monster-card::before{content:"";position:absolute;top:0;left:12px;width:36px;height:1px;background:var(--mr-type);z-index:3}
+.mr-monster-art{position:relative;width:100%;aspect-ratio:3/4;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,var(--mr-type-glow),transparent 70%),#101827}
+.mr-monster-art>img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s ease}
+.mr-art-icon{position:absolute;inset:0 0 34%;display:grid;place-items:center;color:var(--mr-type);opacity:.8}
+.mr-art-icon svg{width:46%;height:auto;max-height:70%}
+.mr-art-gradient{position:absolute;inset:30% 0 0;background:linear-gradient(180deg,transparent 0%,rgba(8,11,19,.25) 35%,rgba(8,11,19,.94) 100%);pointer-events:none}
+.mr-cr-rating{position:absolute;top:9px;right:9px;z-index:4;padding:5px 8px;color:#11151E;background:#E8D19B;border-radius:5px;font-size:11px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.mr-monster-card.is-legend .mr-cr-rating{background:linear-gradient(135deg,#F3DFA8,#C7A45C)}
+.mr-monster-card.is-legend{border-color:rgba(232,209,155,.55);box-shadow:0 5px 18px rgba(199,164,92,.18)}
+.mr-hb-tag{position:absolute;top:9px;left:9px;z-index:4;padding:3px 6px;color:#E8D19B;background:rgba(8,11,19,.72);border:1px solid rgba(199,164,92,.3);border-radius:4px;font-size:9px;letter-spacing:.4px;text-transform:uppercase}
+.mr-monster-title{position:absolute;z-index:3;left:10px;right:10px;bottom:10px}
+.mr-monster-title h2{margin:0;color:#F1EBDD;font:600 20px/1.05 "Cormorant Garamond",serif;text-shadow:0 2px 8px #000;overflow-wrap:anywhere}
+.mr-monster-title p{margin:5px 0 0;color:var(--mr-type);font-size:10px;font-weight:600;letter-spacing:.3px;text-transform:uppercase}
+.mr-monster-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:9px 5px 10px;background:#101827;border-top:1px solid rgba(255,255,255,.04)}
+.mr-stat{min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;color:#D9D2C2}
+.mr-stat svg{width:15px;height:15px;fill:none;stroke:var(--mr-type);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mr-stat b{font-size:12px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mr-stat small{font-size:9px;color:#929BAD}
+.mr-spell-list,.mr-item-list{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.mr-spell-card{min-width:0;display:flex;gap:12px;padding:12px;background:linear-gradient(120deg,#192438,#101827);border:1px solid rgba(199,164,92,.20);border-radius:11px;cursor:pointer;transition:border-color .16s ease,transform .16s ease}
+.mr-spell-thumb{width:48px;height:48px;flex-shrink:0;border-radius:8px;overflow:hidden;position:relative}
+.mr-spell-thumb>*{width:100%;height:100%}
+.mr-spell-level{position:absolute;left:-4px;bottom:-4px;width:22px;height:22px;display:grid;place-items:center;color:#101827;background:linear-gradient(145deg,#E8D19B,#A9823E);border-radius:50%;font:700 12px "Cormorant Garamond",serif;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.mr-spell-wrap{position:relative;flex-shrink:0}
+.mr-spell-content{min-width:0;flex:1}
+.mr-spell-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mr-spell-heading h2{margin:0;font:600 19px/1.1 "Cormorant Garamond",serif;color:#D9D2C2}
+.mr-school{width:25px;height:25px;flex-shrink:0;display:grid;place-items:center;color:#C7A45C;background:rgba(199,164,92,.08);border:1px solid rgba(199,164,92,.18);border-radius:7px}
+.mr-school svg{width:17px;height:17px}
+.mr-sch-abiurazione{color:#82A8CE}.mr-sch-evocazione{color:#9BBAA0}.mr-sch-divinazione{color:#A8A0D4}.mr-sch-ammaliamento{color:#D69BAE}.mr-sch-invocazione{color:#D98A61}.mr-sch-illusione{color:#8C9ECF}.mr-sch-necromanzia{color:#A59AB8}.mr-sch-trasmutazione{color:#C2B27D}
+.mr-spell-school{margin:4px 0 7px;color:#929BAD;font-size:11px}
+.mr-spell-flags{display:flex;gap:4px;margin-bottom:7px}
+.mr-mini-chip{min-width:21px;height:20px;display:grid;place-items:center;padding:0 5px;color:#E8D19B;background:rgba(199,164,92,.09);border:1px solid rgba(199,164,92,.17);border-radius:4px;font-size:10px;font-weight:600}
+.mr-spell-meta{display:flex;flex-wrap:wrap;gap:4px 12px;color:#D9D2C2;font-size:11px}
+.mr-spell-classes{margin-top:6px;color:#929BAD;font-size:10px}
+.mr-item-card{--mr-rarity:#A9B0BB;--mr-rarity-glow:rgba(169,176,187,.035);position:relative;min-height:92px;display:flex;align-items:center;gap:12px;padding:12px;overflow:hidden;background:linear-gradient(115deg,#192438,#101827 75%);border:1px solid var(--mr-rarity);border-radius:11px;box-shadow:inset 0 0 22px var(--mr-rarity-glow);cursor:pointer;transition:transform .16s ease,box-shadow .16s ease}
+.mr-item-art{width:64px;height:64px;flex-shrink:0;border-radius:7px;overflow:hidden;background:#080B13;border:1px solid var(--mr-rarity)}
+.mr-item-art>*{width:100%;height:100%;object-fit:cover}
+.mr-item-content{min-width:0;flex:1}
+.mr-item-content h2{margin:3px 0;font:600 19px/1.1 "Cormorant Garamond",serif;color:#D9D2C2}
+.mr-item-content p{margin:0;color:#929BAD;font-size:11px}
+.mr-rarity-label{color:var(--mr-rarity);font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase}
+.mr-attunement{width:19px;height:19px;flex-shrink:0;fill:none;stroke:var(--mr-rarity);stroke-width:1.7}
+.mr-rarity-common{--mr-rarity:#A9B0BB;--mr-rarity-glow:rgba(169,176,187,.035)}.mr-rarity-uncommon{--mr-rarity:#63B985;--mr-rarity-glow:rgba(99,185,133,.07)}.mr-rarity-rare{--mr-rarity:#5796E8;--mr-rarity-glow:rgba(87,150,232,.09)}.mr-rarity-very-rare{--mr-rarity:#A77ADB;--mr-rarity-glow:rgba(167,122,219,.10)}.mr-rarity-legendary{--mr-rarity:#D9A54E;--mr-rarity-glow:rgba(217,165,78,.12)}.mr-rarity-artifact{--mr-rarity:#E8D19B;--mr-rarity-glow:rgba(232,209,155,.17)}
+#app .mr-ctabs{display:flex;flex-wrap:nowrap;gap:22px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid rgba(199,164,92,.10);-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);padding:0 14px}
+#app .mr-ctabs::-webkit-scrollbar{display:none}
+#app .mr-ctabs .tabbtn{flex:0 0 auto;height:43px;padding:0 2px;background:none;border:0;border-radius:0;box-shadow:none;color:#929BAD;font-size:13px}
+#app .mr-ctabs .tabbtn.active{color:#E8D19B;background:none;box-shadow:inset 0 -2px 0 #C7A45C}
+@media(hover:hover){.mr-monster-card:hover,.mr-spell-card:hover,.mr-item-card:hover{transform:translateY(-2px);border-color:rgba(199,164,92,.55);box-shadow:0 8px 22px rgba(0,0,0,.3)}.mr-monster-card:hover img{transform:scale(1.035)}}
+.mr-monster-card:active,.mr-spell-card:active,.mr-item-card:active{transform:scale(.985);border-color:#C7A45C}
+@media(prefers-reduced-motion:reduce){.mr-monster-card,.mr-spell-card,.mr-item-card{transition:none}}
 @keyframes mrViewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 .mr-skel{position:relative;overflow:hidden;background:#192438;border-radius:8px}
@@ -6763,7 +6820,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.174.2"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.174.3"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -34881,7 +34938,7 @@ function treasureBody(card){
   const cats=["Tutte",...[...new Set(TREASURE.map(t=>t.cat))].sort()];
   const rars=["Tutte",...[...new Set(TREASURE.map(t=>t.rar))].sort((a,b)=>(RAR_ORDER[a]??9)-(RAR_ORDER[b]??9))];
   const search=el("input",{placeholder:"Cerca un tesoro per nome…",value:TREAS.q});
-  const list=el("div",{style:"margin-top:12px;display:grid;gap:6px"});
+  const list=el("div",{class:"mr-item-list"});
   const count=el("div",{class:"muted",style:"font-size:13px;margin-top:8px"});
   const mk=(label,val,opts,onch)=>{ const s=styleSelect(el("select",{style:"padding:8px"},...opts.map(o=>el("option",{value:o,selected:o===val?"selected":null},o)))); s.onchange=()=>{onch(s.value);draw();}; return el("label",{style:"font-size:12px"},label,el("br"),s); };
   const draw=()=>{
@@ -34890,9 +34947,7 @@ function treasureBody(card){
        &&(TREAS.cat==="Tutte"||t.cat===TREAS.cat)&&(TREAS.rar==="Tutte"||t.rar===TREAS.rar))
        .sort((a,b)=>a.n.localeCompare(b.n));
     count.textContent=res.length+" tesori dal compendio Treasure Untold";
-    res.forEach(t=>list.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>showTreasure(t)},
-      el("span",{style:"display:flex;align-items:center;gap:10px"},mrTreasureThumb(t),t.n),
-      el("span",{class:"muted",style:"font-size:12px"},t.cat+" · ",el("b",{style:"color:"+(RAR_COLOR[t.rar]||"var(--ink)")},t.rar)))));
+    res.forEach(t=>list.append(mrItemCard(t.n,t.rar,t.cat,mrTreasureThumb(t),/sintonia/i.test(String(t.type||"")+String(t.d||"").slice(0,200)),()=>showTreasure(t))));
   };
   search.oninput=()=>{TREAS.q=search.value;draw();};
   card.append(el("div",{style:"display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end"},
@@ -48053,6 +48108,47 @@ function featIconSvg(key){
 function featIconFor(cat){
   return featIconSvg(FEAT_ICONS[cat]?cat:"_default");
 }
+/* v1.174.3: costruttori delle nuove card (Bestiario, incantesimi, oggetti/tesori) */
+const MR_TYPE_KEY={aberrazione:"aberrazione",bestia:"bestia",celestiale:"celestiale",costrutto:"costrutto",drago:"drago",elementale:"elementale",fatato:"fatato",fata:"fatato",immondo:"immondo",gigante:"gigante",umanoide:"umanoide","mostruosità":"mostruosita",mostruosita:"mostruosita",melma:"melma",pianta:"pianta","non morto":"nonmorto"};
+function mrTypeCls(t){ const k=String(t||"").toLowerCase().trim(); let f=MR_TYPE_KEY[k]; if(!f){ for(const x in MR_TYPE_KEY){ if(k.startsWith(x)){f=MR_TYPE_KEY[x];break;} } } return f?"mr-type-"+f:""; }
+function mrRarCls(r){ const k=String(r||"").toLowerCase().trim(); const m={comune:"common",common:"common","non comune":"uncommon",uncommon:"uncommon",raro:"rare",rara:"rare",rare:"rare","molto raro":"very-rare","molto rara":"very-rare","very rare":"very-rare",leggendario:"legendary",leggendaria:"legendary",legendary:"legendary",artefatto:"artifact",artifact:"artifact"}; return "mr-rarity-"+(m[k]||"common"); }
+const MR_STAT_SVG={ca:'<path d="M12 3 20 7v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/>',pf:'<path d="M12 21s-8-4.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.5-8 11-8 11z"/>',vel:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
+function mrStat(k,val,lab){ const s=el("span",{class:"mr-stat"}); s.innerHTML='<svg viewBox="0 0 24 24">'+MR_STAT_SVG[k]+'</svg>'; s.append(el("b",{},String(val)),el("small",{},lab)); return s; }
+function mrMonsterCard(m,isLegend,onopen,iconHtml,url){
+  const art=el("div",{class:"mr-monster-art"});
+  const fb=()=>{ const ic=el("div",{class:"mr-art-icon"}); ic.innerHTML=iconHtml; art.prepend(ic); };
+  if(url){ const im=el("img",{src:url,alt:m.n,loading:"lazy",decoding:"async"}); im.onerror=()=>{ im.remove(); fb(); }; art.append(im); } else fb();
+  art.append(el("div",{class:"mr-art-gradient"}),el("span",{class:"mr-cr-rating"},"GS "+m.cr));
+  if(m._homebrew) art.append(el("span",{class:"mr-hb-tag"},"Homebrew"));
+  art.append(el("div",{class:"mr-monster-title"},el("h2",{},m.n),el("p",{},(m.type||"")+" · "+(m.size||""))));
+  const sp=String(m.speed||"").split(",")[0].trim()||"·";
+  const st=el("div",{class:"mr-monster-stats"},mrStat("ca",m.ac,"CA"),mrStat("pf",m.hp,"PF"),mrStat("vel",sp,"Vel."));
+  return el("div",{class:"mr-monster-card "+mrTypeCls(m.type)+(isLegend?" is-legend":""),role:"button",tabindex:"0","aria-label":"Apri la scheda di "+m.n,onkeydown:e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); onopen(); } },onclick:e=>{ if(ghostTap(e,700)) return; onopen(); }},art,st);
+}
+function mrSpellCard(s,onopen){
+  const comp=String(s.comp||""), fl=[];
+  if(/(^|[\s,])V(\s|\(|,|$)/.test(comp))fl.push("V"); if(/(^|[\s,])S(\s|\(|,|$)/.test(comp))fl.push("S"); if(/(^|[\s,])M(\s|\(|,|$)/.test(comp))fl.push("M");
+  if(/concentrazione/i.test(s.dur||""))fl.push("Conc."); if(/rituale/i.test(s.cast||""))fl.push("Rit.");
+  const sk=spSchool(s.sc).toLowerCase();
+  const ic=el("span",{class:"mr-school mr-sch-"+sk.replace(/[^a-z]/g,"")}); ic.innerHTML=schoolIconFor(s.sc);
+  const t=artThumb(artSlug("inc",s.n));
+  const th=el("div",{class:"mr-spell-wrap"},el("div",{class:"mr-spell-thumb"},t||(()=>{const d=el("span",{class:"spell-icon"}); d.innerHTML=schoolIconFor(s.sc); return d;})()),el("span",{class:"mr-spell-level"},String(s.lv)));
+  return el("div",{class:"mr-spell-card",role:"button",tabindex:"0",onclick:onopen,onkeydown:e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); onopen(); } }},th,
+    el("div",{class:"mr-spell-content"},
+      el("div",{class:"mr-spell-heading"},el("h2",{},s.n),ic),
+      el("p",{class:"mr-spell-school"},(s.lv===0?"Trucchetto":s.lv+"° livello")+" · "+s.sc),
+      fl.length?el("div",{class:"mr-spell-flags"},...fl.map(x=>el("span",{class:"mr-mini-chip"},x))):null,
+      el("div",{class:"mr-spell-meta"},el("span",{},s.cast||""),el("span",{},s.range||""),el("span",{},s.dur||"")),
+      s.cls&&s.cls.length?el("div",{class:"mr-spell-classes"},s.cls.slice(0,4).join(" · ")+(s.cls.length>4?" +"+(s.cls.length-4):"")):null));
+}
+function mrItemCard(name,rar,sub,thumb,attune,onopen,extra){
+  const a=el("span",{class:"mr-attunement"}); 
+  const card=el("div",{class:"mr-item-card "+mrRarCls(rar),role:"button",tabindex:"0",onclick:onopen,onkeydown:e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); onopen(); } }},
+    el("div",{class:"mr-item-art"},thumb),
+    el("div",{class:"mr-item-content"},el("span",{class:"mr-rarity-label"},rar||"Comune"),el("h2",{},name),el("p",{},sub||"")));
+  if(attune){ const s=el("span",{title:"Richiede sintonia","aria-label":"Richiede sintonia",style:"display:inline-grid"}); s.innerHTML='<svg class="mr-attunement" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12a4 4 0 0 1 8 0"/><path d="M12 8v8"/></svg>'; card.append(s); }
+  return card;
+}
 function viewBestiary(){
   const wrap=el("div",{class:"grid"});
   wrap.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"},
@@ -48083,7 +48179,7 @@ function viewBestiary(){
   filtersRow.append(el("label",{class:"fld",style:"flex-direction:row;align-items:center;gap:6px;min-width:auto"},groupChk,el("span",{},"Raggruppa per tipologia")));
   const reset=el("button",{class:"btn ghost sm",onclick:()=>{Object.assign(BEST,{q:"",type:"Tutti",size:"Tutte",crMin:"",crMax:"",origin:"Tutti",sort:"cr",groupByType:true,limit:BEST_PAGE});render();}},"↺ Azzera filtri");
   const count=el("div",{class:"muted",style:"font-size:13px;margin:12px 0 6px"});
-  const grid=el("div",{class:"charlist"});
+  const grid=el("div",{class:"mr-monster-grid"});
   const draw=()=>{ grid.innerHTML="";
     const cmin=BEST.crMin===""?-1:crVal(BEST.crMin), cmax=BEST.crMax===""?99999:crVal(BEST.crMax);
     let res=mons.filter(m=>{
@@ -48106,32 +48202,8 @@ function viewBestiary(){
     const _more=()=>{ if(_total>res.length) grid.append(el("div",{style:"grid-column:1/-1;display:flex;justify-content:center;margin:18px 0 6px"},
       el("button",{class:"btn",onclick:()=>{BEST.limit=(BEST.limit||BEST_PAGE)+BEST_PAGE;draw();}},"Mostra altri "+Math.min(BEST_PAGE,_total-res.length)+" · "+(_total-res.length)+" rimasti"))); };
     const card=m=>{
-      const isLegend=crVal(m.cr)>=LEGEND_CR_THRESHOLD; // fascia "boss" (vedi CSS .charcard-legend)
-      let avatar;
-      // Icona per tipologia su TUTTI i mostri, homebrew/forgia incluse (coperte prima da un'emoji
-      // generica ⚒/🌿): l'origine resta comunque segnalata dal pill "Homebrew" qui sotto, quindi
-      // non serve più sacrificare l'icona illustrativa per quell'informazione.
-      if(isLegend){ avatar=el("div",{class:"avatar avatar-legend"}); avatar.innerHTML=LEGEND_AVATAR_SVG; }
-      else{ avatar=el("div",{class:"avatar"}); avatar.innerHTML=monsterIconFor(m.type); }
-      // v1.109.7: illustrazione dedicata anche nel Bestiario (prima solo sul Tavolo): se il mostro
-      // ha la sua splash art la mostra al posto dell'icona per tipo; se l'immagine non si carica
-      // (offline, file mancante) torna all'icona precedente senza lasciare il riquadro vuoto.
-      const splashUrl=monsterSplashUrl(m.n);
-      if(splashUrl){
-        const fallbackHtml=avatar.innerHTML, fallbackCls=avatar.className;
-        const im=el("img",{src:splashUrl,alt:m.n,loading:"lazy",decoding:"async"});
-        im.onerror=()=>{ avatar.className=fallbackCls; avatar.innerHTML=fallbackHtml; };
-        avatar.className="avatar has-portrait"+(isLegend?" avatar-legend":"");
-        avatar.innerHTML=""; avatar.append(im);
-      }
-      return el("div",{class:"card charcard"+(isLegend?" charcard-legend":""),role:"button",tabindex:"0","aria-label":"Apri la scheda di "+m.n,onkeydown:e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); showStatblock(m); } },onclick:e=>{ if(ghostTap(e,700)) return; showStatblock(m); }},
-        el("div",{class:"cc-top"},el("div",{},el("h3",{style:"font-size:17px"},m.n),
-          el("div",{class:"lvl"},`${m.size} ${m.type}`)),
-          avatar),
-        el("div",{style:"display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"},
-          el("span",{class:"pill"+(isLegend?" pill-legend":"")},"GS "+m.cr),el("span",{class:"pill"},"CA "+m.ac),el("span",{class:"pill"},"PF "+m.hp),
-          el("span",{class:"pill"},"XP "+crToXp(m.cr).toLocaleString("it-IT")),
-          m._homebrew?el("span",{class:"pill",style:"opacity:.75"},"Homebrew"):null));
+      const isLegend=crVal(m.cr)>=LEGEND_CR_THRESHOLD;
+      return mrMonsterCard(m,isLegend,()=>showStatblock(m),monsterIconFor(m.type),monsterSplashUrl(m.n));
     };
     if(BEST.groupByType && BEST.type==="Tutti"){
       // Raggruppa per tipologia: un'intestazione per ogni tipo (Umanoide, Bestia, Non morto…),
@@ -48191,7 +48263,7 @@ function spCastKind(t){ t=String(t||"").toLowerCase(); if(/^(1 )?azione bonus/.t
 function viewCompendium(){
   const wrap=el("div",{class:"grid"});
   wrap.append(el("h2",{style:"color:var(--gold2)"},"📜 Compendio"));
-  const tabs=el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"});
+  const tabs=el("div",{class:"mr-ctabs"});
   ["Incantesimi","Talenti","Privilegi","Abilità","Specie","Background","Oggetti","Tesori","Condizioni","Regole rapide"].forEach(t=>{
     tabs.append(el("button",{class:"tabbtn"+(COMP_TAB===t?" active":""),
       onclick:()=>{COMP_TAB=t;render();}},t));
@@ -48265,7 +48337,7 @@ function viewCompendium(){
     const mineSet=curCh?new Set([...(curCh.knownSpells||[]),...(curCh.preparedSpells||[]).map(p=>typeof p==="string"?p:p&&p.name),...((curCh.feats||[]).flatMap(f=>f.spells||[]))].filter(Boolean)):null;
     const classes=["Tutte","Bardo","Chierico","Druido","Mago","Paladino","Ranger","Stregone","Warlock","Mago della Morte","Sfinge","Eretico Sacro","Tessitore d'Inverno","Ingannatore Antico","Vincolato dai Desideri","Ibrido Arcano","Biomanzista","Cultista di Sangue","Sciamano","Lama Runica","Plasmatore","Strega","Spadamante del Prisma","Semidio","Inquisitore","Ipnotista"];
     const search=el("input",{placeholder:"Cerca incantesimo…",value:COMPF.spellQ});
-    const list=el("div",{style:"margin-top:12px"});
+    const list=el("div",{class:"mr-spell-list"});
     const count=el("div",{class:"muted",style:"font-size:13px;margin-top:8px"});
     const draw=()=>{list.innerHTML="";
       const res=all.filter(s=>{
@@ -48287,13 +48359,7 @@ function viewCompendium(){
       }).sort((a,b)=>COMPF.spellSort==="az"?a.n.localeCompare(b.n):(a.lv-b.lv||a.n.localeCompare(b.n)));
       count.textContent=res.length+" incantesimi"+(res.length!==all.length?" su "+all.length:"");
       count.setAttribute("role","status"); count.setAttribute("aria-live","polite");
-      res.forEach(s=>{
-        const icon=el("span",{class:"spell-icon"}); icon.innerHTML=schoolIconFor(s.sc);
-        const _t=artThumb(artSlug("inc",s.n));
-        list.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>showSpell(s)},
-          el("span",{style:"display:flex;align-items:center;gap:10px"},_t||icon,`${s.lv===0?"Trucchetto":"Liv. "+s.lv} · ${s.n}`),
-          el("span",{class:"muted",style:"font-size:12px"},s.sc+(s.cls?" · "+s.cls.join(", "):""))));
-      });};
+      res.forEach(s=>list.append(mrSpellCard(s,()=>showSpell(s))));};
     search.oninput=()=>{COMPF.spellQ=search.value;draw();};
     search.setAttribute("aria-label","Cerca incantesimo");
     const yn=(v)=>v===""?"Tutti":(v==="1"?"Sì":"No");
@@ -48321,7 +48387,7 @@ function viewCompendium(){
     const cats=["Tutte",...[...new Set(arch.map(i=>i.cat).filter(Boolean))].sort()];
     const rarities=["Tutte",...[...new Set(arch.map(i=>i.rarity).filter(Boolean))]];
     const search=el("input",{placeholder:"Cerca oggetto…",value:COMPF.itemQ});
-    const list=el("div",{style:"margin-top:12px"});
+    const list=el("div",{class:"mr-item-list"});
     const count=el("div",{class:"muted",style:"font-size:13px;margin-top:8px"});
     const draw=()=>{list.innerHTML="";
       const res=arch.filter(i=>{
@@ -48333,10 +48399,8 @@ function viewCompendium(){
       count.textContent=res.length+" oggetti";
       res.forEach(i=>{
         const icon=mrTile(i.rarity&&String(i.rarity).toLowerCase(), itemIconFor(i));
-        const _t=artThumb(artSlug("ogg",i.name));
-        list.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>showItemDetail(i)},
-          el("span",{style:"display:flex;align-items:center;gap:10px"},_t||icon,el("span",{class:"pill",style:"font-size:12px;margin-right:6px"},i.cat),i.name),
-          el("span",{class:"muted",style:"font-size:12px"},i.dmg||i.rarity||(i.ac?"CA "+i.ac:""))));
+        const _t=artThumb(artSlug("ogg",i.name))||icon;
+        list.append(mrItemCard(i.name,i.rarity,[i.cat,i.dmg||(i.ac?"CA "+i.ac:"")].filter(Boolean).join(" · "),_t,i.attune,()=>showItemDetail(i)));
       });};
     search.oninput=()=>{COMPF.itemQ=search.value;draw();};
     const _fo=!!((COMPF.itemCat&&COMPF.itemCat!=="Tutte")||(COMPF.itemRarity&&COMPF.itemRarity!=="Tutte"));
@@ -57309,7 +57373,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.174.2";
+    var __me="1.174.3";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -57353,7 +57417,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.174.2";
+var ROLLONE_CONTENT_VERSION = "1.174.3";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
