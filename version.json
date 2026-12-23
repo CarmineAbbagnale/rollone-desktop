@@ -1,10 +1,10 @@
 {
- "version": "1.174.5",
+ "version": "1.174.6",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "815cc987fcf07401481c2f47bc8c96813bf7ab997ee43c9b399ef9e164e6e409",
+ "sha256": "12c91ceaae61186a7e7a22e8f3878ec72a0433378f896853f2ec58468a87d21e",
  "apk": {
   "minVersionName": "1.12.3",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.174.4: 48 nuove illustrazioni per i tesori rari."
+  "notice": "Novità 1.174.6: il pulsante dadi è ora opzionale (Impostazioni), trascinabile ovunque; rimosso il «+» di creazione personaggio."
  }
 }

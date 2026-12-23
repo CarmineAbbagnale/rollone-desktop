@@ -6823,7 +6823,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.174.5"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.174.6"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -17659,6 +17659,16 @@ function viewSettings(){
   const wrap=el("div",{class:"grid"});
   wrap.append(el("h2",{style:"color:var(--gold2)"},"⚙ Impostazioni"));
   wrap.append(artOfflineCard());
+  try{
+    const qd=el("div",{class:"card"});
+    qd.append(el("h3",{style:"color:var(--gold2)"},"🎲 Lancio rapido dei dadi"));
+    qd.append(el("p",{class:"muted",style:"font-size:13px"},"Mostra un pulsante dadi sempre a portata di mano. Puoi trascinarlo dove preferisci: la posizione viene ricordata."));
+    const cb=el("input",{type:"checkbox"}); try{ cb.checked=localStorage.getItem("mr-quickdice")==="1"; }catch(e){}
+    cb.onchange=()=>{ try{ localStorage.setItem("mr-quickdice",cb.checked?"1":"0"); }catch(e){} if(window.mrQuickDiceApply) window.mrQuickDiceApply(); };
+    const lb=el("label",{style:"display:flex;gap:10px;align-items:center;cursor:pointer"},cb,"Attiva il pulsante dadi");
+    const rs=el("button",{class:"btn ghost sm",style:"margin-top:8px",onclick:()=>{ try{localStorage.removeItem("mr-quickdice-pos");}catch(e){} toast("Posizione ripristinata: ricarica per applicarla"); }},"Ripristina posizione");
+    qd.append(lb,rs); wrap.append(qd);
+  }catch(e){}
   const d=collectData();
   const stat=DATA_KEYS.map(x=>`${(d[x.k]||[]).length} ${x.label}`).join(" · ");
   const row="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px";
@@ -39997,6 +40007,8 @@ function viewWorldDetail(w){
   wrap.append(card); return wrap; }
 
 function mrFab(){
+  const _old=document.getElementById("mrFab"); if(_old){ _old.remove(); return; }
+  return;
   let f=document.getElementById("mrFab");
   if(!f){ f=el("button",{id:"mrFab",type:"button",class:"mr-fab","aria-label":"Crea personaggio",onclick:()=>{ if(typeof wizardInProgress==="function"&&wizardInProgress()) resumeWizard(); else startWizard(); }},"＋"); document.body.append(f); }
   f.classList.toggle("on",STATE.view==="home");
@@ -57376,7 +57388,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.174.5";
+    var __me="1.174.6";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -57420,7 +57432,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.174.5";
+var ROLLONE_CONTENT_VERSION = "1.174.6";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
@@ -58908,6 +58920,16 @@ var ROLLONE_CONTENT_VERSION = "1.174.5";
       dice.map(function(d){return '<button class="mr-die-button" type="button" data-die="'+d[0]+'" aria-label="Lancia d'+d[0]+'">'+ic(d[0])+'<span>d'+d[0]+'</span></button>'}).join("")+'</div>';
     document.body.appendChild(bar);
     const tg=bar.querySelector(".mr-dice-toggle");
+    const qOn=function(){ try{return localStorage.getItem("mr-quickdice")==="1";}catch(e){return false;} };
+    const applyOn=function(){ bar.style.display=qOn()?"":"none"; };
+    window.mrQuickDiceApply=applyOn; applyOn();
+    const place=function(x,y){ const w=bar.offsetWidth,h=bar.offsetHeight; x=Math.max(4,Math.min(innerWidth-w-4,x)); y=Math.max(4,Math.min(innerHeight-h-4,y)); ["left:"+x,"top:"+y,"right:auto","bottom:auto"].forEach(function(p){var a=p.split(":");bar.style.setProperty(a[0],a[1].indexOf("auto")>-1?"auto":a[1]+"px","important");}); return [x,y]; };
+    try{ const sp=JSON.parse(localStorage.getItem("mr-quickdice-pos")||"null"); if(sp) setTimeout(function(){place(sp[0],sp[1]);},0); }catch(e){}
+    let drag=null;
+    tg.addEventListener("pointerdown",function(e){ const r=bar.getBoundingClientRect(); drag={dx:e.clientX-r.left,dy:e.clientY-r.top,sx:e.clientX,sy:e.clientY,moved:false}; try{tg.setPointerCapture(e.pointerId);}catch(_){} });
+    tg.addEventListener("pointermove",function(e){ if(!drag) return; if(!drag.moved&&Math.abs(e.clientX-drag.sx)+Math.abs(e.clientY-drag.sy)<8) return; drag.moved=true; drag.pos=place(e.clientX-drag.dx,e.clientY-drag.dy); });
+    tg.addEventListener("pointerup",function(){ if(drag&&drag.moved){ try{localStorage.setItem("mr-quickdice-pos",JSON.stringify(drag.pos));}catch(_){} window.__mrDiceDragged=Date.now(); } drag=null; });
+    tg.addEventListener("click",function(e){ if(window.__mrDiceDragged&&Date.now()-window.__mrDiceDragged<400){ e.stopImmediatePropagation(); e.preventDefault(); } },true);
     const mq=window.matchMedia("(max-width:699px)");
     if(mq.matches) bar.classList.add("is-collapsed");
     tg.addEventListener("click",function(){const c=bar.classList.toggle("is-collapsed");tg.setAttribute("aria-expanded",String(!c));});
