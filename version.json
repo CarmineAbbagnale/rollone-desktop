@@ -1,10 +1,10 @@
 {
- "version": "1.174.6",
+ "version": "1.174.7",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "12c91ceaae61186a7e7a22e8f3878ec72a0433378f896853f2ec58468a87d21e",
+ "sha256": "171a9d1747d8c110852e90e2ea531020ab24c4e79e6a10ebe547d815697f0e5f",
  "apk": {
   "minVersionName": "1.12.3",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.174.6: il pulsante dadi è ora opzionale (Impostazioni), trascinabile ovunque; rimosso il «+» di creazione personaggio."
+  "notice": "Novità 1.174.7: corretto il minigioco tattico, ora i comandi manuali tornano sempre dopo aver spento l'auto play."
  }
 }

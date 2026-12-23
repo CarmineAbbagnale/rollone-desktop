@@ -6823,7 +6823,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.174.6"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.174.7"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -38940,7 +38940,7 @@ function build(tb){
   M.left=$("div","tac-left"); M.right=$("div","tac-right"); M.info2=$("div","tac-info"); M.log=$("div","tac-log"); M.right.append(M.info2,M.log);
   root.append(top,M.ct,M.stage,M.info,M.cmd,M.left,M.right);
   const R=R0.create(M.stage,{onArt:()=>{ try{ M.portraits={}; refresh(); }catch(e){} },sfx:n=>MRTAC_SFX.play(n),haptic:ms=>{ try{ if(STATE.settings&&STATE.settings.haptics===false) return; if(typeof mrHaptic==="function") mrHaptic(ms); else if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} },fx:(STATE.rpg.tfx&&STATE.rpg.tfx.fx)||"full"}); M.R=R; root.addEventListener("pointerdown",()=>MRTAC_SFX.unlock(),true); root.addEventListener("keydown",()=>MRTAC_SFX.unlock(),true); M.fl=$("div","tac-float"); M.bLaw=btn("⚖","Obiettivo e leggi",openLaws,"tac-ib law"); M.wd=setInterval(()=>{ try{ if(M&&!M.ended&&M.st&&M.st.over&&!M.st.deploying){ M._ow=(M._ow||0)+1; if(M._ow>=3){ M.ended=true; try{ M.R.skip&&M.R.skip(); }catch(e){} setTimeout(finish,50); } return; } if(M&&M.R&&M.R.busy()&&!M.ended){ M._bw=(M._bw||0)+1; if(M._bw>=6){ M._bw=0; try{ M.R.skip&&M.R.skip(); }catch(e){} setTimeout(()=>{ try{ if(M&&!M.ended&&!M.R.busy()) pump(); }catch(e){} },0); } } else if(M){ M._bw=0; }
-  if(!M||M.ended||!M.R||M.aiBusy||M.R.busy()) return; const st=M.st; if(!st||st.over||st.deploying) return; const a=actor(); if(a&&(!a.ally||autoOn())){ const sig=st.turnNo+':'+st.active+':'+a.hp; if(M._wsig===sig){ M._wn=(M._wn||0)+1; } else { M._wsig=sig; M._wn=0; } if(M._wn>=2){ M._wn=0; pump(); } } else { M._wn=0; } }catch(e){} },1200); M.bAuto=btn("🤖","Auto play: l'IA gioca i tuoi personaggi (tocca per riprendere il controllo)",toggleAuto,"tac-ib"); M.fl.append(M.bAuto,M.bSpeed,M.bZoom,btn("⟲","Ruota la vista a sinistra (Q)",()=>{M.R.rotate(-1);},"tac-ib"),btn("⟳","Ruota la vista a destra (E)",()=>{M.R.rotate(1);},"tac-ib"),btn("◎","Centra",()=>{M.R.fit();},"tac-ib"),M.bSkip,M.bLaw); M.stage.appendChild(M.fl); R.setSpeed(M.speed); R.setBattle(st); R.setIdle(()=>pump());
+  if(!M||M.ended||!M.R||M.aiBusy||M.R.busy()) return; const st=M.st; if(!st||st.over||st.deploying) return; const a=actor(); if(a&&(!a.ally||autoOn())){ const sig=st.turnNo+':'+st.active+':'+a.hp; if(M._wsig===sig){ M._wn=(M._wn||0)+1; } else { M._wsig=sig; M._wn=0; } if(M._wn>=2){ M._wn=0; pump(); } } else { M._wn=0; if(a&&a.ally&&!st.over&&!M.R.busy()&&M.cmd&&!M.cmd.querySelector('.tac-btn:not(.cx)')&&!(M.mode==='face')){ pump(); } } }catch(e){} },1200); M.bAuto=btn("🤖","Auto play: l'IA gioca i tuoi personaggi (tocca per riprendere il controllo)",toggleAuto,"tac-ib"); M.fl.append(M.bAuto,M.bSpeed,M.bZoom,btn("⟲","Ruota la vista a sinistra (Q)",()=>{M.R.rotate(-1);},"tac-ib"),btn("⟳","Ruota la vista a destra (E)",()=>{M.R.rotate(1);},"tac-ib"),btn("◎","Centra",()=>{M.R.fit();},"tac-ib"),M.bSkip,M.bLaw); M.stage.appendChild(M.fl); R.setSpeed(M.speed); R.setBattle(st); R.setIdle(()=>pump());
   window.MRTAC_SPR_READY=1;
   bindInput(); sizeNow(); updateMarks(); { const mi=M.meta&&M.meta.mission&&C.TAC_MISSIONS.find(m=>m.id===M.meta.mission), o=C.TAC_OBJS[(st.obj||{k:"annienta"}).k]; R.intro(mi?mi.title:(M.meta&&M.meta.depth>=1&&st.obj&&st.obj.k==="boss"?"Il guardiano":"Battaglia"),o?o.name:""); }
   if(typeof ResizeObserver!=="undefined"){ M.ro=new ResizeObserver(()=>sizeNow()); M.ro.observe(M.stage); }
@@ -39014,7 +39014,7 @@ function pump(){
   if(M.stage) { const need=[...document.querySelectorAll(".tac-root")]; }
 }
 function autoOn(){ return !!(STATE.rpg&&STATE.rpg.tacAuto); }
-function toggleAuto(){ STATE.rpg.tacAuto=!STATE.rpg.tacAuto; persist(); if(M){ closeModal(); M.mode="idle"; M.pend=null; clearHL(); refresh(); toast(STATE.rpg.tacAuto?"Auto play attivo: l'IA gioca i tuoi personaggi.":"Controllo manuale ripreso."); if(STATE.rpg.tacAuto) setTimeout(()=>{ if(M&&!M.R.busy()) pump(); },0); } }
+function toggleAuto(){ STATE.rpg.tacAuto=!STATE.rpg.tacAuto; persist(); if(M){ closeModal(); M.mode="idle"; M.pend=null; clearHL(); refresh(); toast(STATE.rpg.tacAuto?"Auto play attivo: l'IA gioca i tuoi personaggi.":"Controllo manuale ripreso."); setTimeout(()=>{ if(M&&!M.R.busy()){ M.aiBusy=false; pump(); } },0); setTimeout(()=>{ if(M&&!M.R.busy()) pump(); },700); } }
 function snapshot(){ STATE.rpg.tbattle={v:1,st:clone(M.st),meta:M.meta}; M.tb=STATE.rpg.tbattle; try{persist();}catch(e){} }
 function auto(){ if(!isMine()||M.R.busy()) return; const ev=C.tacRunAiTurn(M.st); ev.forEach(logEv); M.R.play(ev); sfxFor(ev); M.mode="idle"; M.pend=null; clearHL(); refresh(); M.R.wake(); }
 
@@ -57388,7 +57388,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.174.6";
+    var __me="1.174.7";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -57432,7 +57432,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.174.6";
+var ROLLONE_CONTENT_VERSION = "1.174.7";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
