@@ -3340,6 +3340,46 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .mr-skel{position:relative;overflow:hidden;background:#192438;border-radius:8px}
 .mr-skel::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(199,164,92,.08),rgba(217,210,194,.08),transparent);animation:mrShimmer 1.4s ease-in-out infinite}
 @keyframes mrShimmer{to{transform:translateX(100%)}}
+/* ===== 1.175 PREMIUM LAYER (specifica GPT, adattata ai selettori esistenti; solo tema scuro) ===== */
+[data-theme="dark"] .card{background:linear-gradient(135deg,#ffffff09,transparent 26%),linear-gradient(315deg,#0003,transparent 36%),#101827;border-color:rgba(199,164,92,.30);box-shadow:inset 0 1px 0 #ffffff0c,inset 0 -1px 0 #0008,inset 0 0 0 4px #101827,inset 0 0 0 5px rgba(199,164,92,.13),0 8px 24px #0008,0 2px 5px #0006}
+[data-theme="dark"] .card>h2,[data-theme="dark"] .card>h3,[data-theme="dark"] .card .section-title{display:flex;align-items:center;gap:10px;font-family:"Cormorant Garamond","Cinzel",Georgia,serif;letter-spacing:.03em}
+[data-theme="dark"] .card>h3::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#806334,transparent)}
+[data-theme="dark"] .btn:not(.ghost):not(.red):not(.mr-skip){background:linear-gradient(180deg,#E8D19B,#C7A45C 58%,#98763F)!important;color:#211A10!important;border:1px solid #F0DCA8!important;box-shadow:inset 0 1px #fff8,inset 0 -2px #60451E,0 3px 9px #0007!important;font-weight:700}
+[data-theme="dark"] .btn.ghost{background:linear-gradient(#344158,#1B2638 55%,#121B2A)!important;color:#D9D2C2!important;border:1px solid #6F6246!important;box-shadow:inset 0 1px #ffffff18,inset 0 -2px #0007,0 3px 8px #0006!important}
+[data-theme="dark"] .btn:active{transform:translateY(1px);filter:brightness(1.1)}
+/* select nativi premium */
+[data-theme="dark"] select{appearance:none;-webkit-appearance:none;min-height:44px;padding:0 38px 0 12px;color:#D9D2C2;background-color:#111B2B;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23C7A45C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;border:1px solid rgba(199,164,92,.3);border-radius:7px;box-shadow:inset 0 1px #ffffff0b}
+[data-theme="dark"] select option{background:#101827;color:#D9D2C2}
+[data-theme="dark"] input[type=text],[data-theme="dark"] input[type=search],[data-theme="dark"] input[type=number],[data-theme="dark"] input:not([type]),[data-theme="dark"] textarea{background:#0B1220;border:1px solid rgba(199,164,92,.28);border-radius:7px;color:#D9D2C2}
+[data-theme="dark"] input:focus,[data-theme="dark"] select:focus,[data-theme="dark"] textarea:focus{outline:2px solid #E8D19B;outline-offset:2px}
+/* navigazione */
+@media(max-width:899px){[data-theme="dark"] #tabs{background:linear-gradient(180deg,#192438,#0B111D)!important;border-top:1px solid #806334!important;box-shadow:0 -5px 22px #0009,inset 0 1px #ffffff0a!important}}
+[data-theme="dark"] .nav-item.active{color:#E8D19B}
+[data-theme="dark"] .nav-item.active .ico{filter:drop-shadow(0 0 5px rgba(199,164,92,.5))}
+/* scheda personaggio: medaglioni e pannelli */
+[data-theme="dark"] .sheet-grid>.card>.section-title{font-size:19px;color:#E8D19B}
+[data-theme="dark"] .abil{background:linear-gradient(145deg,#26354B,#111A29)!important;border:1px solid rgba(199,164,92,.3)!important;border-radius:10px;box-shadow:inset 0 1px #ffffff10,0 3px 7px #0005}
+/* minigioco tattico: finitura BG3 sul sapore FFTA */
+.tac-root .tac-btn{background:linear-gradient(#35445B,#172235);border:1px solid #8a7447;border-radius:7px;color:#E8D19B;font-family:Cinzel,serif;box-shadow:inset 0 1px #ffffff18,inset 0 -2px #0008,0 3px 6px #0006}
+.tac-root .tac-btn:active,.tac-root .tac-btn.on{background:linear-gradient(#E8D19B,#B88E47);color:#17130C}
+.tac-root .tac-btn.ok{background:linear-gradient(#E8D19B,#B88E47);color:#17130C;border-color:#F0DCA8}
+.tac-root .tac-ib{background:linear-gradient(#35445B,#172235);border:1px solid #8a7447;border-radius:8px;color:#E8D19B}
+.tac-root .tac-cmd{background:linear-gradient(#1C293D,#0B111D);border-top:1px solid #806334;box-shadow:0 -5px 18px #0009}
+.tac-root .tac-toast{background:linear-gradient(135deg,#26354B,#0B1220);border:1px solid #806334;border-radius:7px;color:#E8D19B;box-shadow:0 8px 25px #000b}
+/* impostazioni: fisarmonica + interruttori */
+.mr-settings-group{overflow:hidden;margin:0 0 10px;background:linear-gradient(120deg,#1C293D,#101827);border:1px solid rgba(199,164,92,.3);border-radius:10px;box-shadow:inset 0 1px #ffffff0c,0 4px 12px #0004}
+.mr-settings-group>summary{min-height:54px;display:flex;align-items:center;gap:11px;padding:0 14px;color:#E8D19B;font:600 19px "Cormorant Garamond","Cinzel",Georgia,serif;list-style:none;cursor:pointer}
+.mr-settings-group>summary::-webkit-details-marker{display:none}
+.mr-settings-group>summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid #C7A45C;border-bottom:2px solid #C7A45C;transform:rotate(45deg);transition:transform .18s}
+.mr-settings-group[open]>summary::after{transform:rotate(225deg)}
+.mr-settings-group>summary small{color:#8D96A7;font:400 11px "Work Sans",sans-serif;margin-left:4px}
+.mr-settings-body{padding:4px 10px 12px;border-top:1px solid rgba(199,164,92,.14);display:grid;gap:10px}
+.mr-settings-body>.card{box-shadow:none!important;background:#0D1522!important;margin:0;animation:none}
+.mr-settings-group input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;width:48px;height:28px;flex:0 0 auto;margin:0;cursor:pointer;background:#080D16;border:1px solid #596477;border-radius:20px;box-shadow:inset 0 2px 5px #0009;transition:background .18s,border-color .18s}
+.mr-settings-group input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;background:linear-gradient(#E3E5E9,#8992A0);border-radius:50%;box-shadow:0 2px 4px #0009;transition:transform .18s}
+.mr-settings-group input[type=checkbox]:checked{background:#6C542D;border-color:#C7A45C}
+.mr-settings-group input[type=checkbox]:checked::after{transform:translateX(20px);background:linear-gradient(#FFF0C8,#C7A45C)}
+@media(prefers-reduced-motion:reduce){.mr-settings-group>summary::after,.mr-settings-group input[type=checkbox],.mr-settings-group input[type=checkbox]::after{transition:none}}
 </style>
 
 <!-- Multiplayer opzionale (Supabase): salvataggio cloud e sincronizzazione in tempo reale delle
@@ -6823,7 +6863,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.174.7"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.175.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -12462,7 +12502,7 @@ function mpApplyCloudAccountState(row){
     dmSecrets:d.dmSecrets||{}, lore:Object.assign(defaultLore(),d.lore||{}),
     worldMaps:Object.assign(defaultWorldMaps(),d.worldMaps||{}),
     pfCharacters:d.pfCharacters||[], pfWizard:d.pfWizard||null, pfCurrent:d.pfCurrent||null,
-    rpgGame:d.rpgGame==="pathfinder"?"pathfinder":(d.rpgGame||STATE.rpgGame),
+    rpgGame:(d.rpgGame==="pathfinder"?"dnd":(d.rpgGame||STATE.rpgGame)),
     pfCustomMonsters:d.pfCustomMonsters||[], pfCustomItems:d.pfCustomItems||[], pfCustomSpells:d.pfCustomSpells||[],
     rpg:d.rpg||STATE.rpg||rpgDefaultState(), diceMacros:d.diceMacros||STATE.diceMacros||[]
   });
@@ -14600,7 +14640,7 @@ async function socLoadLfg(){
 }
 function socLfgNew(){
   const t=el("input",{type:"text",maxlength:80,placeholder:"Titolo (es. Cerco 3 giocatori per Phandelver)",style:"width:100%"});
-  const sys=el("select",{style:"width:100%"}); ["D&D 5e","Pathfinder 2e","Altro"].forEach(s=>sys.append(el("option",{value:s},s)));
+  const sys=el("select",{style:"width:100%"}); ["D&D 5e","Altro"].forEach(s=>sys.append(el("option",{value:s},s)));
   const wh=el("input",{type:"text",maxlength:80,placeholder:"Quando (es. venerdì sera, online)",style:"width:100%"});
   const seats=el("input",{type:"number",min:1,max:12,value:3,style:"width:100%"});
   const bd=el("textarea",{rows:3,maxlength:500,placeholder:"Descrizione, livello, stile di gioco…",style:"width:100%"});
@@ -16997,7 +17037,7 @@ function importFullBackupFile(){
   const inp=el("input",{type:"file",accept:".json",style:"display:none"});
   inp.onchange=()=>{
     const f=inp.files[0]; if(!f)return;
-    confirmModal("Ripristinare i dati?","Sostituirai personaggi, campagne, progressi ed impostazioni attuali (D&D e Pathfinder) con quelli del file. Se non sei sicuro, esporta prima un backup.",()=>{
+    confirmModal("Ripristinare i dati?","Sostituirai personaggi, campagne, progressi ed impostazioni attuali con quelli del file. Se non sei sicuro, esporta prima un backup.",()=>{
       importJSON(f);
     });
   };
@@ -17655,9 +17695,44 @@ function musicRenderPlayerModal(){
   modal("🎵 Lettore musicale",wrap);
 }
 
+
+/* ---- 1.175: impostazioni a fisarmonica + download completo offline ---- */
+function mrOfflineAllCard(){
+  const card=el("div",{class:"card"});
+  card.append(el("h3",{style:"margin:0 0 6px"},"⬇ Download completo dei contenuti"),
+    el("p",{class:"muted",style:"font-size:13px;margin:0 0 8px"},"Scarica subito tutte le illustrazioni e i contenuti per usare l'app anche senza rete. Dopo il primo download, l'app tiene aggiornato tutto da sola ad ogni apertura con la connessione."));
+  const on=(()=>{ try{return localStorage.getItem("mr-offline-all")==="1";}catch(e){return false;} })();
+  const st=el("div",{class:"muted",style:"font-size:13px;margin:6px 0"},on?"Download automatico attivo.":"Non ancora scaricato.");
+  const bar=el("div",{style:"height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0;display:none"},el("div",{style:"height:100%;width:0;background:#C7A45C"}));
+  const b=el("button",{class:"btn"},on?"Riscarica / verifica tutto":"Scarica tutto ora");
+  b.onclick=function(){ if(navigator.onLine===false){ toast("Serve una connessione per scaricare"); return; }
+    try{ localStorage.setItem("mr-offline-all","1"); }catch(e){}
+    b.disabled=true; bar.style.display="";
+    const urls=mrArtUrlsMain().concat(mrArtUrlsMonsters()); const ctl={stop:false};
+    MRART.download(urls,function(d,t,f){ bar.firstChild.style.width=Math.round(d*100/t)+"%"; st.textContent=d+" / "+t+(f?" ("+f+" non riuscite)":""); },ctl).then(function(){ bar.style.display="none"; b.disabled=false; st.textContent="Tutto scaricato: l'app funziona anche offline."; toast("Download completo terminato"); }).catch(function(){ b.disabled=false; st.textContent="Download interrotto, riprova."; });
+    if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function(r){ if(r&&r.update) r.update(); }).catch(function(){});
+  };
+  card.append(st,bar,b); return card;
+}
+(function(){ /* a ogni avvio, se l'utente ha chiesto il download completo, completa in silenzio quanto manca */
+  function go(){ try{ if(localStorage.getItem("mr-offline-all")!=="1"||navigator.onLine===false) return; const urls=mrArtUrlsMain().concat(mrArtUrlsMonsters()); MRART.download(urls,null,{stop:false}); }catch(e){} }
+  if(document.readyState==="complete") setTimeout(go,8000); else window.addEventListener("load",function(){ setTimeout(go,8000); });
+})();
+function mrSettingsGroup(wrap){
+  const defs=[["Aspetto","◐",/Aspetto|Leggibilit/],["Gioco","⚔",/Lancio rapido|Modalit|Griglia tattica|RPG Library|Campagna AI/],["Audio e dadi","🎲",/Dadi 3D|Lettore musicale/],["Dati e backup","▤",/Download completo|Illustrazioni offline|I tuoi dati|Copia di sicurezza|Manutenzione/],["Account","☺",/Account|Privacy|Discord/],["Aggiornamenti","⟳",/Aggiornamenti/],["Avanzate","⚙",/Intelligenza Artificiale|Segnala bug|Sicurezza/],["Informazioni","ⓘ",/Crediti|legali/]];
+  const kids=[...wrap.children]; const head=kids.find(k=>k.tagName==="H2");
+  const bucket=defs.map(()=>[]), rest=[];
+  kids.forEach(k=>{ if(k===head) return; const h=k.querySelector&&k.querySelector("h3,h2,h4"); const t=(h?h.textContent:"")+" "+(k.textContent||"").slice(0,60); let i=defs.findIndex(d=>d[2].test(h?h.textContent:"")); if(i<0) i=defs.findIndex(d=>d[2].test(t)); if(i<0) rest.push(k); else bucket[i].push(k); });
+  bucket[defs.length-2].push(...rest);
+  wrap.innerHTML=""; if(head) wrap.append(head);
+  defs.forEach((d,i)=>{ if(!bucket[i].length) return; const det=el("details",{class:"mr-settings-group"}); if(i===0) det.open=true;
+    det.append(el("summary",{},el("span",{"aria-hidden":"true",style:"color:#C7A45C;width:22px;text-align:center"},d[1]),d[0],el("small",{},bucket[i].length>1?bucket[i].length+" sezioni":"")));
+    const body=el("div",{class:"mr-settings-body"}); bucket[i].forEach(c=>body.append(c)); det.append(body); wrap.append(det); });
+}
 function viewSettings(){
   const wrap=el("div",{class:"grid"});
   wrap.append(el("h2",{style:"color:var(--gold2)"},"⚙ Impostazioni"));
+  wrap.append(mrOfflineAllCard());
   wrap.append(artOfflineCard());
   try{
     const qd=el("div",{class:"card"});
@@ -18259,7 +18334,7 @@ function viewSettings(){
   cbBootIntro.onchange=()=>{ STATE.settings=STATE.settings||{}; STATE.settings.bootIntro=cbBootIntro.checked; save(); };
   cSfx.append(el("label",{style:"display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px"},
     cbBootIntro,"Intro animata all'avvio (dado, critico e fiamme; la versione completa compare una volta al giorno)"));
-  wrap.append(cSfx);
+  /* v1.175: card rimossa su richiesta (i suoni del tavolo non servono più) */
   }catch(e){ console.error("[Mythrender] card Impostazioni 'Suoni del tavolo' non renderizzata:",e); }
 
   // SEMPLIFICAZIONE (2026-09-02, richiesta esplicita): prima c'erano due card separate ("I tuoi
@@ -18272,11 +18347,11 @@ function viewSettings(){
   const c1=el("div",{class:"card"});
   c1.append(el("h3",{style:"color:var(--gold2)"},"I tuoi dati"));
   c1.append(el("p",{class:"muted",style:"font-size:13px"},"Personaggi, creazioni della Forgia e impostazioni. Restano salvati nel programma, ma esportali per non perderli quando aggiorni l'app o cambi computer, o per trasferirli su un altro dispositivo."));
-  c1.append(el("p",{style:"font-size:13px"},el("b",{},"Contenuto attuale: "),stat+` · ${(STATE.pfCharacters||[]).length} personaggi Pathfinder`));
+  c1.append(el("p",{style:"font-size:13px"},el("b",{},"Contenuto attuale: "),stat+``));
   c1.append(el("div",{style:row},
     el("button",{class:"btn",onclick:exportJSON},"⬇ Esporta i tuoi dati"),
     el("button",{class:"btn ghost",onclick:importFullBackupFile},"⬆ Importa dati")));
-  c1.append(el("p",{class:"muted",style:"font-size:12px;margin-top:6px"},"Formato: JSON. Il backup include anche campagne, dungeon, impostazioni e personaggi Pathfinder."));
+  c1.append(el("p",{class:"muted",style:"font-size:12px;margin-top:6px"},"Formato: JSON. Il backup include anche campagne, dungeon, impostazioni."));
   wrap.append(c1);
   }catch(e){
     console.error("[Mythrender] card Impostazioni 'I tuoi dati' non renderizzata:",e);
@@ -18318,7 +18393,7 @@ function viewSettings(){
   try{
   const cRpg=el("div",{class:"card"});
   cRpg.append(el("h3",{style:"color:var(--gold2)"},"📚 RPG Library"));
-  cRpg.append(el("p",{class:"muted",style:"font-size:13px"},"Mythrender è una piattaforma per più sistemi di gioco di ruolo, ognuno isolato dagli altri: quando ne scegli uno, vedi solo le sue funzioni, nient'altro. Gioco attivo ora: "+(STATE.rpgGame==="pathfinder"?"Pathfinder":"D&D 5e")+". Puoi cambiarlo quando vuoi da qui."));
+  cRpg.append(el("p",{class:"muted",style:"font-size:13px"},"Mythrender è una piattaforma per più sistemi di gioco di ruolo, ognuno isolato dagli altri: quando ne scegli uno, vedi solo le sue funzioni, nient'altro. Gioco attivo ora: "+"D&D 5e"+". Puoi cambiarlo quando vuoi da qui."));
   cRpg.append(el("button",{class:"btn",onclick:()=>go("rpglibrary")},"🔀 Cambia gioco / RPG Library"));
   wrap.append(cRpg);
   }catch(e){ console.error("[Mythrender] card Impostazioni 'RPG Library' non renderizzata:",e); }
@@ -18337,6 +18412,7 @@ function viewSettings(){
     cLegal.append(el("button",{class:"btn ghost sm",style:"margin-top:8px",onclick:()=>{ const b=new Blob([R.txt],{type:"text/plain;charset=utf-8"}); const u=URL.createObjectURL(b); const a=document.createElement("a"); a.href=u; a.download="LICENSES.txt"; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); toast("LICENSES.txt scaricato"); }},"⬇ Scarica LICENSES.txt")); }
   wrap.append(cLegal);
   }catch(e){ console.error("[Mythrender] card Impostazioni 'Crediti' non renderizzata:",e); }
+  try{ mrSettingsGroup(wrap); }catch(e){ console.error("[Mythrender] gruppi impostazioni",e); }
   return wrap;
 }
 
@@ -18372,7 +18448,7 @@ const RPG_CATALOG=RPG_CATALOG_ALL.filter(x=>x.status!=="coming_soon"&&(PATHFINDE
 function viewRpgLibrary(){
   const wrap=el("div",{class:"grid"});
   wrap.append(el("h2",{style:"color:var(--gold2)"},"📚 RPG Library"));
-  wrap.append(el("p",{class:"muted",style:"font-size:13px;max-width:640px"},"Mythrender è una piattaforma per più sistemi di gioco di ruolo, uno alla volta: scegliendone uno, il menu e tutte le schermate mostrano solo le sue funzioni, come se l'altro gioco non esistesse. Gioco attivo ora: "+(STATE.rpgGame==="pathfinder"?"Pathfinder 🧪":"D&D 5e")+"."));
+  wrap.append(el("p",{class:"muted",style:"font-size:13px;max-width:640px"},"Mythrender è una piattaforma per più sistemi di gioco di ruolo, uno alla volta: scegliendone uno, il menu e tutte le schermate mostrano solo le sue funzioni, come se l'altro gioco non esistesse. Gioco attivo ora: "+"D&D 5e"+"."));
   const gridWrap=el("div",{style:"display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:10px"});
   RPG_CATALOG.forEach(sys=>{
     const active=sys.status==="active"||sys.status==="beta";
@@ -49758,7 +49834,7 @@ function viewDMScreen(){
   else if(DM_TAB==="Negozi"){ wrap.append(viewShops()); wrap.append(el("div",{class:"card"},diceWidget())); }
   else if(DM_TAB==="Vita del Villaggio"){ wrap.append(viewSettlements()); wrap.append(el("div",{class:"card"},diceWidget())); }
   else if(DM_TAB==="Gilda"){ wrap.append(viewGuild()); wrap.append(el("div",{class:"card"},diceWidget())); }
-  else if(DM_TAB==="Mondo"){ wrap.append(worldKitCard()); wrap.append(viewWorldSim()); wrap.append(el("div",{class:"card"},diceWidget())); }
+  else if(DM_TAB==="Mondo"){ { const wl=mrWorldList(); const wc=el("div",{class:"card"}); wc.append(el("h3",{style:"color:var(--gold2)"},"🌍 I tuoi mondi"),el("p",{class:"muted",style:"font-size:13px"},"Crea un'ambientazione con luoghi, PNG, fazioni e mappa.")); wl.slice().sort((a,b)=>b.updated-a.updated).forEach(w=>wc.append(el("button",{class:"btn ghost sm",style:"margin:3px 6px 3px 0",onclick:()=>{ STATE.worldOpen=w.id; go("worlds"); }},w.name+" ("+w.locations.length+" luoghi)"))); wc.append(el("div",{style:"margin-top:8px"},el("button",{class:"btn-primary",style:"width:auto;padding:0 16px",onclick:()=>{ const w=mrWorldNew(); wl.push(w); STATE.worldOpen=w.id; save(); go("worlds"); }},"＋ Nuovo mondo"),el("button",{class:"btn ghost sm",style:"margin-left:8px",onclick:()=>{ STATE.worldOpen=null; go("worlds"); }},"Apri Mondi"))); wrap.append(wc); } wrap.append(worldKitCard()); wrap.append(viewWorldSim()); wrap.append(el("div",{class:"card"},diceWidget())); }
   else if(DM_TAB==="Diario") wrap.append(dmDiary());
   else if(DM_TAB==="Cronaca") wrap.append(dmLore());
   else if(DM_TAB==="Mappe") wrap.append(dmWorldMaps());
@@ -57388,7 +57464,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.174.7";
+    var __me="1.175.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -57432,7 +57508,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.174.7";
+var ROLLONE_CONTENT_VERSION = "1.175.0";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)

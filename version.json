@@ -1,10 +1,10 @@
 {
- "version": "1.174.7",
+ "version": "1.175.0",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "171a9d1747d8c110852e90e2ea531020ab24c4e79e6a10ebe547d815697f0e5f",
+ "sha256": "d8c63b7eead6cf82a7f3fbc9c888d5ded9f0883ab026b82e3aea6d64b3b41c7e",
  "apk": {
   "minVersionName": "1.12.3",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.174.7: corretto il minigioco tattico, ora i comandi manuali tornano sempre dopo aver spento l'auto play."
+  "notice": "Novità 1.175.0: grafica premium in tutta l'app, Impostazioni riordinate a sezioni con interruttori, download completo offline, mondi creabili dalla schermata DM, rimossi Pathfinder e i suoni del tavolo."
  }
 }
