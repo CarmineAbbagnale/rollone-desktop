@@ -1,10 +1,10 @@
 {
- "version": "1.174.0",
+ "version": "1.174.1",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "bd9dcf761e9eedae8a6bb9ab08109b40a2e6a0e4822202abb8d32a5e629e3871",
+ "sha256": "09d584104d2ae29a0fa2d8d5eec84f61a1afb76bc7bb9d34e61cb86cbe6db75e",
  "apk": {
   "minVersionName": "1.12.3",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.174.0: testata compatta con un solo titolo, barra inferiore con etichette corte, dadi e + senza sovrapposizioni, Home essenziale, stati vuoti illustrati, Schermo del DM a moduli."
+  "notice": "Novità 1.174.1: icone lineari coerenti al posto delle emoji, angoli decorativi sulle card, texture di sfondo."
  }
 }
