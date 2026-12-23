@@ -6863,7 +6863,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.175.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.175.1"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -16754,7 +16754,7 @@ function mapPanel(c,opts){
     if(!opts.bare) body.append(el("div",{style:"margin-top:6px"},
       el("button",{class:"btn ghost sm",onclick:()=>openTable3DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"👁 Vista 3D del Tavolo"),
       el("button",{class:"btn ghost sm",onclick:()=>openTable25DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"◇ Vista 2.5D"),
-      isDm?el("button",{class:"btn ghost sm",style:"margin-left:6px",title:"Schermo pieno senza controlli né segreti: da trascinare su TV o secondo monitor",onclick:()=>openProjectionView(c,map)},"📺 Proiezione"):""));
+      isDm?el("button",{class:"btn ghost sm",style:"margin-left:6px",title:"Schermo pieno senza controlli né segreti: da trascinare su TV o secondo monitor",onclick:()=>openProjectionView(c,map)},"📺 Proiezione"):"",isDm?el("button",{class:"btn ghost sm",style:"margin-left:6px",title:"Proietta su un secondo schermo solo ciò che scegli",onclick:()=>mrCastPanel()},"📡 Proietta"):""));
     if(dmSub&&!opts.dmHost) body.append(dmSub.root);
     if(dmSub&&opts.bare) dmSub.panes.scena.append(el("div",{class:"vtt-row"},
       el("button",{class:"vtt-btn",onclick:()=>openTable3DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"👁 Vista 3D"),
@@ -41572,12 +41572,69 @@ async function openCampaignScene3D(c){
 const TABLE3D_CELL=2.2; // metri per cella — unita' di misura indipendente da DUNGEON3D_MOD: qui i muri sono blocchi semplici, non moduli KayKit, scala scelta solo per la leggibilita' della vista d'insieme
 const TABLE3D_WALL_H=2.8;
 /* === v1.173.0 VISTA 2.5D DEL TAVOLO (piano GPT): renderer isometrico parallelo, offline, il 2D resta il modello dati === */
+
+/* ---- 1.175: oggetti di scena con proprietà fisiche (catalogo + store per mappa) ---- */
+const MR_PROPS=[{"id":"barile_vuoto","nome":"Barile vuoto","cat":"Contenitori","icona":"🛢️","w":1,"h":1,"alt":1,"pf":11,"ca":15,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":true,"spostabile":true,"peso_kg":18,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere spinto o fatto rotolare di 3 m con un'azione."},{"id":"barile_pieno","nome":"Barile pieno","cat":"Contenitori","icona":"🛢️","w":1,"h":1,"alt":1,"pf":15,"ca":15,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":true,"spostabile":true,"peso_kg":65,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Contiene liquidi o materiali; può essere aperto con un'azione."},{"id":"barile_esplosivo","nome":"Barile di polvere esplosiva","cat":"Combattimento","icona":"💥","w":1,"h":1,"alt":1,"pf":10,"ca":15,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":true,"spostabile":true,"peso_kg":30,"scalabile":false,"terreno_difficile":false,"danno_contatto":"4d6 fuoco","nota":"Quando viene incendiato esplode, infliggendo 4d6 danni da fuoco entro 3 m, TS Destrezza CD 13 per dimezzare."},{"id":"cassa_piccola","nome":"Cassa piccola","cat":"Contenitori","icona":"📦","w":1,"h":1,"alt":1,"pf":10,"ca":15,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":true,"spostabile":true,"peso_kg":12,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può contenere oggetti; aprirla richiede un'interazione."},{"id":"cassa_grande","nome":"Cassa grande","cat":"Contenitori","icona":"📦","w":2,"h":2,"alt":2,"pf":20,"ca":15,"blocca_mov":true,"blocca_vista":true,"copertura":"tre_quarti","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":90,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Fornisce copertura elevata e può essere scalata con metà movimento."},{"id":"cassa_metallo","nome":"Cassa metallica","cat":"Contenitori","icona":"🗃️","w":1,"h":1,"alt":1,"pf":18,"ca":19,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":true,"peso_kg":45,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Richiede attrezzi da scasso o la chiave per essere aperta se chiusa a chiave."},{"id":"tavolo_legno","nome":"Tavolo di legno","cat":"Arredo","icona":"🪑","w":2,"h":1,"alt":1,"pf":10,"ca":15,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":true,"spostabile":true,"peso_kg":25,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Un personaggio può rovesciarlo con un'azione per ottenere copertura."},{"id":"tavolo_pietra","nome":"Tavolo di pietra","cat":"Arredo","icona":"🪨","w":2,"h":1,"alt":1,"pf":27,"ca":17,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":180,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Offre copertura e non può essere spostato normalmente."},{"id":"scrivania","nome":"Scrivania","cat":"Arredo","icona":"🗄️","w":2,"h":1,"alt":1,"pf":15,"ca":15,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":true,"spostabile":true,"peso_kg":35,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere rovesciata per creare una barriera improvvisata."},{"id":"sedia","nome":"Sedia","cat":"Arredo","icona":"🪑","w":1,"h":1,"alt":1,"pf":5,"ca":15,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":true,"spostabile":true,"peso_kg":5,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere raccolta e usata come arma improvvisata."},{"id":"armadio","nome":"Armadio","cat":"Arredo","icona":"🚪","w":2,"h":1,"alt":3,"pf":18,"ca":15,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":85,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Blocca completamente la visuale e può essere scalato."},{"id":"libreria","nome":"Libreria","cat":"Arredo","icona":"📚","w":2,"h":1,"alt":3,"pf":15,"ca":15,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":100,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Se abbattuta, cade su una casella adiacente e crea terreno difficile."},{"id":"letto","nome":"Letto","cat":"Arredo","icona":"🛏️","w":2,"h":1,"alt":1,"pf":10,"ca":15,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":true,"spostabile":true,"peso_kg":35,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere rovesciato per ottenere copertura mezza."},{"id":"panca","nome":"Panca","cat":"Arredo","icona":"🪑","w":2,"h":1,"alt":1,"pf":10,"ca":15,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":true,"spostabile":true,"peso_kg":20,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere spostata o rovesciata con un'azione."},{"id":"colonna_pietra","nome":"Colonna di pietra","cat":"Strutture","icona":"🏛️","w":1,"h":1,"alt":4,"pf":27,"ca":17,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":900,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Blocca movimento e visuale; se distrutta può far crollare strutture sostenute."},{"id":"colonna_rotta","nome":"Colonna spezzata","cat":"Dungeon","icona":"🪨","w":1,"h":1,"alt":2,"pf":20,"ca":17,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":450,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Fornisce copertura mezza e può essere scalata."},{"id":"statua_piccola","nome":"Statua ornamentale","cat":"Arredo","icona":"🗿","w":1,"h":1,"alt":2,"pf":15,"ca":17,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":120,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere rovesciata con una prova di Forza CD 15."},{"id":"statua_grande","nome":"Statua monumentale","cat":"Strutture","icona":"🗿","w":2,"h":2,"alt":4,"pf":50,"ca":17,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":1800,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Se abbattuta, occupa le caselle adiacenti e infligge 2d6 danni contundenti a chi si trova sotto."},{"id":"muro_basso","nome":"Muro basso","cat":"Strutture","icona":"🧱","w":2,"h":1,"alt":1,"pf":18,"ca":17,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":300,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Fornisce copertura mezza; può essere superato spendendo movimento aggiuntivo."},{"id":"muro_pietra","nome":"Muro di pietra","cat":"Strutture","icona":"🧱","w":2,"h":1,"alt":3,"pf":45,"ca":17,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":1200,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Blocca completamente movimento e linea di vista."},{"id":"muro_legno","nome":"Muro di legno","cat":"Strutture","icona":"🪵","w":2,"h":1,"alt":2,"pf":15,"ca":15,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":180,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere sfondato; il legno è vulnerabile al fuoco."},{"id":"barricata_legno","nome":"Barricata di legno","cat":"Combattimento","icona":"🪵","w":2,"h":1,"alt":1,"pf":15,"ca":15,"blocca_mov":true,"blocca_vista":false,"copertura":"tre_quarti","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":80,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Fornisce copertura di tre quarti a una creatura dietro la barricata."},{"id":"barricata_spuntoni","nome":"Barricata con spuntoni","cat":"Combattimento","icona":"⚔️","w":2,"h":1,"alt":1,"pf":20,"ca":15,"blocca_mov":true,"blocca_vista":false,"copertura":"tre_quarti","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":100,"scalabile":false,"terreno_difficile":true,"danno_contatto":"1d4 perforante","nota":"Attraversarla o scavalcarla infligge 1d4 danni perforanti."},{"id":"albero_piccolo","nome":"Albero giovane","cat":"Natura","icona":"🌳","w":1,"h":1,"alt":2,"pf":10,"ca":13,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":150,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Fornisce copertura mezza e può essere scalato."},{"id":"albero_grande","nome":"Albero adulto","cat":"Natura","icona":"🌳","w":2,"h":2,"alt":4,"pf":27,"ca":15,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":1200,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Blocca la visuale e può essere scalato con metà movimento."},{"id":"cespuglio","nome":"Cespuglio fitto","cat":"Natura","icona":"🌿","w":1,"h":1,"alt":1,"pf":5,"ca":10,"blocca_mov":false,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":8,"scalabile":false,"terreno_difficile":true,"danno_contatto":"","nota":"La vegetazione fitta crea terreno difficile e offre copertura mezza."},{"id":"siepe","nome":"Siepe alta","cat":"Natura","icona":"🌳","w":2,"h":1,"alt":2,"pf":10,"ca":10,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":70,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Blocca la visuale e può essere attraversata con una prova di Forza CD 12."},{"id":"roccia_piccola","nome":"Roccia","cat":"Natura","icona":"🪨","w":1,"h":1,"alt":1,"pf":10,"ca":17,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":true,"peso_kg":45,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere spostata con una prova di Forza CD 15."},{"id":"masso","nome":"Masso","cat":"Natura","icona":"🪨","w":2,"h":2,"alt":2,"pf":30,"ca":17,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":800,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Blocca movimento e visuale; può essere scalato."},{"id":"massi_accumulati","nome":"Cumulo di massi","cat":"Natura","icona":"⛰️","w":3,"h":2,"alt":3,"pf":45,"ca":17,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":3000,"scalabile":true,"terreno_difficile":true,"danno_contatto":"","nota":"Crea terreno difficile e blocca completamente la visuale."},{"id":"pozzo","nome":"Pozzo in pietra","cat":"Strutture","icona":"🕳️","w":2,"h":2,"alt":1,"pf":27,"ca":17,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":900,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Un personaggio può calarsi nel pozzo usando una corda."},{"id":"fontana","nome":"Fontana in pietra","cat":"Arredo","icona":"⛲","w":2,"h":2,"alt":2,"pf":27,"ca":17,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":1100,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"L'acqua raccolta può essere utilizzata per bere o riempire contenitori."},{"id":"pozza_acqua","nome":"Pozza d'acqua","cat":"Natura","icona":"💧","w":2,"h":2,"alt":0,"pf":0,"ca":10,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":false,"infiammabile":false,"spostabile":false,"peso_kg":0,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Non ostacola il movimento, ma può spegnere fuochi non magici."},{"id":"pozza_fango","nome":"Pozza di fango","cat":"Natura","icona":"🟤","w":2,"h":2,"alt":0,"pf":0,"ca":10,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":false,"infiammabile":false,"spostabile":false,"peso_kg":0,"scalabile":false,"terreno_difficile":true,"danno_contatto":"","nota":"Ogni casella occupata costa movimento doppio."},{"id":"ghiaccio","nome":"Lastra di ghiaccio","cat":"Natura","icona":"🧊","w":2,"h":2,"alt":0,"pf":5,"ca":13,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":0,"scalabile":false,"terreno_difficile":true,"danno_contatto":"","nota":"Chi entra nell'area deve superare una prova di Destrezza CD 12 o cadere prono."},{"id":"fuoco","nome":"Fuoco aperto","cat":"Natura","icona":"🔥","w":1,"h":1,"alt":1,"pf":0,"ca":10,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":false,"infiammabile":false,"spostabile":false,"peso_kg":0,"scalabile":false,"terreno_difficile":true,"danno_contatto":"1d6 fuoco","nota":"Una creatura che entra nell'area o vi termina il turno subisce 1d6 danni da fuoco."},{"id":"braciere","nome":"Braciere acceso","cat":"Arredo","icona":"🔥","w":1,"h":1,"alt":2,"pf":10,"ca":15,"blocca_mov":true,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":true,"peso_kg":25,"scalabile":false,"terreno_difficile":false,"danno_contatto":"1d6 fuoco","nota":"Toccare le braci o rovesciare il braciere infligge 1d6 danni da fuoco."},{"id":"sabbie_mobili","nome":"Sabbie mobili","cat":"Natura","icona":"🏜️","w":2,"h":2,"alt":0,"pf":0,"ca":10,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":false,"infiammabile":false,"spostabile":false,"peso_kg":0,"scalabile":false,"terreno_difficile":true,"danno_contatto":"","nota":"Chi entra deve superare un TS Forza CD 13 o rimanere trattenuto."},{"id":"ragnatela","nome":"Ragnatela fitta","cat":"Dungeon","icona":"🕸️","w":2,"h":2,"alt":2,"pf":10,"ca":10,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":1,"scalabile":false,"terreno_difficile":true,"danno_contatto":"","nota":"Una creatura che entra deve superare un TS Forza CD 12 o essere trattenuta; il fuoco la distrugge."},{"id":"torre_guardia","nome":"Torre di guardia","cat":"Strutture","icona":"🗼","w":2,"h":2,"alt":4,"pf":100,"ca":17,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":12000,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Offre una posizione sopraelevata e richiede una scala o una prova di Atletica per essere raggiunta."},{"id":"porta_legno","nome":"Porta di legno","cat":"Strutture","icona":"🚪","w":1,"h":1,"alt":2,"pf":10,"ca":15,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":35,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere aperta, chiusa, sbarrata o scassinata."},{"id":"porta_rinforzata","nome":"Porta di legno rinforzata","cat":"Strutture","icona":"🚪","w":1,"h":1,"alt":2,"pf":20,"ca":15,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":70,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Richiede una prova di Forza CD 18 per essere sfondata."},{"id":"porta_ferro","nome":"Porta di ferro","cat":"Strutture","icona":"🚪","w":1,"h":1,"alt":2,"pf":27,"ca":19,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":180,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Richiede una chiave, attrezzi da scasso o una prova di Forza CD 22."},{"id":"cancello_ferro","nome":"Cancello di ferro","cat":"Strutture","icona":"⛓️","w":2,"h":1,"alt":3,"pf":27,"ca":19,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":250,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Blocca il movimento ma permette di vedere attraverso le sbarre."},{"id":"altare","nome":"Altare di pietra","cat":"Magico","icona":"🛐","w":2,"h":2,"alt":2,"pf":27,"ca":17,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":700,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere utilizzato per rituali o interazioni religiose."},{"id":"sarcofago","nome":"Sarcofago di pietra","cat":"Dungeon","icona":"⚰️","w":2,"h":1,"alt":1,"pf":27,"ca":17,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":500,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Il coperchio può essere rimosso con un'azione e una prova di Forza CD 15."},{"id":"tomba","nome":"Tomba monumentale","cat":"Dungeon","icona":"🪦","w":2,"h":1,"alt":2,"pf":30,"ca":17,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":850,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere aperta con strumenti adeguati o una prova di Forza CD 18."},{"id":"gabbia_piccola","nome":"Gabbia metallica","cat":"Contenitori","icona":"⛓️","w":1,"h":1,"alt":2,"pf":18,"ca":19,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":true,"peso_kg":65,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Una creatura intrappolata può tentare di forzare le sbarre con una prova di Forza CD 18."},{"id":"gabbia_grande","nome":"Gabbia da prigionia","cat":"Contenitori","icona":"🔒","w":2,"h":2,"alt":3,"pf":27,"ca":19,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":300,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Le sbarre impediscono il passaggio delle creature ma non la visuale."},{"id":"carro","nome":"Carro da trasporto","cat":"Arredo","icona":"🛒","w":2,"h":2,"alt":2,"pf":20,"ca":15,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":true,"spostabile":true,"peso_kg":180,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere spinto o trainato e offre copertura mezza."},{"id":"carro_bellico","nome":"Carro da guerra","cat":"Combattimento","icona":"⚔️","w":3,"h":2,"alt":2,"pf":30,"ca":15,"blocca_mov":true,"blocca_vista":false,"copertura":"tre_quarti","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":450,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Fornisce copertura di tre quarti alle creature dietro la struttura."},{"id":"scala_legno","nome":"Scala di legno","cat":"Arredo","icona":"🪜","w":1,"h":1,"alt":3,"pf":10,"ca":15,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":true,"spostabile":true,"peso_kg":12,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Permette di raggiungere superfici sopraelevate senza prove di Atletica."},{"id":"ponte_legno","nome":"Ponte di legno","cat":"Strutture","icona":"🌉","w":3,"h":1,"alt":1,"pf":20,"ca":15,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":500,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Consente di attraversare un dislivello o un ostacolo sottostante."},{"id":"ponte_pietra","nome":"Ponte di pietra","cat":"Strutture","icona":"🌉","w":3,"h":1,"alt":2,"pf":45,"ca":17,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":3500,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Costituisce una superficie stabile sopra il terreno sottostante."},{"id":"botola","nome":"Botola di legno","cat":"Dungeon","icona":"🪵","w":1,"h":1,"alt":0,"pf":10,"ca":15,"blocca_mov":true,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":20,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere aperta per rivelare un passaggio o una fossa sottostante."},{"id":"trappola_pressione","nome":"Piastra a pressione","cat":"Trappola","icona":"⚠️","w":1,"h":1,"alt":0,"pf":5,"ca":15,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":8,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Quando viene calpestata attiva il meccanismo collegato; individuazione con Percezione CD 15."},{"id":"trappola_lame","nome":"Trappola a lame","cat":"Trappola","icona":"⚔️","w":1,"h":1,"alt":0,"pf":10,"ca":15,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":20,"scalabile":false,"terreno_difficile":false,"danno_contatto":"2d6 tagliente","nota":"Quando attivata infligge 2d6 danni taglienti a chi occupa la casella, TS Destrezza CD 13 per evitare."},{"id":"fossa","nome":"Fossa profonda","cat":"Trappola","icona":"🕳️","w":2,"h":2,"alt":0,"pf":0,"ca":10,"blocca_mov":true,"blocca_vista":false,"copertura":"nessuna","distruttibile":false,"infiammabile":false,"spostabile":false,"peso_kg":0,"scalabile":false,"terreno_difficile":true,"danno_contatto":"1d6 contundente","nota":"Una creatura che cade subisce 1d6 danni contundenti ogni 3 m di caduta."},{"id":"fossa_spuntoni","nome":"Fossa con spuntoni","cat":"Trappola","icona":"🗡️","w":2,"h":2,"alt":0,"pf":0,"ca":10,"blocca_mov":true,"blocca_vista":false,"copertura":"nessuna","distruttibile":false,"infiammabile":false,"spostabile":false,"peso_kg":0,"scalabile":false,"terreno_difficile":true,"danno_contatto":"2d6 perforante","nota":"Una creatura che cade subisce 2d6 danni perforanti oltre ai normali danni da caduta."},{"id":"specchio","nome":"Specchio ornamentale","cat":"Arredo","icona":"🪞","w":1,"h":2,"alt":2,"pf":3,"ca":13,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":true,"peso_kg":18,"scalabile":false,"terreno_difficile":false,"danno_contatto":"1d4 tagliente","nota":"Se infranto, i frammenti possono infliggere 1d4 danni taglienti a chi li attraversa."},{"id":"specchio_arcano","nome":"Specchio arcano","cat":"Magico","icona":"🪞","w":1,"h":2,"alt":2,"pf":10,"ca":13,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":25,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può fungere da portale o superficie di divinazione secondo le proprietà magiche assegnate."},{"id":"cristallo_arcano","nome":"Cristallo arcano","cat":"Magico","icona":"💎","w":1,"h":1,"alt":2,"pf":15,"ca":13,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":true,"peso_kg":20,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere utilizzato come fonte di energia magica o componente rituale."},{"id":"cristallo_grande","nome":"Cristallo arcano maggiore","cat":"Magico","icona":"🔮","w":2,"h":2,"alt":4,"pf":45,"ca":17,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":400,"scalabile":true,"terreno_difficile":false,"danno_contatto":"1d6 forza","nota":"Emana energia magica; chi lo tocca subisce 1d6 danni da forza."},{"id":"sfera_magica","nome":"Sfera magica fluttuante","cat":"Magico","icona":"🔮","w":1,"h":1,"alt":2,"pf":15,"ca":13,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":0,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Fluttua e rimane sospesa; le sue proprietà dipendono dall'incantesimo che la anima."},{"id":"runa_terra","nome":"Runa incisa sul pavimento","cat":"Magico","icona":"✨","w":1,"h":1,"alt":0,"pf":5,"ca":17,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":0,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può attivare un effetto magico quando viene attraversata o toccata."},{"id":"cristallo_ghiaccio","nome":"Cristallo di ghiaccio","cat":"Magico","icona":"❄️","w":1,"h":1,"alt":2,"pf":10,"ca":13,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":true,"peso_kg":15,"scalabile":false,"terreno_difficile":false,"danno_contatto":"1d4 freddo","nota":"Chi lo tocca subisce 1d4 danni da freddo."},{"id":"catena","nome":"Catena pesante","cat":"Dungeon","icona":"⛓️","w":2,"h":1,"alt":0,"pf":10,"ca":19,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":true,"peso_kg":30,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere utilizzata per legare creature o bloccare porte e meccanismi."},{"id":"gancio_soffitto","nome":"Gancio sospeso","cat":"Dungeon","icona":"🪝","w":1,"h":1,"alt":4,"pf":5,"ca":19,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":5,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può sostenere una corda o un oggetto appeso entro il limite di carico stabilito dal DM."},{"id":"lanterna","nome":"Lanterna","cat":"Arredo","icona":"🏮","w":1,"h":1,"alt":1,"pf":3,"ca":11,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":true,"spostabile":true,"peso_kg":2,"scalabile":false,"terreno_difficile":false,"danno_contatto":"1d4 fuoco","nota":"Illumina l'area circostante; se rotta può versare combustibile incendiato."},{"id":"torcia_muro","nome":"Torcia fissata al muro","cat":"Dungeon","icona":"🔥","w":1,"h":1,"alt":2,"pf":2,"ca":11,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":1,"scalabile":false,"terreno_difficile":false,"danno_contatto":"1d4 fuoco","nota":"Illumina entro il normale raggio di luce di una torcia."},{"id":"statua_guardiano","nome":"Statua del guardiano","cat":"Magico","icona":"🗿","w":2,"h":2,"alt":3,"pf":50,"ca":17,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":1600,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere animata da magia o rituali e trasformarsi in un combattente."},{"id":"altare_sacrificale","nome":"Altare sacrificale","cat":"Dungeon","icona":"🩸","w":2,"h":1,"alt":1,"pf":20,"ca":17,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":350,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere utilizzato per rituali; gli effetti dipendono dal DM."},{"id":"colonna_fuoco","nome":"Colonna di fuoco","cat":"Magico","icona":"🔥","w":1,"h":1,"alt":4,"pf":0,"ca":10,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":false,"infiammabile":false,"spostabile":false,"peso_kg":0,"scalabile":false,"terreno_difficile":true,"danno_contatto":"2d6 fuoco","nota":"Una creatura che entra o inizia il turno nella colonna subisce 2d6 danni da fuoco."},{"id":"pilastro_cristallo","nome":"Pilastro cristallino","cat":"Magico","icona":"💠","w":1,"h":1,"alt":4,"pf":30,"ca":17,"blocca_mov":true,"blocca_vista":true,"copertura":"totale","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":500,"scalabile":false,"terreno_difficile":false,"danno_contatto":"1d6 forza","nota":"Chi lo tocca subisce 1d6 danni da forza."},{"id":"fungo_gigante","nome":"Fungo gigante","cat":"Natura","icona":"🍄","w":1,"h":1,"alt":2,"pf":10,"ca":10,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":35,"scalabile":true,"terreno_difficile":false,"danno_contatto":"","nota":"Può essere scalato e distrutto; alcune varietà possono rilasciare spore."},{"id":"radici_intricate","nome":"Radici intrecciate","cat":"Natura","icona":"🌱","w":2,"h":2,"alt":1,"pf":10,"ca":12,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":40,"scalabile":false,"terreno_difficile":true,"danno_contatto":"","nota":"L'area è terreno difficile; una creatura può essere trattenuta da radici animate."},{"id":"cespuglio_spinoso","nome":"Cespuglio spinoso","cat":"Natura","icona":"🌵","w":1,"h":1,"alt":1,"pf":10,"ca":10,"blocca_mov":false,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":15,"scalabile":false,"terreno_difficile":true,"danno_contatto":"1d4 perforante","nota":"Una creatura che attraversa la vegetazione subisce 1d4 danni perforanti."},{"id":"cactus","nome":"Cactus gigante","cat":"Natura","icona":"🌵","w":1,"h":1,"alt":2,"pf":15,"ca":10,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":true,"spostabile":false,"peso_kg":50,"scalabile":false,"terreno_difficile":false,"danno_contatto":"1d6 perforante","nota":"Toccare il cactus o attraversare la sua casella infligge 1d6 danni perforanti."},{"id":"ghiacciolo","nome":"Ghiacciolo pendente","cat":"Dungeon","icona":"🧊","w":1,"h":1,"alt":4,"pf":5,"ca":13,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":20,"scalabile":false,"terreno_difficile":false,"danno_contatto":"2d6 perforante","nota":"Se viene colpito o si rompe il sostegno, cade e infligge 2d6 danni perforanti."},{"id":"stalagmite","nome":"Stalagmite","cat":"Dungeon","icona":"🪨","w":1,"h":1,"alt":2,"pf":15,"ca":17,"blocca_mov":true,"blocca_vista":false,"copertura":"mezza","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":300,"scalabile":false,"terreno_difficile":false,"danno_contatto":"","nota":"Fornisce copertura mezza e ostacola il movimento."},{"id":"stalattite","nome":"Stalattite sospesa","cat":"Dungeon","icona":"🪨","w":1,"h":1,"alt":4,"pf":10,"ca":17,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":150,"scalabile":false,"terreno_difficile":false,"danno_contatto":"2d6 perforante","nota":"Può cadere se colpita, infliggendo 2d6 danni perforanti."},{"id":"pozzo_lava","nome":"Pozza di lava","cat":"Natura","icona":"🌋","w":2,"h":2,"alt":0,"pf":0,"ca":10,"blocca_mov":true,"blocca_vista":false,"copertura":"nessuna","distruttibile":false,"infiammabile":false,"spostabile":false,"peso_kg":0,"scalabile":false,"terreno_difficile":true,"danno_contatto":"10d10 fuoco","nota":"Una creatura immersa subisce 10d10 danni da fuoco; il contatto con la lava è estremamente pericoloso."},{"id":"ghiaccio_sottile","nome":"Ghiaccio sottile","cat":"Natura","icona":"❄️","w":2,"h":2,"alt":0,"pf":5,"ca":13,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":0,"scalabile":false,"terreno_difficile":true,"danno_contatto":"1d6 freddo","nota":"Può rompersi sotto il peso di una creatura di taglia Media o superiore, facendola cadere nell'acqua."},{"id":"trappola_dardi","nome":"Lancia-dardi a parete","cat":"Trappola","icona":"🏹","w":1,"h":1,"alt":2,"pf":10,"ca":15,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":15,"scalabile":false,"terreno_difficile":false,"danno_contatto":"1d10 perforante","nota":"Quando attivato spara dardi contro una creatura, con TS Destrezza CD 13 per evitare i danni."},{"id":"trappola_fiamme","nome":"Getto di fiamme","cat":"Trappola","icona":"🔥","w":1,"h":1,"alt":2,"pf":10,"ca":15,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":20,"scalabile":false,"terreno_difficile":false,"danno_contatto":"2d6 fuoco","nota":"Quando attivato emette una fiammata che infligge 2d6 danni da fuoco, TS Destrezza CD 13 per dimezzare."},{"id":"trappola_pendolo","nome":"Lama a pendolo","cat":"Trappola","icona":"🪓","w":1,"h":1,"alt":4,"pf":15,"ca":15,"blocca_mov":false,"blocca_vista":false,"copertura":"nessuna","distruttibile":true,"infiammabile":false,"spostabile":false,"peso_kg":100,"scalabile":false,"terreno_difficile":false,"danno_contatto":"2d10 tagliente","nota":"Attraversare la traiettoria della lama attiva il colpo; TS Destrezza CD 15 per evitare."}];
+function mrPropStore(map){ STATE.settings=STATE.settings||{}; const s=(STATE.settings.vtt25props=STATE.settings.vtt25props||{}); return (s[map.id||"m"]=s[map.id||"m"]||[]); }
+function mrPropDef(id){ return MR_PROPS.find(p=>p.id===id); }
+function mrPropAt(list,r,k){ return list.find(o=>{ const d=mrPropDef(o.pid); if(!d) return false; return k>=o.col&&k<o.col+(d.w||1)&&r>=o.row&&r<o.row+(d.h||1); }); }
+function mrPropSheet(o){ const d=mrPropDef(o.pid); if(!d) return ""; const cp={"nessuna":"nessuna","mezza":"mezza (+2 CA e TS Des)","tre_quarti":"tre quarti (+5 CA e TS Des)","totale":"totale"}[d.copertura]||d.copertura;
+  return d.nome+" · "+d.w+"×"+d.h+" celle · altezza "+d.alt+(d.pf?" · PF "+(o.hp==null?d.pf:o.hp)+"/"+d.pf+" · CA "+d.ca:" · indistruttibile")+" · copertura "+cp+(d.blocca_mov?" · blocca il movimento":"")+(d.blocca_vista?" · blocca la vista":"")+(d.scalabile?" · scalabile":"")+(d.terreno_difficile?" · terreno difficile":"")+(d.spostabile?" · spostabile ("+d.peso_kg+" kg)":" · fisso")+(d.infiammabile?" · infiammabile":"")+(d.danno_contatto?" · contatto: "+d.danno_contatto:"")+". "+(d.nota||""); }
 function mrElevStore(map){ STATE.settings=STATE.settings||{}; const s=(STATE.settings.vtt25=STATE.settings.vtt25||{}); return (s[map.id||"m"]=s[map.id||"m"]||{}); }
+
+/* ---- Tavolo Scontro in 2.5D (schermata DM): usa la stessa vista del VTT con le pedine dei combattenti ---- */
+
+/* ---- Proiezione su schermo esterno (1.175.1): il DM sceglie cosa mostrare, il resto resta privato ---- */
+var MRCAST={win:null,ch:null,mode:"black",timer:null,text:"",img:null,fps:3};
+function mrCastBiggestCanvas(){ let best=null,ba=0; document.querySelectorAll("canvas").forEach(c=>{ const r=c.getBoundingClientRect(); if(r.width<80||r.height<80) return; const cs=getComputedStyle(c); if(cs.display==="none"||cs.visibility==="hidden") return; const a=r.width*r.height; if(a>ba){ ba=a; best=c; } }); return best; }
+function mrCastSend(msg){ try{ if(!MRCAST.ch) MRCAST.ch=new BroadcastChannel("mythrender-cast"); MRCAST.ch.postMessage(msg); }catch(e){} }
+function mrCastOpen(){
+  if(MRCAST.win&&!MRCAST.win.closed){ MRCAST.win.focus(); return true; }
+  const w=window.open("","mrcast","width=1280,height=720,menubar=no,toolbar=no"); if(!w){ toast("Il browser ha bloccato la finestra: consenti i popup per questo sito."); return false; }
+  w.document.write('<!doctype html><meta charset=utf-8><title>Mythrender · Proiezione</title><style>html,body{margin:0;height:100%;background:#000;color:#E8D19B;font-family:Georgia,serif;overflow:hidden;cursor:none}#i{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;display:none}#t{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:6vw;font-size:5vw;line-height:1.3;white-space:pre-wrap}#h{position:fixed;bottom:12px;right:16px;font:12px sans-serif;color:#8D96A7;opacity:.7}</style><img id=i alt=""><div id=t></div><div id=h>Doppio clic: schermo intero</div><script>var i=document.getElementById("i"),t=document.getElementById("t"),h=document.getElementById("h");setTimeout(function(){h.style.display="none"},6000);document.ondblclick=function(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()};var c=new BroadcastChannel("mythrender-cast");c.onmessage=function(e){var m=e.data||{};if(m.k==="black"){i.style.display="none";t.style.display="none"}else if(m.k==="text"){i.style.display="none";t.style.display="flex";t.textContent=m.v}else if(m.k==="frame"){t.style.display="none";i.style.display="block";i.src=m.v}};c.postMessage({k:"hello"});<\/script>');
+  w.document.close(); MRCAST.win=w; return true;
+}
+function mrCastStop(){ clearInterval(MRCAST.timer); MRCAST.timer=null; MRCAST.mode="black"; mrCastSend({k:"black"}); }
+function mrCastStart(mode){
+  clearInterval(MRCAST.timer); MRCAST.timer=null; MRCAST.mode=mode;
+  if(mode==="black"){ mrCastSend({k:"black"}); return; }
+  if(mode==="text"){ mrCastSend({k:"text",v:MRCAST.text}); return; }
+  if(mode==="image"&&MRCAST.img){ mrCastSend({k:"frame",v:MRCAST.img}); return; }
+  if(mode==="canvas"){
+    let warned=false;
+    const tick=()=>{ if(!MRCAST.win||MRCAST.win.closed){ mrCastStop(); return; } const c=mrCastBiggestCanvas(); if(!c) return;
+      try{ const mw=1280, sc=Math.min(1,mw/c.width); const t=document.createElement("canvas"); t.width=Math.round(c.width*sc); t.height=Math.round(c.height*sc); const x=t.getContext("2d"); x.fillStyle="#080B13"; x.fillRect(0,0,t.width,t.height); x.drawImage(c,0,0,t.width,t.height); mrCastSend({k:"frame",v:t.toDataURL("image/jpeg",0.8)}); }
+      catch(e){ if(!warned){ warned=true; toast("Questa mappa non si può proiettare (immagine esterna protetta). Usa la Proiezione del VTT."); } } };
+    MRCAST.timer=setInterval(tick,Math.round(1000/MRCAST.fps)); tick();
+  }
+}
+function mrCastPanel(){
+  const body=el("div",{style:"display:grid;gap:10px"});
+  const st=el("div",{class:"muted",style:"font-size:12px"},"");
+  const upd=()=>{ st.textContent="Finestra: "+((MRCAST.win&&!MRCAST.win.closed)?"aperta":"chiusa")+" · In onda: "+({black:"schermo nero",text:"messaggio",image:"immagine",canvas:"tavolo/mappa aperta"}[MRCAST.mode]||MRCAST.mode); };
+  const b=(l,fn,cls)=>el("button",{class:"btn "+(cls||"ghost")+" sm",onclick:()=>{ fn(); upd(); }},l);
+  body.append(el("p",{class:"muted",style:"font-size:13px;line-height:1.5;margin:0"},"Apre una finestra da trascinare su TV o secondo monitor (doppio clic per lo schermo intero). Vede solo ciò che scegli qui: tutto il resto dell'app resta privato."),
+    b("1 · Apri la finestra di proiezione",()=>mrCastOpen(),""),
+    b("Mostra la mappa o il tavolo che hai aperto (VTT, 2.5D, minigioco)",()=>{ if(mrCastOpen()) mrCastStart("canvas"); },"gold"),
+    b("Schermo nero (pausa)",()=>mrCastStart("black")));
+  const ta=el("textarea",{rows:"2",placeholder:"Messaggio da mostrare ai giocatori",style:"width:100%"}); ta.value=MRCAST.text||"";
+  body.append(ta,b("Mostra il messaggio",()=>{ MRCAST.text=ta.value; if(mrCastOpen()) mrCastStart("text"); }));
+  const f=el("input",{type:"file",accept:"image/*"}); f.onchange=()=>{ const fl=f.files[0]; if(!fl) return; const r=new FileReader(); r.onload=()=>{ MRCAST.img=r.result; if(mrCastOpen()) mrCastStart("image"); upd(); }; r.readAsDataURL(fl); };
+  body.append(el("div",{class:"muted",style:"font-size:12px"},"Oppure un'immagine (illustrazione, handout, mappa):"),f,b("Ferma la proiezione e chiudi la finestra",()=>{ mrCastStop(); try{ MRCAST.win&&MRCAST.win.close(); }catch(e){} }),st); upd();
+  modal("📺 Proietta su schermo esterno",body);
+}
+function openCombat25D(){
+  const cb=STATE.combat, bm=battlemapOf(cb);
+  const map={id:"combat",cols:bm.cols,rows:bm.rows,layout:null,fog:null};
+  const toks=cb.combatants.map((c,idx)=>{ let p=bm.pos[c.id]; if(!p){ p={col:1+(idx%Math.max(1,bm.cols-2)),row:1+Math.floor(idx/Math.max(1,bm.cols-2))}; bm.pos[c.id]=p; }
+    return {id:c.id,col:p.col,row:p.row,label:c.name,color:c.isMonster?"#c0392b":"#2e86c1",controlled_by:null}; });
+  return openTable25DView({mpRole:"dm"},map,toks,{onMove:(t,col,row)=>{ bm.pos[t.id]={col,row}; try{ save(); }catch(e){} return true; }});
+}
 function openTable25DView(c,map,tokens,opts){
   opts=opts||{}; const isDm=c.mpRole==="dm"; const canEdit=!opts.readOnly;
   const restrict=!isDm||opts.simulatePlayerView; const fogOn=restrict&&map.fog&&map.fog.enabled&&map.fog.revealed;
   const hidden=(r,k)=>fogOn&&!(map.fog.revealed[r]&&map.fog.revealed[r][k]);
-  const elev=mrElevStore(map); const E=(r,k)=>elev[r+"_"+k]||0;
+  const elev=mrElevStore(map); const E=(r,k)=>elev[r+"_"+k]||0; const props=mrPropStore(map);
   const canCtl=t=>isDm||(t.controlled_by&&t.controlled_by===MP_USER_ID);
   const host=el("div",{style:"position:fixed;inset:0;z-index:99990;background:#080B13;display:flex;flex-direction:column"});
   const bar=el("div",{style:"display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid #C7A45C55;background:#101827;flex-wrap:wrap"});
@@ -41589,7 +41646,10 @@ function openTable25DView(c,map,tokens,opts){
   const close=()=>{ host.remove(); window.removeEventListener("resize",draw); };
   bar.append(el("button",{class:"btn sm",onclick:close},"✕ Chiudi"),el("b",{style:"color:#E8D19B;font-family:Cinzel,serif"},"Vista 2.5D"));
   if(isDm&&canEdit){ const mk=(m,l)=>el("button",{class:"btn ghost sm",onclick:()=>{ mode=m; info.textContent=m==="move"?"Sposta le pedine.":m==="up"?"Tocca una cella per alzarla (max 4). Le altezze sono salvate su questo dispositivo.":"Tocca una cella per abbassarla."; }},l);
-    bar.append(mk("move","Sposta"),mk("up","Alza ▲"),mk("down","Abbassa ▼")); }
+    bar.append(mk("move","Sposta"),mk("up","Alza ▲"),mk("down","Abbassa ▼"));
+    const psel=el("select",{"aria-label":"Oggetto da inserire",style:"max-width:150px"},...MR_PROPS.map(p=>el("option",{value:p.id},p.icona+" "+p.nome)));
+    const pm=(m,l)=>el("button",{class:"btn ghost sm",onclick:()=>{ mode=m; info.textContent=m==="prop"?"Tocca una cella per inserire: "+mrPropDef(psel.value).nome+".":m==="hit"?"Tocca un oggetto per infliggere danni.":"Tocca un oggetto per rimuoverlo."; }},l);
+    bar.append(psel,pm("prop","＋ Oggetto"),pm("hit","⚔ Danneggia"),pm("del","🗑 Rimuovi")); window.__mrPsel=psel; }
   bar.append(el("button",{class:"btn ghost sm",onclick:()=>{ zoom=1;camX=0;camY=0; draw(); }},"Centra"));
   document.body.append(host);
   const TW=64,TH=32,ZH=18;
@@ -41612,6 +41672,7 @@ function openTable25DView(c,map,tokens,opts){
         x.fillStyle="#1d2740"; x.beginPath(); x.moveTo(dd[0],dd[1]); x.lineTo(b[0],b[1]); x.lineTo(c0[0],c0[1]); x.lineTo(b0[0],b0[1]); x.closePath(); x.fill();
         diamond(k,r,top); x.fillStyle=((r+k)%2)?"#3a4a6c":"#33425f"; x.fill(); if(img&&imgOk){ x.save(); diamond(k,r,top); x.clip(); x.globalAlpha=.9; drawImg(top); x.restore(); }
         diamond(k,r,top); x.strokeStyle="rgba(232,209,155,.55)"; x.stroke(); }
+      props.forEach(o=>{ const df=mrPropDef(o.pid); if(!df) return; const ac=o.col+(df.w||1)-1, ar=o.row+(df.h||1)-1; if(ac+ar!==d) return; if(fogOn&&hidden(o.row,o.col)) return; const z=E(o.row,o.col); const cc=P(g,o.col+(df.w||1)/2,o.row+(df.h||1)/2,z); const sz=Math.max(18,TH*1.05*g.s*Math.max(df.w||1,df.h||1)); x.fillStyle="rgba(0,0,0,.4)"; x.beginPath(); x.ellipse(cc[0],cc[1],sz*.55,sz*.25,0,0,7); x.fill(); x.font=Math.round(sz)+"px serif"; x.textAlign="center"; x.textBaseline="bottom"; x.globalAlpha=(df.pf&&o.hp!=null&&o.hp<df.pf)?.55+.45*(o.hp/df.pf):1; x.fillText(df.icona,cc[0],cc[1]+sz*.1-(df.alt||0)*ZH*g.s*.35); x.globalAlpha=1; if(df.pf&&o.hp!=null&&o.hp<df.pf){ const bw=sz*.8; x.fillStyle="#000a"; x.fillRect(cc[0]-bw/2,cc[1]+4,bw,5); x.fillStyle="#d47770"; x.fillRect(cc[0]-bw/2,cc[1]+4,bw*Math.max(0,o.hp/df.pf),5); } });
       (byDepth[d]||[]).forEach(t=>{ const z=E(t.row,t.col); const c0=P(g,t.col+.5,t.row+.5,z); const R=Math.max(10,TH*.62*g.s);
         x.fillStyle="rgba(0,0,0,.45)"; x.beginPath(); x.ellipse(c0[0],c0[1],R*.9,R*.42,0,0,7); x.fill();
         const cy=c0[1]-R*1.15; x.beginPath(); x.arc(c0[0],cy,R,0,7); x.fillStyle=t.color||"#c0392b"; x.fill(); x.lineWidth=t===sel?3:1.5; x.strokeStyle=t===sel?"#E8D19B":"#080B13"; x.stroke();
@@ -41630,12 +41691,17 @@ function openTable25DView(c,map,tokens,opts){
     const rect=cv.getBoundingClientRect(); const px=e.clientX-rect.left,py=e.clientY-rect.top; let cell=null; const gg=geom();
     const hitT=tokens.slice().reverse().find(t=>{ if(fogOn&&!(t.controlled_by===MP_USER_ID)&&hidden(t.row,t.col)) return false; const z=E(t.row,t.col); const c0=P(gg,t.col+.5,t.row+.5,z); const R=Math.max(10,TH*.62*gg.s); return Math.hypot(px-c0[0],py-(c0[1]-R*1.15))<=R*1.1||Math.hypot(px-c0[0],py-c0[1])<=R*.9; });
     if(hitT&&mode==="move"){ cell={col:hitT.col,row:hitT.row}; } else cell=pick(px,py); if(!cell) return;
+    if(mode==="prop"&&isDm){ const pid=window.__mrPsel&&window.__mrPsel.value; const df=mrPropDef(pid); if(!df) return; if(cell.col+df.w>map.cols||cell.row+df.h>map.rows){ info.textContent="L'oggetto esce dalla mappa."; return; } for(let rr=cell.row;rr<cell.row+df.h;rr++) for(let kk=cell.col;kk<cell.col+df.w;kk++){ if(mrPropAt(props,rr,kk)||tokens.some(t=>t.row===rr&&t.col===kk)){ info.textContent="Cella occupata."; return; } } props.push({id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,4),pid:pid,col:cell.col,row:cell.row,hp:df.pf||null}); save(); draw(); info.textContent=mrPropSheet(props[props.length-1]); return; }
+    if(mode==="del"||mode==="hit"){ const po=mrPropAt(props,cell.row,cell.col); if(!po){ info.textContent="Nessun oggetto qui."; return; } if(mode==="del"){ props.splice(props.indexOf(po),1); save(); draw(); info.textContent="Oggetto rimosso."; return; }
+      const df=mrPropDef(po.pid); if(!df.pf||!df.distruttibile){ info.textContent=df.nome+": indistruttibile."; return; } textPromptModal("Danni a "+df.nome+" (PF "+po.hp+"/"+df.pf+", CA "+df.ca+")","0",(v)=>{ const n=parseInt(v,10); if(!n) return; po.hp=Math.min(df.pf,po.hp-n); if(po.hp<=0){ props.splice(props.indexOf(po),1); info.textContent=df.nome+" è distrutto."+(df.infiammabile?"":""); } else info.textContent=df.nome+": "+po.hp+"/"+df.pf+" PF."; save(); draw(); }); return; }
     if(mode==="up"||mode==="down"){ const key=cell.row+"_"+cell.col; const v=Math.max(0,Math.min(4,(elev[key]||0)+(mode==="up"?1:-1))); if(v) elev[key]=v; else delete elev[key]; save(); draw(); return; }
+    const propHere=mrPropAt(props,cell.row,cell.col);
+    if(propHere&&!(sel&&canEdit&&canCtl(sel)&&!mrPropDef(propHere.pid).blocca_mov)&&mode==="move"){ info.textContent=mrPropSheet(propHere)+(sel?" Non puoi entrare in questa cella.":""); return; }
     const here=tokens.find(t=>t.col===cell.col&&t.row===cell.row&&(!fogOn||!hidden(t.row,t.col)||t.controlled_by===MP_USER_ID));
     if(here){ sel=(canCtl(here)&&canEdit)?here:null; info.textContent=(here.label||"Pedina")+(sel?": tocca una cella per muoverla.":" (non puoi muoverla)."); draw(); return; }
     if(sel&&canEdit&&canCtl(sel)){ const t=sel,oc=t.col,orow=t.row; if(hidden(cell.row,cell.col)&&!isDm){ info.textContent="Quella cella è nascosta."; return; }
       const dz=Math.abs(E(cell.row,cell.col)-E(orow,oc)); if(dz>1&&!isDm){ info.textContent="Dislivello troppo alto: serve una rampa o un salto (max 1 livello)."; return; }
-      t.col=cell.col; t.row=cell.row; draw(); Promise.resolve(mpMoveToken(t.id,cell.col,cell.row)).then(ok=>{ if(ok===false){ t.col=oc; t.row=orow; draw(); info.textContent="Spostamento non salvato."; } else info.textContent=(t.label||"Pedina")+" spostato in "+vttCellName(cell.col,cell.row); }); } });
+      t.col=cell.col; t.row=cell.row; draw(); Promise.resolve(opts.onMove?opts.onMove(t,cell.col,cell.row):mpMoveToken(t.id,cell.col,cell.row)).then(ok=>{ if(ok===false){ t.col=oc; t.row=orow; draw(); info.textContent="Spostamento non salvato."; } else info.textContent=(t.label||"Pedina")+" spostato in "+vttCellName(cell.col,cell.row); }); } });
   cv.addEventListener("wheel",e=>{ e.preventDefault(); zoom=Math.max(.5,Math.min(4,zoom*Math.exp(-e.deltaY*.0015))); draw(); },{passive:false});
   window.addEventListener("resize",draw); setTimeout(draw,30); setTimeout(draw,300);
   return {close,draw};
@@ -47989,7 +48055,416 @@ function lootRollModal(defeatedLike, title){
   }},"Assegna bottino");
   modal(title, body, assignBtn);
 }
-function allMonsters(){return [...MONSTERS_SRD,...MONSTERS_HOMEBREW,...STATE.customMonsters];}
+
+/* ---- 1.175: bestiario naturale (animali dagli insetti ai colossi). Le schede sono generate in modo coerente per GS e taglia a partire da una tabella compatta. ---- */
+const MR_ANIMALS_RAW=`Formica gigante|Insetto|Piccola|1/4|terra+arrampicata|morso|perforante|forza|foreste
+Formica soldato gigante|Insetto|Media|1/2|terra+arrampicata|morso|perforante|carica|foreste
+Formica regina gigante|Insetto|Grande|2|terra+arrampicata|morso|perforante|richiamo|sotterranei
+Termite gigante|Insetto|Piccola|1/4|terra+arrampicata|morso|perforante|corrosione|foreste
+Scarabeo gigante|Insetto|Media|1/2|terra+arrampicata|morso|perforante|corazza|foreste
+Scarabeo rinoceronte gigante|Insetto|Grande|2|terra|cornata|contundente|carica|giungle
+Scarabeo bombardiere gigante|Insetto|Media|1|terra|morso|perforante|acido|foreste
+Scarabeo stercorario gigante|Insetto|Media|1/2|terra|morso|perforante|forza|praterie
+Scarabeo cervo gigante|Insetto|Grande|2|terra+arrampicata|morso|perforante|presa|foreste
+Scarabeo gioiello gigante|Insetto|Media|1|terra+volo|morso|perforante|corazza|foreste
+Mantide religiosa|Insetto|Piccola|0|terra+arrampicata|artiglio|tagliente|imboscata|praterie
+Mantide gigante|Insetto|Grande|2|terra+arrampicata|artiglio|tagliente|imboscata|giungle
+Mantide colossale|Insetto|Enorme|6|terra+arrampicata|artiglio|tagliente|imboscata|giungle
+Libellula|Insetto|Minuscola|0|volo|morso|perforante|volo agile|paludi
+Libellula gigante|Insetto|Grande|2|volo|morso|perforante|volo agile|paludi
+Libellula colossale|Insetto|Enorme|5|volo|morso|perforante|predatore aereo|paludi
+Cavalletta|Insetto|Minuscola|0|terra+volo|morso|perforante|salto|praterie
+Cavalletta gigante|Insetto|Grande|2|terra+volo|calcio|contundente|salto|praterie
+Locusta gigante|Insetto|Grande|2|terra+volo|morso|perforante|sciame|praterie
+Ape gigante|Insetto|Piccola|1/2|terra+volo|pungiglione|perforante|veleno|praterie
+Ape regina gigante|Insetto|Grande|3|terra+volo|pungiglione|perforante|veleno|foreste
+Calabrone gigante|Insetto|Media|1|terra+volo|pungiglione|perforante|veleno|foreste
+Vespa regina gigante|Insetto|Grande|3|terra+volo|pungiglione|perforante|veleno|giungle
+Zanzara gigante|Insetto|Piccola|1/4|volo|morso|perforante|risucchio|paludi
+Zanzara colossale|Insetto|Grande|2|volo|morso|perforante|risucchio|paludi
+Zecca gigante|Insetto|Piccola|1/4|terra+arrampicata|morso|perforante|risucchio|foreste
+Zecca colossale|Insetto|Grande|2|terra+arrampicata|morso|perforante|risucchio|paludi
+Lucciola|Insetto|Minuscola|0|volo|morso|perforante|luminescenza|foreste
+Lucciola gigante|Insetto|Piccola|1/8|volo|morso|perforante|luminescenza|foreste
+Falena|Insetto|Minuscola|0|volo|morso|perforante|polvere|foreste
+Falena gigante|Insetto|Grande|1|volo|morso|perforante|polvere|foreste
+Farfalla|Insetto|Minuscola|0|volo|nessuno|contundente|nessuno|praterie
+Farfalla gigante|Insetto|Grande|1|volo|schianto|contundente|polvere|foreste
+Bruco gigante|Insetto|Piccola|1/8|terra+arrampicata|morso|perforante|fame|foreste
+Baco da seta gigante|Insetto|Media|1/4|terra+arrampicata|morso|perforante|seta|foreste
+Cicala gigante|Insetto|Piccola|1/4|terra+volo|morso|perforante|richiamo|foreste
+Grillo gigante|Insetto|Piccola|1/4|terra+volo|calcio|contundente|salto|praterie
+Scarafaggio gigante|Insetto|Piccola|1/4|terra+arrampicata|morso|perforante|corazza|sotterranei
+Scarafaggio colossale|Insetto|Enorme|5|terra+arrampicata|morso|perforante|corazza|sotterranei
+Cimice assassina gigante|Insetto|Media|1|terra+volo|morso|perforante|veleno|foreste
+Insetto stecco gigante|Insetto|Media|1/2|terra+arrampicata|morso|perforante|mimetismo|foreste
+Insetto foglia gigante|Insetto|Piccola|1/4|terra+arrampicata|morso|perforante|mimetismo|giungle
+Mantide orchidea gigante|Insetto|Media|1|terra+arrampicata|artiglio|tagliente|mimetismo|giungle
+Cervo volante gigante|Insetto|Grande|2|terra+arrampicata|morso|perforante|presa|foreste
+Ragno saltatore gigante|Aracnide|Piccola|1/4|terra+arrampicata|morso|perforante|salto|foreste
+Tarantola gigante|Aracnide|Grande|2|terra+arrampicata|morso|perforante|veleno|giungle
+Tarantola colossale|Aracnide|Enorme|6|terra+arrampicata|morso|perforante|veleno|giungle
+Ragno granchio gigante|Aracnide|Grande|2|terra+arrampicata|morso|perforante|mimetismo|foreste
+Ragno tessitore gigante|Aracnide|Grande|2|terra+arrampicata|morso|perforante|ragnatela|foreste
+Ragno botola gigante|Aracnide|Grande|2|terra+scavo|morso|perforante|imboscata|deserti
+Ragno d'acqua gigante|Aracnide|Media|1|terra+nuoto|morso|perforante|veleno|paludi
+Scorpione imperatore gigante|Aracnide|Grande|3|terra|pungiglione|perforante|veleno|deserti
+Scorpione delle rocce gigante|Aracnide|Grande|2|terra+arrampicata|pungiglione|perforante|imboscata|montagne
+Scorpione colossale|Aracnide|Enorme|6|terra+scavo|pungiglione|perforante|veleno|deserti
+Opilione gigante|Aracnide|Media|1/2|terra+arrampicata|morso|perforante|rigenerazione|foreste
+Acaro gigante|Aracnide|Piccola|1/8|terra+arrampicata|morso|perforante|parassita|sotterranei
+Ragno cammello gigante|Aracnide|Grande|2|terra|morso|perforante|velocità|deserti
+Vedova nera gigante|Aracnide|Media|1|terra+arrampicata|morso|perforante|veleno|foreste
+Ragno violino gigante|Aracnide|Media|1|terra+arrampicata|morso|perforante|necrosi|sotterranei
+Anaconda|Rettile|Grande|2|terra+nuoto|stritolamento|contundente|stritolamento|giungle
+Anaconda gigante|Rettile|Enorme|5|terra+nuoto|stritolamento|contundente|stritolamento|giungle
+Boa constrictor|Rettile|Grande|1|terra+arrampicata|stritolamento|contundente|stritolamento|foreste
+Cobra reale|Rettile|Media|1|terra|morso|perforante|veleno|giungle
+Cobra sputatrice|Rettile|Media|1/2|terra|morso|perforante|veleno|savane
+Mamba nero|Rettile|Media|1|terra+arrampicata|morso|perforante|veleno|savane
+Vipera cornuta|Rettile|Piccola|1/4|terra+scavo|morso|perforante|veleno|deserti
+Serpente a sonagli|Rettile|Media|1/2|terra|morso|perforante|veleno|deserti
+Serpente marino|Rettile|Grande|2|nuoto|morso|perforante|veleno|oceani
+Serpente volante|Rettile|Piccola|1/4|terra+volo|morso|perforante|planata|giungle
+Varano del Nilo|Rettile|Grande|1|terra+nuoto|morso|perforante|imboscata|paludi
+Varano gigante|Rettile|Grande|2|terra+nuoto|morso|perforante|predatore|giungle
+Drago di Komodo|Rettile|Grande|3|terra|morso|perforante|veleno|isole
+Iguana marina|Rettile|Media|1/4|terra+nuoto|morso|perforante|nuoto|coste
+Iguana gigante|Rettile|Grande|1|terra+arrampicata|morso|perforante|coda|giungle
+Camaleonte|Rettile|Piccola|0|terra+arrampicata|morso|perforante|mimetismo|foreste
+Camaleonte gigante|Rettile|Grande|2|terra+arrampicata|morso|perforante|lingua|giungle
+Geco gigante|Rettile|Media|1/2|terra+arrampicata|morso|perforante|aderenza|giungle
+Basilisco comune|Rettile|Media|1|terra+nuoto|morso|perforante|corsa sull'acqua|giungle
+Basilisco crestato|Rettile|Grande|2|terra+nuoto|morso|perforante|mimetismo|giungle
+Tartaruga marina|Rettile|Grande|1|terra+nuoto|morso|perforante|corazza|oceani
+Tartaruga azzannatrice|Rettile|Grande|2|terra+nuoto|morso|perforante|presa|paludi
+Tartaruga gigante delle Galapagos|Rettile|Grande|1|terra|morso|perforante|corazza|isole
+Testuggine gigante|Rettile|Enorme|4|terra|morso|perforante|corazza|isole
+Testuggine colossale|Rettile|Mastodontica|10|terra|schianto|contundente|corazza|isole
+Tartaruga dal guscio molle|Rettile|Media|1/2|terra+nuoto|morso|perforante|imboscata|fiumi
+Gaviale|Rettile|Grande|2|terra+nuoto|morso|perforante|presa|fiumi
+Alligatore americano|Rettile|Grande|2|terra+nuoto|morso|perforante|imboscata|paludi
+Salamandra comune|Anfibio|Piccola|0|terra+nuoto|morso|perforante|nessuno|foreste
+Salamandra gigante|Anfibio|Grande|2|terra+nuoto|morso|perforante|rigenerazione|caverne
+Salamandra colossale|Anfibio|Enorme|5|terra+nuoto|morso|perforante|rigenerazione|paludi
+Axolotl gigante|Anfibio|Media|1/2|terra+nuoto|morso|perforante|rigenerazione|laghi
+Tritone|Anfibio|Minuscola|0|terra+nuoto|morso|perforante|nessuno|fiumi
+Tritone gigante|Anfibio|Media|1/2|terra+nuoto|morso|perforante|rigenerazione|laghi
+Raganella|Anfibio|Minuscola|0|terra+arrampicata|morso|perforante|salto|foreste
+Raganella gigante|Anfibio|Media|1/2|terra+arrampicata|morso|perforante|veleno|giungle
+Rana toro gigante|Anfibio|Grande|2|terra+nuoto|morso|perforante|lingua|paludi
+Rospo delle canne gigante|Anfibio|Grande|2|terra|morso|perforante|veleno|paludi
+Cecilia gigante|Anfibio|Media|1|terra+scavo|morso|perforante|scavo|sotterranei
+Proteo gigante|Anfibio|Media|1/2|terra+nuoto|morso|perforante|cecità|caverne
+Salamandra pezzata gigante|Anfibio|Grande|2|terra+nuoto|morso|perforante|veleno|foreste
+Cigno|Uccello|Grande|1/8|terra+nuoto+volo|morso|perforante|territoriale|laghi
+Cigno nero|Uccello|Grande|1/8|terra+nuoto+volo|morso|perforante|territoriale|laghi
+Struzzo|Uccello|Grande|1/4|terra|calcio|contundente|velocità|savane
+Emù|Uccello|Grande|1/4|terra|calcio|contundente|velocità|praterie
+Casuario|Uccello|Grande|1|terra|calcio|tagliente|carica|giungle
+Pavone|Uccello|Piccola|0|terra+volo|beccata|perforante|esibizione|foreste
+Pavone gigante|Uccello|Grande|1/2|terra+volo|beccata|perforante|esibizione|foreste
+Pinguino imperatore|Uccello|Media|1/8|terra+nuoto|beccata|perforante|resistenza al freddo|ghiacci
+Pinguino gigante|Uccello|Grande|1|terra+nuoto|beccata|perforante|nuoto rapido|coste
+Pellicano|Uccello|Grande|1/4|terra+nuoto+volo|beccata|perforante|pesca|coste
+Airone|Uccello|Media|0|terra+volo+nuoto|beccata|perforante|pesca|paludi
+Fenicottero|Uccello|Media|0|terra+volo+nuoto|beccata|perforante|gregario|laghi
+Cicogna|Uccello|Grande|1/8|terra+volo|beccata|perforante|volo migratorio|paludi
+Gru|Uccello|Grande|1/4|terra+volo|beccata|perforante|danza|paludi
+Albatros|Uccello|Grande|1/4|volo+nuoto|beccata|perforante|volo planato|oceani
+Condor|Uccello|Grande|1|volo+terra|artiglio|tagliente|vola in picchiata|montagne
+Aquila gigante|Uccello|Grande|2|volo+terra|artiglio|tagliente|vola in picchiata|montagne
+Falco pellegrino gigante|Uccello|Media|1|volo|artiglio|tagliente|vola in picchiata|montagne
+Gipeto|Uccello|Grande|1|volo+terra|artiglio|tagliente|ossa|montagne
+Nibbio|Uccello|Media|1/8|volo|artiglio|tagliente|vola in picchiata|praterie
+Poiana|Uccello|Media|1/8|volo|artiglio|tagliente|vola in picchiata|foreste
+Pappagallo ara|Uccello|Media|1/8|volo+arrampicata|beccata|perforante|imitazione|giungle
+Pappagallo cenerino|Uccello|Piccola|0|volo+arrampicata|beccata|perforante|imitazione|foreste
+Tucano|Uccello|Piccola|0|volo+arrampicata|beccata|perforante|nessuno|giungle
+Picchio|Uccello|Piccola|0|volo+arrampicata|beccata|perforante|scavo|foreste
+Pernice|Uccello|Piccola|0|terra+volo|beccata|perforante|mimetismo|praterie
+Fagiano|Uccello|Piccola|0|terra+volo|beccata|perforante|mimetismo|foreste
+Quaglia|Uccello|Minuscola|0|terra+volo|beccata|perforante|mimetismo|praterie
+Pavoncella|Uccello|Piccola|0|terra+volo|beccata|perforante|richiamo|praterie
+Rondine gigante|Uccello|Piccola|1/4|volo|beccata|perforante|volo agile|praterie
+Rocciaio delle nevi|Uccello|Media|1/4|terra+volo|beccata|perforante|resistenza al freddo|montagne
+Gabbiano|Uccello|Piccola|0|terra+volo+nuoto|beccata|perforante|opportunista|coste
+Cormorano|Uccello|Media|1/8|terra+volo+nuoto|beccata|perforante|immersione|coste
+Bisonte|Mammifero terrestre|Grande|1/2|terra|cornata|contundente|carica|praterie
+Bisonte gigante|Mammifero terrestre|Enorme|3|terra|cornata|contundente|carica|praterie
+Zebra|Mammifero terrestre|Grande|1/4|terra|calcio|contundente|fuga|savane
+Giraffa|Mammifero terrestre|Enorme|1/2|terra|calcio|contundente|collo lungo|savane
+Giraffa gigante|Mammifero terrestre|Mastodontica|4|terra|calcio|contundente|portata|savane
+Canguro|Mammifero terrestre|Media|1/4|terra|calcio|contundente|salto|praterie
+Canguro gigante|Mammifero terrestre|Grande|2|terra|calcio|contundente|salto|praterie
+Koala|Mammifero terrestre|Piccola|0|terra+arrampicata|morso|perforante|arrampicata|foreste
+Lemure|Mammifero terrestre|Piccola|0|terra+arrampicata|morso|perforante|salto|giungle
+Panda gigante|Mammifero terrestre|Grande|2|terra+arrampicata|morso|perforante|forza|foreste
+Lince|Mammifero terrestre|Media|1/2|terra+arrampicata|morso|perforante|imboscata|foreste
+Puma|Mammifero terrestre|Grande|1|terra+arrampicata|morso|perforante|imboscata|montagne
+Leopardo|Mammifero terrestre|Grande|1|terra+arrampicata|morso|perforante|imboscata|giungle
+Ghepardo|Mammifero terrestre|Grande|1/2|terra|morso|perforante|velocità|savane
+Volpe rossa|Mammifero terrestre|Piccola|0|terra+scavo|morso|perforante|olfatto acuto|foreste
+Volpe artica|Mammifero terrestre|Piccola|1/8|terra+scavo|morso|perforante|resistenza al freddo|tundra
+Volpe gigante|Mammifero terrestre|Grande|1|terra+scavo|morso|perforante|olfatto acuto|foreste
+Lupo artico|Mammifero terrestre|Media|1/2|terra|morso|perforante|resistenza al freddo|tundra
+Lupo grigio gigante|Mammifero terrestre|Grande|2|terra|morso|perforante|olfatto acuto|foreste
+Orso grizzly|Mammifero terrestre|Grande|2|terra+arrampicata|artiglio|tagliente|forza|foreste
+Orso delle caverne|Mammifero terrestre|Enorme|4|terra|artiglio|tagliente|forza|montagne
+Orso delle caverne colossale|Mammifero terrestre|Mastodontica|8|terra|artiglio|tagliente|forza|caverne
+Tapiro|Mammifero terrestre|Grande|1/2|terra+nuoto|morso|perforante|olfatto acuto|giungle
+Formichiere gigante|Mammifero terrestre|Grande|1|terra|artiglio|tagliente|scavo|savane
+Armadillo gigante|Mammifero terrestre|Media|1/2|terra+scavo|morso|perforante|corazza|praterie
+Pangolino gigante|Mammifero terrestre|Media|1/2|terra+scavo|artiglio|tagliente|corazza|foreste
+Istrice gigante|Mammifero terrestre|Media|1|terra|morso|perforante|aculei|foreste
+Castoro gigante|Mammifero terrestre|Grande|1|terra+nuoto|morso|perforante|diga|fiumi
+Lontra gigante|Mammifero terrestre|Grande|1|terra+nuoto|morso|perforante|nuoto|fiumi
+Tasso del miele|Mammifero terrestre|Piccola|1/2|terra+scavo|morso|perforante|aggressività|savane
+Civetta delle palme|Mammifero terrestre|Piccola|1/8|terra+arrampicata|morso|perforante|olfatto acuto|giungle
+Suricato|Mammifero terrestre|Piccola|0|terra+scavo|morso|perforante|sentinella|deserti
+Procione|Mammifero terrestre|Piccola|0|terra+arrampicata|morso|perforante|destrezza|foreste
+Puzzola|Mammifero terrestre|Piccola|1/8|terra+scavo|morso|perforante|spruzzo|foreste
+Moffetta|Mammifero terrestre|Piccola|1/8|terra|morso|perforante|spruzzo|foreste
+Cervo nobile|Mammifero terrestre|Grande|1/4|terra|cornata|perforante|carica|foreste
+Renna|Mammifero terrestre|Grande|1/4|terra|cornata|perforante|resistenza al freddo|tundra
+Stambecco|Mammifero terrestre|Media|1/2|terra+arrampicata|cornata|contundente|carica|montagne
+Camoscio|Mammifero terrestre|Media|1/4|terra+arrampicata|cornata|contundente|salto|montagne
+Yak|Mammifero terrestre|Grande|1/2|terra|cornata|contundente|resistenza al freddo|montagne
+Bufalo d'acqua|Mammifero terrestre|Grande|1|terra+nuoto|cornata|perforante|carica|paludi
+Gnu|Mammifero terrestre|Grande|1/2|terra|cornata|contundente|carica|savane
+Antilope|Mammifero terrestre|Media|1/8|terra|cornata|perforante|velocità|savane
+Gazzella|Mammifero terrestre|Piccola|0|terra|calcio|contundente|velocità|savane
+Impala|Mammifero terrestre|Media|1/8|terra|cornata|perforante|salto|savane
+Okapi|Mammifero terrestre|Grande|1/4|terra|calcio|contundente|mimetismo|giungle
+Ippopotamo pigmeo|Mammifero terrestre|Grande|1|terra+nuoto|morso|perforante|aggressività|paludi
+Rinoceronte lanoso|Mammifero terrestre|Enorme|4|terra|cornata|perforante|carica|tundra
+Elefante nano|Mammifero terrestre|Grande|2|terra|calcio|contundente|forza|isole
+Mammut lanoso|Mammifero terrestre|Enorme|6|terra|cornata|perforante|resistenza al freddo|tundra
+Mammut colossale|Mammifero terrestre|Mastodontica|12|terra|cornata|perforante|carica|tundra
+Mastodonte|Mammifero terrestre|Enorme|5|terra|cornata|perforante|forza|foreste
+Megaterio|Mammifero terrestre|Enorme|4|terra+arrampicata|artiglio|tagliente|forza|foreste
+Gliptodonte|Mammifero terrestre|Grande|2|terra|schianto|contundente|corazza|praterie
+Doedicuro|Mammifero terrestre|Grande|3|terra|coda|contundente|corazza|praterie
+Macrauchenia|Mammifero terrestre|Grande|1|terra|calcio|contundente|velocità|praterie
+Balena azzurra|Mammifero marino|Mastodontica|8|nuoto|schianto|contundente|dimensioni enormi|oceani
+Balena franca|Mammifero marino|Mastodontica|6|nuoto|schianto|contundente|filtro alimentare|oceani
+Balena grigia|Mammifero marino|Mastodontica|6|nuoto|schianto|contundente|migrazione|oceani
+Megattera|Mammifero marino|Enorme|4|nuoto|coda|contundente|canto|oceani
+Capodoglio|Mammifero marino|Mastodontica|8|nuoto|morso|perforante|immersione|oceani
+Capodoglio colossale|Mammifero marino|Mastodontica|15|nuoto|morso|perforante|ecolocalizzazione|abissi
+Beluga|Mammifero marino|Grande|1|nuoto|morso|perforante|ecolocalizzazione|mari artici
+Narvalo|Mammifero marino|Grande|2|nuoto|cornata|perforante|corno|mari artici
+Delfino comune|Mammifero marino|Media|1/4|nuoto|morso|perforante|ecolocalizzazione|oceani
+Delfino tursiope gigante|Mammifero marino|Grande|1|nuoto|morso|perforante|ecolocalizzazione|oceani
+Focena|Mammifero marino|Media|1/8|nuoto|morso|perforante|ecolocalizzazione|coste
+Foca comune|Mammifero marino|Media|1/8|terra+nuoto|morso|perforante|immersione|coste
+Elefante marino|Mammifero marino|Enorme|3|terra+nuoto|morso|perforante|carica|coste
+Leone marino|Mammifero marino|Grande|1|terra+nuoto|morso|perforante|agilità|coste
+Tricheco|Mammifero marino|Enorme|3|terra+nuoto|morso|perforante|zanne|mari artici
+Dugongo|Mammifero marino|Grande|1|nuoto|schianto|contundente|pelle spessa|coste
+Lamantino|Mammifero marino|Enorme|2|nuoto|schianto|contundente|pelle spessa|fiumi
+Squalo balena|Pesce|Mastodontica|5|nuoto|schianto|contundente|filtro alimentare|oceani
+Squalo martello|Pesce|Grande|2|nuoto|morso|perforante|sensi acuti|oceani
+Squalo tigre|Pesce|Grande|3|nuoto|morso|perforante|predatore|oceani
+Squalo bianco|Pesce|Enorme|5|nuoto|morso|perforante|predatore|oceani
+Megalodonte|Pesce preistorico|Mastodontica|15|nuoto|morso|perforante|predatore|oceani
+Squalo goblin|Pesce|Grande|2|nuoto|morso|perforante|imboscata|abissi
+Squalo elefante|Pesce|Enorme|2|nuoto|schianto|contundente|filtro alimentare|oceani
+Razza|Pesce|Media|1/4|nuoto|coda|perforante|veleno|fondali
+Razza elettrica|Pesce|Media|1|nuoto|coda|contundente|scossa|fondali
+Manta gigante|Pesce|Enorme|3|nuoto|schianto|contundente|planata|oceani
+Pesce sega|Pesce|Grande|2|nuoto|coda|tagliente|lama|fiumi
+Pesce spada|Pesce|Grande|1|nuoto|morso|perforante|carica|oceani
+Marlin|Pesce|Grande|1|nuoto|morso|perforante|carica|oceani
+Barracuda|Pesce|Media|1/2|nuoto|morso|perforante|velocità|barriere coralline
+Barracuda gigante|Pesce|Grande|2|nuoto|morso|perforante|velocità|barriere coralline
+Tonno rosso|Pesce|Grande|1|nuoto|morso|perforante|velocità|oceani
+Tonno gigante|Pesce|Enorme|3|nuoto|morso|perforante|velocità|oceani
+Murena|Pesce|Media|1/2|nuoto|morso|perforante|imboscata|barriere coralline
+Murena gigante|Pesce|Grande|2|nuoto|morso|perforante|imboscata|barriere coralline
+Anguilla elettrica|Pesce|Grande|2|nuoto|coda|contundente|scossa|fiumi
+Anguilla gigante|Pesce|Grande|2|nuoto|morso|perforante|stritolamento|fiumi
+Lampreda|Pesce|Piccola|1/8|nuoto|morso|perforante|risucchio|fiumi
+Lampreda gigante|Pesce|Grande|2|nuoto|morso|perforante|risucchio|fiumi
+Pesce gatto gigante|Pesce|Grande|2|nuoto|morso|perforante|barbigli|fiumi
+Pesce pietra|Pesce|Piccola|1/2|nuoto|morso|perforante|veleno|barriere coralline
+Pesce leone|Pesce|Piccola|1/4|nuoto|pungiglione|perforante|veleno|barriere coralline
+Pesce palla|Pesce|Piccola|1/8|nuoto|morso|perforante|veleno|barriere coralline
+Pesce palla gigante|Pesce|Grande|2|nuoto|morso|perforante|gonfiarsi|oceani
+Pesce drago abissale|Pesce|Piccola|1/2|nuoto|morso|perforante|luminescenza|abissi
+Pesce vipera|Pesce|Media|1/2|nuoto|morso|perforante|imboscata|abissi
+Pesce remo|Pesce|Enorme|2|nuoto|coda|contundente|dimensioni enormi|oceani
+Storione gigante|Pesce|Enorme|3|nuoto|morso|perforante|corazza|fiumi
+Luccio gigante|Pesce|Grande|2|nuoto|morso|perforante|imboscata|laghi
+Pesce luna|Pesce|Enorme|1|nuoto|schianto|contundente|dimensioni enormi|oceani
+Aragosta|Crostaceo|Media|1/4|terra+nuoto|artiglio|contundente|corazza|fondali
+Aragosta gigante|Crostaceo|Grande|2|terra+nuoto|artiglio|contundente|presa|fondali
+Aragosta colossale|Crostaceo|Enorme|5|terra+nuoto|artiglio|contundente|corazza|abissi
+Astice gigante|Crostaceo|Grande|2|terra+nuoto|artiglio|contundente|presa|fondali
+Gambero mantide gigante|Crostaceo|Media|2|nuoto|artiglio|contundente|colpo esplosivo|barriere coralline
+Gambero gigante|Crostaceo|Media|1/2|nuoto|artiglio|contundente|corazza|fiumi
+Granchio del cocco|Crostaceo|Grande|1|terra+arrampicata|artiglio|contundente|forza|isole
+Granchio ragno giapponese|Crostaceo|Enorme|3|nuoto|artiglio|contundente|portata|fondali
+Granchio reale gigante|Crostaceo|Grande|2|terra+nuoto|artiglio|contundente|corazza|mari freddi
+Paguro gigante|Crostaceo|Grande|1|terra+nuoto|artiglio|contundente|guscio|coste
+Millepiedi colossale|Artropode|Enorme|4|terra+scavo|morso|perforante|veleno|sotterranei
+Centopiedi gigante|Artropode|Grande|2|terra+arrampicata|morso|perforante|veleno|giungle
+Verme gigante|Anellide|Grande|2|terra+scavo|morso|perforante|imboscata|sotterranei
+Verme colossale|Anellide|Mastodontica|10|terra+scavo|morso|perforante|inghiottimento|deserti
+Sanguisuga gigante|Anellide|Media|1|terra+nuoto|morso|perforante|risucchio|paludi
+Sanguisuga colossale|Anellide|Enorme|4|terra+nuoto|morso|perforante|risucchio|paludi
+Lumaca gigante|Mollusco|Grande|1|terra|morso|perforante|melma|foreste
+Lumaca colossale|Mollusco|Enorme|4|terra|morso|perforante|melma|paludi
+Chiocciola gigante|Mollusco|Media|1/2|terra+arrampicata|morso|perforante|corazza|foreste
+Limaccia gigante|Mollusco|Grande|2|terra|morso|perforante|melma|sotterranei
+Calamaro gigante|Mollusco|Enorme|5|nuoto|stritolamento|contundente|stritolamento|oceani
+Calamaro colossale|Mollusco|Mastodontica|12|nuoto|stritolamento|contundente|stritolamento|abissi
+Calamaro vampiro gigante|Mollusco|Grande|3|nuoto|stritolamento|contundente|inchiostro|abissi
+Seppia|Mollusco|Media|1/4|nuoto|morso|perforante|mimetismo|barriere coralline
+Seppia gigante|Mollusco|Grande|2|nuoto|morso|perforante|inchiostro|oceani
+Nautilus|Mollusco|Media|1/4|nuoto|morso|perforante|corazza|abissi
+Nautilus gigante|Mollusco|Grande|2|nuoto|morso|perforante|corazza|abissi
+Medusa|Cnidario|Media|1/8|nuoto|pungiglione|perforante|veleno|oceani
+Medusa gigante|Cnidario|Grande|2|nuoto|pungiglione|perforante|veleno|oceani
+Medusa colossale|Cnidario|Enorme|5|nuoto|pungiglione|perforante|paralisi|abissi
+Caravella portoghese|Cnidario|Grande|1|nuoto|pungiglione|perforante|veleno|oceani
+Anemone gigante|Cnidario|Grande|2|nuoto|pungiglione|perforante|veleno|barriere coralline
+Riccio di mare gigante|Echinoderma|Media|1/2|nuoto|pungiglione|perforante|aculei|fondali
+Stella marina gigante|Echinoderma|Grande|1|nuoto|morso|perforante|rigenerazione|fondali
+Cetiosauro|Dinosauro|Enorme|6|terra|coda|contundente|forza|pianure
+Brachiosauro|Dinosauro|Mastodontica|13|terra|schianto|contundente|portata|foreste
+Diplodoco|Dinosauro|Mastodontica|10|terra|coda|contundente|portata|pianure
+Apatosauro|Dinosauro|Mastodontica|12|terra|coda|contundente|forza|foreste
+Brontosauro|Dinosauro|Mastodontica|13|terra|coda|contundente|forza|paludi
+Spinosauro|Dinosauro|Mastodontica|12|terra+nuoto|morso|perforante|predatore acquatico|paludi
+Stegosauro|Dinosauro|Enorme|5|terra|coda|perforante|coda spinata|foreste
+Anodontosauro|Dinosauro|Enorme|5|terra|coda|contundente|corazza|pianure
+Pachicefalosauro|Dinosauro|Grande|3|terra|cornata|contundente|carica|foreste
+Parasaurolofo|Dinosauro|Enorme|4|terra|calcio|contundente|richiamo|paludi
+Iguanodonte|Dinosauro|Enorme|4|terra|artiglio|perforante|difesa|foreste
+Carnotauro|Dinosauro|Grande|4|terra|morso|perforante|carica|pianure
+Ceratosauro|Dinosauro|Grande|3|terra|morso|perforante|predatore|foreste
+Dilofosauro|Dinosauro|Grande|2|terra|morso|perforante|veleno|foreste
+Velociraptor|Dinosauro|Piccola|1/2|terra|artiglio|tagliente|imboscata|deserti
+Deinonychus|Dinosauro|Media|1|terra|artiglio|tagliente|salto|foreste
+Utahraptor|Dinosauro|Grande|3|terra|artiglio|tagliente|caccia in branco|foreste
+Oviraptor|Dinosauro|Piccola|1/4|terra|morso|perforante|velocità|deserti
+Gallimimo|Dinosauro|Grande|1/2|terra|calcio|contundente|velocità|pianure
+Ornitomimo|Dinosauro|Media|1/4|terra|calcio|contundente|velocità|pianure
+Compsognato|Dinosauro|Minuscola|0|terra|morso|perforante|caccia in branco|foreste
+Troodonte|Dinosauro|Piccola|1/2|terra|morso|perforante|intelligenza|foreste
+Protoceratopo|Dinosauro|Media|1/2|terra|cornata|contundente|difesa|deserti
+Pachirinosauro|Dinosauro|Enorme|4|terra|cornata|contundente|carica|pianure
+Stiracosauro|Dinosauro|Grande|3|terra|cornata|perforante|carica|foreste
+Mosasauro|Rettile preistorico|Mastodontica|12|nuoto|morso|perforante|predatore acquatico|oceani
+Mosasauro gigante|Rettile preistorico|Mastodontica|17|nuoto|morso|perforante|predatore acquatico|abissi
+Pliosauro|Rettile preistorico|Enorme|8|nuoto|morso|perforante|predatore acquatico|oceani
+Liopleurodonte|Rettile preistorico|Mastodontica|10|nuoto|morso|perforante|predatore acquatico|oceani
+Ittiosauro|Rettile preistorico|Grande|2|nuoto|morso|perforante|velocità|oceani
+Elasmosauro|Rettile preistorico|Enorme|5|nuoto|morso|perforante|portata|oceani
+Dimetrodonte|Rettile preistorico|Grande|2|terra|morso|perforante|termoregolazione|paludi
+Sarcosuco|Rettile preistorico|Mastodontica|12|terra+nuoto|morso|perforante|imboscata|fiumi
+Deinosuco|Rettile preistorico|Mastodontica|14|terra+nuoto|morso|perforante|imboscata|paludi
+Titanoboa|Rettile preistorico|Mastodontica|12|terra+nuoto|stritolamento|contundente|stritolamento|paludi
+Quetzalcoatlo|Pterosauro|Mastodontica|10|terra+volo|beccata|perforante|vola in picchiata|pianure
+Dimorfodonte|Pterosauro|Media|1|terra+volo|beccata|perforante|volo agile|coste
+Rhamphorhynchus|Pterosauro|Piccola|1/4|terra+volo|beccata|perforante|pesca|coste
+Pterodaustro|Pterosauro|Grande|1|terra+volo+nuoto|beccata|perforante|filtro alimentare|laghi
+Archeopterige|Uccello preistorico|Piccola|1/4|terra+volo|artiglio|tagliente|planata|foreste
+Dodo|Uccello|Media|0|terra|beccata|perforante|nessuno|isole
+Moa gigante|Uccello preistorico|Enorme|3|terra|calcio|contundente|velocità|foreste
+Aepyornis|Uccello preistorico|Enorme|4|terra|calcio|contundente|forza|isole
+Teratorno|Uccello preistorico|Enorme|5|terra+volo|artiglio|tagliente|vola in picchiata|montagne
+Orrore del mare gigante|Creatura marina|Enorme|5|nuoto|morso|perforante|imboscata|abissi
+Kraken minore|Creatura marina|Enorme|8|nuoto|stritolamento|contundente|stritolamento|abissi
+Kraken colossale|Creatura marina|Mastodontica|20|nuoto|stritolamento|contundente|stritolamento|abissi`;
+function mrBuildAnimals(){
+  const CR={"0":[10,3,3,1,2],"1/8":[11,9,3,3,2],"1/4":[12,15,4,5,2],"1/2":[12,22,4,7,2],"1":[13,34,5,10,2],"2":[13,45,5,14,2],"3":[13,60,5,18,2],"4":[14,75,6,22,2],"5":[14,90,7,28,3],"6":[14,105,7,32,3],"8":[15,135,8,42,3],"10":[15,165,9,52,4],"12":[16,195,10,62,4],"13":[16,210,10,68,5],"14":[16,225,10,72,5],"15":[17,240,11,78,5],"17":[17,270,12,90,6],"20":[18,330,13,110,6]};
+  const XP={"0":"10 PE","1/8":"25 PE","1/4":"50 PE","1/2":"100 PE","1":"200 PE"};
+  const near=function(c){ if(CR[c]) return c; const ks=Object.keys(CR).sort(function(x,y){return eval(x)-eval(y);}); let b=ks[0]; ks.forEach(function(k){ if(eval(k)<=eval(c)) b=k; }); return b; };
+  const SZ={"Minuscola":[2,3,"1d4",1],"Piccola":[6,6,"1d6",2],"Media":[12,10,"1d8",3],"Grande":[18,13,"1d10",4],"Enorme":[23,12,"1d12",6],"Mastodontica":[27,10,"2d6",8]};
+  const SZN={"Minuscola":"Minuscola","Piccola":"Piccola","Media":"Media","Grande":"Grande","Enorme":"Enorme","Mastodontica":"Mastodontica"};
+  const md=function(s){ return Math.floor((s-10)/2); };
+  const sg=function(n){ return (n>=0?"+":"")+n; };
+  const ATK={"morso":"Morso","artiglio":"Artiglio","beccata":"Beccata","cornata":"Cornata","calcio":"Calcio","pungiglione":"Pungiglione","schianto":"Schianto","coda":"Colpo di coda","stritolamento":"Stritolamento","nessuno":"Colpo"};
+  const TR={
+   "veleno":["Veleno","I colpi dell'animale possono inoculare un veleno: chi subisce danni dal suo attacco principale deve superare un TS su Costituzione (CD 8 + bonus di competenza + modificatore di Costituzione) o subire danni da veleno extra pari a metà dei danni dell'attacco e restare avvelenato fino alla fine del suo prossimo turno."],
+   "imboscata":["Imboscata","Se l'animale è nascosto e colpisce una creatura che non lo ha notato, infligge 1d6 danni aggiuntivi."],
+   "corazza":["Corazza naturale","Il guscio o la corazza dell'animale lo protegge: i danni da attacchi non magici sono ridotti di 1."],
+   "carica":["Carica","Se l'animale si muove di almeno 6 metri in linea retta verso un bersaglio e lo colpisce nello stesso turno, infligge 1d6 danni aggiuntivi e, se il bersaglio è di taglia pari o inferiore, deve superare un TS su Forza (CD 8 + competenza + Forza) o cade prono."],
+   "velocità":["Scatto","Con un'azione bonus l'animale può effettuare l'azione Scatto."],
+   "salto":["Balzo","L'animale può saltare fino al doppio della sua velocità senza rincorsa."],
+   "mimetismo":["Mimetismo","L'animale ha vantaggio alle prove di Destrezza (Furtività) per nascondersi in ambienti naturali."],
+   "stritolamento":["Stritolamento","Se l'animale colpisce con il suo attacco, il bersaglio di taglia inferiore o pari è afferrato (CD 10 + competenza + Forza per sfuggire) e subisce di nuovo i danni all'inizio di ogni suo turno."],
+   "presa":["Presa","Se l'animale colpisce con il suo attacco, il bersaglio di taglia inferiore o pari è afferrato (CD 10 + competenza + Forza per sfuggire)."],
+   "risucchio":["Risucchio","Se l'animale colpisce con l'attacco, beve il sangue o i fluidi del bersaglio e recupera PF pari alla metà dei danni inflitti."],
+   "vola in picchiata":["Picchiata","Se l'animale vola per almeno 6 metri in linea retta verso una creatura e la colpisce, infligge 1d6 danni aggiuntivi."],
+   "olfatto acuto":["Olfatto acuto","L'animale ha vantaggio alle prove di Saggezza (Percezione) basate sull'olfatto."],
+   "ecolocalizzazione":["Ecolocalizzazione","L'animale ha percezione cieca entro 12 metri e non può usarla se è sordo."],
+   "predatore acquatico":["Predatore acquatico","L'animale ha vantaggio ai tiri per colpire contro creature ferite (che hanno meno dei PF massimi) mentre si trova in acqua."],
+   "volo agile":["Volo agile","L'animale non provoca attacchi di opportunità quando vola fuori dalla portata di un nemico."],
+   "forza":["Forza sovrumana","L'animale può sollevare e trasportare il doppio del normale per la sua taglia."],
+   "richiamo":["Richiamo","Con un'azione bonus l'animale emette un richiamo: i suoi simili entro 18 metri hanno vantaggio al prossimo tiro per colpire contro la stessa creatura."],
+   "portata":["Lunga portata","L'attacco dell'animale ha portata aumentata di 1,5 metri."],
+   "aculei":["Aculei","Chi tocca l'animale a mani nude o lo colpisce in mischia con un attacco senza arma subisce 1d4 danni perforanti."],
+   "pelle spessa":["Pelle spessa","La CA dell'animale include una protezione naturale: ha resistenza ai danni da armi non magiche perforanti."],
+   "scossa":["Scossa elettrica","Il primo attacco a segno dell'animale in ogni turno infligge 1d6 danni da fulmine aggiuntivi."],
+   "inchiostro":["Nube d'inchiostro","Mentre è sott'acqua, con un'azione bonus rilascia una nube d'inchiostro: l'area entro 3 metri è pesantemente oscurata per 1 minuto."],
+   "predatore":["Predatore","L'animale ha vantaggio ai tiri per colpire contro le creature che hanno meno della metà dei PF."],
+   "caccia in branco":["Tattiche del branco","L'animale ha vantaggio ai tiri per colpire contro una creatura se almeno un alleato dell'animale è entro 1,5 metri da essa e non è incapacitato."]
+  };
+  const out=[];
+  MR_ANIMALS_RAW.split("\n").forEach(function(line){
+    const p=line.split("|"); if(p.length<9) return;
+    const nm=p[0],cat=p[1],size=p[2],crs=near(p[3]),mv=p[4],atk=p[5],dt=p[6],sp=p[7],hab=p[8];
+    const T=CR[crs],S=SZ[size]||SZ["Media"],ac=T[0],hpT=T[1],ab=T[2],dpr=T[3],nat=T[4];
+    const prof=crs==="0"||crs==="1/8"||crs==="1/4"||crs==="1/2"||crs==="1"||crs==="2"||crs==="3"||crs==="4"?2:(parseFloat(eval(crs))<=8?3:(parseFloat(eval(crs))<=12?4:(parseFloat(eval(crs))<=16?5:6)));
+    const flies=/volo/.test(mv),swims=/nuoto/.test(mv),climbs=/arrampicata/.test(mv),dig=/scavo/.test(mv),land=/terra/.test(mv);
+    let fo=S[0]+Math.round(eval(crs)/4), de=flies?15:(size==="Minuscola"||size==="Piccola"?14:(size==="Media"?12:(size==="Grande"?11:9))), co=Math.min(22,10+Math.round(S[3]*1.4)+Math.round(eval(crs)/3));
+    if(size==="Minuscola") fo=Math.min(fo,4);
+    const useDes=(size==="Minuscola"||size==="Piccola")&&de>=fo;
+    const modA=md(useDes?de:fo);
+    const die=S[2]; const dieN=parseInt(die), dieS=parseInt(die.split("d")[1]);
+    const n=eval(crs)<=2?1:(eval(crs)<=8?2:3);
+    const per=Math.max(1,Math.round(dpr/n)); const avgDie=(dieS+1)/2;
+    let cnt=Math.max(1,Math.round((per-Math.max(0,modA))/avgDie)); if(size==="Mastodontica"&&cnt>1) cnt=Math.max(1,Math.round(cnt*0.8));
+    const base=Math.max(1,Math.floor(cnt*avgDie)+Math.max(0,modA));
+    const dmgTxt=base+" ("+cnt+"d"+dieS+(modA>0?" + "+modA:"")+")";
+    const reach=(size==="Enorme"||size==="Mastodontica")?3:(size==="Grande"?3:1.5);
+    const hitB=prof+modA;
+    const tn=atk==="stritolamento"?"Stritolamento":(ATK[atk]||"Colpo");
+    const dmgType=dt;
+    const sv=[];
+    const coMod=md(co);
+    let hd=Math.max(1,Math.round(hpT/(dieS/2+0.5+coMod))); let hp=Math.max(1,Math.round(hd*((dieS/2+0.5)+coMod)));
+    const speedTxt=[]; const bs=size==="Minuscola"?6:(size==="Piccola"?9:(size==="Media"?10.5:(size==="Grande"?12:(size==="Enorme"?15:18)))); 
+    const sp2=function(x){ return (Math.round(x/1.5)*1.5).toString().replace(".",",")+" m"; };
+    if(land) speedTxt.push(sp2(bs)); else speedTxt.push("0 m");
+    if(swims) speedTxt.push("nuoto "+sp2(land?bs:bs*1.2));
+    if(flies) speedTxt.push("volo "+sp2(bs*1.5));
+    if(climbs) speedTxt.push("arrampicarsi "+sp2(bs*0.8));
+    if(dig) speedTxt.push("scavare "+sp2(bs*0.5));
+    const traits=[];
+    if(swims&&!land) traits.push({n:"Solo acquatico",d:"L'animale respira solo sott'acqua e fuori dall'acqua può resistere pochi minuti prima di soffocare."});
+    else if(swims&&!flies&&/pesce|mammifero marino|mollusco|crostaceo|cnidario|echinoderma|anellide|creatura marina/i.test(cat)) traits.push({n:"Respirare sott'acqua",d:"L'animale può respirare sia in aria sia in acqua."});
+    const tr=TR[sp]; if(tr&&!(sp==="stritolamento"&&atk==="stritolamento")) traits.push({n:tr[0],d:tr[1]});
+    else if(tr) traits.push({n:tr[0],d:tr[1]});
+    if(size==="Mastodontica"||size==="Enorme") traits.push({n:"Mole",d:"L'animale ha vantaggio alle prove e ai tiri salvezza di Forza per non essere spostato e può attraversare lo spazio di creature di due taglie inferiori."});
+    const actions=[];
+    const atkLine="Tiro per colpire in mischia: "+sg(hitB)+", portata "+String(reach).replace(".",",")+" m. Colpito: "+dmgTxt+" danni "+({"perforante":"perforanti","tagliente":"taglienti","contundente":"contundenti"}[dmgType]||dmgType)+(atk==="stritolamento"?"; il bersaglio è afferrato (CD "+(10+prof+modA)+").":".");
+    if(n>1){ actions.push({n:"Multiattacco",d:"L'animale effettua "+(n===2?"due":"tre")+" attacchi con "+tn.toLowerCase()+"."}); }
+    actions.push({n:tn,d:atkLine});
+    const senses=["Percezione passiva "+(10+prof+Math.max(0,sp==="sensi acuti"||sp==="olfatto acuto"?2:1))];
+    if(/ecolocalizzazione/.test(sp)) senses.unshift("percezione cieca 12 m"); else if(!flies&&!swims&&crs!=="0") senses.push("scurovisione 18 m");
+    out.push({n:nm,type:"Bestia",size:size,align:"senza allineamento",ac:String(ac),hp:hp,hd:hd+"d"+dieS+(coMod?(coMod>0?" + ":" − ")+Math.abs(coMod*hd):""),speed:speedTxt.join(", "),
+      abil:{for:fo,des:de,cos:co,int:2,sag:12,car:5},skills:"Percezione +"+(prof+1)+(/imboscata|mimetismo/.test(sp)?", Furtività +"+(prof+md(de)):""),senses:senses.join("; "),resist:"",immune:"",cr:crs,
+      traits:traits,actions:actions,bonus:[],reactions:[],legendary:[],_src:"Mythrender, bestiario naturale ("+cat+", "+hab+")",_homebrew:true,_animal:true});
+  });
+  return out;
+}
+let _MR_ANIMALS=null;
+function mrAnimals(){ if(!_MR_ANIMALS){ try{ _MR_ANIMALS=mrBuildAnimals(); }catch(e){ console.error("[Mythrender] animali",e); _MR_ANIMALS=[]; } } return _MR_ANIMALS; }
+function allMonsters(){return [...MONSTERS_SRD,...MONSTERS_HOMEBREW,...mrAnimals(),...STATE.customMonsters];}
 // Mostri presenti nell'array MONSTERS_SRD (quindi non taggati "_homebrew") che in realtà sono
 // creature D&D proprietarie mai incluse nella SRD 5.2.1/5.1 (Beholder, Illithid, Slaad, Yuan-ti,
 // Githyanki, Rakshasa...): elenco verificato a campione il 2026-09-09 contro il testo ufficiale.
@@ -49233,6 +49708,8 @@ function dmCombatInner(){
     el("button",{class:"btn ghost sm",title:"Annulla l'ultimo passaggio di turno (ripristina turno, round e PF)",onclick:()=>mrCombatUndo()},"↶ Annulla turno"),
     el("button",{class:"btn ghost sm",title:"Cerca una regola, una condizione o un incantesimo",onclick:()=>mrRulesSearch()},"🔎 Regole"),
     el("button",{class:"btn ghost sm",onclick:()=>{cb.round=1;cb.turn=0;cb.active=false;save();render();}},"↺ Reset round"),
+    el("button",{class:"btn ghost sm",title:"Tavolo di scontro in 2.5D con altezze e oggetti",onclick:()=>openCombat25D()},"◇ Tavolo 2.5D"),
+    el("button",{class:"btn ghost sm",title:"Proietta su un secondo schermo solo ciò che scegli",onclick:()=>mrCastPanel()},"📺 Proietta"),
     el("button",{class:"btn ghost sm",onclick:()=>addMonsterModal()},"＋ Aggiungi avversario"),
     el("button",{class:"btn ghost sm",onclick:()=>addCombatantModal()},"＋ Manuale"),
     el("button",{class:"btn ghost sm",onclick:()=>addPCsModal()},"＋ Aggiungi PG"),
@@ -57464,7 +57941,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.175.0";
+    var __me="1.175.1";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -57508,7 +57985,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.175.0";
+var ROLLONE_CONTENT_VERSION = "1.175.1";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)

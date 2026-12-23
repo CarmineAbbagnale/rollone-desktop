@@ -1,10 +1,10 @@
 {
- "version": "1.175.0",
- "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "d8c63b7eead6cf82a7f3fbc9c888d5ded9f0883ab026b82e3aea6d64b3b41c7e",
- "apk": {
-  "minVersionName": "1.12.3",
-  "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.175.0: grafica premium in tutta l'app, Impostazioni riordinate a sezioni con interruttori, download completo offline, mondi creabili dalla schermata DM, rimossi Pathfinder e i suoni del tavolo."
- }
+  "version": "1.175.1",
+  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
+  "sha256": "6736775c479b74cbfe80f600493910404fb615aa17713c9328d14cafd88f684f",
+  "apk": {
+    "minVersionName": "1.12.3",
+    "downloadUrl": "https://mythrender.it/la-mia-app/#download",
+    "notice": "Novità 1.175.1: animali nel bestiario (321 schede), oggetti di scena con proprietà fisiche nel tavolo 2.5D, tavolo Scontro in 2.5D e proiezione su schermo esterno scelta dal DM."
+  }
 }
