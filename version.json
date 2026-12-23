@@ -1,10 +1,10 @@
 {
- "version": "1.173.1",
+ "version": "1.173.2",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "61e8836974fe33de765704ebc1eca8106a4fb75c8c9a88fdd95e60c416bac6bf",
+ "sha256": "408b9da4623e7d053075fdc2020096495189dcdc39bc8d44e4cc9d8a0fb3436b",
  "apk": {
   "minVersionName": "1.12.3",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.173.1: illustrazioni per 24 tesori del Compendio."
+  "notice": "Novità 1.173.2: tornano i dadi 3D personalizzabili (tema e colore)."
  }
 }
