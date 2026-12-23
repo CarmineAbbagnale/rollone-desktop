@@ -1,10 +1,10 @@
 {
- "version": "1.174.1",
+ "version": "1.174.2",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "09d584104d2ae29a0fa2d8d5eec84f61a1afb76bc7bb9d34e61cb86cbe6db75e",
+ "sha256": "be1022b2fdf0986659f5ff475c497b8e7baa15b4b7644e089391808454132c3b",
  "apk": {
   "minVersionName": "1.12.3",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.174.1: icone lineari coerenti al posto delle emoji, angoli decorativi sulle card, texture di sfondo."
+  "notice": "Novità 1.174.2: 43 nuove illustrazioni per i tesori molto rari."
  }
 }
