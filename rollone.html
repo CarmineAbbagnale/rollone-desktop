@@ -3201,6 +3201,75 @@ button,a,[role=button]{touch-action:manipulation}
 [data-theme="dark"] .section-title{font-family:Georgia,"Times New Roman",serif;font-weight:600}
 [data-theme="dark"] body::before{content:"";position:fixed;right:-90px;top:-90px;width:280px;height:280px;border-radius:50%;pointer-events:none;z-index:0;
   border:1px solid rgba(199,164,92,.08);background:repeating-conic-gradient(from 0deg,transparent 0 14deg,rgba(199,164,92,.035) 14deg 15deg);opacity:.6;mix-blend-mode:normal}
+/* === v1.174.0 SISTEMA CONDIVISO COME DA REVISIONE DI GPT: header unico 56px, un solo titolo, nav con etichette corte, dadi a sinistra e + a destra === */
+@media(max-width:899px){
+ html body{background-color:#080B13;background-image:radial-gradient(ellipse at 50% -12%,rgba(49,68,105,.30) 0%,rgba(16,24,39,.12) 38%,transparent 68%),radial-gradient(ellipse at 100% 55%,rgba(82,111,167,.055) 0%,transparent 48%),linear-gradient(180deg,#101827 0%,#080B13 48%,#070A11 100%);background-attachment:fixed}
+ html body .sidebar{height:56px!important;min-height:0!important;padding:0 8px 0 14px!important;align-items:center!important;gap:6px;background:rgba(8,11,19,.94)!important;border:0!important;border-bottom:1px solid rgba(199,164,92,.18)!important;backdrop-filter:blur(14px);transition:height .22s ease}
+ html body .sidebar.is-compact{height:48px!important}
+ html body .sidebar .sb-brand{padding:0!important;gap:9px;border:0!important;flex:0 0 auto;width:auto!important;height:auto!important}
+ html body .sidebar .sb-brand .sigil{width:30px!important;height:30px!important;flex:0 0 30px}
+ html body .sidebar .sb-brand>div:not(.sigil){display:block!important}
+ html body .sidebar .sb-brand h1{display:block!important;margin:0!important;font:700 15px/1 "Cinzel",serif!important;letter-spacing:1.6px!important;color:#D9D2C2!important;text-transform:uppercase;transition:font-size .22s}
+ html body .sidebar.is-compact .sb-brand h1{font-size:13px!important}
+ html body .sidebar .sb-brand small{display:none!important}
+ html body .sidebar #mrSearchBtn{margin:0 0 0 auto!important;width:40px!important;min-width:40px!important;height:40px;padding:0!important;border:0!important;background:transparent!important;border-radius:50%;display:grid;place-items:center;font-size:18px;color:#D9D2C2}
+ html body .sidebar .side-foot{flex:0 0 auto;width:auto!important;padding:0!important;margin:0!important;border:0!important;background:none!important;display:block}
+ html body .sidebar #menuBtn{width:40px!important;min-width:40px!important;height:40px;padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:50%;font-size:0!important;color:#D9D2C2;display:grid;place-items:center}
+ html body .sidebar #menuBtn::before{content:"";width:21px;height:21px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/%3E%3C/svg%3E") center/contain no-repeat}
+ html body #sbBuildInfo{display:none!important}
+ html body .main-col>.topbar{position:static!important;min-height:0!important;height:auto!important;padding:20px 18px 4px!important;background:none!important;border:0!important;box-shadow:none!important}
+ html body .main-col>.topbar::before,html body .main-col>.topbar::after{display:none!important}
+ html body .topbar .crumb,html body #crumb{font:600 27px/1.12 "Cormorant Garamond",serif!important;text-transform:none!important;letter-spacing:.2px!important;color:#D9D2C2!important;min-height:0!important;height:auto!important}
+ html body .view .mr-dup-title{display:none!important}
+ html body #tabs{height:calc(64px + env(safe-area-inset-bottom,0px))!important;padding:5px 2px env(safe-area-inset-bottom,0px)!important;background:rgba(11,16,27,.97)!important;border-top:1px solid rgba(199,164,92,.16)!important;backdrop-filter:blur(16px);display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:0!important}
+ html body #tabs .nav-item{position:relative;min-width:0!important;width:auto!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:2px!important;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;color:#788397!important;font:500 10px/1.2 "Work Sans",sans-serif!important;white-space:nowrap;transition:color .16s}
+ html body #tabs .nav-item::after,html body #tabs .nav-item::marker{display:none!important}
+ html body #tabs .nav-item .ico svg{width:22px;height:22px;stroke-width:1.7}
+ html body #tabs .nav-item .label{font-size:10px!important;max-width:100%;overflow:visible!important;text-overflow:clip!important;letter-spacing:.2px;text-transform:none!important}
+ html body #tabs .nav-item.active{color:#C7A45C!important;background:transparent!important}
+ html body #tabs .nav-item.active .ico svg{stroke-width:2}
+ html body #tabs .nav-item.active::before{content:"";position:absolute;top:-5px;left:50%;width:18px;height:2px;margin-left:-9px;background:#C7A45C;border-radius:0 0 2px 2px}
+ html body #tabs .nav-item[data-view="home"] .label,html body #tabs .nav-item[data-view="dmscreen"] .label,html body #tabs .nav-item[data-view="community"] .label{font-size:0!important}
+ html body #tabs .nav-item[data-view="home"] .label::after{content:"Eroi";font-size:10px}
+ html body #tabs .nav-item[data-view="dmscreen"] .label::after{content:"Schermo DM";font-size:10px}
+ html body #tabs .nav-item[data-view="community"] .label::after{content:"Social";font-size:10px}
+ html body .app-shell,html body .main-col{padding-bottom:0}
+ html body #app{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))!important}
+ html body .mr-dice-bar{left:16px!important;right:auto!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
+ html body .mr-dice-bar.is-collapsed{width:52px!important;height:52px!important;padding:0!important;border-radius:50%!important;background:radial-gradient(circle at 35% 25%,#28364B,#101827 70%)!important;box-shadow:0 6px 20px rgba(0,0,0,.4)!important;overflow:hidden}
+ html body .mr-dice-bar.is-collapsed .mr-dice-toggle{width:52px;height:52px;min-width:52px!important;min-height:52px!important;padding:0;border-radius:50%}
+ html body .mr-fab{right:16px!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;box-shadow:0 6px 22px rgba(0,0,0,.42)!important}
+ html body #mrSaveInd{bottom:calc(138px + env(safe-area-inset-bottom,0px))!important}
+ .view{animation:mrViewIn 180ms cubic-bezier(.2,.7,.2,1) both}
+}
+@media(max-width:899px){
+ html body .view .hero-banner{display:none!important}
+ html body .mr-home-head{margin-top:4px}
+ html body .mr-home-head h2{font:600 11px/1 "Work Sans",sans-serif!important;letter-spacing:1.6px;text-transform:uppercase;color:#8D96A7!important;margin:0}
+ html body .mr-home-head .mr-howto-btn{display:none}
+ html body .mr-home-head .mr-new-btn{display:none}
+ html body .mr-home-actions{width:100%;display:grid!important;grid-template-columns:1fr;gap:8px}
+ html body .mr-home-actions .btn{min-width:0;width:100%;justify-content:center;font-size:12px;padding:10px}
+ html body .view .grid{gap:14px}
+}
+.mr-empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:26px 20px 22px;margin:8px 0;border:1px solid rgba(199,164,92,.16);border-radius:12px;background:linear-gradient(135deg,rgba(35,48,69,.7),rgba(16,24,39,.9) 62%)}
+.mr-empty h3{margin:10px 0 6px;font:600 24px/1.15 "Cormorant Garamond",serif;color:#D9D2C2;text-transform:none;letter-spacing:.2px}
+.mr-empty p{margin:0 0 16px;max-width:300px;font:400 13px/1.55 "Work Sans",sans-serif;color:#8D96A7}
+.mr-empty-actions{display:flex;flex-direction:column;gap:8px;width:100%;max-width:300px}
+.mr-empty-actions:empty{display:none}
+.mr-empty-art{width:200px;max-width:70%;margin:0 auto;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
+.mr-empty-art svg{width:100%;height:auto;display:block}
+.soc-land .mr-empty-art{margin-bottom:4px}
+@media(max-width:899px){
+ #app .dm-tabs-grouped>div:not(.section-title){border-bottom:0!important;display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important;margin-bottom:6px;overflow:visible!important}
+ #app .dm-tabs-grouped>div>.tabbtn{min-height:56px;height:auto!important;padding:10px 12px!important;margin:0!important;display:flex!important;align-items:center;justify-content:flex-start;text-align:left;white-space:normal!important;font:500 13px/1.25 "Work Sans",sans-serif!important;color:#D9D2C2;background:linear-gradient(135deg,rgba(35,48,69,.9),rgba(16,24,39,.98))!important;border:1px solid rgba(199,164,92,.2)!important;border-bottom:1px solid rgba(199,164,92,.2)!important;border-radius:12px!important;box-shadow:0 6px 16px rgba(0,0,0,.2)!important}
+ #app .dm-tabs-grouped>div>.tabbtn.active{border-color:#C7A45C!important;border-bottom-color:#C7A45C!important;color:#E8D19B!important}
+}
+@keyframes mrViewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.mr-skel{position:relative;overflow:hidden;background:#192438;border-radius:8px}
+.mr-skel::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(199,164,92,.08),rgba(217,210,194,.08),transparent);animation:mrShimmer 1.4s ease-in-out infinite}
+@keyframes mrShimmer{to{transform:translateX(100%)}}
 </style>
 
 <!-- Multiplayer opzionale (Supabase): salvataggio cloud e sincronizzazione in tempo reale delle
@@ -6684,7 +6753,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.173.2"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.174.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -14498,7 +14567,7 @@ function socPlayView(){
 function socLanding(){
   const w=el("div",{class:"view"}); w.append(el("h2",{},"🌐 Community"));
   const c=el("div",{class:"card soc-land",style:"text-align:center;max-width:520px;margin:0 auto"});
-  c.append(el("div",{style:"font-size:42px"},"📸"),el("h3",{style:"margin:6px 0"},"Il social di Mythrender"),
+  const _ca=el("div",{class:"mr-empty-art"}); _ca.innerHTML=MR_EMPTY_SVG.chat; c.append(_ca,el("h3",{style:"margin:6px 0"},"Il social di Mythrender"),
     el("p",{class:"muted",style:"font-size:14px"},"Pubblica foto delle tue partite, segui altri giocatori, guarda le storie, scrivi in chat, manda file e inviti a giocare, trova un tavolo con «Cerco giocatori». Tutto gratis."));
   const f=el("div",{style:"display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;font-size:13px;text-align:left"});
   ["🏠 Feed globale","🔍 Esplora e #hashtag","⭕ Storie da 24 ore","✉️ Chat e file fino a 25 MB","🎲 Inviti a giocare","🙋 Cerco giocatori"].forEach(t=>f.append(el("div",{class:"soc-person",style:"cursor:default;border:0;padding:4px"},t)));
@@ -39795,6 +39864,18 @@ function mrWorldEntityModal(w,kind,item,done){
         if(isNew) w[kind].push(item); w.updated=Date.now(); save(); closeModal(); done&&done(); }},"Salva"),
       isNew?"":el("button",{class:"btn red",onclick:()=>confirmModal("Eliminare?","«"+item.name+"» verrà rimosso dal mondo.",()=>{ w[kind]=w[kind].filter(x=>x!==item); if(kind==="locations")w.locations.forEach(l=>{}); w.updated=Date.now(); save(); closeModal(); done&&done(); },"Elimina")},"Elimina")));
   modal((isNew?"Nuovo: ":"")+(item.name||{locations:"luogo",npcs:"PNG",factions:"fazione"}[kind]),body); }
+
+/* v1.174.0: stati vuoti con illustrazione lineare, titolo, descrizione e azioni (come da revisione di GPT) */
+const MR_EMPTY_SVG={
+ table:'<svg viewBox="0 0 220 150" fill="none" stroke="#C7A45C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="110" cy="112" rx="88" ry="22" stroke="#806B45"/><ellipse cx="110" cy="106" rx="88" ry="22" fill="#101827"/><path d="M62 104l30-18 44 4 22 12-34 14z" fill="#192438" stroke="#D9D2C2" stroke-opacity=".7"/><path d="M82 96l22 6M100 92l10 8M124 96l-14 4" stroke="#526FA7"/><rect x="146" y="84" width="14" height="14" rx="2" transform="rotate(18 153 91)" fill="#101827"/><circle cx="153" cy="91" r="1.4" fill="#C7A45C"/><rect x="44" y="60" width="9" height="30" rx="2" fill="#192438"/><path d="M48.5 56c-3-4 0-8 0-10 3 3 4 7 0 10z" fill="#E8D19B" stroke="#E8D19B"/><rect x="172" y="68" width="9" height="24" rx="2" fill="#192438"/><path d="M176.5 64c-3-4 0-8 0-10 3 3 4 7 0 10z" fill="#E8D19B" stroke="#E8D19B"/><path d="M96 70l8 4-4 9-9-3z" fill="#192438"/></svg>',
+ map:'<svg viewBox="0 0 220 150" fill="none" stroke="#C7A45C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M30 34l54-10 52 12 54-10v90l-54 10-52-12-54 10z" fill="#192438" stroke="#D9D2C2" stroke-opacity=".7"/><path d="M84 24v90M136 36v90" stroke="#806B45" stroke-dasharray="3 4"/><path d="M48 98c14-18 24-6 36-22s20-6 32-18" stroke="#526FA7"/><circle cx="160" cy="84" r="26" fill="#101827"/><circle cx="160" cy="84" r="20" stroke="#806B45"/><path d="M160 62l5 18-5 4-5-4z" fill="#C7A45C"/><path d="M160 106l-5-18 5-4 5 4z" fill="#806B45"/><circle cx="160" cy="84" r="2" fill="#E8D19B"/><path d="M52 52l8 8m0-8l-8 8" stroke="#E8D19B"/></svg>',
+ chat:'<svg viewBox="0 0 220 150" fill="none" stroke="#C7A45C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="78" cy="62" r="18" fill="#192438"/><path d="M44 118c2-22 16-32 34-32s32 10 34 32z" fill="#192438"/><circle cx="146" cy="70" r="15" fill="#101827" stroke="#D9D2C2" stroke-opacity=".7"/><path d="M118 118c2-18 12-26 28-26s26 8 28 26z" fill="#101827" stroke="#D9D2C2" stroke-opacity=".7"/><path d="M96 34h46a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8h-18l-10 8v-8H96a8 8 0 0 1-8-8V42a8 8 0 0 1 8-8z" fill="#101827" stroke="#526FA7"/><path d="M104 46h30M104 54h18" stroke="#526FA7"/></svg>'
+};
+function mrEmptyState(kind,title,desc,actions){
+  const art=el("div",{class:"mr-empty-art"}); art.innerHTML=MR_EMPTY_SVG[kind]||"";
+  return el("div",{class:"mr-empty"},art,el("h3",{},title),el("p",{},desc),
+    el("div",{class:"mr-empty-actions"},...(actions||[])));
+}
 function viewWorlds(){
   const wrap=el("div",{class:"grid"}); const list=mrWorldList();
   if(STATE.worldOpen){ const w=list.find(x=>x.id===STATE.worldOpen); if(w) return viewWorldDetail(w); STATE.worldOpen=null; }
@@ -39802,7 +39883,7 @@ function viewWorlds(){
   wrap.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},
     el("button",{class:"btn-primary",style:"width:auto;padding:0 16px",onclick:()=>{ const w=mrWorldNew(); list.push(w); STATE.worldOpen=w.id; save(); render(); }},"＋ Nuovo mondo"),
     el("button",{class:"btn-secondary",style:"width:auto;padding:0 16px",onclick:()=>{ const i=el("input",{type:"file",accept:".json,application/json"}); i.onchange=()=>{ const fl=i.files[0]; if(!fl)return; fl.text().then(t=>{ try{ const d=JSON.parse(t); if(d.schemaVersion!==1||!d.world||!d.world.id) throw new Error("formato"); const w=d.world; w.locations=w.locations||[];w.npcs=w.npcs||[];w.factions=w.factions||[]; w.campaignIds=[]; if(list.some(x=>x.id===w.id)) w.id=w.id+"i"+Date.now().toString(36); w.updated=Date.now(); list.push(w); save(); render(); toast("Mondo importato"); }catch(e){ toast("File non valido"); } }); }; i.click(); }},"Importa")));
-  if(!list.length) wrap.append(el("div",{class:"empty-state"},el("h3",{},"Nessun mondo ancora"),el("p",{},"Crea il tuo primo mondo e riempilo di luoghi, PNG e fazioni.")));
+  if(!list.length) wrap.append(mrEmptyState("map","Nessun mondo creato","Costruisci luoghi, fazioni, PNG e cronache in un'unica ambientazione.",[]));
   list.slice().sort((a,b)=>b.updated-a.updated).forEach(w=>{
     wrap.append(el("div",{class:"campaign-card",onclick:()=>{ STATE.worldOpen=w.id; render(); }},
       el("div",{class:"campaign-card__banner"}),
@@ -39891,8 +39972,9 @@ function mrMobileNav(){
     const _nm=((STATE.mp&&STATE.mp.playerName)||(STATE.characters&&STATE.characters[0]&&STATE.characters[0].name)||"Il tuo profilo");
     list.prepend(el("button",{type:"button",class:"mr-more-profile",onclick:()=>{ closeModal(); const cb=document.querySelector('.nav-item[data-view="community"]'); if(cb)cb.click(); }},
       el("span",{class:"av"},_nm==="Il tuo profilo"?"⚔":String(_nm).slice(0,2).toUpperCase()),el("span",{style:"flex:1"},el("b",{},"Il tuo profilo"),el("small",{},"Gestisci account e preferenze")),el("span",{style:"color:#8392A7;font-size:20px"},"›")));
+    const hb=el("button",{class:"btn ghost",style:"width:100%;margin-bottom:10px",onclick:()=>{ closeModal(); go("howto"); }},"📖 Come si gioca");
     const sb2=el("button",{class:"btn gold",style:"width:100%;margin-bottom:10px",onclick:()=>{ closeModal(); setTimeout(openGlobalSearch,0); }},"🔍 Cerca nell'app");
-    modal("Altre sezioni",el("div",{},sb2,list));
+    modal("Altre sezioni",el("div",{},sb2,hb,list));
   };
   more.classList.toggle("active",rest.some(b=>b.classList.contains("active")));
 }
@@ -43199,16 +43281,16 @@ function viewHome(){
         el("p",{},_ac?(_ac.cloudId?(_ac.mpRole==="dm"?"Sei il Dungeon Master":"Giochi come avventuriero"):"Campagna locale"):"Crea una campagna o unisciti a una esistente."),
         el("div",{class:"campaign-card__meta"},el("span",{},_ac?"♟ "+STATE.characters.length+" eroi":"Apri campagne"))),
       el("span",{class:"campaign-card__arrow"},"›"))); }
-  wrap.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"},
+  wrap.append(el("div",{class:"mr-home-head",style:"display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"},
     el("h2",{style:"color:var(--gold2)"},"I tuoi eroi"),
-    el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},
+    el("div",{class:"mr-home-actions",style:"display:flex;gap:8px;flex-wrap:wrap"},
       wizardInProgress()
         ? el("span",{style:"display:flex;gap:8px;flex-wrap:wrap"},
             el("button",{class:"btn",onclick:resumeWizard},"▶ Riprendi creazione"),
             el("button",{class:"btn ghost",onclick:()=>{ confirmModal("Conferma","Ricominciare da zero? Il personaggio in creazione verrà scartato.",()=>{startWizard();}) }},"＋ Nuovo"))
-        : el("button",{class:"btn red",onclick:startWizard},"＋ Nuovo Personaggio"),
+        : el("button",{class:"btn red mr-new-btn",onclick:startWizard},"＋ Nuovo Personaggio"),
       el("button",{class:"btn ghost",onclick:importCharacterPdfModal},"📄 Importa da PDF"),
-      el("button",{class:"btn ghost",onclick:()=>go("howto")},"📖 Come si gioca"))));
+      el("button",{class:"btn ghost mr-howto-btn",onclick:()=>go("howto")},"📖 Come si gioca"))));
   if(!STATE.characters.length){
     wrap.append(el("div",{class:"emptybox"},
       el("p",{},"Nessun personaggio ancora forgiato."),
@@ -54793,10 +54875,8 @@ function viewTavolo(){
   const wrap=el("div",{class:"grid vtt-page"});
   wrap.append(el("h2",{class:"vtt-h2",style:"color:var(--gold2)"},"🎭 Tavolo"));
   if(!MP_READY){
-    const card=el("div",{class:"card"});
-    card.append(el("p",{style:"font-size:13px;line-height:1.6"},"Il Tavolo è dove giochi le campagne condivise dal tuo gruppo: scegli il personaggio con cui interpreti, vedi chi altro è collegato e invii le tue azioni al DM. Accedi con il tuo account per iniziare."));
-    card.append(el("button",{class:"btn",onclick:async()=>{ await mpEnsureIdentity(); render(); }},"Accedi o registrati"));
-    wrap.append(card);
+    wrap.append(mrEmptyState("table","Il tuo tavolo ti aspetta","Accedi per entrare nelle campagne, condividere mappe e giocare con il gruppo.",
+      [el("button",{class:"btn gold",onclick:async()=>{ await mpEnsureIdentity(); render(); }},"Accedi o registrati")]));
     return wrap;
   }
   const shared=STATE.campaigns.filter(c=>c.cloudId);
@@ -57219,7 +57299,7 @@ function removeDarkGift(character, giftName) {
   // Qui si fa in modo che quel controllo, finche non esiste una versione davvero piu nuova di questa,
   // trovi un manifest "senza novita" e non mostri piu nulla.
   try{
-    var __me="1.173.2";
+    var __me="1.174.0";
     if (window.parent && window.parent!==window && window.parent.Capacitor && !window.parent.__ruPatched){
       window.parent.__ruPatched=true;
       var __pf=window.parent.fetch.bind(window.parent);
@@ -57263,7 +57343,7 @@ function removeDarkGift(character, giftName) {
 // var ROLLONE_CONTENT_VERSION = "1.149.0"; // 2026-12-21: Colore e Ferro (sprite dipinti con pose, terreni con texture, luci, nebbia, particelle ed effetti sonori sintetizzati nella Battaglia Tattica). 1.148.0: Incarichi e Leggi (bacheca nella Gilda, 10 mappe, 6 obiettivi, 12 leggi con Ammonizioni, boss a fasi, schieramento, riepilogo con grado)
 // var ROLLONE_CONTENT_VERSION = "1.150.0";
 // var ROLLONE_CONTENT_VERSION = "1.151.0";
-var ROLLONE_CONTENT_VERSION = "1.173.2";
+var ROLLONE_CONTENT_VERSION = "1.174.0";
 //var ROLLONE_CONTENT_VERSION = "1.143.0"; // 2026-12-16: mini gioco rivisto (zona sicura alla partenza, tiri naturali, legenda collassabile, Compendio illustrato, tocco 44 px, toast leggibile).
 //var ROLLONE_CONTENT_VERSION = "1.144.0"; // 2026-12-16: Tavolo completo (camera con zoom e pan, righello 5-10-5 condiviso, aree d'effetto, segnalazioni, iniziativa sulla mappa, layout telefono, disegno con forme, calibrazione griglia).
 // var ROLLONE_CONTENT_VERSION = "1.142.0"; // 2026-12-16: Tavolo migliorato (tocco 44 px, barra strumenti per ruolo, condizioni leggibili, etichette a ogni zoom, nebbia con interpolazione e annulla, proiezione adattata, gesti che non rubano lo scroll, stato connessione)
@@ -58629,6 +58709,27 @@ var ROLLONE_CONTENT_VERSION = "1.173.2";
 </script>
 
 <script>
+
+/* v1.174.0: titolo unico per vista (nasconde il secondo titolo duplicato) e testata che si compatta allo scroll */
+(function(){
+  const norm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();
+  function dedupe(){
+    try{
+      const app=document.getElementById("app"); if(!app) return;
+      const view=app.querySelector(".view"); if(!view) return;
+      const crumb=norm((document.getElementById("crumb")||{}).textContent);
+      const h=view.querySelector("h1,h2");
+      if(h&&!h.closest(".modal")&&!h.closest("article,.card")){
+        const vt=view.getBoundingClientRect().top, ht=h.getBoundingClientRect().top;
+        const t=norm(h.textContent);
+        if(crumb&&ht-vt<140&&t&&t.length<40&&(crumb.indexOf(t.split(" ")[0])===0||t.indexOf(crumb.split(" ")[0])===0)) h.classList.add("mr-dup-title");
+      }
+    }catch(e){}
+  }
+  const app=document.getElementById("app");
+  if(app) new MutationObserver(()=>{ clearTimeout(dedupe._t); dedupe._t=setTimeout(dedupe,30); }).observe(app,{childList:true});
+  let last=0; window.addEventListener("scroll",()=>{ const sb=document.querySelector(".sidebar"); if(sb) sb.classList.toggle("is-compact",window.scrollY>24); },{passive:true});
+})();
 /* v1.172.0: barra dadi flottante e sezioni collassabili (progettate con ChatGPT, adattate a Mythrender) */
 (function(){
   if(window.__mrUi) return; window.__mrUi=1;

@@ -1,10 +1,10 @@
 {
- "version": "1.173.2",
+ "version": "1.174.0",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "408b9da4623e7d053075fdc2020096495189dcdc39bc8d44e4cc9d8a0fb3436b",
+ "sha256": "bd9dcf761e9eedae8a6bb9ab08109b40a2e6a0e4822202abb8d32a5e629e3871",
  "apk": {
   "minVersionName": "1.12.3",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.173.2: tornano i dadi 3D personalizzabili (tema e colore)."
+  "notice": "Novità 1.174.0: testata compatta con un solo titolo, barra inferiore con etichette corte, dadi e + senza sovrapposizioni, Home essenziale, stati vuoti illustrati, Schermo del DM a moduli."
  }
 }
