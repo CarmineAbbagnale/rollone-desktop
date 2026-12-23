@@ -1,10 +1,10 @@
 {
- "version": "1.174.3",
+ "version": "1.174.4",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "06b6d9d7793cba4d9f7845537cc058f7dd8e50780f8f9d638a430ae4e5baba56",
+ "sha256": "d2ab391b96511a8da69afdbdd63792b79f8a5b26b952452176a720c5c96b956c",
  "apk": {
   "minVersionName": "1.12.3",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-  "notice": "Novità 1.174.3: nuove card per Bestiario, incantesimi, oggetti e tesori."
+  "notice": "Novità 1.174.4: 48 nuove illustrazioni per i tesori rari."
  }
 }
