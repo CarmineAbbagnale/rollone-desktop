@@ -1,0 +1,68 @@
+{
+  "name": "mythrender",
+  "productName": "Mythrender",
+  "version": "2.0.0",
+  "description": "Mythrender - il tuo tavolo di D&D e Pathfinder, sempre con te",
+  "author": "Impero Moto",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "build:win": "electron-builder --win nsis --x64 --publish never",
+    "build:mac": "electron-builder --mac zip --x64 --arm64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "it.mythrender.app",
+    "productName": "Mythrender",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "!node_modules/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icons/icon.ico",
+      "artifactName": "Mythrender-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Mythrender",
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "icons/icon.icns",
+      "category": "public.app-category.role-playing-games",
+      "artifactName": "Mythrender-macOS-${arch}-${version}.${ext}",
+      "identity": null
+    }
+  },
+  "keywords": [],
+  "license": "ISC"
+}
