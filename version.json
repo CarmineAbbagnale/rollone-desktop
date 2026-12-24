@@ -1,10 +1,10 @@
 {
-  "version": "1.177.0",
+  "version": "1.178.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "6a413e8be2668c10a2599cafd99ba57afc97294fe00165d0e986694451175aef",
+  "sha256": "b05a5e38e9304b2cc846019fa734ed7cc866f663554021381344276707f618c8",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.177.0: bestiario con 320 animali illustrati, Tavolo 2.5D con texture e pedine rifinite, modali e tema scuro in stile sito, minigioco più leggibile su mobile."
+    "notice": "Novità 1.178.0 (beta): creazione personaggi corretta (specie, sesso, scelte di classe 2024, Umano e tratti di specie), tiri e scheda rivisti, minigioco tattico più completo, VTT e iniziativa più sicuri, contenuti rinominati e riscritti in forma originale con compatibilità dei vecchi salvataggi, nuovo design, pedine 2.5D illustrate."
   }
 }
