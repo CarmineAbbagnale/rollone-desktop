@@ -1,10 +1,10 @@
 {
-  "version": "1.178.1",
+  "version": "1.178.2",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "563ef3e4397b8a1f1def3e0e121a40f39435b2f4dbf35a64befdee5160a227a1",
+  "sha256": "d1fddfa5076ed6dfbaffb76ea77ce979170a6efdd687d684d953d676f0fbdabe",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.178.1 (beta): illustrazioni originali per 48 mostri del bestiario, al posto delle precedenti. Resta tutto della 1.178.0: creazione personaggi corretta, tiri e scheda rivisti, minigioco tattico più completo, contenuti rinominati con compatibilità dei vecchi salvataggi."
+    "notice": "Novità 1.178.2 (beta): 396 nuove illustrazioni originali per oggetti, tesori e incantesimi. Resta tutto della 1.178.1: illustrazioni dei mostri, creazione personaggi corretta, tiri e scheda rivisti, minigioco tattico più completo, contenuti rinominati con compatibilità dei vecchi salvataggi."
   }
 }
