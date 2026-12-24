@@ -1,10 +1,10 @@
 {
-  "version": "1.178.0",
+  "version": "1.178.1",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "b05a5e38e9304b2cc846019fa734ed7cc866f663554021381344276707f618c8",
+  "sha256": "563ef3e4397b8a1f1def3e0e121a40f39435b2f4dbf35a64befdee5160a227a1",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.178.0 (beta): creazione personaggi corretta (specie, sesso, scelte di classe 2024, Umano e tratti di specie), tiri e scheda rivisti, minigioco tattico più completo, VTT e iniziativa più sicuri, contenuti rinominati e riscritti in forma originale con compatibilità dei vecchi salvataggi, nuovo design, pedine 2.5D illustrate."
+    "notice": "Novità 1.178.1 (beta): illustrazioni originali per 48 mostri del bestiario, al posto delle precedenti. Resta tutto della 1.178.0: creazione personaggi corretta, tiri e scheda rivisti, minigioco tattico più completo, contenuti rinominati con compatibilità dei vecchi salvataggi."
   }
 }
