@@ -1,10 +1,10 @@
 {
-  "version": "1.178.2",
+  "version": "1.178.3",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "d1fddfa5076ed6dfbaffb76ea77ce979170a6efdd687d684d953d676f0fbdabe",
+  "sha256": "acdeae8ef2e8135d501cab04862d770512b86352418f098ca598b406d46fa892",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.178.2 (beta): 396 nuove illustrazioni originali per oggetti, tesori e incantesimi. Resta tutto della 1.178.1: illustrazioni dei mostri, creazione personaggi corretta, tiri e scheda rivisti, minigioco tattico più completo, contenuti rinominati con compatibilità dei vecchi salvataggi."
+    "notice": "Novità 1.178.3 (beta): la Battaglia di Hollowmark diventa un pacchetto separato, scaricabile dall'app (si installa da solo quando sei online e poi funziona anche offline), così potrà crescere senza limiti. Nuovo pulsante per vedere le quote di ogni cella. Salvataggi invariati. Resta tutto della 1.178.2."
   }
 }
