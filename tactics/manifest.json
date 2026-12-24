@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "package": "mythrender-hollowmark",
+  "version": "1.0.0",
+  "channel": "stable",
+  "minAppVersion": "1.178.3",
+  "maxAppVersion": null,
+  "apiVersion": 1,
+  "saveSchemaVersion": 1,
+  "entry": "tactics.bundle.js",
+  "files": [
+    {
+      "path": "tactics.bundle.js",
+      "size": 421132,
+      "sha256": "e44fa72f4bcc354de8355cc9c9ce0f7208b1da9b493ef7b1a6b6901d781b5660"
+    }
+  ],
+  "totalSize": 421132,
+  "publishedAt": "2026-12-24",
+  "releaseNotes": "Prima estrazione: stesso motore della 1.178.2, nessuna modifica di regole o salvataggi.",
+  "integrityAlgorithm": "sha256"
+}
