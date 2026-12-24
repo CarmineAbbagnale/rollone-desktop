@@ -1,10 +1,10 @@
 {
-  "version": "1.176.0",
+  "version": "1.177.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "98e04b4583554e42974990087919c64238d82177b51d2f07e3d6388a7424433f",
+  "sha256": "6a413e8be2668c10a2599cafd99ba57afc97294fe00165d0e986694451175aef",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.176.0: oggetti di scena con proprietà fisiche anche nel VTT 2D e nel tavolo Scontro 2D (blocco movimento, copertura automatica, danni)."
+    "notice": "Novità 1.177.0: bestiario con 320 animali illustrati, Tavolo 2.5D con texture e pedine rifinite, modali e tema scuro in stile sito, minigioco più leggibile su mobile."
   }
 }
