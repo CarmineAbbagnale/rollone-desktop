@@ -7116,7 +7116,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.179.1"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.179.2"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -36834,7 +36834,7 @@ function panel(){ const box=el("div",{style:"font-size:13px;color:#d9c9a8"});
     const dl=S.status==="downloading";
     box.append(el("p",{style:"margin:6px 0"},"Totale risorse: "+fmt(S.allSize)+" ("+S.allCount+" file). Sul dispositivo: "+fmt(S.haveSize)+" ("+(S.allSize?Math.round(S.haveSize*100/S.allSize):0)+"%)."));
     box.append(bar(pct()));
-    if(dl) box.append(el("div",{style:"font-size:12px"},fmt(S.reqDone)+" di "+fmt(S.reqSize)+" · "+fmt(S.speed)+"/s"+(S.eta?" · "+eta(S.eta):"")));
+    if(dl) box.append(el("div",{style:"font-size:12px"},(S.reqDone?fmt(S.reqDone)+" di "+fmt(S.reqSize)+" · "+fmt(S.speed)+"/s"+(S.eta?" · "+eta(S.eta):""):"Avvio del download di "+fmt(S.reqSize)+"…")));
     if(S.msg) box.append(el("p",{style:"margin:6px 0;font-size:12px;color:"+(S.err?"#ff8a70":"#b8a888")},S.msg));
     const act=el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"});
     if(dl) act.append(el("button",{class:"pixel-btn ghost",onclick:()=>pause()},"Pausa"));
@@ -36844,8 +36844,8 @@ function panel(){ const box=el("div",{style:"font-size:13px;color:#d9c9a8"});
       act.append(el("button",{class:"pixel-btn ghost",onclick:()=>start(true)},"Controlla aggiornamenti")); }
     box.append(act);
     S.packs.forEach(p=>box.append(el("div",{style:"display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;border-top:1px solid #2a1f14"},el("span",{},p.name+(p.tier==="optional"?" (facoltativo)":"")),el("span",{style:"white-space:nowrap"},fmt(p.haveSize)+" / "+fmt(p.size)))));
-    const mrow=el("label",{style:"display:block;margin-top:10px;font-size:12px"},"Modalità: "); const sel=el("select",{onchange:()=>setMode(sel.value)}); [["auto","Automatica (scarica tutto quando la rete non è a consumo)"],["wifi","Solo con Wi-Fi"],["manual","Manuale"]].forEach(o=>{ const op=el("option",{value:o[0]},o[1]); if(o[0]===S.mode) op.selected=true; sel.append(op); }); mrow.append(sel); box.append(mrow);
-    if(S.quota) box.append(el("p",{style:"margin:8px 0;font-size:11px;color:#8d7b5c"},"Spazio usato dall'app: "+fmt(S.usage)+" su "+fmt(S.quota)+" disponibili"+(S.persisted?" · archiviazione protetta":"")+"."));
+    const mrow=el("label",{style:"display:block;margin-top:10px;font-size:12px"},"Modalità"); const sel=el("select",{style:"display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px 8px;font-size:14px",onchange:()=>setMode(sel.value)}); [["auto","Automatica"],["wifi","Solo con Wi-Fi"],["manual","Manuale"]].forEach(o=>{ const op=el("option",{value:o[0]},o[1]); if(o[0]===S.mode) op.selected=true; sel.append(op); }); mrow.append(sel); box.append(mrow); box.append(el("p",{style:"margin:4px 0 0;font-size:11px;color:#8d7b5c"},S.mode==="manual"?"Scarichi tu, quando vuoi.":S.mode==="wifi"?"Scarica tutto solo quando sei su Wi-Fi.":"Scarica tutto da solo quando la rete non è a consumo."));
+    if(S.quota) box.append(el("p",{style:"margin:8px 0;font-size:11px;color:#8d7b5c"},"Spazio usato dall'app: "+fmt(S.usage)+" (limite concesso dal sistema: "+fmt(S.quota)+")"+(S.persisted?" · archiviazione protetta":"")+"."));
     box.append(el("button",{class:"pixel-btn ghost",style:"margin-top:4px",onclick:()=>{ if(box.__arm){ clearAll(); box.__arm=false; } else { box.__arm=true; box.querySelector("[data-del]").textContent="Tocca ancora per eliminare"; } },"data-del":"1"},"Elimina le risorse scaricate")); };
   draw(); const un=subscribe(()=>{ if(!document.body.contains(box)){ un(); return; } if(box.__lock) return; draw(); }); return box; }
 function card(){ const c=el("div",{class:"rpg-card",style:"margin:10px 0;padding:12px;border:2px solid #8a6638;background:#150c09"}); c.append(el("h3",{class:"rpg-title"},"⬇ Download completo dei contenuti")); c.append(panel()); return c; }
@@ -36854,7 +36854,7 @@ let pill=null, sheet=null;
 function closeSheet(){ if(sheet){ sheet.remove(); sheet=null; } }
 function openSheet(){ if(sheet) return; sheet=el("div",{style:"position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center",onclick:e=>{ if(e.target===sheet) closeSheet(); }});
   const inner=el("div",{style:"width:min(560px,100%);max-height:86vh;overflow:auto;background:#150c09;border:2px solid #8a6638;border-radius:12px 12px 0 0;padding:14px"});
-  inner.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center"},el("h3",{class:"rpg-title",style:"margin:0"},"📦 Risorse di Mythrender"),el("button",{class:"pixel-btn ghost",onclick:closeSheet,"aria-label":"Chiudi"},"✕")));
+  inner.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:10px"},el("h3",{class:"rpg-title",style:"margin:0;font-size:18px;flex:1 1 auto;min-width:0"},"📦 Risorse"),el("button",{class:"pixel-btn ghost",onclick:closeSheet,"aria-label":"Chiudi",style:"flex:none;width:44px;min-width:44px;height:44px;padding:0;margin:0;line-height:1"},"✕")));
   inner.append(panel()); sheet.append(inner); document.body.append(sheet); }
 function pillDraw(){ const show=S.supported&&!document.querySelector(".boot-splash")&&(S.status==="downloading"||S.status==="paused"||S.status==="error"||(S.status==="waiting"&&S.needConsent));
   if(!show){ if(pill){ pill.remove(); pill=null; } return; }
@@ -54806,7 +54806,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.179.1";
+var ROLLONE_CONTENT_VERSION = "1.179.2";
 // ROLLONE_CONTENT_VERSION = "1.109.12"; // v1.109.12 (28/11): +176 mostri con illustrazione dedicata (934 su 960), tra cui Aclazotz, Purphoros, Rakdos, Sheoldred, Sorin, Teferi, Ugin, Valgavoth, Vraska, Xenagos
 // ROLLONE_CONTENT_VERSION = "1.109.11"; // v1.109.11 (28/11): +109 mostri con illustrazione dedicata (758 su 960), tra cui Akroma Angelo dell'Ira, Arcidiavolo della Disperazione, Behemoth delle Rune Nere, Colosso di ferro dimenticato, Rhonas il Signore Selvaggio, Primordiale Sepolcrale e molti altri. Lotto rilasciato su richiesta di Carmine.
 // // v1.109.3 (11/11): corretti 14 nomi di mostri SRD con categoria incollata al nome senza separatore (es. MummieMummia ora Mummia, ScheletriScheletro ora Scheletro, MaghiMago ora Mago); i salvataggi con i vecchi nomi continuano a funzionare tramite LEGACY_MONSTER_NAMES/monLegacyName.
