@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.8.0",
+ "version": "1.10.1",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 910499,
-   "sha256": "138c554b967dc68c7646f838a4627d3c890ba120eddfd597caf8509bc65a183a"
+   "size": 957531,
+   "sha256": "a3baad39d8898842432e55c914ad93348e6ad3b1e286e192886733fd0358a01b"
   }
  ],
- "totalSize": 910499,
+ "totalSize": 957531,
  "publishedAt": "2026-12-25",
- "releaseNotes": "Fazioni e persone: sei fazioni con reputazione, sconti e vantaggi alla sede, ventiquattro persone nei dodici luoghi con memoria delle tue scelte, storie in tre episodi che cambiano il modo in cui il mondo ti tratta, voci di taverna che reagiscono a quello che hai fatto. Nessuna modifica ai salvataggi.",
+ "releaseNotes": "Rifiniture alla Battaglia di Hollowmark: la griglia si centra tenendo conto dei comandi su telefono, il banner di vittoria e sconfitta si legge bene, la barra dell'iniziativa si svuota a fine scontro, i luoghi del Mondo hanno il nome corretto (città), la data è completa, qualche termine inglese è tradotto e il testo del banditore è corretto. Salvataggi: nessun campo cambiato.",
  "integrityAlgorithm": "sha256"
 }
