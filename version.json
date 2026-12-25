@@ -1,10 +1,10 @@
 {
-  "version": "1.179.5",
+  "version": "1.179.6",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "43755c5235c7758e2720733e7a82bc9038eedb2b46ae55962d4c406e13cf158c",
+  "sha256": "2e7750b37f8d41eedc5247b2a16d26bda26573069d1039cc575a3992e5b3cf68",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.179.5: correzioni grafiche. Interruttori delle Impostazioni, rettangoli del Compendio allineati al testo, anteprima della specie, GS accanto al nome nel Bestiario, barra in alto opaca, ritratto coerente nella Compagnia. Salvataggi invariati."
+    "notice": "Novità 1.179.6: il pulsante «Nuovo Personaggio» è di nuovo visibile su telefono e c'è un pulsante nella schermata senza eroi. Nel Dungeon della Discesa lo Zombie, il Bandito, il Cultista, la Viverna, il Vampiro e l'Idra mostrano la loro illustrazione. Salvataggi invariati."
   }
 }

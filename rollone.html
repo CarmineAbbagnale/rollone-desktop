@@ -3247,7 +3247,7 @@ button,a,[role=button]{touch-action:manipulation}
  html body .mr-home-head{margin-top:4px}
  html body .mr-home-head h2{font:600 11px/1 "Work Sans",sans-serif!important;letter-spacing:1.6px;text-transform:uppercase;color:#8D96A7!important;margin:0}
  html body .mr-home-head .mr-howto-btn{display:none}
- html body .mr-home-head .mr-new-btn{display:none}
+ html body .mr-home-head .mr-new-btn{display:inline-flex!important;align-items:center;justify-content:center;flex:1 1 100%;min-height:48px}
  html body .mr-home-actions{width:100%;display:grid!important;grid-template-columns:1fr;gap:8px}
  html body .mr-home-actions .btn{min-width:0;width:100%;justify-content:center;font-size:12px;padding:10px}
  html body .view .grid{gap:14px}
@@ -4019,6 +4019,8 @@ button.rpg-comp-card:active{transform:scale(.98)}
 }</style>
 <style id="mr-fix-1179-5">
 /* 1.179.5: correzioni grafiche da segnalazioni su telefono */
+/* 1.179.6: pulsante «Nuovo Personaggio» di nuovo visibile su telefono e pulsante nella schermata senza eroi */
+/* 1.179.6: arte dei mostri del dungeon senza illustrazione dedicata (Zombie, Bandito, Cultista, Viverna, Vampiro, Idra) */
 .mr-settings-group input[type=checkbox],[data-theme="dark"] .mr-settings-group input[type=checkbox]{-webkit-appearance:none!important;appearance:none!important;display:inline-block!important;position:relative!important;box-sizing:border-box!important;width:48px!important;height:28px!important;min-width:48px!important;min-height:28px!important;flex:0 0 48px!important;margin:0 8px 0 0!important;padding:0!important;border-radius:20px!important;background:#080D16!important;border:1px solid #596477!important;box-shadow:inset 0 2px 5px #0009!important}
 .mr-settings-group input[type=checkbox]::after,[data-theme="dark"] .mr-settings-group input[type=checkbox]::after{content:""!important;position:absolute!important;top:3px!important;left:3px!important;width:20px!important;height:20px!important;border-radius:50%!important;display:block!important;background:linear-gradient(#E3E5E9,#8992A0)!important;box-shadow:0 2px 4px #0009!important;transition:transform .18s}
 .mr-settings-group input[type=checkbox]:checked,[data-theme="dark"] .mr-settings-group input[type=checkbox]:checked{background:#6C542D!important;border-color:#C7A45C!important}
@@ -7141,7 +7143,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.179.5"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.179.6"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -9907,6 +9909,14 @@ function rpgMonsterArtSvg(sprite, opts){
     return wrap;
   }
   wrap.innerHTML = rpgMonsterArtMarkup(fam, !!opts.boss, opts.name);
+  /* 1.179.6: se manca l'arte dedicata si prova la splash del bestiario (stesso mostro con il nome italiano), con ripiego sulla sagoma */
+  try{
+    const RPG_SPLASH_FB={"Zombie":"Zombie putrescente","Bandit":"Bandito","Cultist":"Cultista","Wyvern":"Viverna","Vampire":"Vampiro","Hydra":"Idra","Mimic":"Mimic","Ogre":"Orco","Ghoul":"Ghoul"};
+    const base=opts.name&&String(opts.name).replace(/^Elite\s+/,"");
+    const u=base&&typeof monsterSplashUrl==="function"?(monsterSplashUrl(RPG_SPLASH_FB[base]||base)||null):null;
+    if(u){ const fb=wrap.innerHTML, im=new Image(); im.alt=base; im.style.cssText="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block";
+      im.onload=function(){ wrap.innerHTML=""; wrap.appendChild(im); }; im.onerror=function(){ wrap.innerHTML=fb; }; im.src=u; }
+  }catch(e){}
   return wrap;
 }
 /* Icona piccola per la mappa del dungeon: stessa sagoma di famiglia, dimensione ridotta (l'arte
@@ -40683,7 +40693,8 @@ function viewHome(){
   if(!STATE.characters.length){
     wrap.append(el("div",{class:"emptybox"},
       el("p",{},"Nessun personaggio ancora forgiato."),
-      el("p",{class:"muted"},"Crea il tuo primo eroe: razza, classe e background verranno usati per compilare automaticamente la scheda.")));
+      el("p",{class:"muted"},"Crea il tuo primo eroe: razza, classe e background verranno usati per compilare automaticamente la scheda."),
+      el("button",{class:"btn red",style:"margin-top:12px;min-height:48px",onclick:function(){ if(typeof wizardInProgress==="function"&&wizardInProgress()) resumeWizard(); else startWizard(); }},"＋ Crea il primo eroe")));
     return wrap;
   }
   const list=el("div",{class:"charlist mr-herolist"});
@@ -54845,7 +54856,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.179.5";
+var ROLLONE_CONTENT_VERSION = "1.179.6";
 // ROLLONE_CONTENT_VERSION = "1.109.12"; // v1.109.12 (28/11): +176 mostri con illustrazione dedicata (934 su 960), tra cui Aclazotz, Purphoros, Rakdos, Sheoldred, Sorin, Teferi, Ugin, Valgavoth, Vraska, Xenagos
 // ROLLONE_CONTENT_VERSION = "1.109.11"; // v1.109.11 (28/11): +109 mostri con illustrazione dedicata (758 su 960), tra cui Akroma Angelo dell'Ira, Arcidiavolo della Disperazione, Behemoth delle Rune Nere, Colosso di ferro dimenticato, Rhonas il Signore Selvaggio, Primordiale Sepolcrale e molti altri. Lotto rilasciato su richiesta di Carmine.
 // // v1.109.3 (11/11): corretti 14 nomi di mostri SRD con categoria incollata al nome senza separatore (es. MummieMummia ora Mummia, ScheletriScheletro ora Scheletro, MaghiMago ora Mago); i salvataggi con i vecchi nomi continuano a funzionare tramite LEGACY_MONSTER_NAMES/monLegacyName.
