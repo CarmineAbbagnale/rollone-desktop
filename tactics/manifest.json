@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "package": "mythrender-hollowmark",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "channel": "stable",
   "minAppVersion": "1.178.3",
   "maxAppVersion": null,
@@ -11,12 +11,12 @@
   "files": [
     {
       "path": "tactics.bundle.js",
-      "size": 729622,
-      "sha256": "6924eb8ed455d2c92d8ddc067dd26b314a7a17d270d9c08285c410feacfafe81"
+      "size": 763959,
+      "sha256": "0a3e3d1e5003dc94e95a82655e2fb795680d5d6f7c525c2e1d6901c889a24331"
     }
   ],
-  "totalSize": 729622,
+  "totalSize": 763959,
   "publishedAt": "2026-12-25",
-  "releaseNotes": "Mappa del mondo con viaggio, 28 incontri casuali e servizi nei luoghi; campagna a capitoli con 8 personaggi, prologo, dialoghi prima e dopo ogni incarico ed epilogo; ricerca nel menu delle abilità. Nessuna modifica ai salvataggi.",
+  "releaseNotes": "Scene di campo alla locanda (24 dialoghi che crescono con la storia), diario dell'eroe, 30 commissioni secondarie nei 12 luoghi con leggi, elite e premi di oro e reputazione. Nessuna modifica ai salvataggi.",
   "integrityAlgorithm": "sha256"
 }
