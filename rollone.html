@@ -7173,7 +7173,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.179.9"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.179.10"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7749,6 +7749,8 @@ function rpgRarityForValue(v){ return v>=150?"epic":v>=60?"rare":v>=20?"uncommon
    rarissimo viste le probabilità) si mostra solo il migliore dei due, mai due leggendari insieme. */
 const RPG_LEGENDARY_SLOTS = ["weapon","armor","helm","gloves","boots","accessory"];
 const RPG_LEGENDARY_SLOT_LABEL = {weapon:"Arma", armor:"Armatura", helm:"Elmo", gloves:"Guanti", boots:"Stivali", accessory:"Ciondolo"};
+/* 1.179.10: il suffisso «(Arma)» è ridondante (il tipo si vede già dall'icona e dalla scheda). Solo visualizzazione: il nome salvato non cambia. */
+function rpgLegName(n){ return String(n==null?"":n).replace(/\s*\(Arma\)\s*$/,""); }
 const RPG_LEGENDARY_BASE = {
   weapon:    {atk:6, dmgBonus:8},
   armor:     {ac:10, hpBonus:20},
@@ -7790,7 +7792,7 @@ function rpgMakeLegendary(grade, slot){
   const value = Math.round(5000*grade.mult);
   const item = {
     id:"L"+(++RPG_LOOT_SEQ)+uid(), kind:slot, slot,
-    name:grade.name+" ("+RPG_LEGENDARY_SLOT_LABEL[slot]+")",
+    name:grade.name+(slot==="weapon"?"":" ("+RPG_LEGENDARY_SLOT_LABEL[slot]+")"),
     legendaryGrade:grade.grade, tier:8, rarity:"legendary",
     ac, atk, hpBonus, dmgBonus, value, qty:1, plus:0,
     icon: slot==="weapon"?"sword":(slot==="armor"?"shield":slot),
@@ -7804,7 +7806,7 @@ function rpgRollLegendaryWare(){
   if(!pick) return null;
   const item = rpgMakeLegendary(pick.grade, pick.slot);
   const stats = [item.ac?("CA +"+item.ac):"", item.atk?("Attacco +"+item.atk):"", item.hpBonus?("PF +"+item.hpBonus):"", item.dmgBonus?("Danno +"+item.dmgBonus):""].filter(Boolean).join(" · ");
-  return { key:"legendary", name:"✨ "+item.name, sub:"LEGGENDARIO · Grado "+pick.grade.grade+"/10 · "+stats,
+  return { key:"legendary", name:"✨ "+rpgLegName(item.name), sub:"LEGGENDARIO · Grado "+pick.grade.grade+"/10 · "+stats,
     cost:{gold:Math.round(item.value*1.15)}, legendaryItem:item };
 }
 
@@ -10206,7 +10208,7 @@ function rpgViewShop(){
     }
     STATE.rpg.shopStock.wares.splice(idx,1); // merce esaurita finche' non si rinnova lo stock
     rpgGo("shop");
-    toast(ware.key==="legendary" ? ("✨ LEGGENDARIO! Hai ottenuto "+ware.legendaryItem.name+"!") : ("Hai acquistato "+ware.name+"."));
+    toast(ware.key==="legendary" ? ("✨ LEGGENDARIO! Hai ottenuto "+rpgLegName(ware.legendaryItem.name)+"!") : ("Hai acquistato "+ware.name+"."));
   }
   const minutesLeft = Math.max(0, Math.ceil((RPG_SHOP_RESTOCK_MS-(Date.now()-STATE.rpg.shopStock.at))/60000));
   function row(name, sub, priceLabel, onclick, cls, afford){
@@ -11599,7 +11601,7 @@ function rpgViewSpoils(){
     // stessa riga statistiche (rpgItemStatLine) usata ora in Zaino/Mercante.
     r.loot.length ? el("div",{class:"pixel-stat-box rpg-spoils-loot"}, ...r.loot.map(it=>el("div",{class:"rpg-item-row"},
         el("div",{},
-          el("div",{class:"rpg-item-name", style:"color:"+(RPG_RARITY[it.rarity]||RPG_RARITY.common).color}, it.name),
+          el("div",{class:"rpg-item-name", style:"color:"+(RPG_RARITY[it.rarity]||RPG_RARITY.common).color}, rpgLegName(it.name)),
           rpgItemStatLine(it) ? el("div",{class:"muted small"}, rpgItemStatLine(it)) : null)))) : null,
     el("button",{class:"pixel-btn glow-gold rpg-cta", onclick:proceed}, "Continua"));
   return rpgScreen(null, content, {bottomnav:false});
@@ -11911,7 +11913,7 @@ function rpgViewCharacter(){
           el("div",{class:"rpg-eq-top"},
             el("span",{class:"rpg-equip-label"},label),
             rar?el("span",{class:"rpg-eq-rar", style:"color:"+rar.color}, rar.label):null),
-          el("div",{class:"rpg-eq-name"}, it?it.name:"—"),
+          el("div",{class:"rpg-eq-name"}, it?rpgLegName(it.name):"—"),
           chips.length ? el("div",{class:"rpg-eq-chips"}, ...chips) : null));
     })),
     el("div",{class:"panel-heading", style:"margin-top:12px"},"Talenti"), el("div",{class:"rune-divider"}),
@@ -12027,7 +12029,7 @@ function rpgViewInventory(){
     const statLine = rpgItemStatLine(it);
     return el("div",{class:"rpg-b44-row"},
       el("div",{class:"rpg-b44-row-main"},
-        el("div",{class:"rpg-b44-row-name", style:"color:"+(RPG_RARITY[it.rarity]||RPG_RARITY.common).color}, it.name+(equippedSlot?" (equip.)":"")),
+        el("div",{class:"rpg-b44-row-name", style:"color:"+(RPG_RARITY[it.rarity]||RPG_RARITY.common).color}, rpgLegName(it.name)+(equippedSlot?" (equip.)":"")),
         statLine ? el("div",{class:"rpg-b44-row-sub", style:"color:var(--gold2);font-weight:600"}, statLine) : null,
         el("div",{class:"rpg-b44-row-sub"}, it.lore||"")),
       el("div",{style:"display:flex;gap:6px;flex-shrink:0"},
@@ -12133,7 +12135,7 @@ function rpgViewCompendio(){
     const found = STATE.rpg.legendaryCodex||[];
     body = found.length
       ? el("div",{class:"rpg-comp-grid"}, ...found.slice().reverse().map(f=>rpgCompCard({
-          thumb:el("span",{class:"rpg-comp-emoji"}, RPG_SLOT_ICON[f.slot]||"✨"), thumbCls:"legendary", name:f.name, color:"var(--gold2)",
+          thumb:el("span",{class:"rpg-comp-emoji"}, RPG_SLOT_ICON[f.slot]||"✨"), thumbCls:"legendary", name:rpgLegName(f.name), color:"var(--gold2)",
           sub:(RPG_LEGENDARY_SLOT_LABEL[f.slot]||f.slot), foot:"Grado "+f.grade+"/10 "+"★".repeat(Math.min(5,Math.ceil(f.grade/2))), cls:"legendary-ware"})))
       : el("div",{class:"rpg-comp-empty"}, el("div",{class:"rpg-comp-empty-ico"},"✨"), el("p",{class:"muted"},"Nessun oggetto leggendario trovato ancora. Il mercante ne vende uno a volte, molto di rado: più sali di livello più probabile diventa."));
   } else if(tab==="mestieri"){
@@ -54905,7 +54907,8 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.179.9";
+var ROLLONE_CONTENT_VERSION = "1.179.10";
+// ROLLONE_CONTENT_VERSION = "1.179.9"; // scheda Eroe compatta, download risorse solo con Wi-Fi, 100 monete iniziali
 // ROLLONE_CONTENT_VERSION = "1.109.12"; // v1.109.12 (28/11): +176 mostri con illustrazione dedicata (934 su 960), tra cui Aclazotz, Purphoros, Rakdos, Sheoldred, Sorin, Teferi, Ugin, Valgavoth, Vraska, Xenagos
 // ROLLONE_CONTENT_VERSION = "1.109.11"; // v1.109.11 (28/11): +109 mostri con illustrazione dedicata (758 su 960), tra cui Akroma Angelo dell'Ira, Arcidiavolo della Disperazione, Behemoth delle Rune Nere, Colosso di ferro dimenticato, Rhonas il Signore Selvaggio, Primordiale Sepolcrale e molti altri. Lotto rilasciato su richiesta di Carmine.
 // // v1.109.3 (11/11): corretti 14 nomi di mostri SRD con categoria incollata al nome senza separatore (es. MummieMummia ora Mummia, ScheletriScheletro ora Scheletro, MaghiMago ora Mago); i salvataggi con i vecchi nomi continuano a funzionare tramite LEGACY_MONSTER_NAMES/monLegacyName.
