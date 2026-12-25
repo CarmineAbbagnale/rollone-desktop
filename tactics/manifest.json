@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "package": "mythrender-hollowmark",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "channel": "stable",
   "minAppVersion": "1.178.3",
   "maxAppVersion": null,
@@ -11,12 +11,12 @@
   "files": [
     {
       "path": "tactics.bundle.js",
-      "size": 578399,
-      "sha256": "1078a9cee0c53af563ce11957011ea3f80d94f67af109a454ba1c6458d5db356"
+      "size": 681959,
+      "sha256": "442b89604c3c6f21a935710ff82b74bb7c6c543e2c1cfafbab47eb6e24ee6123"
     }
   ],
-  "totalSize": 578399,
+  "totalSize": 681959,
   "publishedAt": "2026-12-25",
-  "releaseNotes": "Sei nuovi mestieri (Bardo, Druido, Monaco, Stregone, Warlock, Artificiere) e tutte le sottoclassi D&D: 162 specializzazioni con 2 azioni e 1 passiva ciascuna, imparabili con i PA. Tutte le azioni apprese sono ora utilizzabili in battaglia. Nessuna modifica ai salvataggi esistenti.",
+  "releaseNotes": "Le classi homebrew entrano nel gioco: 24 mestieri avanzati (si sbloccano con livello 3 in due mestieri base) con 72 sottoclassi, 2 azioni e 1 passiva per ciascuna. Con la 1.3.0 le sottoclassi D&D sono ora 234. Nessuna modifica ai salvataggi.",
   "integrityAlgorithm": "sha256"
 }
