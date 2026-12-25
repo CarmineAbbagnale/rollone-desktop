@@ -1,22 +1,22 @@
 {
-  "schemaVersion": 1,
-  "package": "mythrender-hollowmark",
-  "version": "1.7.0",
-  "channel": "stable",
-  "minAppVersion": "1.178.3",
-  "maxAppVersion": null,
-  "apiVersion": 1,
-  "saveSchemaVersion": 1,
-  "entry": "tactics.bundle.js",
-  "files": [
-    {
-      "path": "tactics.bundle.js",
-      "size": 798361,
-      "sha256": "e0a45244e7e494b0e61bf308c52812bf465c2a566aea2391fe516218270f0bed"
-    }
-  ],
-  "totalSize": 798361,
-  "publishedAt": "2026-12-25",
-  "releaseNotes": "Il tempo entra nel mondo: calendario di 12 mesi e 4 stagioni, alba, giorno, tramonto e notte, meteo deterministico per luogo, viaggi che durano di più con tempesta o neve, incontri più frequenti di notte, negozi chiusi di notte, giorno di mercato con sconti, 12 feste annuali, banditore e eventi stagionali. Nessuna modifica ai salvataggi.",
-  "integrityAlgorithm": "sha256"
+ "schemaVersion": 1,
+ "package": "mythrender-hollowmark",
+ "version": "1.8.0",
+ "channel": "stable",
+ "minAppVersion": "1.178.3",
+ "maxAppVersion": null,
+ "apiVersion": 1,
+ "saveSchemaVersion": 1,
+ "entry": "tactics.bundle.js",
+ "files": [
+  {
+   "path": "tactics.bundle.js",
+   "size": 910499,
+   "sha256": "138c554b967dc68c7646f838a4627d3c890ba120eddfd597caf8509bc65a183a"
+  }
+ ],
+ "totalSize": 910499,
+ "publishedAt": "2026-12-25",
+ "releaseNotes": "Fazioni e persone: sei fazioni con reputazione, sconti e vantaggi alla sede, ventiquattro persone nei dodici luoghi con memoria delle tue scelte, storie in tre episodi che cambiano il modo in cui il mondo ti tratta, voci di taverna che reagiscono a quello che hai fatto. Nessuna modifica ai salvataggi.",
+ "integrityAlgorithm": "sha256"
 }
