@@ -4020,6 +4020,7 @@ button.rpg-comp-card:active{transform:scale(.98)}
 <style id="mr-fix-1179-5">
 /* 1.179.5: correzioni grafiche da segnalazioni su telefono */
 /* 1.179.6: pulsante «Nuovo Personaggio» di nuovo visibile su telefono e pulsante nella schermata senza eroi */
+/* 1.179.7: scelta «Femmina» nel primo passo della creazione: anteprima femminile anche per le specie classiche */
 /* 1.179.6: arte dei mostri del dungeon senza illustrazione dedicata (Zombie, Bandito, Cultista, Viverna, Vampiro, Idra) */
 .mr-settings-group input[type=checkbox],[data-theme="dark"] .mr-settings-group input[type=checkbox]{-webkit-appearance:none!important;appearance:none!important;display:inline-block!important;position:relative!important;box-sizing:border-box!important;width:48px!important;height:28px!important;min-width:48px!important;min-height:28px!important;flex:0 0 48px!important;margin:0 8px 0 0!important;padding:0!important;border-radius:20px!important;background:#080D16!important;border:1px solid #596477!important;box-shadow:inset 0 2px 5px #0009!important}
 .mr-settings-group input[type=checkbox]::after,[data-theme="dark"] .mr-settings-group input[type=checkbox]::after{content:""!important;position:absolute!important;top:3px!important;left:3px!important;width:20px!important;height:20px!important;border-radius:50%!important;display:block!important;background:linear-gradient(#E3E5E9,#8992A0)!important;box-shadow:0 2px 4px #0009!important;transition:transform .18s}
@@ -7143,7 +7144,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.179.6"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.179.7"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -8652,6 +8653,8 @@ function speciesClassArtUrl(specieIt,classeIt,gender){
   // 3) ritratto di specie (v1.172.0): un volto M e uno F per ogni specie senza arte di classe
   const sl=SPECIES_ONLY_ART[specieIt];
   if(sl) return SPECIES_CLASS_ART_BASE+"sp_"+sl+(gender==="F"?"_f":"")+".jpg";
+  // 1.179.6: specie classiche (Umano, Elfo, Nano...) senza ritratto «solo specie» al femminile: si usa il ritratto F di una classe della stessa specie
+  if(gender==="F"&&raceEn){ const cl=["Fighter","Cleric","Ranger","Rogue","Wizard","Barbarian"]; for(let i=0;i<cl.length;i++){ const k=raceEn+"|"+cl[i]+"|F"; if(RPG_PORTRAIT_ART[k]) return RPG_PORTRAIT_ART[k]; } }
   return null; // nessun ritratto: chi chiama ricade sulla sagoma SVG di sempre
 }
 const SPECIES_ONLY_ART={"Ridestato": "ridestato", "Goliath": "goliath", "Orco": "orco", "Tabaxi": "tabaxi", "Aarakocra": "aarakocra", "Goblin": "goblin", "Firbolg": "firbolg", "Uomo lucertola": "uomo_lucertola", "Tortle": "tortle", "Kenku": "kenku", "Changeling": "changeling", "Forgiato": "forgiato", "Triton": "triton", "Satiro": "satiro", "Fata": "fata", "Harengon": "harengon", "Owlin": "owlin", "Kobold": "kobold", "Bugbear": "bugbear", "Hobgoblin": "hobgoblin", "Centauro": "centauro", "Minotauro": "minotauro", "Leonino": "leonino", "Loxodon": "loxodon", "Sangue-serpente": "yuan_ti", "Shifter": "shifter", "Anima Onirica": "kalashtar", "Nomade Astrale": "githyanki", "Asceta del Limbo": "githzerai", "Gnomo Profondo": "svirfneblin", "Genasi dell'aria": "genasi_dell_aria", "Genasi della terra": "genasi_della_terra", "Genasi del fuoco": "genasi_del_fuoco", "Genasi dell'acqua": "genasi_dell_acqua", "Redivivo": "redivivo", "Dhampir": "dhampir", "Lupin": "lupin", "Antico Sotterraneo": "deep_imaskari", "Elfo-ragno": "drider", "Mente Tentacolata": "illithidkin", "Abissale Squamoso": "kuo_toa", "Fungoide": "miconide", "Stirpe di Corallo (Anteprima homebrew)": "stirpe_di_corallo", "Figli della Brace (Anteprima homebrew)": "figli_della_brace", "Cantore di Pietra (Anteprima homebrew)": "cantore_di_pietra", "Popolo della Bruma (Anteprima homebrew)": "popolo_della_bruma", "Radicati (Anteprima homebrew)": "radicati", "Segnati dal Baratro (Anteprima homebrew)": "segnati_dal_baratro"};
@@ -54856,7 +54859,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.179.6";
+var ROLLONE_CONTENT_VERSION = "1.179.7";
 // ROLLONE_CONTENT_VERSION = "1.109.12"; // v1.109.12 (28/11): +176 mostri con illustrazione dedicata (934 su 960), tra cui Aclazotz, Purphoros, Rakdos, Sheoldred, Sorin, Teferi, Ugin, Valgavoth, Vraska, Xenagos
 // ROLLONE_CONTENT_VERSION = "1.109.11"; // v1.109.11 (28/11): +109 mostri con illustrazione dedicata (758 su 960), tra cui Akroma Angelo dell'Ira, Arcidiavolo della Disperazione, Behemoth delle Rune Nere, Colosso di ferro dimenticato, Rhonas il Signore Selvaggio, Primordiale Sepolcrale e molti altri. Lotto rilasciato su richiesta di Carmine.
 // // v1.109.3 (11/11): corretti 14 nomi di mostri SRD con categoria incollata al nome senza separatore (es. MummieMummia ora Mummia, ScheletriScheletro ora Scheletro, MaghiMago ora Mago); i salvataggi con i vecchi nomi continuano a funzionare tramite LEGACY_MONSTER_NAMES/monLegacyName.

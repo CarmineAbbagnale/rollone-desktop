@@ -1,10 +1,10 @@
 {
-  "version": "1.179.6",
+  "version": "1.179.7",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "2e7750b37f8d41eedc5247b2a16d26bda26573069d1039cc575a3992e5b3cf68",
+  "sha256": "5a4327eb7c5191d353bb82a7d1ed9a24d2e5265a3f8fc28484576c7237589247",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.179.6: il pulsante «Nuovo Personaggio» è di nuovo visibile su telefono e c'è un pulsante nella schermata senza eroi. Nel Dungeon della Discesa lo Zombie, il Bandito, il Cultista, la Viverna, il Vampiro e l'Idra mostrano la loro illustrazione. Salvataggi invariati."
+    "notice": "Novità 1.179.7: nella creazione del personaggio, scegliendo «Femmina» l'anteprima della specie mostra il ritratto femminile. Torna visibile il pulsante «Nuovo Personaggio» su telefono e le illustrazioni di Zombie, Bandito, Cultista, Viverna, Vampiro e Idra nel Dungeon della Discesa. Salvataggi invariati."
   }
 }
