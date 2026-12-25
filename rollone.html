@@ -3407,6 +3407,21 @@ body.rpg-active #tabs{display:none!important}
 :root:not([data-theme="dark"]) .sheet-grid>.card:first-child h2,:root:not([data-theme="dark"]) .mr-settings-group h2,:root:not([data-theme="dark"]) .mr-settings-group .card h2,:root:not([data-theme="dark"]) .mr-spell-card h2,:root:not([data-theme="dark"]) .mr-item-card h2,:root:not([data-theme="dark"]) .class-card h2,:root:not([data-theme="dark"]) .forge-action-card h2,:root:not([data-theme="dark"]) .mr-more-profile h2,:root:not([data-theme="dark"]) .sheet-grid>.card:first-child h3,:root:not([data-theme="dark"]) .mr-settings-group h3,:root:not([data-theme="dark"]) .mr-settings-group .card h3,:root:not([data-theme="dark"]) .mr-spell-card h3,:root:not([data-theme="dark"]) .mr-item-card h3,:root:not([data-theme="dark"]) .class-card h3,:root:not([data-theme="dark"]) .forge-action-card h3,:root:not([data-theme="dark"]) .mr-more-profile h3,:root:not([data-theme="dark"]) .sheet-grid>.card:first-child b,:root:not([data-theme="dark"]) .mr-settings-group b,:root:not([data-theme="dark"]) .mr-settings-group .card b,:root:not([data-theme="dark"]) .mr-spell-card b,:root:not([data-theme="dark"]) .mr-item-card b,:root:not([data-theme="dark"]) .class-card b,:root:not([data-theme="dark"]) .forge-action-card b,:root:not([data-theme="dark"]) .mr-more-profile b,:root:not([data-theme="dark"]) .sheet-grid>.card:first-child strong,:root:not([data-theme="dark"]) .mr-settings-group strong,:root:not([data-theme="dark"]) .mr-settings-group .card strong,:root:not([data-theme="dark"]) .mr-spell-card strong,:root:not([data-theme="dark"]) .mr-item-card strong,:root:not([data-theme="dark"]) .class-card strong,:root:not([data-theme="dark"]) .forge-action-card strong,:root:not([data-theme="dark"]) .mr-more-profile strong,:root:not([data-theme="dark"]) .sheet-grid>.card:first-child .btn.ghost,:root:not([data-theme="dark"]) .mr-settings-group .btn.ghost,:root:not([data-theme="dark"]) .mr-settings-group .card .btn.ghost,:root:not([data-theme="dark"]) .mr-spell-card .btn.ghost,:root:not([data-theme="dark"]) .mr-item-card .btn.ghost,:root:not([data-theme="dark"]) .class-card .btn.ghost,:root:not([data-theme="dark"]) .forge-action-card .btn.ghost,:root:not([data-theme="dark"]) .mr-more-profile .btn.ghost{color:#E8D19B!important}
 /* FIX G-4: tema scuro, pulsante attivo di Normale/Vantaggio nel lanciatore: testo chiaro su oro/verde chiaro (contrasto 1.7:1) */
 [data-theme="dark"] .mode-toggle button.active:not(.disadv){color:#1a1306}
+
+/* ---- v1.179.9 scheda equipaggiamento compatta: mai oltre lo schermo ---- */
+.rpg-equip-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:8px 0;max-width:100%;box-sizing:border-box}
+@media (min-width:480px){.rpg-equip-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rpg-equip-grid .pixel-stat-box.rpg-eq-card{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}
+.rpg-eq-ico{flex:0 0 30px;width:30px;text-align:center;font-size:22px;line-height:1.2;padding-top:2px}
+.rpg-eq-body{flex:1 1 0;min-width:0}
+.rpg-eq-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px;min-width:0}
+.rpg-eq-top .rpg-equip-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rpg-eq-rar{flex:0 0 auto;font-size:10.5px;font-weight:600;letter-spacing:.03em;white-space:nowrap;padding:0 6px;border:1px solid currentColor;border-radius:999px;line-height:1.5;opacity:.95}
+.rpg-eq-name{font-size:13.5px;line-height:1.25;color:var(--ink);margin-top:2px;overflow-wrap:anywhere;word-break:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.rpg-eq-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;min-width:0}
+.rpg-eq-chip{display:inline-block;max-width:100%;box-sizing:border-box;font-size:11.5px;line-height:1.35;padding:1px 7px;border-radius:6px;color:#ecd18c;background:rgba(199,164,92,.13);border:1px solid rgba(199,164,92,.28);overflow-wrap:anywhere}
+.rpg-eq-chip.teach{color:#9fdccf;background:rgba(70,170,155,.13);border-color:rgba(70,170,155,.32)}
+.rpg-equip-grid .rpg-eq-card.empty .rpg-eq-name{opacity:.7}
 </style>
 
 <!-- Multiplayer opzionale (Supabase): salvataggio cloud e sincronizzazione in tempo reale delle
@@ -4044,6 +4059,20 @@ button.rpg-comp-card:active{transform:scale(.98)}
  #mrSearchBtn{width:44px!important;min-width:44px;height:44px;margin:0 4px!important;padding:0!important;font-size:20px!important;line-height:1;display:inline-flex!important;align-items:center;justify-content:center}
  #mrSearchBtn .mr-lbl,#mrSearchBtn .mr-kbd{display:none!important}
 }
+</style>
+<style id="mr-fix-1179-8">
+/* 1.179.8: correzioni dal collaudo visivo */
+/* 1.179.9: scheda Eroe, equipaggiamento: schede compatte, griglia che non esce piu dallo schermo, rarita e bonus leggibili. Solo visualizzazione. */
+/* messaggi brevi in alto: non coprono più «Indietro»/«Avanti» e i comandi in basso */
+.toast,[data-theme="dark"] .toast{top:calc(10px + env(safe-area-inset-top,0px))!important;bottom:auto!important;animation:mrToastInTop .3s cubic-bezier(.2,.7,.2,1)}
+@keyframes mrToastInTop{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translate(-50%,0)}}
+/* titolo della home: stesso carattere degli altri titoli */
+.hero-title,[data-theme="dark"] .hero-title{font-family:"Cormorant Garamond","Cinzel",Georgia,serif;font-weight:600;letter-spacing:.01em}
+/* schermata titolo del Dungeon della Discesa: la luna esagonale resta sopra il titolo e il riquadro sfuma ai bordi */
+.rpg-home-sky .pixel-moon{top:6px;right:max(16px,9%);width:34px;height:34px}
+/* desktop: la barra del Dungeon si centra sulla colonna del contenuto invece di restare a sinistra */
+@media(min-width:1041px){.pixel-nav,.rpg-bottomnav{left:calc(250px + (100vw - 250px)/2);right:auto;width:100%;transform:translateX(-50%)}}
+.rpg-home-sky{-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent),linear-gradient(180deg,#000 80%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent),linear-gradient(180deg,#000 80%,transparent);mask-composite:intersect}
 </style>
 </head>
 <body>
@@ -7144,7 +7173,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.179.7"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.179.9"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -7455,6 +7484,9 @@ const RPG_MONSTERS = [
      comparire in QUALUNQUE dungeon indipendentemente dal pool di mostri proprio di quel dungeon. */
   {name:"Mimic", hp:30, ac:14, atk:6, dmg:"1d8+2", xp:70, sprite:"golem", minLevel:1, family:"Costrutti", tier:"Raro", lore:"Ha imparato ad aspettare meglio di chiunque altro in questo dungeon."}
 ];
+/* 1.179.8: nome italiano da mostrare per i mostri del Dungeon della Discesa che hanno già un nome SRD tradotto nel bestiario. Solo visualizzazione: codex, missioni e salvataggi usano ancora il nome originale. */
+const RPG_MON_IT={"Skeleton":"Scheletro","Giant Spider":"Ragno gigante","Dire Wolf":"Lupo feroce","Hellhound":"Segugio infernale","Wraith":"Spettro","Stone Golem":"Golem di pietra","Orc":"Orco","Basilisk":"Basilisco","Zombie":"Zombi","Bandit":"Bandito","Cultist":"Cultista","Wyvern":"Viverna","Vampire":"Vampiro","Hydra":"Idra"};
+function rpgMonLabel(n){ n=String(n==null?"":n); const m=/^Elite\s+(.+)$/.exec(n); if(m) return (RPG_MON_IT[m[1]]||m[1])+" d'élite"; return RPG_MON_IT[n]||n; }
 function rpgMonsterData(name){ return RPG_MONSTERS.find(m=>m.name===name) || RPG_MONSTERS[0]; }
 
 /* ---- Boss unici: uno sbloccato ogni 10 profondita' ---- */
@@ -8261,6 +8293,8 @@ function rpgHeroBackstory(hero){
    (vedi rpgRollSixScores sopra). Resta un ripiego di sicurezza - caratteristiche tirate ora, qui -
    se per qualche motivo arrivasse incompleto o mancante, cosi' nessun personaggio puo' mai nascere
    con caratteristiche indefinite. */
+/* 1.179.8: oro dei NUOVI eroi (prima 5000, residuo dei collaudi: i prezzi in gioco vanno da 20 a 150). Gli eroi già creati non vengono toccati. */
+const RPG_START_GOLD = 100;
 function rpgNewHero(name, race, klass, scores, gender){
   const cls = RPG_CLASSES[klass]||RPG_CLASSES.Fighter;
   const rolled = rpgRollAbilityScores();
@@ -8269,7 +8303,7 @@ function rpgNewHero(name, race, klass, scores, gender){
   const hp = cls.hpBase + mod(stats.con);
   return {
     name, race, klass, gender: (gender==="F"?"F":"M"), title:"Viandante di Hollowmark", backstory: rpgGenerateBackstory(name, race, klass), level:1, xp:0,
-    gold:5000, potions:1, herbs:0, ore:0,
+    gold:RPG_START_GOLD, potions:1, herbs:0, ore:0,
     str:stats.str, dex:stats.dex, con:stats.con, int:stats.int, wis:stats.wis, cha:stats.cha,
     maxHp:hp, hp, ac:10+mod(stats.dex),
     weapon:cls.weapon, weaponTier:0, weaponPlus:0, armorTier:0, armorPlus:0,
@@ -9336,25 +9370,25 @@ function rpgFarmCollect(hero){
   return o;
 }
 function rpgFarmFmt(sec){ sec=Math.floor(sec); const d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60); return (d?d+" g ":"")+(h||d?h+" h ":"")+m+" min"; }
-function rpgFarmMsg(o){ return "🌾 Farming x"+o.m+" ("+rpgFarmFmt(o.seconds)+"): 🪙 "+o.gold+" · "+o.xp+" PE · 🌿 "+o.herbs+" · ⛏ "+o.ore+(o.relic?" · 🦴 "+o.relic:"")+(o.equip?" · 🛡 "+o.equip:"")+(o.levels?" · +"+o.levels+" livelli":""); }
+function rpgFarmMsg(o){ return "🌾 Raccolta automatica x"+o.m+" ("+rpgFarmFmt(o.seconds)+"): 🪙 "+o.gold+" · "+o.xp+" PE · 🌿 "+o.herbs+" · ⛏ "+o.ore+(o.relic?" · 🦴 "+o.relic:"")+(o.equip?" · 🛡 "+o.equip:"")+(o.levels?" · +"+o.levels+" livelli":""); }
 function rpgFarmStart(){
   const h=STATE.rpg.hero, map=STATE.rpg.dungeonMap; if(!h||!map) return;
   if(Object.keys(map.monsters).length>0){ toast("Completa il piano prima: restano "+Object.keys(map.monsters).length+" nemici."); return; }
   const go=()=>{ if(h.farm){ const o=rpgFarmCollect(h); if(o) toast(rpgFarmMsg(o)); }
     h.farm={dungeonId:h.dungeonId, depth:h.depth, since:Date.now(), frac:{}}; try{save();}catch(e){}
-    toast("Farming attivo: "+rpgDungeon(h.dungeonId).name+", piano "+h.depth+" (x"+rpgFarmMult(h.depth)+")."); render(); };
+    toast("Raccolta automatica attiva: "+rpgDungeon(h.dungeonId).name+", piano "+h.depth+" (x"+rpgFarmMult(h.depth)+")."); render(); };
   if(h.farm && (h.farm.dungeonId!==h.dungeonId||h.farm.depth!==h.depth)) confirmModal("Cambia farming","Stai già farmando "+rpgDungeon(h.farm.dungeonId).name+" al piano "+h.farm.depth+". Raccolgo il bottino e passo a questo piano?",go);
-  else if(h.farm) toast("Farming già attivo su questo piano.");
+  else if(h.farm) toast("Raccolta automatica già attiva su questo piano.");
   else go();
 }
 function rpgFarmCardEl(){
   const h=STATE.rpg.hero; if(!h) return null;
   if(!h.farm) return el("div",{class:"pixel-stat-box",style:"padding:12px;margin-bottom:10px"},
-    el("div",{class:"rpg-dungeon-name"},"🌾 Farming"),
-    el("div",{class:"muted small"},"Quando hai ripulito un piano, dentro al dungeon premi «Farming» per farlo rendere da solo: oro, PE, risorse e drop ogni secondo, anche a app chiusa, senza limite di accumulo. Un solo piano alla volta. Il bonus raddoppia ogni 5 piani."));
+    el("div",{class:"rpg-dungeon-name"},"🌾 Raccolta automatica"),
+    el("div",{class:"muted small"},"Quando hai ripulito un piano, dentro al dungeon premi «Raccolta automatica» per farlo rendere da solo: oro, PE, risorse e drop ogni secondo, anche a app chiusa, senza limite di accumulo. Un solo piano alla volta. Il bonus raddoppia ogni 5 piani."));
   const p=rpgFarmPreview(h), d=rpgDungeon(h.farm.dungeonId);
   return el("div",{class:"pixel-stat-box",style:"padding:12px;margin-bottom:10px;border:1px solid #7cc26a"},
-    el("div",{class:"rpg-dungeon-name"},"🌾 Farming attivo · "+d.name+" · piano "+h.farm.depth+" · x"+p.m),
+    el("div",{class:"rpg-dungeon-name"},"🌾 Raccolta automatica attiva · "+d.name+" · piano "+h.farm.depth+" · x"+p.m),
     el("div",{class:"muted small"},"Da "+rpgFarmFmt(p.s)+": 🪙 "+p.gold+" · "+p.xp+" PE · 🌿 "+p.herbs+" · ⛏ "+p.ore+" · 🦴 "+p.relic+" · 🛡 "+p.equip),
     el("div",{style:"display:flex;gap:8px;margin-top:8px"},
       el("button",{class:"pixel-btn",style:"flex:1",onclick:()=>{ const o=rpgFarmCollect(STATE.rpg.hero); if(o) toast(rpgFarmMsg(o)); render(); }},"Raccogli"),
@@ -9392,7 +9426,7 @@ function rpgAdventureLogPanel(n){
     el("div",{class:"rpg-adventure-log-title"},"Diario di viaggio"),
     ...lines.map(t=>el("div",{class:"rpg-adventure-log-line"}, t)));
 }
-function rpgHero(){ const h=STATE.rpg.hero; if(h&&!STATE.rpg.gold5k){ STATE.rpg.gold5k=1; if((h.level||1)<=5&&(h.gold||0)<5000) h.gold=5000; } return h; }
+function rpgHero(){ const h=STATE.rpg.hero; if(h&&!STATE.rpg.gold5k){ STATE.rpg.gold5k=1; /* 1.179.8: il vecchio regalo di 5000 monete agli eroi di livello basso non viene più dato; il flag resta per compatibilità e l'oro esistente non si tocca */ } return h; }
 function rpgInv(){ return STATE.rpg.inventory; }
 function rpgEquipped(hero, slot){ const id=hero.equipment&&hero.equipment[slot]; return id ? rpgInv().find(i=>i.id===id) : null; }
 
@@ -10108,7 +10142,7 @@ function rpgViewTown(){
       sleeping ? el("div",{class:"rpg-footnote", style:"color:var(--gold2);font-weight:700;text-align:center;margin-bottom:8px"},
         "😴 Sto riposando, non disturbare. ("+rpgSleepRemainingLabel(STATE.rpg.hero)+")") : null,
       scene, grid,
-      el("div",{class:"rpg-checkpoint-note"},"Checkpoint · Profondità "+hero.checkpointDepth+" — riparti da qui"),
+      el("div",{class:"rpg-checkpoint-note"},"Punto di ripartenza: profondità "+hero.checkpointDepth+". Riparti da qui."),
       el("button",{class:"pixel-btn primary", disabled:sleeping, style:"margin-top:8px", onclick:()=>rpgGo("dungeonSelect")},
         sleeping?"😴 Stai riposando...":"Scendi — scegli un dungeon")),
     el("div",{class:"pixel-panel frame-ornate", style:"padding:14px;margin-top:12px"},
@@ -10429,7 +10463,7 @@ function rpgViewGuild(){
   const onCooldown = rpgQuestCooldownActive(STATE.rpg.hero);
   const questBoxes = quests.map(q=>
     el("div",{class:"pixel-stat-box rpg-quest-box"},
-      el("div",{class:"target"},"Caccia: "+q.target),
+      el("div",{class:"target"},"Caccia: "+rpgMonLabel(q.target)),
       el("div",{class:"hud-bar hud-xp", style:"height:12px"}, el("span",{style:"width:"+Math.round(100*q.count/q.needed)+"%"})),
       // Ricompense variabili (richiesta esplicita di Carmine: "missioni con ricompense varie
       // anche in oggetti pozioni equipaggiamento"): mostrate PRIMA di completare la missione,
@@ -10529,7 +10563,7 @@ function rpgViewDungeonSelect(){
       // RPG_DUNGEONS) - una sconfitta qui non si risolve come altrove, meglio che il giocatore lo
       // sappia PRIMA di entrarci, non scoprirlo dopo la prima sconfitta.
       d.lethal ? el("div",{class:"muted small", style:"color:#ffd84e"}, "⚠ Una sconfitta qui annulla subito la discesa in corso: nessuna mezza cura, nessuna resurrezione del Tempio.") : null,
-      el("div",{class:"muted small"}, "Mostri: "+d.pool.join(", ")),
+      el("div",{class:"muted small"}, "Mostri: "+d.pool.map(rpgMonLabel).join(", ")),
       locked ? el("div",{class:"muted small", style:"margin-top:6px"},"Richiede livello "+d.minLevel)
              : resumable
                ? el("div",{},
@@ -11255,7 +11289,7 @@ function rpgViewDungeon(){
         tile("🎒","Zaino","Oggetti",()=>rpgGo("inventory")),
         tile("🧪","Pozione",pots>0?("×"+pots):"finite",rpgUsePotionOutOfCombat,pots<=0||hero.hp>=hero.maxHp,pots>0&&hero.hp<hero.maxHp*0.6),
         tile("🌿","Riposo","erbe "+RPG_SHORT_REST_HERB_COST,rpgShortRest,!canRest),
-        tile("🌾","Farming",farmOn?"attivo":"questo piano",rpgFarmStart,false,farmOn),
+        tile("🌾","Raccolta",farmOn?"attivo":"questo piano",rpgFarmStart,false,farmOn),
         tile("🏠","Hollowmark","in città",()=>{ rpgLog("Torni a Hollowmark; riparti dal checkpoint."); rpgGo("town"); toast("Sei tornato a Hollowmark; riparti dal checkpoint."); }));
     })(),
     rpgAdventureLogPanel(6));
@@ -11507,7 +11541,7 @@ function rpgViewCombat(){
   const content = el("div",{class:"rpg-combat"},
     el("div",{class:"pixel-panel frame-ornate rpg-combat-stage"},
       el("div",{class:"rpg-runic-circle"}),
-      el("div",{class:"rpg-enemy-name"}, (enemy.boss?"👑 ":enemy.elite?"★ ":"")+enemy.name+(enemy.title?(" — "+enemy.title):"")),
+      el("div",{class:"rpg-enemy-name"}, (enemy.boss?"👑 ":enemy.elite?"★ ":"")+rpgMonLabel(enemy.name)+(enemy.title?(" — "+enemy.title):"")),
       el("div",{class:"rpg-chips"},
         el("span",{class:"rpg-chip", title:"Classe armatura del nemico"}, "🛡 CA "+enemy.ac),
         el("span",{class:"rpg-chip", title:"Bonus al tiro per colpire del nemico"}, "⚔ Att +"+(enemy.atk+(enemy.atkDebuff?enemy.atkDebuff.amount:0))),
@@ -11837,7 +11871,7 @@ function rpgViewDungeonEvent(){
 /* ================= SCHEDA PERSONAGGIO ================= */
 function rpgViewCharacter(){
   const hero = rpgDerivedHero(rpgHero(), rpgInv());
-  const slots = [["weapon","⚔","Arma"],["armor","🛡","Armatura"],["helm","🪖","Elmo"],["gloves","🧤","Guanti"],["boots","🥾","Stivali"],["accessory","💍","Accessorio"]];
+  const slots = [["weapon","⚔\uFE0F","Arma"],["armor","🛡\uFE0F","Armatura"],["helm","🪖","Elmo"],["gloves","🧤","Guanti"],["boots","🥾","Stivali"],["accessory","💍","Accessorio"]];
   const hpPct = Math.max(2, Math.round(100*hero.hp/Math.max(1,hero.maxHp)));
   const xpNow = hero.xp - rpgXpFloor(hero.level), xpNeed = rpgXpForLevel(hero.level+1)-rpgXpFloor(hero.level);
   const xpPct = hero.level>=1000 ? 100 : Math.max(2, Math.min(100, Math.round(100*xpNow/Math.max(1,xpNeed))));
@@ -11866,14 +11900,19 @@ function rpgViewCharacter(){
     el("div",{class:"panel-heading"},"Equipaggiamento"), el("div",{class:"rune-divider"}),
     el("div",{class:"rpg-equip-grid"}, ...slots.map(([slot,ic,label])=>{
       const it = rpgEquipped(hero, slot);
-      return el("div",{class:"pixel-stat-box"+(it?"":" empty")},
-        el("div",{class:"rpg-equip-ico"},ic),
-        el("div",{}, el("div",{class:"rpg-equip-label"},label), el("div",{class:"rpg-equip-item"}, it?it.name:"—"),
-          // FIX v1.101.0 (segnalazione Carmine: "non vedo cosa fa e i bonus che mi dà"): la scheda
-          // mostrava solo nome e rarità dell'equip, mai i bonus reali - stessa riga statistiche
-          // usata ora in Zaino/Mercante/Spoglie.
-          it&&rpgItemStatLine(it) ? el("div",{class:"muted small", style:"color:var(--gold2)"}, rpgItemStatLine(it)) : null),
-        it?el("span",{class:"muted small"},RPG_RARITY[it.rarity].label):null);
+      // v1.179.9: scheda compatta (icona a sinistra, nome su max 2 righe, rarita' come etichetta in alto a destra,
+      // bonus e «Insegna» come piccole etichette colorate). Solo visualizzazione: nessun dato di salvataggio toccato.
+      const rar = it&&RPG_RARITY[it.rarity] ? RPG_RARITY[it.rarity] : null;
+      const line = it ? (rpgItemStatLine(it)||"") : "";
+      const chips = line ? line.split(" · ").filter(Boolean).map(t=>el("span",{class:"rpg-eq-chip"+(/Insegna:/.test(t)?" teach":"")}, t)) : [];
+      return el("div",{class:"pixel-stat-box rpg-eq-card"+(it?"":" empty")},
+        el("div",{class:"rpg-eq-ico"},ic),
+        el("div",{class:"rpg-eq-body"},
+          el("div",{class:"rpg-eq-top"},
+            el("span",{class:"rpg-equip-label"},label),
+            rar?el("span",{class:"rpg-eq-rar", style:"color:"+rar.color}, rar.label):null),
+          el("div",{class:"rpg-eq-name"}, it?it.name:"—"),
+          chips.length ? el("div",{class:"rpg-eq-chips"}, ...chips) : null));
     })),
     el("div",{class:"panel-heading", style:"margin-top:12px"},"Talenti"), el("div",{class:"rune-divider"}),
     hero.feats&&hero.feats.length
@@ -11899,7 +11938,7 @@ function rpgViewCharacter(){
     el("div",{class:"panel-heading", style:"margin-top:12px"},"Caratteristiche"), el("div",{class:"rune-divider"}),
     el("div",{class:"rpg-stat-grid"},
       ...["str","dex","con","int","wis","cha"].map(s=>el("div",{class:"pixel-stat-box", style:"padding:8px;text-align:center"}, el("div",{class:"rpg-stat-label"},s.toUpperCase()), el("div",{class:"rpg-stat-val"},hero[s]+" ("+sign(mod(hero[s]))+")")))),
-    el("div",{class:"muted", style:"margin-top:10px;font-size:12px;text-align:center"},"Morti "+hero.deaths+" · Boss abbattuti "+hero.bossesSlain),
+    el("div",{class:"muted", style:"margin-top:10px;font-size:12px;text-align:center"},"Morti "+hero.deaths+" · Capi abbattuti "+hero.bossesSlain),
     el("div",{class:"rpg-danger-zone"},
       el("button",{class:"pixel-btn ghost", onclick:()=>{
         confirmModal("Cancella personaggio",
@@ -18831,7 +18870,7 @@ function viewSettings(){
   // segnalazione "impossibile andare avanti, pulsanti spariti". Ora questi due pulsanti ingrandiscono
   // solo il testo scritto dal narratore (come dice la frase sopra), non più il resto dell'app.
   cRead.append(el("p",{class:"muted",style:"font-size:12px;margin-top:4px"},
-    "Nota: fino alla versione precedente «Grande»/«Molto grande» ingrandivano l'intera app, non solo il testo del narratore — disattivato perché su alcuni Android disallineava i pulsanti dal punto toccato. Per leggere più in grande OVUNQUE nell'app usa il nuovo zoom con due dita, qui sotto."));
+    "«Grande» e «Molto grande» ingrandiscono solo il testo del narratore. Per leggere più in grande in tutta l'app usa lo zoom con due dita, qui sotto."));
   const cbProof=el("input",{type:"checkbox"}); cbProof.checked=(STATE.aiPrefs&&STATE.aiPrefs.proofread)!==false;
   cbProof.onchange=()=>{STATE.aiPrefs=STATE.aiPrefs||{}; STATE.aiPrefs.proofread=cbProof.checked; save();};
   const cbVar=el("input",{type:"checkbox"}); cbVar.checked=(STATE.aiPrefs&&STATE.aiPrefs.variety)!==false;
@@ -36773,6 +36812,7 @@ const lsSet=o=>{ try{ localStorage.setItem(LSK,JSON.stringify(o)); }catch(e){} }
 const hex=buf=>[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
 async function sha256(u8){ return hex(await crypto.subtle.digest("SHA-256",u8)); }
 function fmt(n){ n=Math.max(0,n||0); if(n>=1073741824) return (n/1073741824).toFixed(2).replace(".",",")+" GB"; if(n>=10485760) return Math.round(n/1048576)+" MB"; return (n/1048576).toFixed(n>0&&n<104858?2:1).replace(".",",")+" MB"; }
+function knownFree(){ try{ const c=navigator.connection||navigator.mozConnection||navigator.webkitConnection; return !!(c&&!c.saveData&&(c.type==="wifi"||c.type==="ethernet")); }catch(e){ return false; } }
 function mobileUA(){ try{ return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent); }catch(e){ return false; } }
 function isMetered(){ const c=navigator.connection||navigator.mozConnection||navigator.webkitConnection; if(c){ if(c.saveData) return true; if(c.type==="cellular") return true; if(c.type) return false; } return mobileUA()?null:false; }
 let kind="";
@@ -36849,7 +36889,7 @@ async function run(tier){ if(busy||!man) return false; if(adoptP) await adoptP; 
 function allDone(){ return !!man&&S.haveCount>=S.allCount; }
 function pause(){ adoptStop=true; if(!busy) return; paused=true; try{ ctl.abort(); }catch(e){} }
 function resume(){ if(busy) return; return run(sessionTiers==="essential"&&!optionalWanted()?"essential":"all"); }
-function optionalWanted(){ const L=lsGet(); return L.consent==="yes"||(S.mode==="auto"&&S.metered===false)||(S.mode==="wifi"&&S.metered===false); }
+function optionalWanted(){ const L=lsGet(); return L.consent==="yes"||(S.mode==="auto"&&knownFree())||(S.mode==="wifi"&&S.metered===false); }
 async function decide(){ if(!man||busy) return; if(adoptP) await adoptP; if(!man||busy) return; S.metered=isMetered(); const L=lsGet(); S.mode=L.mode||"auto"; S.consent=L.consent||null; recount();
   const me=missing("essential"), ma=missing("all"); const sizeE=me.reduce((a,f)=>a+f.size,0), sizeA=ma.reduce((a,f)=>a+f.size,0);
   S.needConsent=false;
@@ -36858,7 +36898,8 @@ async function decide(){ if(!man||busy) return; if(adoptP) await adoptP; if(!man
   if(me.length){ if(S.metered!==false&&sizeE>ASK_OVER&&L.consent!=="yes"){ S.needConsent=true; S.status="waiting"; S.msg="Su rete mobile serve la tua conferma: "+fmt(sizeE)+"."; emit(); return; } const ok=await run("essential"); if(!ok) return; }
   const left=missing("all"); if(!left.length) return; const sizeL=left.reduce((a,f)=>a+f.size,0);
   const wifiOk=S.metered===false;
-  if(L.consent==="yes"||(wifiOk&&(S.mode==="auto"||S.mode==="wifi"))){ await run("all"); return; }
+  /* 1.179.8: in modalità automatica le risorse facoltative partono da sole solo se il dispositivo dichiara Wi-Fi o Ethernet; negli altri casi (rete sconosciuta, dati mobili) si chiede una volta, con la dimensione */
+  if(L.consent==="yes"||(wifiOk&&S.mode==="wifi")||(knownFree()&&S.mode==="auto")){ await run("all"); return; }
   if(S.mode==="wifi"){ S.status="waiting"; S.msg="In attesa del Wi-Fi per scaricare "+fmt(sizeL)+"."; emit(); return; }
   if(L.consent==="no"){ S.status="idle"; S.msg="Altre risorse disponibili: "+fmt(sizeL)+"."; emit(); return; }
   S.needConsent=true; S.status="waiting"; S.msg="Altre risorse da scaricare: "+fmt(sizeL)+"."; emit(); }
@@ -36893,7 +36934,7 @@ function panel(){ const box=el("div",{style:"font-size:13px;color:#d9c9a8"});
       act.append(el("button",{class:"pixel-btn ghost",onclick:()=>start(true)},"Controlla aggiornamenti")); }
     box.append(act);
     S.packs.forEach(p=>box.append(el("div",{style:"display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;border-top:1px solid #2a1f14"},el("span",{},p.name+(p.tier==="optional"?" (facoltativo)":"")),el("span",{style:"white-space:nowrap"},fmt(p.haveSize)+" / "+fmt(p.size)))));
-    const mrow=el("label",{style:"display:block;margin-top:10px;font-size:12px"},"Modalità"); const sel=el("select",{style:"display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px 8px;font-size:14px",onchange:()=>setMode(sel.value)}); [["auto","Automatica"],["wifi","Solo con Wi-Fi"],["manual","Manuale"]].forEach(o=>{ const op=el("option",{value:o[0]},o[1]); if(o[0]===S.mode) op.selected=true; sel.append(op); }); mrow.append(sel); box.append(mrow); box.append(el("p",{style:"margin:4px 0 0;font-size:11px;color:#8d7b5c"},S.mode==="manual"?"Scarichi tu, quando vuoi.":S.mode==="wifi"?"Scarica tutto solo quando sei su Wi-Fi.":"Scarica tutto da solo quando la rete non è a consumo."));
+    const mrow=el("label",{style:"display:block;margin-top:10px;font-size:12px"},"Modalità"); const sel=el("select",{style:"display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px 8px;font-size:14px",onchange:()=>setMode(sel.value)}); [["auto","Automatica"],["wifi","Solo con Wi-Fi"],["manual","Manuale"]].forEach(o=>{ const op=el("option",{value:o[0]},o[1]); if(o[0]===S.mode) op.selected=true; sel.append(op); }); mrow.append(sel); box.append(mrow); box.append(el("p",{style:"margin:4px 0 0;font-size:11px;color:#8d7b5c"},S.mode==="manual"?"Scarichi tu, quando vuoi.":S.mode==="wifi"?"Scarica tutto solo quando sei su Wi-Fi.":"Scarica tutto da solo se il dispositivo è su Wi-Fi; se non lo sa, ti chiede conferma una volta."));
     if(S.quota) box.append(el("p",{style:"margin:8px 0;font-size:11px;color:#8d7b5c"},"Spazio usato dall'app: "+fmt(S.usage)+" (limite concesso dal sistema: "+fmt(S.quota)+")"+(S.persisted?" · archiviazione protetta":"")+"."));
     box.append(el("button",{class:"pixel-btn ghost",style:"margin-top:4px",onclick:()=>{ if(box.__arm){ clearAll(); box.__arm=false; } else { box.__arm=true; box.querySelector("[data-del]").textContent="Tocca ancora per eliminare"; } },"data-del":"1"},"Elimina le risorse scaricate")); };
   draw(); const un=subscribe(()=>{ if(!document.body.contains(box)){ un(); return; } if(box.__lock) return; draw(); }); return box; }
@@ -36907,16 +36948,21 @@ function openSheet(){ if(sheet) return; sheet=el("div",{style:"position:fixed;in
   inner.append(panel()); sheet.append(inner); document.body.append(sheet); }
 function pillDraw(){ const show=S.supported&&!document.querySelector(".boot-splash")&&!document.querySelector(".tac-root")&&(S.status==="downloading"||S.status==="paused"||S.status==="error"||(S.status==="waiting"&&S.needConsent));
   if(!show){ if(pill){ pill.remove(); pill=null; } return; }
-  if(!pill){ pill=el("button",{"aria-label":"Risorse in download",style:"position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:9000;background:#150c09;border:2px solid #8a6638;color:#e9dcc2;border-radius:20px;padding:6px 12px;font-size:12px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5)",onclick:()=>{ if(S.needConsent) prompt(); else openSheet(); }}); document.body.append(pill); }
-  pill.style.bottom=(window.innerWidth<=900?"calc(78px + env(safe-area-inset-bottom,0px))":"calc(10px + env(safe-area-inset-bottom,0px))");
-  const t=S.status==="downloading"?("Risorse "+pct()+"% · "+fmt(S.reqDone)+" / "+fmt(S.reqSize)):S.status==="paused"?"Risorse in pausa":S.status==="waiting"?("Risorse da scaricare: "+fmt(S.allSize-S.haveSize)):"Risorse: riprova"; pill.textContent="📦 "+t; }
+  if(!pill){ pill=el("button",{"aria-label":"Risorse in download",style:"position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:9000;background:#150c09;border:1px solid #8a6638;color:#e9dcc2;border-radius:20px;padding:3px 9px;font-size:11px;line-height:1.3;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5);transition:opacity .3s",onclick:()=>{ if(S.needConsent) prompt(); else openSheet(); }}); pill._t0=Date.now(); document.body.append(pill); }
+  pill.style.bottom=(window.innerWidth<=900?"calc(84px + env(safe-area-inset-bottom,0px))":"calc(10px + env(safe-area-inset-bottom,0px))");
+  /* 1.179.8: durante il download normale resta un indicatore piccolo con la percentuale e dopo 6 secondi diventa un puntino; il testo completo compare solo se serve un'azione (pausa, errore, conferma) */
+  const calm=S.status==="downloading"; const t=calm?(pct()+"%"):S.status==="paused"?"Risorse in pausa":S.status==="waiting"?("Risorse da scaricare: "+fmt(S.allSize-S.haveSize)):"Risorse: riprova";
+  const dot=calm&&Date.now()-(pill._t0||0)>6000;
+  pill.setAttribute("aria-label","Risorse in download, "+pct()+"%"); pill.title="Risorse "+pct()+"% · "+fmt(S.reqDone)+" / "+fmt(S.reqSize);
+  pill.style.opacity=dot?".55":"1"; pill.style.padding=dot?"2px 6px":"3px 9px";
+  pill.textContent=dot?"📦":"📦 "+t; }
 let promptEl=null;
 function prompt(){ if(promptEl||document.querySelector(".boot-splash")) return; const left=missing("all").reduce((a,f)=>a+f.size,0); const mt=S.metered;
   promptEl=el("div",{style:"position:fixed;inset:0;z-index:10002;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px"});
   const b=el("div",{style:"max-width:420px;background:#150c09;border:2px solid #8a6638;border-radius:12px;padding:16px;color:#e9dcc2"});
   b.append(el("h3",{class:"rpg-title",style:"margin:0 0 8px"},"Scarico le risorse complete?"));
   b.append(el("p",{style:"margin:6px 0;font-size:13px"},"Illustrazioni, suoni e modelli 3D: "+fmt(left)+" in tutto. Si scaricano una volta sola e poi funzionano anche senza rete."));
-  b.append(el("p",{style:"margin:6px 0;font-size:12px;color:#b8a888"},mt===true?"Sei su una rete a consumo: i dati mobili possono costare.":"Non riesco a capire se sei su una rete a consumo."));
+  b.append(el("p",{style:"margin:6px 0;font-size:12px;color:#b8a888"},mt===true?"Sei su una rete a consumo: i dati mobili possono costare.":"Non so se sei su Wi-Fi o su dati mobili: scegli tu. Quello che hai già scaricato resta com'è."));
   const row=el("div",{style:"display:flex;flex-direction:column;gap:8px;margin-top:10px"});
   const done=a=>{ promptEl.remove(); promptEl=null; answer(a); };
   row.append(el("button",{class:"pixel-btn",onclick:()=>done("yes")},"Scarica ora ("+fmt(left)+")"),el("button",{class:"pixel-btn ghost",onclick:()=>done("wifi")},"Solo quando sono su Wi-Fi"),el("button",{class:"pixel-btn ghost",onclick:()=>done("no")},"Non ora"));
@@ -41429,7 +41475,7 @@ function companionRollPanel(c,d){
   function selectFaces(f){
     dieFaces=f;
     typeEls.forEach((s,i)=>s.classList.toggle("active",dieOptions[i]===f));
-    label.textContent=`Tocca "Lancia il dado" per tirare ${dieQty}d${f}`;
+    label.textContent=`Tocca «Lancia il dado» per tirare ${dieQty}d${f}`;
     advToggle.style.display=(f===20)?"flex":"none";
     if(f!==20 && advMode!=="normal"){ advMode="normal"; Object.values(advBtns).forEach(x=>x.classList.remove("active")); advBtns.normal.classList.add("active"); }
   }
@@ -54859,7 +54905,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.179.7";
+var ROLLONE_CONTENT_VERSION = "1.179.9";
 // ROLLONE_CONTENT_VERSION = "1.109.12"; // v1.109.12 (28/11): +176 mostri con illustrazione dedicata (934 su 960), tra cui Aclazotz, Purphoros, Rakdos, Sheoldred, Sorin, Teferi, Ugin, Valgavoth, Vraska, Xenagos
 // ROLLONE_CONTENT_VERSION = "1.109.11"; // v1.109.11 (28/11): +109 mostri con illustrazione dedicata (758 su 960), tra cui Akroma Angelo dell'Ira, Arcidiavolo della Disperazione, Behemoth delle Rune Nere, Colosso di ferro dimenticato, Rhonas il Signore Selvaggio, Primordiale Sepolcrale e molti altri. Lotto rilasciato su richiesta di Carmine.
 // // v1.109.3 (11/11): corretti 14 nomi di mostri SRD con categoria incollata al nome senza separatore (es. MummieMummia ora Mummia, ScheletriScheletro ora Scheletro, MaghiMago ora Mago); i salvataggi con i vecchi nomi continuano a funzionare tramite LEGACY_MONSTER_NAMES/monLegacyName.
