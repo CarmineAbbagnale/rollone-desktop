@@ -1,0 +1,54 @@
+{
+ "schemaVersion": 1,
+ "package": "mythrender-libs",
+ "releaseId": "libs-1.181.0",
+ "integrityAlgorithm": "sha256",
+ "libs": [
+  {
+   "id": "bestiario-esteso",
+   "name": "Bestiario esteso",
+   "version": "1.0.0",
+   "schemaVersion": 1,
+   "contentRevision": 1,
+   "path": "bestiario-esteso/releases/1.0.0/data.json",
+   "size": 567224,
+   "gzip": 98644,
+   "sha256": "f981587667ab954134a5089f426e80d9a42b26968862d00278b947b16548c424",
+   "count": 560,
+   "key": "n",
+   "global": "MONSTERS_HOMEBREW",
+   "deps": [],
+   "minAppVersion": "1.180.0",
+   "maxAppVersion": null,
+   "license": "original",
+   "fallback": {
+    "count": 30,
+    "size": 33013,
+    "note": "signori oscuri dei domini e mostri citati dalle avventure incorporate"
+   }
+  },
+  {
+   "id": "oggetti-tesori",
+   "name": "Oggetti e tesori",
+   "version": "1.0.0",
+   "schemaVersion": 1,
+   "contentRevision": 1,
+   "path": "oggetti-tesori/releases/1.0.0/data.json",
+   "size": 183959,
+   "gzip": 46873,
+   "sha256": "11d311c0cc6c8485ecaafd40306ec19f8983201a918634da618b4c9c76a32c20",
+   "count": 449,
+   "key": "n",
+   "global": "TREASURE",
+   "deps": [],
+   "minAppVersion": "1.180.0",
+   "maxAppVersion": null,
+   "license": "original",
+   "fallback": {
+    "count": 22,
+    "size": 9272,
+    "note": "un tesoro per ogni coppia categoria e rarità"
+   }
+  }
+ ]
+}
