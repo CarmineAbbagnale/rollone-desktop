@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "package": "mythrender-hollowmark",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "channel": "stable",
   "minAppVersion": "1.178.3",
   "maxAppVersion": null,
@@ -11,12 +11,12 @@
   "files": [
     {
       "path": "tactics.bundle.js",
-      "size": 763959,
-      "sha256": "0a3e3d1e5003dc94e95a82655e2fb795680d5d6f7c525c2e1d6901c889a24331"
+      "size": 798361,
+      "sha256": "e0a45244e7e494b0e61bf308c52812bf465c2a566aea2391fe516218270f0bed"
     }
   ],
-  "totalSize": 763959,
+  "totalSize": 798361,
   "publishedAt": "2026-12-25",
-  "releaseNotes": "Scene di campo alla locanda (24 dialoghi che crescono con la storia), diario dell'eroe, 30 commissioni secondarie nei 12 luoghi con leggi, elite e premi di oro e reputazione. Nessuna modifica ai salvataggi.",
+  "releaseNotes": "Il tempo entra nel mondo: calendario di 12 mesi e 4 stagioni, alba, giorno, tramonto e notte, meteo deterministico per luogo, viaggi che durano di più con tempesta o neve, incontri più frequenti di notte, negozi chiusi di notte, giorno di mercato con sconti, 12 feste annuali, banditore e eventi stagionali. Nessuna modifica ai salvataggi.",
   "integrityAlgorithm": "sha256"
 }
