@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "package": "mythrender-hollowmark",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "channel": "stable",
   "minAppVersion": "1.178.3",
   "maxAppVersion": null,
@@ -11,12 +11,12 @@
   "files": [
     {
       "path": "tactics.bundle.js",
-      "size": 424594,
-      "sha256": "1dc2328823df5c18ad8cd92e46554052b9a908dd091dace5d375eb9d8b9ddfa6"
+      "size": 425036,
+      "sha256": "0f84c2a4a9b24e058d9dccc1f07e1579430c0800eeb0bc3a374e26bb997e71df"
     }
   ],
-  "totalSize": 424594,
+  "totalSize": 425036,
   "publishedAt": "2026-12-25",
-  "releaseNotes": "Portata e movimento: anteprima del percorso con costo, passi e quota di arrivo; profilo di portata e dislivello delle abilità. Nessuna modifica a regole o salvataggi.",
+  "releaseNotes": "Compagnia: ritratto dell'eroe e delle reclute coerente con il resto dell'app (stessa illustrazione). Nessuna modifica a regole o salvataggi.",
   "integrityAlgorithm": "sha256"
 }
