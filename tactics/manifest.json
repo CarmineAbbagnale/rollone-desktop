@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "package": "mythrender-hollowmark",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "channel": "stable",
   "minAppVersion": "1.178.3",
   "maxAppVersion": null,
@@ -11,12 +11,12 @@
   "files": [
     {
       "path": "tactics.bundle.js",
-      "size": 421132,
-      "sha256": "e44fa72f4bcc354de8355cc9c9ce0f7208b1da9b493ef7b1a6b6901d781b5660"
+      "size": 424594,
+      "sha256": "1dc2328823df5c18ad8cd92e46554052b9a908dd091dace5d375eb9d8b9ddfa6"
     }
   ],
-  "totalSize": 421132,
-  "publishedAt": "2026-12-24",
-  "releaseNotes": "Prima estrazione: stesso motore della 1.178.2, nessuna modifica di regole o salvataggi.",
+  "totalSize": 424594,
+  "publishedAt": "2026-12-25",
+  "releaseNotes": "Portata e movimento: anteprima del percorso con costo, passi e quota di arrivo; profilo di portata e dislivello delle abilità. Nessuna modifica a regole o salvataggi.",
   "integrityAlgorithm": "sha256"
 }
