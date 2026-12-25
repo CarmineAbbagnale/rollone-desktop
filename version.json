@@ -1,10 +1,10 @@
 {
-  "version": "1.179.10",
+  "version": "1.180.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "81807b4944cb9504bfcb65733330a1eb8837d94aaa0547847967758ae5b71888",
+  "sha256": "7819ce749bebbf4bfb3d471a3c4801dd5865223815f936221e38710f2de2a481",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.179.10: il mondo vivente di Hollowmark è più chiaro. I bottoni della bottega e della finestra «Mentre eri via» hanno lo stile del gioco, gli errori di rete sono scritti in italiano, i tempi compaiono sempre come giorni di gioco e ore, e la data della campagna si distingue da quella del mondo. La cronaca non si riempie più di rinunce ripetute. Nelle armi leggendarie non c'è più il suffisso «(Arma)». Con il pacchetto tattico 1.10.2 la griglia di battaglia si centra meglio sui telefoni stretti. Salvataggi invariati."
+    "notice": "Novità 1.180.0: il dungeon è rifatto. Luci e ombre vere, torce, colonne, barili e casse che si spingono, forzieri, altari e mostri visibili a distanza, scena quasi a tutto schermo. L'ingresso è una stanza sicura: dopo una ritirata i mostri perdono le tue tracce. L'esperienza della raccolta arriva a tutta la Compagnia e i talenti in sospeso si scelgono da ogni schermata. Nella scheda Eroe c'è «Ottimizza personaggio». Il vecchio combattimento uno contro uno è stato tolto. Zaino ed equipaggiamento veloci anche con centinaia di oggetti. Nuova grafica per città, zaino, botteghe e scheda. Salvataggi invariati."
   }
 }
