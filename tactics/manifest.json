@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.10.1",
+ "version": "1.10.2",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 957531,
-   "sha256": "a3baad39d8898842432e55c914ad93348e6ad3b1e286e192886733fd0358a01b"
+   "size": 959866,
+   "sha256": "8be7f52af88b64765d3302d297e62aa21c14fb05710d4621eb15fe65ff48f837"
   }
  ],
- "totalSize": 957531,
+ "totalSize": 959866,
  "publishedAt": "2026-12-25",
- "releaseNotes": "Rifiniture alla Battaglia di Hollowmark: la griglia si centra tenendo conto dei comandi su telefono, il banner di vittoria e sconfitta si legge bene, la barra dell'iniziativa si svuota a fine scontro, i luoghi del Mondo hanno il nome corretto (città), la data è completa, qualche termine inglese è tradotto e il testo del banditore è corretto. Salvataggi: nessun campo cambiato.",
+ "releaseNotes": "Rifiniture al mondo vivente di Hollowmark: i bottoni della bottega e di «Mentre eri via» hanno lo stile del gioco, gli errori di rete sono in italiano, i tempi sono sempre scritti come «giorni di gioco, circa ore», la data della campagna e quella del mondo si distinguono, la cronaca non si riempie di rinunce ripetute e su telefono stretto l'eroe non resta attaccato al bordo. Salvataggi: nessun campo cambiato.",
  "integrityAlgorithm": "sha256"
 }
