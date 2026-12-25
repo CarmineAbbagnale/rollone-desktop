@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "package": "mythrender-hollowmark",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "channel": "stable",
   "minAppVersion": "1.178.3",
   "maxAppVersion": null,
@@ -11,12 +11,12 @@
   "files": [
     {
       "path": "tactics.bundle.js",
-      "size": 425036,
-      "sha256": "0f84c2a4a9b24e058d9dccc1f07e1579430c0800eeb0bc3a374e26bb997e71df"
+      "size": 426757,
+      "sha256": "484a25a188d5646568513702888fa0aca463669dbf1f45c7d14daf8e93f165bf"
     }
   ],
-  "totalSize": 425036,
+  "totalSize": 426757,
   "publishedAt": "2026-12-25",
-  "releaseNotes": "Compagnia: ritratto dell'eroe e delle reclute coerente con il resto dell'app (stessa illustrazione). Nessuna modifica a regole o salvataggi.",
+  "releaseNotes": "Tempo di battaglia: nuovo stato Accelerato (+3 velocità per 3 attivazioni) con le abilità Celerità e Passo Lesto; la barra dei turni mostra le frecce di velocità e prevede la scadenza degli stati. Nessuna modifica ai salvataggi.",
   "integrityAlgorithm": "sha256"
 }
