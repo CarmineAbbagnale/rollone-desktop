@@ -1,10 +1,10 @@
 {
-  "version": "1.179.4",
+  "version": "1.179.5",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "9be6c593d96d94e0d34415e600d3a03791e317eab644f68e6bb75941d5c90525",
+  "sha256": "43755c5235c7758e2720733e7a82bc9038eedb2b46ae55962d4c406e13cf158c",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.179.4 (beta): download automatico delle risorse all'avvio (illustrazioni, suoni e modelli 3D) con la quantità di dati sempre visibile in MB o GB, pausa e ripresa, e conferma solo se sei su rete mobile. Nuova intro con emblema, scritta e sito mythrender.it. Salvataggi invariati."
+    "notice": "Novità 1.179.5: correzioni grafiche. Interruttori delle Impostazioni, rettangoli del Compendio allineati al testo, anteprima della specie, GS accanto al nome nel Bestiario, barra in alto opaca, ritratto coerente nella Compagnia. Salvataggi invariati."
   }
 }

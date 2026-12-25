@@ -4017,6 +4017,31 @@ button.rpg-comp-card:active{transform:scale(.98)}
   #app input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),#app select,.rpg-root select,.rpg-root input:not([type=checkbox]):not([type=radio]){min-height:44px}
   .tac-root .tac-ctu{min-width:44px}
 }</style>
+<style id="mr-fix-1179-5">
+/* 1.179.5: correzioni grafiche da segnalazioni su telefono */
+.mr-settings-group input[type=checkbox],[data-theme="dark"] .mr-settings-group input[type=checkbox]{-webkit-appearance:none!important;appearance:none!important;display:inline-block!important;position:relative!important;box-sizing:border-box!important;width:48px!important;height:28px!important;min-width:48px!important;min-height:28px!important;flex:0 0 48px!important;margin:0 8px 0 0!important;padding:0!important;border-radius:20px!important;background:#080D16!important;border:1px solid #596477!important;box-shadow:inset 0 2px 5px #0009!important}
+.mr-settings-group input[type=checkbox]::after,[data-theme="dark"] .mr-settings-group input[type=checkbox]::after{content:""!important;position:absolute!important;top:3px!important;left:3px!important;width:20px!important;height:20px!important;border-radius:50%!important;display:block!important;background:linear-gradient(#E3E5E9,#8992A0)!important;box-shadow:0 2px 4px #0009!important;transition:transform .18s}
+.mr-settings-group input[type=checkbox]:checked,[data-theme="dark"] .mr-settings-group input[type=checkbox]:checked{background:#6C542D!important;border-color:#C7A45C!important}
+.mr-settings-group input[type=checkbox]:checked::after,[data-theme="dark"] .mr-settings-group input[type=checkbox]:checked::after{transform:translateX(20px)!important;background:linear-gradient(#FFF0C8,#C7A45C)!important;width:20px!important;height:20px!important;border-radius:50%!important}
+.mr-settings-group label:has(>input[type=checkbox]){align-items:center;min-height:44px;line-height:1.35}
+#app .pill:not(button):not([style*="cursor:pointer"]),#modalRoot .pill:not(button):not([style*="cursor:pointer"]){min-height:0!important;line-height:1.3!important;padding:3px 10px!important;vertical-align:middle;white-space:nowrap}
+#app h4 .pill,#app h3 .pill,#modalRoot h4 .pill{vertical-align:middle;margin-left:8px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.mr-monster-card{container-type:inline-size}
+.mr-monster-title{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-items:end}
+.mr-monster-title .mr-title-row{display:contents}
+.mr-monster-title .mr-title-row h2{grid-column:1;grid-row:1;min-width:0;overflow-wrap:normal;word-break:normal;font-size:15px;font-size:clamp(11px,calc((100cqw - 84px) / (var(--nl,8) * .74)),20px)}
+.mr-monster-title .mr-cr-rating{position:static;grid-column:2;grid-row:1;flex:none;padding:3px 6px;font-size:10px;line-height:1.2;margin-bottom:2px;border-radius:5px;white-space:nowrap}
+.mr-monster-title p{grid-column:1 / -1;grid-row:2}
+.mr-tb .mr-monster-title .mr-title-row h2{grid-column:1 / -1;font-size:clamp(11px,calc((100cqw - 24px) / (var(--nl,8) * .74)),20px)}
+.mr-tb .mr-monster-title .mr-cr-rating{grid-row:2;align-self:end;margin:0}
+.mr-tb .mr-monster-title p{grid-column:1;grid-row:2}
+.mr-tc .mr-monster-title .mr-title-row h2{overflow-wrap:anywhere}
+@media(max-width:900px){
+ html body aside.sidebar{background:#080B13!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ #mrSearchBtn{width:44px!important;min-width:44px;height:44px;margin:0 4px!important;padding:0!important;font-size:20px!important;line-height:1;display:inline-flex!important;align-items:center;justify-content:center}
+ #mrSearchBtn .mr-lbl,#mrSearchBtn .mr-kbd{display:none!important}
+}
+</style>
 </head>
 <body>
 <div id="boot-cover" style="position:fixed;inset:0;z-index:2147483000;background:#070504;display:flex;align-items:center;justify-content:center"><div style="font:700 clamp(28px,6vw,48px) Georgia,serif;letter-spacing:.08em;color:#e9dcc2;opacity:.9">&#9876; Mythrender</div></div><script>setTimeout(function(){var c=document.getElementById("boot-cover");if(c)c.remove()},12000)</script>
@@ -7116,7 +7141,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.179.4"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.179.5"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -36870,6 +36895,7 @@ function openSheet(){ if(sheet) return; sheet=el("div",{style:"position:fixed;in
 function pillDraw(){ const show=S.supported&&!document.querySelector(".boot-splash")&&!document.querySelector(".tac-root")&&(S.status==="downloading"||S.status==="paused"||S.status==="error"||(S.status==="waiting"&&S.needConsent));
   if(!show){ if(pill){ pill.remove(); pill=null; } return; }
   if(!pill){ pill=el("button",{"aria-label":"Risorse in download",style:"position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:9000;background:#150c09;border:2px solid #8a6638;color:#e9dcc2;border-radius:20px;padding:6px 12px;font-size:12px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5)",onclick:()=>{ if(S.needConsent) prompt(); else openSheet(); }}); document.body.append(pill); }
+  pill.style.bottom=(window.innerWidth<=900?"calc(78px + env(safe-area-inset-bottom,0px))":"calc(10px + env(safe-area-inset-bottom,0px))");
   const t=S.status==="downloading"?("Risorse "+pct()+"% · "+fmt(S.reqDone)+" / "+fmt(S.reqSize)):S.status==="paused"?"Risorse in pausa":S.status==="waiting"?("Risorse da scaricare: "+fmt(S.allSize-S.haveSize)):"Risorse: riprova"; pill.textContent="📦 "+t; }
 let promptEl=null;
 function prompt(){ if(promptEl||document.querySelector(".boot-splash")) return; const left=missing("all").reduce((a,f)=>a+f.size,0); const mt=S.metered;
@@ -40970,7 +40996,7 @@ function viewSheet(){
   // Tratti di specie (cliccabili)
   ftCard.append(el("div",{class:"section-title",style:"margin-top:12px;font-size:14px"},"Tratti di specie",el("span",{class:"ln"})));
   (SPECIES[c.race]?.traits||[]).forEach(t=>ftCard.append(el("div",{class:"list-line",style:"cursor:pointer",
-    onclick:()=>modal(t.n,el("p",{style:"line-height:1.5"},t.d))},el("span",{},"⬥ "+t.n))));
+    onclick:()=>modal(t.n,el("div",{},mrSpeciesPreview(c.race),el("p",{style:"line-height:1.5"},t.d)))},el("span",{},"⬥ "+t.n))));
   if(!SPECIES[c.race]) ftCard.append(el("div",{class:"muted",style:"font-size:12px"},"Specie non standard: "+(c.race||"·")));
   else{ const rOrig=getSpeciesOrigin(c.race);
     if(!rOrig.whollyHomebrew) ftCard.append(el("p",{class:"muted",style:"font-size:12px;margin-top:4px"},
@@ -45862,16 +45888,17 @@ function mrTypeCls(t){ const k=String(t||"").toLowerCase().trim(); let f=MR_TYPE
 function mrRarCls(r){ const k=String(r||"").toLowerCase().trim(); const m={comune:"common",common:"common","non comune":"uncommon",uncommon:"uncommon",raro:"rare",rara:"rare",rare:"rare","molto raro":"very-rare","molto rara":"very-rare","very rare":"very-rare",leggendario:"legendary",leggendaria:"legendary",legendary:"legendary",artefatto:"artifact",artifact:"artifact"}; return "mr-rarity-"+(m[k]||"common"); }
 const MR_STAT_SVG={ca:'<path d="M12 3 20 7v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/>',pf:'<path d="M12 21s-8-4.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.5-8 11-8 11z"/>',vel:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
 function mrStat(k,val,lab){ const s=el("span",{class:"mr-stat"}); s.innerHTML='<svg viewBox="0 0 24 24">'+MR_STAT_SVG[k]+'</svg>'; s.append(el("b",{},String(val)),el("small",{},lab)); return s; }
+function mrFitTitle(card){ try{ const h=card.querySelector(".mr-monster-title h2"); if(!h||typeof ResizeObserver==="undefined") return; const ro=new ResizeObserver(()=>{ card.classList.remove("mr-tb","mr-tc"); if(h.scrollWidth>h.clientWidth){ card.classList.add("mr-tb"); if(h.scrollWidth>h.clientWidth) card.classList.add("mr-tc"); } }); ro.observe(card); }catch(e){} }
 function mrMonsterCard(m,isLegend,onopen,iconHtml,url){
   const art=el("div",{class:"mr-monster-art"});
   const fb=()=>{ const ic=el("div",{class:"mr-art-icon"}); ic.innerHTML=iconHtml; art.prepend(ic); };
   if(url){ art.classList.add("is-loading"); const im=el("img",{src:url,alt:m.n,loading:"lazy",decoding:"async"}); im.onload=()=>art.classList.remove("is-loading"); im.onerror=()=>{ art.classList.remove("is-loading"); im.remove(); fb(); }; art.append(im); if(im.complete&&im.naturalWidth) art.classList.remove("is-loading"); } else fb();
-  art.append(el("div",{class:"mr-art-gradient"}),el("span",{class:"mr-cr-rating"},"GS "+m.cr));
+  art.append(el("div",{class:"mr-art-gradient"}));
   if(m._homebrew) art.append(el("span",{class:"mr-hb-tag"},"Homebrew"));
-  art.append(el("div",{class:"mr-monster-title"},el("h2",{},m.n),el("p",{},(m.type||"")+" · "+(m.size||""))));
+  art.append(el("div",{class:"mr-monster-title"},el("div",{class:"mr-title-row"},el("h2",{style:"--nl:"+Math.max(5,...String(m.n).split(/[\s\-\/]+/).map(w=>w.length))},m.n),el("span",{class:"mr-cr-rating"},"GS "+m.cr)),el("p",{},(m.type||"")+" · "+(m.size||""))));
   const sp=String(m.speed||"").split(",")[0].trim()||"·";
   const st=el("div",{class:"mr-monster-stats"},mrStat("ca",m.ac,"CA"),mrStat("pf",m.hp,"PF"),mrStat("vel",sp,"Vel."));
-  return el("div",{class:"mr-monster-card "+mrTypeCls(m.type)+(isLegend?" is-legend":""),role:"button",tabindex:"0","aria-label":"Apri la scheda di "+m.n,onkeydown:e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); onopen(); } },onclick:e=>{ if(ghostTap(e,700)) return; onopen(); }},art,st);
+  const _card=el("div",{class:"mr-monster-card "+mrTypeCls(m.type)+(isLegend?" is-legend":""),role:"button",tabindex:"0","aria-label":"Apri la scheda di "+m.n,onkeydown:e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); onopen(); } },onclick:e=>{ if(ghostTap(e,700)) return; onopen(); }},art,st); mrFitTitle(_card); return _card;
 }
 function mrSpellCard(s,onopen){
   const comp=String(s.comp||""), fl=[];
@@ -46008,6 +46035,7 @@ function compSelect(label,val,opts,onch,onchange,fmt){
 /* 1.141.0: filtri incantesimi combinabili */
 function spSchool(x){ x=String(x||""); return x==="Negromanzia"?"Necromanzia":x; }
 function spCastKind(t){ t=String(t||"").toLowerCase(); if(/^(1 )?azione bonus/.test(t)) return "bonus"; if(/^reazione/.test(t)) return "reazione"; if(/^(1 )?azione/.test(t)) return "azione"; return "lungo"; }
+function mrSpeciesPreview(name){ try{ const im=artImg(artSlug("specie",name),200,"margin:0 auto 12px;max-width:100%"); return im||document.createDocumentFragment(); }catch(e){ return document.createDocumentFragment(); } }
 function viewCompendium(){
   const wrap=el("div",{class:"grid"});
   wrap.append(el("h2",{style:"color:var(--gold2)"},"📜 Compendio"));
@@ -46059,7 +46087,7 @@ function viewCompendium(){
     // nelle altre tab del Compendio (Talenti/Oggetti/Incantesimi/Privilegi/Abilità).
     Object.entries(SPECIES).sort((a,b)=>a[0].localeCompare(b[0],"it")).forEach(([name,s])=>{
       list.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>{
-        modal(name,el("div",{},el("p",{},el("span",{class:"pill"},"Taglia "+s.size),el("span",{class:"pill",style:"margin-left:6px"},"Velocità "+s.speed+"m")),
+        modal(name,el("div",{},mrSpeciesPreview(name),el("p",{style:"text-align:center"},el("span",{class:"pill"},"Taglia "+s.size),el("span",{class:"pill",style:"margin-left:6px"},"Velocità "+s.speed+"m")),
           ...s.traits.map(t=>el("p",{},el("b",{},t.n+". "),t.d))));}},
         el("span",{style:"display:flex;align-items:center;gap:10px"},artThumb(artSlug("specie",name))||el("span",{},s.icon+" "),name),el("span",{class:"muted",style:"font-size:12px"},s.size+" · "+s.traits.length+" tratti")));
     });
@@ -54817,7 +54845,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.179.4";
+var ROLLONE_CONTENT_VERSION = "1.179.5";
 // ROLLONE_CONTENT_VERSION = "1.109.12"; // v1.109.12 (28/11): +176 mostri con illustrazione dedicata (934 su 960), tra cui Aclazotz, Purphoros, Rakdos, Sheoldred, Sorin, Teferi, Ugin, Valgavoth, Vraska, Xenagos
 // ROLLONE_CONTENT_VERSION = "1.109.11"; // v1.109.11 (28/11): +109 mostri con illustrazione dedicata (758 su 960), tra cui Akroma Angelo dell'Ira, Arcidiavolo della Disperazione, Behemoth delle Rune Nere, Colosso di ferro dimenticato, Rhonas il Signore Selvaggio, Primordiale Sepolcrale e molti altri. Lotto rilasciato su richiesta di Carmine.
 // // v1.109.3 (11/11): corretti 14 nomi di mostri SRD con categoria incollata al nome senza separatore (es. MummieMummia ora Mummia, ScheletriScheletro ora Scheletro, MaghiMago ora Mago); i salvataggi con i vecchi nomi continuano a funzionare tramite LEGACY_MONSTER_NAMES/monLegacyName.
