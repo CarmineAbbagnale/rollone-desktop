@@ -1,10 +1,10 @@
 {
-  "version": "1.179.9",
+  "version": "1.179.10",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "f5f1303e08734acbfb2bae215eba1fd1f372972806d832a23341b6c5697a47fe",
+  "sha256": "81807b4944cb9504bfcb65733330a1eb8837d94aaa0547847967758ae5b71888",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.179.9: la scheda Eroe mostra l'equipaggiamento in carte compatte che non escono più dallo schermo, con rarità e bonus leggibili. il download delle risorse da 216 MB parte da solo solo con Wi-Fi riconosciuto, altrimenti chiede conferma con la dimensione. I nuovi eroi partono con 100 monete invece di 5000 (gli eroi già creati non cambiano). Indicatore delle risorse più piccolo, messaggi brevi in alto, titolo della home e luna del Dungeon della Discesa sistemati, barra di navigazione centrata su desktop, testi in italiano più chiari. Salvataggi invariati."
+    "notice": "Novità 1.179.10: il mondo vivente di Hollowmark è più chiaro. I bottoni della bottega e della finestra «Mentre eri via» hanno lo stile del gioco, gli errori di rete sono scritti in italiano, i tempi compaiono sempre come giorni di gioco e ore, e la data della campagna si distingue da quella del mondo. La cronaca non si riempie più di rinunce ripetute. Nelle armi leggendarie non c'è più il suffisso «(Arma)». Con il pacchetto tattico 1.10.2 la griglia di battaglia si centra meglio sui telefoni stretti. Salvataggi invariati."
   }
 }
