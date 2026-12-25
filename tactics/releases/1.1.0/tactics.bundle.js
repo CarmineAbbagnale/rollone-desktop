@@ -1,0 +1,4080 @@
+/*TAC_CORE_BEGIN*/
+var MRTAC_CORE=(function(){
+"use strict";
+const TAC_VERSION = 1;
+
+/* ---------- RNG deterministico (mulberry32): una sola fonte di casualita' ---------- */
+function tacRng(seed){
+  let a = seed >>> 0;
+  const f = function(){
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+  f.get = () => a;                 // stato interno: si salva nel salvataggio per riprendere a meta' battaglia
+  f.set = v => { a = v >>> 0; };
+  return f;
+}
+
+/* ---------- Scala di potenza (regge fino a livello 1000) ---------- */
+const tacP = L => Math.pow((Math.max(1, L) + 15) / 20, 0.7);          // P(5)=1
+const tacC = S => Math.sqrt(10 * Math.max(1, S));                      // rendimenti decrescenti: C(10)=10
+
+/* ---------- Elementi, famiglie, terreni, stati ---------- */
+const TAC_ELEMENTS = ["fisico","fiamma","gelo","fulmine","marea","radice","morte","luce","ombra"];
+/* affinita': 1.5 debolezza, 0.5 resistenza, 0 immune, -0.5 assorbe (cura meta' del danno) */
+const TAC_FAMILY_AFFINITY = {
+  "Umanoidi":   {},
+  "Bestie":     {fiamma:1.5, radice:0.5},
+  "Non Morti":  {luce:1.5, fiamma:1.5, morte:-0.5, ombra:0.5, gelo:0.5},
+  "Demoni":     {luce:1.5, marea:1.5, fiamma:0, ombra:0.5},
+  "Costrutti":  {fulmine:1.5, marea:0.5, morte:0, radice:0.5},
+  "Elementali": {marea:1.5, gelo:1.5, fiamma:-0.5, fulmine:0.5},
+  "Draghi":     {gelo:1.5, fiamma:0.5, fulmine:0.5}
+};
+
+/* costo = punti movimento per entrare; block = invalicabile; effetti letti dal motore */
+const TAC_TERRAINS = {
+  s:{id:"pietra",       name:"Pietra",         cost:1},
+  g:{id:"erba",         name:"Erba",           cost:1},
+  a:{id:"sabbia",       name:"Sabbia",         cost:2},
+  r:{id:"rovine",       name:"Rovine",         cost:1, cover:"light"},
+  f:{id:"bosco",        name:"Bosco",          cost:2, cover:"light", flammable:true},
+  w:{id:"acqua_bassa",  name:"Acqua bassa",    cost:2, conductive:true, evaMod:-10},
+  d:{id:"acqua_profonda",name:"Acqua profonda",cost:99, block:true, swim:true, conductive:true},
+  p:{id:"palude",       name:"Palude",         cost:3, evaMod:-10, gas:true},
+  i:{id:"ghiaccio",     name:"Ghiaccio",       cost:1, slide:1},
+  b:{id:"brace",        name:"Brace",          cost:2, burn:0.04},          // 4% PF max a fine attivazione
+  l:{id:"lava",         name:"Lava",           cost:99, block:true, burn:0.25},
+  t:{id:"trappola",     name:"Trappola",       cost:1, trap:true},
+  c:{id:"colonna",      name:"Colonna",        cost:99, block:true, cover:"full", solid:true},
+  v:{id:"precipizio",    name:"Precipizio",     cost:99, block:true, void:true}
+};
+
+/* stati alterati: dur in attivazioni della VITTIMA; dot in % PF massimi */
+const TAC_STATUS = {
+  bruciatura:  {name:"Bruciatura",  dur:3, dot:0.05, cure:"acqua"},
+  veleno:      {name:"Veleno",      dur:4, dot:0.04, cure:"antidoto"},
+  sanguinamento:{name:"Sanguinamento",dur:3, dotOnMove:0.05, cure:"balsamo"},
+  congelamento:{name:"Congelamento",dur:1, noAct:true, noMove:true, stun:true},
+  paralisi:    {name:"Paralisi",    dur:2, failAct:0.5, stun:true},
+  cecita:      {name:"Cecità",     dur:3, hit:-20},
+  silenzio:    {name:"Silenzio",    dur:2, noMagic:true},
+  paura:       {name:"Paura",       dur:2, noApproach:true},
+  prono:       {name:"Prono",       dur:1, hit:-20, eva:-20, standUp:true},
+  rallentato:  {name:"Rallentato",  dur:3, spd:-3},
+  debolezza:   {name:"Debolezza",   dur:3, atkMul:0.75},
+  fragilita:   {name:"Fragilità",  dur:3, defMul:0.8},
+  benedizione: {name:"Benedizione", dur:3, dmgAdd:0.15, healAdd:0.15, good:true},
+  rigenerazione:{name:"Rigenerazione",dur:3, hot:0.05, good:true},
+  immobile:    {name:"Immobilizzato",dur:1, noMove:true, stun:true},
+  marchio:     {name:"Marchio",     dur:3, dmgTaken:0.2},
+  provocato:   {name:"Provocato",   dur:2}
+};
+/* anti stun-lock: dopo congelamento/paralisi, immune agli stun per 2 attivazioni */
+const TAC_STUN_IMMUNITY = 2;
+
+/* ---------- Job di base (tappa 2): mappati sulle 6 classi esistenti ---------- */
+const TAC_CLASS_TO_JOB = {Fighter:"guerriero", Wizard:"mago", Rogue:"ladro", Cleric:"chierico", Ranger:"ranger", Barbarian:"barbaro"};
+const TAC_JOBS = {
+  guerriero:{name:"Guerriero", from:"Fighter",   role:"Tank/offensivo", res:"pt", mov:4,jmp:2,spd:0,  hp:1.15,atk:1.00,mat:0.55,def:1.15,rsd:0.85, weapons:["spada","ascia","lancia"],  armor:["media","pesante"]},
+  mago:     {name:"Mago",      from:"Wizard",    role:"Danni magici",   res:"pm", mov:4,jmp:2,spd:0,  hp:0.80,atk:0.55,mat:1.10,def:0.80,rsd:1.20, weapons:["bastone","pugnale"],       armor:["stoffa"]},
+  ladro:    {name:"Ladro",     from:"Rogue",     role:"Mobilità/critici",res:"pt",mov:5,jmp:3,spd:2, hp:0.90,atk:1.00,mat:0.60,def:0.90,rsd:0.90, weapons:["pugnale","arco","spada"],  armor:["leggera"]},
+  chierico: {name:"Chierico",  from:"Cleric",    role:"Cura/protezione",res:"pm", mov:4,jmp:2,spd:0,  hp:1.05,atk:0.80,mat:1.00,def:0.95,rsd:1.15, weapons:["mazza","bastone"],         armor:["leggera","media"]},
+  ranger:   {name:"Ranger",    from:"Ranger",    role:"Distanza/controllo",res:"pt",mov:5,jmp:3,spd:1, hp:0.95,atk:1.00,mat:0.70,def:0.95,rsd:0.95, weapons:["arco","lancia","spada"],   armor:["leggera","media"]},
+  barbaro:  {name:"Barbaro",   from:"Barbarian", role:"Danni/resistenza",res:"pt",mov:4,jmp:2,spd:0,  hp:1.25,atk:1.10,mat:0.45,def:1.00,rsd:0.80, weapons:["ascia","martello"],        armor:["media","pesante"]}
+};
+
+/* ---------- Abilita' (5 per job + 1 reazione + 1 passiva). apCost = PA per padroneggiarla ----------
+   range: {k:"mischia"|"bersaglio"|"linea"|"arco"|"se", min,max, v:portata verticale}
+   area : {k:"singolo"|"cerchio"|"croce"|"cono"|"linea", r}
+   pow  : moltiplicatore sul valore ATK (o MAT) dell'attaccante
+   fam  : "fis"|"mag"|"dist"|"cura"|"supp" ; cost:{pt,pm} */
+function S(id,job,name,ap,fam,cost,range,area,pow,extra,desc){
+  return Object.assign({id,job,name,ap,fam,cost,range,area,pow,desc,elem:"fisico"}, extra||{});
+}
+const R=(k,min,max,v)=>({k,min,max,v}), A=(k,r)=>({k,r:r||0});
+const TAC_SKILLS = [
+ /* Guerriero */
+ S("fendente","guerriero","Fendente",30,"fis",{pt:0},R("mischia",1,1,2),A("singolo"),1.1,{},"Colpo di spada al 120%."),
+ S("scudo_acciaio","guerriero","Scudo d'Acciaio",30,"supp",{pt:2},R("se",0,0,0),A("singolo"),0,{buff:{def:0.3,dur:2}},"+30% difesa per 2 attivazioni."),
+ S("affondo","guerriero","Affondo",60,"fis",{pt:2},R("linea",1,2,2),A("linea",2),1.15,{push:1},"Colpisce in linea fino a 2 celle e spinge di 1."),
+ S("provocazione","guerriero","Provocazione",60,"supp",{pt:2},R("bersaglio",1,3,2),A("singolo"),0,{taunt:2},"Il nemico deve attaccarti per 2 attivazioni."),
+ S("spezzaguardia","guerriero","Spezzaguardia",100,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),1.0,{status:{id:"fragilita",chance:90}},"Danno 100% e Fragilità."),
+ /* Mago */
+ S("dardo_arcano","mago","Dardo Arcano",30,"mag",{pm:3},R("bersaglio",1,5,4),A("singolo"),1.2,{elem:"ombra",never_miss:true},"Dardo che non manca mai."),
+ S("fiamma","mago","Fiamma",30,"mag",{pm:4},R("bersaglio",1,4,4),A("cerchio",1),1.1,{elem:"fiamma",status:{id:"bruciatura",chance:30}},"Esplosione di fuoco, raggio 1."),
+ S("gelo","mago","Gelo",60,"mag",{pm:4},R("bersaglio",1,4,4),A("singolo"),1.1,{elem:"gelo",status:{id:"rallentato",chance:60}},"Lancia di ghiaccio, Rallenta."),
+ S("scossa","mago","Scossa",60,"mag",{pm:5},R("bersaglio",1,4,4),A("croce",2),1.15,{elem:"fulmine",conductive_bonus:0.25},"Fulmine a croce; +25% su bersagli in acqua."),
+ S("barriera","mago","Barriera",100,"supp",{pm:6},R("bersaglio",0,3,3),A("singolo"),0,{buff:{shield:0.25,dur:3}},"Assorbe danni pari al 25% dei PF massimi."),
+ /* Ladro */
+ S("pugnalata","ladro","Pugnalata",30,"fis",{pt:0},R("mischia",1,1,2),A("singolo"),1.2,{backBonus:0.15},"130%; +15% se alle spalle."),
+ S("passo_ombra","ladro","Passo Ombra",30,"supp",{pt:2},R("bersaglio",1,3,3),A("singolo"),0,{teleport:true},"Ti sposti in una cella libera entro 3."),
+ S("taglio_preciso","ladro","Taglio Preciso",60,"fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.15,{critAdd:25},"+25% probabilità di critico."),
+ S("veleno_lama","ladro","Lama Avvelenata",60,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),0.8,{status:{id:"veleno",chance:80}},"80% di Veleno."),
+ S("ritirata","ladro","Ritirata",100,"supp",{pt:3},R("bersaglio",1,3,3),A("singolo"),0,{retreat:3},"Arretri fino a 3 celle, lontano dai nemici, senza reazioni."),
+ /* Chierico */
+ S("luce_curativa","chierico","Luce Curativa",30,"cura",{pm:4},R("bersaglio",0,4,4),A("singolo"),1.0,{elem:"luce"},"Cura un alleato."),
+ S("benedizione","chierico","Benedizione",30,"supp",{pm:4},R("bersaglio",0,3,3),A("cerchio",1),0,{status:{id:"benedizione",chance:100}},"Benedizione ad area raggio 1."),
+ S("scudo_sacro","chierico","Scudo Sacro",60,"supp",{pm:5},R("bersaglio",0,3,3),A("singolo"),0,{buff:{def:0.25,rsd:0.25,dur:3}},"+25% difesa e resistenza."),
+ S("luce_purificatrice","chierico","Luce Purificatrice",60,"mag",{pm:5},R("bersaglio",1,3,3),A("cerchio",1),0.9,{elem:"luce",cleanse:true},"Danno sacro, rimuove stati negativi agli alleati nell'area."),
+ S("rinascita","chierico","Rinascita",100,"cura",{pm:10},R("bersaglio",1,3,3),A("singolo"),0,{revive:0.25},"Rianima un KO con il 25% dei PF."),
+ /* Ranger */
+ S("freccia_precisa","ranger","Freccia Precisa",30,"dist",{pt:0},R("arco",2,6,5),A("singolo"),1.05,{},"Tiro da 2 a 6 celle."),
+ S("trappola","ranger","Trappola",30,"supp",{pt:3},R("bersaglio",1,3,2),A("singolo"),0,{placeTrap:true},"Posa una trappola che immobilizza (1 attivazione)."),
+ S("raffica","ranger","Raffica",60,"dist",{pt:3},R("arco",2,4,5),A("singolo"),0.5,{hits:3},"Tre frecce al 55%."),
+ S("marchio","ranger","Marchio",60,"supp",{pt:2},R("arco",1,6,5),A("singolo"),0,{mark:{dmgTaken:0.2,dur:3}},"Il bersaglio subisce +20% danni per 3 attivazioni."),
+ S("freccia_esplosiva","ranger","Freccia Esplosiva",100,"dist",{pt:5},R("arco",2,5,5),A("cerchio",1),0.9,{elem:"fiamma"},"Freccia che esplode, raggio 1."),
+ /* Barbaro */
+ S("ira","barbaro","Ira",30,"supp",{pt:2},R("se",0,0,0),A("singolo"),0,{buff:{atk:0.25,def:-0.15,dur:3}},"+25% attacco, -15% difesa per 3 attivazioni."),
+ S("frantumaossa","barbaro","Frantumaossa",30,"fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.35,{},"Colpo al 140%."),
+ S("balzo_brutale","barbaro","Balzo Brutale",60,"fis",{pt:3},R("bersaglio",2,3,3),A("singolo"),1.3,{leapTo:true},"Salti accanto al bersaglio e colpisci al 120%."),
+ S("ruggito","barbaro","Ruggito",60,"supp",{pt:3},R("bersaglio",1,2,2),A("cerchio",1),0,{status:{id:"paura",chance:70}},"Paura ad area raggio 1."),
+ S("terremoto","barbaro","Terremoto",100,"fis",{pt:6},R("se",0,0,0),A("cerchio",2),0.9,{ignoreFacing:true,status:{id:"prono",chance:40}},"Colpisce tutti entro 2 celle, 40% Prono."),
+ /* --- 1.148.4: cinque azioni in più per mestiere --- */
+ S("colpo_scudo","guerriero","Colpo di Scudo",130,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),0.9,{status:{id:"debolezza",chance:70}},"Percossa con lo scudo, indebolisce."),
+ S("carica","guerriero","Carica",140,"fis",{pt:4},R("bersaglio",2,4,3),A("singolo"),1.25,{leapTo:true},"Ti lanci sul nemico e colpisci."),
+ S("ordine_tattico","guerriero","Ordine Tattico",130,"supp",{pt:3},R("bersaglio",0,3,3),A("singolo"),0,{buff:{atk:0.25,dur:3}},"+25% attacco a un alleato per 3 attivazioni."),
+ S("ciclone","guerriero","Ciclone",160,"fis",{pt:5},R("se",0,0,0),A("cerchio",1),0.85,{ignoreFacing:true},"Colpisce tutti intorno a te."),
+ S("colpo_decisivo","guerriero","Colpo Decisivo",190,"fis",{pt:6},R("mischia",1,1,2),A("singolo"),1.7,{critAdd:20},"Colpo potentissimo con più probabilità di critico."),
+ S("palla_fuoco","mago","Palla di Fuoco",140,"mag",{pm:7},R("bersaglio",2,5,4),A("cerchio",2),1.2,{elem:"fiamma",status:{id:"bruciatura",chance:40}},"Grande esplosione di fuoco, raggio 2."),
+ S("catena_fulmini","mago","Catena di Fulmini",150,"mag",{pm:6},R("bersaglio",1,4,4),A("croce",3),1.2,{elem:"fulmine",conductive_bonus:0.25},"Fulmine a croce esteso."),
+ S("silenzio_arcano","mago","Silenzio Arcano",130,"supp",{pm:4},R("bersaglio",1,4,4),A("singolo"),0,{status:{id:"silenzio",chance:80},hostile:true},"Impedisce al bersaglio di lanciare magie."),
+ S("accecare","mago","Accecare",130,"supp",{pm:4},R("bersaglio",1,4,4),A("singolo"),0,{status:{id:"cecita",chance:75},hostile:true},"Acceca il bersaglio."),
+ S("meteora","mago","Meteora",200,"mag",{pm:10},R("bersaglio",3,5,4),A("cerchio",2),1.6,{elem:"fiamma"},"Una roccia infuocata cade dal cielo."),
+ S("sgambetto","ladro","Sgambetto",130,"fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.0,{status:{id:"prono",chance:45}},"Fa cadere il bersaglio."),
+ S("doppia_lama","ladro","Doppia Lama",140,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),0.7,{hits:2},"Due fendenti rapidi."),
+ S("tiro_furtivo","ladro","Tiro Furtivo",140,"dist",{pt:3},R("arco",2,5,5),A("singolo"),1.1,{critAdd:20,req:"arco"},"Tiro ad alto rischio di critico."),
+ S("bomba_fumo","ladro","Bomba Fumogena",140,"supp",{pt:3},R("bersaglio",1,3,3),A("cerchio",1),0,{status:{id:"cecita",chance:70},hostile:true},"Nube che acceca chi vi sta dentro."),
+ S("colpo_mortale","ladro","Colpo Mortale",190,"fis",{pt:5},R("mischia",1,1,2),A("singolo"),1.3,{backBonus:0.5,critAdd:30},"Devastante alle spalle."),
+ S("cura_maggiore","chierico","Cura Maggiore",140,"cura",{pm:8},R("bersaglio",0,4,4),A("singolo"),1.8,{elem:"luce"},"Cura potente a un alleato."),
+ S("preghiera_gruppo","chierico","Preghiera di Gruppo",150,"cura",{pm:9},R("bersaglio",0,3,3),A("cerchio",1),0.9,{elem:"luce"},"Cura tutti gli alleati nell'area."),
+ S("martello_sacro","chierico","Martello Sacro",130,"mag",{pm:5},R("bersaglio",1,3,3),A("singolo"),1.3,{elem:"luce"},"Colpo di luce sul bersaglio."),
+ S("anatema","chierico","Anatema",130,"supp",{pm:4},R("bersaglio",1,4,4),A("singolo"),0,{status:{id:"debolezza",chance:80},hostile:true},"Indebolisce il nemico."),
+ S("giudizio_divino","chierico","Giudizio Divino",190,"mag",{pm:9},R("bersaglio",2,4,4),A("cerchio",1),1.4,{elem:"luce"},"La luce colpisce un gruppo di nemici."),
+ S("tiro_gamba","ranger","Tiro alle Gambe",130,"dist",{pt:3},R("arco",2,5,5),A("singolo"),0.9,{status:{id:"rallentato",chance:80},req:"arco"},"Rallenta il bersaglio."),
+ S("pioggia_frecce","ranger","Pioggia di Frecce",150,"dist",{pt:5},R("arco",3,5,5),A("cerchio",2),0.8,{req:"arco"},"Frecce su un'area ampia."),
+ S("freccia_veleno","ranger","Freccia Avvelenata",130,"dist",{pt:3},R("arco",2,5,5),A("singolo"),0.8,{status:{id:"veleno",chance:80},req:"arco"},"Veleno sul bersaglio."),
+ S("rete","ranger","Rete",140,"supp",{pt:3},R("bersaglio",1,4,3),A("singolo"),0,{status:{id:"immobile",chance:70},hostile:true},"Immobilizza il bersaglio."),
+ S("tiro_perfetto","ranger","Tiro Perfetto",190,"dist",{pt:6},R("arco",2,6,5),A("singolo"),1.7,{critAdd:25,req:"arco"},"Un solo tiro, mirato al punto debole."),
+ S("colpo_furioso","barbaro","Colpo Furioso",130,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),1.5,{},"Colpo violento al 150%."),
+ S("urlo_lacerante","barbaro","Urlo Lacerante",140,"supp",{pt:3},R("bersaglio",1,3,2),A("cerchio",1),0,{status:{id:"debolezza",chance:70},hostile:true},"Indebolisce i nemici vicini."),
+ S("scure_rotante","barbaro","Scure Rotante",150,"fis",{pt:5},R("se",0,0,0),A("cerchio",1),1.1,{ignoreFacing:true},"Giro d'ascia su tutti i lati."),
+ S("carica_selvaggia","barbaro","Carica Selvaggia",140,"fis",{pt:4},R("bersaglio",2,4,3),A("singolo"),1.3,{leapTo:true,status:{id:"prono",chance:30}},"Salti sul nemico e puoi atterrarlo."),
+ S("furia_cieca","barbaro","Furia Cieca",190,"fis",{pt:6},R("mischia",1,1,2),A("singolo"),1.9,{status:{id:"sanguinamento",chance:70}},"Colpo brutale che lacera.")
+];
+/* reazioni (1 PT, una per attivazione nemica) e passive */
+const TAC_REACTIONS = [
+  {id:"contrattacco",job:"guerriero",name:"Contrattacco",ap:100,chance:35,pow:0.65,desc:"35% di rispondere a un colpo in mischia al 65%."},
+  {id:"scudo_magico",job:"mago",name:"Scudo Magico",ap:100,chance:25,magReduce:0.3,desc:"25%: -30% danno magico subito."},
+  {id:"schivata",job:"ladro",name:"Schivata",ap:100,chance:30,dodge:true,desc:"30% di evitare del tutto un colpo fisico."},
+  {id:"intercessione",job:"chierico",name:"Intercessione",ap:100,chance:25,heal:0.1,desc:"25%: curi un alleato colpito del 10% PF."},
+  {id:"mira_reattiva",job:"ranger",name:"Mira Reattiva",ap:100,chance:30,pow:0.65,range:true,desc:"30% di rispondere con un tiro."},
+  {id:"furia_reattiva",job:"barbaro",name:"Furia Reattiva",ap:100,chance:100,atkBuff:0.2,desc:"Sotto il 30% PF: +20% attacco fino a fine battaglia."},
+  {id:"parata",job:"guerriero",name:"Parata",ap:130,chance:35,dodge:true,desc:"35% di parare un colpo fisico."},
+  {id:"muro_scudi",job:"guerriero",name:"Muro di Scudi",ap:150,chance:30,magReduce:0.4,desc:"30%: -40% danno magico subito."},
+  {id:"contrincantesimo",job:"mago",name:"Controincantesimo",ap:140,chance:20,magReduce:0.5,desc:"20%: -50% danno magico subito."},
+  {id:"passo_etereo",job:"mago",name:"Passo Etereo",ap:140,chance:25,dodge:true,desc:"25% di evitare un colpo fisico."},
+  {id:"riflessi_felini",job:"ladro",name:"Riflessi Felini",ap:150,chance:40,dodge:true,desc:"40% di evitare un colpo fisico."},
+  {id:"controffensiva",job:"ladro",name:"Controffensiva",ap:140,chance:30,pow:0.8,desc:"30% di rispondere in mischia all'80%."},
+  {id:"egida",job:"chierico",name:"Egida",ap:130,chance:30,magReduce:0.35,desc:"30%: -35% danno magico subito."},
+  {id:"parata_sacra",job:"chierico",name:"Parata Sacra",ap:130,chance:25,dodge:true,desc:"25% di parare un colpo fisico."},
+  {id:"tiro_risposta",job:"ranger",name:"Tiro di Risposta",ap:140,chance:35,pow:0.9,range:true,desc:"35% di rispondere con un tiro al 90%."},
+  {id:"salto_indietro",job:"ranger",name:"Salto Indietro",ap:130,chance:30,dodge:true,desc:"30% di evitare un colpo fisico."},
+  {id:"pelle_dura",job:"barbaro",name:"Pelle Dura",ap:130,chance:35,magReduce:0.3,desc:"35%: -30% danno magico subito."},
+  {id:"rappresaglia",job:"barbaro",name:"Rappresaglia",ap:150,chance:40,pow:0.85,desc:"40% di rispondere in mischia all'85%."}
+];
+const TAC_PASSIVES = [
+  {id:"disciplina",job:"guerriero",name:"Disciplina",ap:60,def:0.10,desc:"+10% difesa."},
+  {id:"concentrazione",job:"mago",name:"Concentrazione",ap:60,mat:0.10,desc:"+10% potenza magica."},
+  {id:"opportunista",job:"ladro",name:"Opportunista",ap:60,flankCrit:15,desc:"+15% critico su fianco e spalle."},
+  {id:"fede",job:"chierico",name:"Fede",ap:60,heal:0.10,desc:"+10% cure."},
+  {id:"occhio_cacciatore",job:"ranger",name:"Occhio del Cacciatore",ap:100,range:1,desc:"+1 portata agli attacchi a distanza."},
+  {id:"sangue_selvaggio",job:"barbaro",name:"Sangue Selvaggio",ap:60,lowHpDef:0.15,desc:"+15% difesa fisica sotto metà PF."},
+  {id:"tempra",job:"guerriero",name:"Tempra",ap:120,gen:true,mulDef:0.08,mulRsd:0.08,desc:"+8% difesa e resistenza."},
+  {id:"maestria_armi",job:"guerriero",name:"Maestria d'Armi",ap:140,gen:true,mulAtk:0.10,hit:5,desc:"+10% attacco, +5% precisione."},
+  {id:"mente_lucida",job:"mago",name:"Mente Lucida",ap:120,gen:true,mulMat:0.08,mulRsd:0.10,desc:"+8% potenza magica, +10% resistenza."},
+  {id:"studioso",job:"mago",name:"Studioso",ap:160,gen:true,mulMat:0.12,desc:"+12% potenza magica."},
+  {id:"passo_leggero",job:"ladro",name:"Passo Leggero",ap:120,gen:true,eva:10,desc:"+10% elusione."},
+  {id:"colpi_mirati",job:"ladro",name:"Colpi Mirati",ap:140,gen:true,critAdd:10,hit:5,desc:"+10% critico, +5% precisione."},
+  {id:"mani_gentili",job:"chierico",name:"Mani Gentili",ap:120,gen:true,healAdd:0.15,desc:"+15% cure."},
+  {id:"aura_protettiva",job:"chierico",name:"Aura Protettiva",ap:140,gen:true,mulRsd:0.12,mulDef:0.06,desc:"+12% resistenza, +6% difesa."},
+  {id:"occhio_acuto",job:"ranger",name:"Occhio Acuto",ap:120,gen:true,hit:10,desc:"+10% precisione."},
+  {id:"passo_silvano",job:"ranger",name:"Passo Silvano",ap:140,gen:true,eva:8,hit:4,desc:"+8% elusione, +4% precisione."},
+  {id:"pelle_orso",job:"barbaro",name:"Pelle d'Orso",ap:120,gen:true,mulDef:0.10,below:0.5,desc:"+10% difesa sotto metà PF."},
+  {id:"ira_interiore",job:"barbaro",name:"Ira Interiore",ap:140,gen:true,mulAtk:0.12,below:0.5,desc:"+12% attacco sotto metà PF."}
+];
+var TAC_JOB_KIND_ADV,TAC_PROFILE_ADV;
+/* ---------- 1.172.0: mestieri avanzati (si sbloccano con due mestieri base a livello 3) ---------- */
+Object.assign(TAC_JOBS,{
+  paladino:{name:"Paladino",from:"Fighter",adv:["guerriero","chierico"],role:"Tank/cura",res:"pt",mov:4,jmp:2,spd:0,hp:1.25,atk:0.95,mat:0.85,def:1.25,rsd:1.15,weapons:["spada","mazza","lancia"],armor:["media","pesante"]},
+  duellante:{name:"Duellante",from:"Fighter",adv:["guerriero","ladro"],role:"Mischia/mobilità",res:"pt",mov:5,jmp:3,spd:2,hp:1.0,atk:1.15,mat:0.5,def:1.0,rsd:0.95,weapons:["spada","pugnale","lancia"],armor:["leggera","media"]},
+  arcimago:{name:"Arcimago",from:"Wizard",adv:["mago","chierico"],role:"Magia superiore",res:"pm",mov:4,jmp:2,spd:0,hp:0.9,atk:0.5,mat:1.3,def:0.85,rsd:1.35,weapons:["bastone"],armor:["stoffa"]},
+  assassino:{name:"Assassino",from:"Rogue",adv:["ladro","ranger"],role:"Colpi letali",res:"pt",mov:5,jmp:4,spd:3,hp:0.9,atk:1.2,mat:0.55,def:0.85,rsd:0.9,weapons:["pugnale","arco"],armor:["leggera"]},
+  custode:{name:"Custode della Foresta",from:"Ranger",adv:["ranger","barbaro"],role:"Distanza/natura",res:"pt",mov:5,jmp:3,spd:1,hp:1.05,atk:1.1,mat:0.7,def:1.0,rsd:1.0,weapons:["arco","lancia","ascia"],armor:["leggera","media"]},
+  signoreguerra:{name:"Signore della Guerra",from:"Barbarian",adv:["barbaro","guerriero"],role:"Danni di massa",res:"pt",mov:4,jmp:2,spd:0,hp:1.35,atk:1.2,mat:0.4,def:1.1,rsd:0.9,weapons:["ascia","martello","spada"],armor:["media","pesante"]}
+});
+TAC_JOB_KIND_ADV=Object.assign({},{paladino:["melee",1,1],duellante:["melee",1,1],arcimago:["magic",1,4],assassino:["melee",1,1],custode:["ranged",2,5],signoreguerra:["melee",1,1]});
+TAC_PROFILE_ADV=Object.assign({},{paladino:"supporto",duellante:"aggressivo",arcimago:"cacciatore",assassino:"cacciatore",custode:"cacciatore",signoreguerra:"aggressivo"});
+TAC_SKILLS.push(
+ S("castigo","paladino","Castigo",160,"mag",{pm:4},R("mischia",1,1,2),A("singolo"),1.3,{elem:"luce"},"Colpo di spada consacrato."),
+ S("mano_guaritrice","paladino","Mano Guaritrice",170,"cura",{pm:5},R("bersaglio",0,1,2),A("singolo"),1.4,{elem:"luce"},"Imponi le mani: cura un alleato adiacente."),
+ S("baluardo_sacro","paladino","Baluardo Sacro",190,"supp",{pt:3},R("bersaglio",0,2,2),A("cerchio",1),0,{buff:{def:0.3,rsd:0.3,dur:2}},"+30% difesa e resistenza a te e agli alleati vicini."),
+ S("giuramento","paladino","Giuramento",200,"supp",{pt:3},R("bersaglio",1,3,2),A("singolo"),0,{taunt:2,buff:{def:0.2,dur:2}},"Costringi il nemico ad attaccarti e ti rafforzi."),
+ S("vendetta_divina","paladino","Vendetta Divina",240,"fis",{pt:6},R("mischia",1,1,2),A("singolo"),1.8,{elem:"luce",status:{id:"debolezza",chance:70}},"Colpo devastante che indebolisce."),
+ S("stoccata","duellante","Stoccata",160,"fis",{pt:2},R("linea",1,2,2),A("linea",2),1.25,{critAdd:15},"Affondo in linea con +15% critico."),
+ S("parata_risposta","duellante","Parata e Risposta",170,"fis",{pt:3},R("mischia",1,1,2),A("singolo"),1.1,{buff:{def:0.2,dur:1}},"Colpisci e alzi la guardia."),
+ S("danza_lame","duellante","Danza di Lame",190,"fis",{pt:4},R("mischia",1,1,2),A("singolo"),0.65,{hits:3},"Tre fendenti rapidi."),
+ S("finta","duellante","Finta",180,"supp",{pt:3},R("mischia",1,1,2),A("singolo"),0.6,{status:{id:"fragilita",chance:85}},"Apri la guardia: bersaglio fragile."),
+ S("colpo_duello","duellante","Colpo del Duello",240,"fis",{pt:6},R("mischia",1,1,2),A("singolo"),1.9,{critAdd:30},"Un solo colpo, preciso e mortale."),
+ S("tempesta_arcana","arcimago","Tempesta Arcana",170,"mag",{pm:8},R("bersaglio",2,5,4),A("cerchio",2),1.2,{elem:"fulmine",conductive_bonus:0.25},"Una tempesta di fulmini su un'area."),
+ S("lancia_gelida","arcimago","Lancia Gelida",170,"mag",{pm:7},R("bersaglio",1,5,4),A("linea",3),1.25,{elem:"gelo",status:{id:"rallentato",chance:70}},"Lancia di ghiaccio in linea."),
+ S("muro_fiamme","arcimago","Muro di Fiamme",190,"mag",{pm:8},R("bersaglio",2,4,4),A("croce",2),1.1,{elem:"fiamma",status:{id:"bruciatura",chance:80}},"Fiamme a croce che bruciano."),
+ S("sigillo_silenzio","arcimago","Sigillo del Silenzio",180,"supp",{pm:6},R("bersaglio",1,4,4),A("cerchio",1),0,{status:{id:"silenzio",chance:80},hostile:true},"Zittisce i nemici vicini."),
+ S("cataclisma","arcimago","Cataclisma",250,"mag",{pm:14},R("bersaglio",3,6,4),A("cerchio",3),1.9,{elem:"fiamma"},"Distruzione su una vasta area."),
+ S("lama_ombra","assassino","Lama d'Ombra",160,"fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.2,{backBonus:0.4},"+40% se colpisci alle spalle."),
+ S("passo_fantasma","assassino","Passo Fantasma",170,"supp",{pt:3},R("bersaglio",1,4,3),A("singolo"),0,{teleport:true,noLos:true},"Ti sposti alle spalle del nemico."),
+ S("dardo_avvelenato","assassino","Dardo Avvelenato",170,"dist",{pt:3},R("arco",2,5,5),A("singolo"),0.9,{status:{id:"veleno",chance:90}},"Dardo con veleno potente."),
+ S("recisione","assassino","Recisione",200,"fis",{pt:4},R("mischia",1,1,2),A("singolo"),1.2,{status:{id:"sanguinamento",chance:90},critAdd:20},"Taglio profondo che sanguina."),
+ S("esecuzione","assassino","Esecuzione",250,"fis",{pt:7},R("mischia",1,1,2),A("singolo"),2.0,{backBonus:0.6,critAdd:40},"Il colpo finale dell'assassino."),
+ S("richiamo_selvaggio","custode","Richiamo Selvaggio",160,"supp",{pt:3},R("se",0,0,0),A("cerchio",2),0,{buff:{atk:0.2,def:0.1,dur:3}},"Rafforza te e gli alleati vicini."),
+ S("spine_vive","custode","Spine Vive",170,"dist",{pt:3},R("bersaglio",1,4,4),A("singolo"),0.9,{status:{id:"immobile",chance:75}},"Radici e spine bloccano il bersaglio."),
+ S("freccia_tuono","custode","Freccia del Tuono",190,"dist",{pt:5},R("arco",2,6,5),A("croce",1),1.1,{elem:"fulmine"},"Freccia che esplode in una croce di fulmini."),
+ S("guarigione_bosco","custode","Guarigione del Bosco",180,"cura",{pt:3},R("bersaglio",0,3,3),A("singolo"),1.2,{elem:"luce"},"Erbe e linfa curano un alleato."),
+ S("cacciatore_supremo","custode","Cacciatore Supremo",250,"dist",{pt:7},R("arco",2,7,5),A("singolo"),2.0,{critAdd:30},"Il tiro perfetto del custode."),
+ S("grido_guerra","signoreguerra","Grido di Guerra",160,"supp",{pt:3},R("se",0,0,0),A("cerchio",3),0,{buff:{atk:0.25,dur:3}},"+25% attacco agli alleati nel raggio."),
+ S("spaccamondo","signoreguerra","Spaccamondo",190,"fis",{pt:5},R("se",0,0,0),A("cerchio",2),1.05,{ignoreFacing:true,status:{id:"prono",chance:60}},"Una scossa che atterra tutti."),
+ S("sfondamento","signoreguerra","Sfondamento",180,"fis",{pt:4},R("linea",1,3,2),A("linea",3),1.2,{push:2},"Travolge in linea e spinge di 2."),
+ S("trucida","signoreguerra","Trucida",200,"fis",{pt:5},R("mischia",1,1,2),A("singolo"),1.6,{status:{id:"sanguinamento",chance:80}},"Colpo mostruoso che lacera."),
+ S("annientamento","signoreguerra","Annientamento",250,"fis",{pt:7},R("mischia",1,1,2),A("singolo"),2.2,{status:{id:"fragilita",chance:90}},"Un colpo che sfonda ogni difesa.")
+);
+TAC_REACTIONS.push(
+ {id:"scudo_fede",job:"paladino",name:"Scudo della Fede",ap:200,chance:35,magReduce:0.45,desc:"35%: -45% danno magico subito."},
+ {id:"controparata",job:"duellante",name:"Controparata",ap:200,chance:40,pow:0.9,desc:"40% di rispondere in mischia al 90%."},
+ {id:"specchio_arcano",job:"arcimago",name:"Specchio Arcano",ap:200,chance:30,magReduce:0.5,desc:"30%: -50% danno magico subito."},
+ {id:"evasione_totale",job:"assassino",name:"Evasione Totale",ap:200,chance:45,dodge:true,desc:"45% di evitare un colpo fisico."},
+ {id:"tiro_vendetta",job:"custode",name:"Tiro di Vendetta",ap:200,chance:40,pow:1.0,range:true,desc:"40% di rispondere con un tiro al 100%."},
+ {id:"furia_vendicativa",job:"signoreguerra",name:"Furia Vendicativa",ap:200,chance:45,pow:1.0,desc:"45% di rispondere in mischia al 100%."}
+);
+TAC_PASSIVES.push(
+ {id:"aura_sacra",job:"paladino",name:"Aura Sacra",ap:180,heal:0.12,desc:"+12% cure."},
+ {id:"stile_duellante",job:"duellante",name:"Stile del Duellante",ap:180,flankCrit:20,desc:"+20% critico su fianco e spalle."},
+ {id:"mente_suprema",job:"arcimago",name:"Mente Suprema",ap:180,mat:0.15,desc:"+15% potenza magica."},
+ {id:"ombra_viva",job:"assassino",name:"Ombra Viva",ap:180,flankCrit:25,desc:"+25% critico su fianco e spalle."},
+ {id:"occhio_falco",job:"custode",name:"Occhio di Falco",ap:180,range:1,desc:"+1 portata agli attacchi a distanza."},
+ {id:"sete_sangue",job:"signoreguerra",name:"Sete di Sangue",ap:180,lowHpDef:0.2,desc:"+20% difesa fisica sotto metà PF."}
+);
+["provocazione","trappola","marchio","ruggito"].forEach(id=>{ TAC_SKILLS.find(s=>s.id===id).hostile=true; });
+["freccia_precisa","raffica","freccia_esplosiva","marchio"].forEach(id=>{ TAC_SKILLS.find(s=>s.id===id).req="arco"; });
+TAC_SKILLS.find(s=>s.id==="passo_ombra").noLos=true;
+const TAC_SKILL_BY_ID = {}; TAC_SKILLS.forEach(s=>TAC_SKILL_BY_ID[s.id]=s);
+/* descrizioni generate dai dati reali (potenza, probabilità, durate): non si scrivono a mano */
+function tacSkillText(sk){
+  const P=v=>Math.round(Math.abs(v)*100)+"%", SG=v=>(v<0?"-":"+")+P(v), out=[], N={atk:"attacco",def:"difesa",rsd:"resistenza"};
+  const el={fiamma:"fuoco",gelo:"gelo",fulmine:"fulmine",luce:"luce",ombra:"ombra"};
+  if(sk.fam==="cura"&&sk.pow>0) out.push("Cura con potenza "+P(sk.pow)+" (massimo 30% dei PF massimi)");
+  else if(sk.pow>0){ const h=sk.hits||1; out.push(h>1?h+" colpi al "+P(sk.pow)+" ciascuno":"Danno "+P(sk.pow)); }
+  if(sk.elem&&sk.elem!=="fisico"&&sk.pow>0&&sk.fam!=="cura") out.push("elemento "+(el[sk.elem]||sk.elem));
+  if(sk.never_miss) out.push("non manca mai");
+  if(sk.ignoreFacing) out.push("ignora l'orientamento");
+  if(sk.backBonus) out.push(SG(sk.backBonus)+" alle spalle");
+  if(sk.critAdd) out.push("+"+sk.critAdd+"% di critico");
+  if(sk.conductive_bonus) out.push(SG(sk.conductive_bonus)+" su bersagli in acqua");
+  if(sk.push) out.push("spinge di "+sk.push);
+  if(sk.leapTo) out.push("salti accanto al bersaglio");
+  if(sk.teleport) out.push("ti sposti in una cella libera nel raggio");
+  if(sk.retreat) out.push("arretri fino a "+sk.retreat+" celle senza reazioni");
+  if(sk.placeTrap) out.push("posa una trappola che immobilizza");
+  if(sk.taunt) out.push("il nemico deve attaccarti per "+sk.taunt+" attivazioni");
+  if(sk.revive) out.push("rianima un KO con il "+P(sk.revive)+" dei PF");
+  if(sk.cleanse) out.push("rimuove gli stati negativi agli alleati");
+  if(sk.mark) out.push("il bersaglio subisce "+SG(sk.mark.dmgTaken)+" danni per "+sk.mark.dur+" attivazioni");
+  if(sk.buff){ const b=sk.buff, w=[]; ["atk","def","rsd"].forEach(k=>{ if(b[k]!=null) w.push(SG(b[k])+" "+N[k]); }); if(b.shield) w.push("scudo pari al "+P(b.shield)+" dei PF massimi"); out.push(w.join(", ")+" per "+(b.dur||1)+" attivazioni"); }
+  if(sk.status){ const d=TAC_STATUS[sk.status.id], nm=d?d.name:sk.status.id; out.push(sk.status.chance>=100?"applica "+nm:sk.status.chance+"% di "+nm); }
+  const t=out.join("; "); return t?t.charAt(0).toUpperCase()+t.slice(1)+".":(sk.desc||"");
+}
+TAC_SKILLS.forEach(s=>{ s.desc=tacSkillText(s); });
+
+/* ---------- Statistiche di combattimento di un'unita' ----------
+   src: {level, str,dex,con,int,wis,cha, weaponTier, weaponPlus, atkGear, defGear, hpGear, dmgGear, job}
+   Il mini gioco esistente fornisce gia' tutto questo da rpgDerivedHero. */
+function tacDerive(src, jobId){
+  const j = TAC_JOBS[jobId || src.job || "guerriero"];
+  const P = tacP(src.level);
+  const cFor=tacC(src.str), cAgi=tacC(src.dex), cVig=tacC(src.con), cInt=tacC(src.int), cSag=tacC(src.wis), cPre=tacC(src.cha);
+  const wMul = 1 + 0.10*(src.weaponTier||0) + 0.03*(src.weaponPlus||0) + 0.012*(src.atkGear||0);
+  const u = {
+    P, cAgi, cInt, cSag, cPre,
+    maxHp: Math.round(P*(120 + 2*(cVig-10))*j.hp) + Math.round(P*1.5*(src.hpGear||0)),
+    atk:   Math.round(P*(18 + 0.45*(cFor-10))*j.atk*wMul + P*0.8*(src.dmgGear||0)),
+    mat:   Math.round(P*(18 + 0.45*(cInt-10))*j.mat),
+    def:   Math.round(P*(6  + 0.30*(cVig-10))*j.def + P*0.5*(src.defGear||0)),
+    rsd:   Math.round(P*(6  + 0.30*(cSag-10))*j.rsd),
+    spd:   Math.max(6, Math.min(16, Math.round((8 + j.spd + 0.35*(cAgi-10))*100)/100)),
+    mov:j.mov, jmp:j.jmp,
+    maxPm: Math.round(10 + 1.0*cInt + 0.6*cSag),
+    maxPt: 8,
+    crit:  Math.max(5, Math.min(25, 5 + cPre/4))
+  };
+  return u;
+}
+
+/* ---------- Facing a 4 direzioni (0=N,1=E,2=S,3=O). Il facing e' del difensore ---------- */
+const TAC_DIRS = [[0,-1],[1,0],[0,1],[-1,0]];
+function tacFacingClass(att, def){               // def.f = 0..3
+  const d = TAC_DIRS[def.f];
+  const dot = Math.sign((att.x-def.x))*d[0] + Math.sign((att.y-def.y))*d[1];
+  return dot>0 ? "fronte" : dot===0 ? "fianco" : "retro";
+}
+const TAC_FACING = { fronte:{hit:0, add:0}, fianco:{hit:10, add:0}, retro:{hit:20, add:0.25} };
+
+/* ---------- Altezza ---------- */
+function tacHeightBonus(zAtt, zDef){ const d = zAtt - zDef; return d<=0 ? {hit:0,add:0} : {hit:5*Math.min(3,d), add:0.05*Math.min(3,d)}; }
+function tacCanStep(zFrom, zTo, jmp){ const d=zTo-zFrom; return d<=jmp && -d<=jmp+3; }
+function tacStepCost(terrainCost, zFrom, zTo){ return terrainCost + (zTo-zFrom>=2 ? 1 : 0); }
+
+/* ---------- Colpire e danno (tutte le percentuali sono intere) ---------- */
+function tacHitChance(att, def, sk, ctx){            // ctx:{facing,hh,cover,law}
+  if(sk && sk.never_miss) return 100;
+  const mag = sk && sk.fam==="mag";
+  let h = mag ? 90 + Math.round(att.cInt - def.cSag) : 85 + Math.round(2*(att.cAgi - def.cAgi));
+  h += ctx.facing.hit + ctx.hh.hit + (att.hitMod||0) - (def.evaMod||0) + (ctx.coverHit||0);
+  return Math.max(5, Math.min(95, h));
+}
+const TAC_MULT_CAP = 1.75;
+function tacDamage(att, def, sk, ctx){               // restituisce {min,max,mult}
+  const base = (sk && (sk.fam==="mag"||sk.fam==="cura")) ? att.mat : att.atk;
+  const pow = sk ? sk.pow : 1;
+  let M = 1 + ctx.facing.add + ctx.hh.add + (att.dmgAdd||0) + (def.dmgTaken||0) + (ctx.extra||0);
+  M = Math.max(0.25, Math.min(TAC_MULT_CAP, M));
+  const aff = ctx.aff==null ? 1 : ctx.aff;           // 1 neutro, 1.5, 0.5, 0, -0.5
+  const defv = (sk && sk.fam==="mag") ? def.rsd*(def.rsdMul||1) : def.def*(def.defMul||1);
+  const raw = base*pow*M;
+  const flat = Math.max(raw*0.15, raw - defv);
+  const mid = flat * aff;
+  return {min:Math.floor(mid*0.9), max:Math.ceil(mid*1.1), mult:M, aff};
+}
+function tacRoll(rng, dmg){ return dmg.min + Math.floor(rng()*(dmg.max-dmg.min+1)); }
+
+/* ---------- Charge Time deterministico, senza tick ---------- */
+function tacNextActor(units){                        // units vivi: {id,ct,spd,cAgi,ally}
+  let best=null;
+  for(const u of units){
+    const t = (100 - u.ct) / u.spd;
+    if(!best || t<best.t-1e-9 || (Math.abs(t-best.t)<1e-9 &&
+        (u.spd>best.u.spd || (u.spd===best.u.spd && (u.cAgi>best.u.cAgi ||
+        (u.cAgi===best.u.cAgi && ((u.ally&&!best.u.ally) || (u.ally===best.u.ally && u.id<best.u.id)))))))) best={u,t};
+  }
+  for(const u of units) u.ct += best.t*u.spd;        // tutti avanzano dello stesso tempo
+  best.u.ct = best.u.ct; return best.u;              // dopo l'azione: ct -= 100 (chi chiama)
+}
+function tacForecast(units, n){                      // anteprima dei prossimi n turni, senza modificare lo stato
+  const c = units.map(u=>({id:u.id,ct:u.ct,spd:u.spd,cAgi:u.cAgi,ally:u.ally,ref:u}));
+  const out=[]; for(let i=0;i<n;i++){ const a=tacNextActor(c); out.push(a.ref); a.ct-=100; } return out;
+}
+
+/* ---------- Mappe (formato compatto) ----------
+   h: una stringa per riga con le quote 0-5; t: una stringa per riga con le lettere terreno
+   a: schieramento alleati [x,y]; e: nemici [x,y,"famiglia/ruolo",lvDelta] */
+const TAC_MAPS = {
+  cripta_01:{ name:"Cripta Sommersa", biome:"cripta", w:9,h:9, obj:{k:"annienta"}, law:null,
+    z:["000000000","001111100","012222210","012111210","012100210","012111210","012222210","001111100","000000000"],
+    t:["sssssssss","srrrrrrrs","srwwwwwrs","srwwswwrs","srwsswwrs","srwwswwrs","srwwwwwrs","srrrrrrrs","sssssssss"],
+    a:[[1,7],[2,7],[1,6],[2,6]],
+    e:[[6,1,"umanoide/mischia",0],[7,1,"non_morto/mischia",0],[6,2,"non_morto/distanza",-1],[7,2,"non_morto/mago",0]] },
+  bosco_02:{ name:"Boschi Corrotti", biome:"bosco", w:9,h:9, obj:{k:"annienta"}, law:null,
+    z:["000011000","000112100","001222100","011232110","012333210","011232110","001222100","000121000","000011000"],
+    t:["ggfggfggg","gfggfggfg","ggfgrgfgg","gggggfggg","fgrggggrf","gggfgggfg","ggfgrgfgg","gfggggggf","ggggfgggg"],
+    a:[[3,8],[4,8],[5,8],[4,7]],
+    e:[[4,1,"bestia/mischia",0],[3,2,"bestia/mischia",0],[5,2,"umanoide/distanza",0],[4,3,"umanoide/supporto",0]] },
+  fogne_03:{ name:"Fogne di Hollowmark", biome:"fogne", w:9,h:9, obj:{k:"sopravvivi",n:6}, law:"nessuna_magia",
+    z:["000000000","000000000","000000000","111111111","000000000","000000000","000000000","000000000","000000000"],
+    t:["sssssssss","sppsssspp","sssssssss","wwwwswwww","sssssssss","sssspssss","sppsssspp","sssssssss","sssssssss"],
+    a:[[3,7],[4,7],[5,7],[4,8]],
+    e:[[1,1,"bestia/mischia",0],[7,1,"umanoide/mischia",0],[4,0,"umanoide/distanza",0],[2,2,"bestia/mischia",0],[6,2,"umanoide/mago",0]] }
+};
+// 7 nuove mappe + zone di schieramento (tappa 4)
+const MAPS7={
+miniere_04:{name:"Miniere di Brace",biome:"miniere",w:10,h:10,
+ z:["0012332100","0123443210","0123333210","0122222210","0112222110","0011111100","0001111000","0000110000","0000000000","0000000000"],
+ t:["llssbbssll","lbcsssssbl","lbssbssbbl","bsbsssbssb","bbssbsssbb","sbssscssbs","lssssbssss","lsbsssssbs","ssgsssgsss","sssssssssl"],
+ d:[[3,8],[4,8],[5,8],[6,8],[3,9],[4,9],[5,9],[6,9],[2,8],[7,8],[2,9],[7,9]],a:[[4,8],[5,8],[3,8],[6,8],[4,9],[5,9]],
+ e:[[4,1,"costrutto/boss:forgiato",1],[2,3,"umanoide/mischia",0],[7,3,"umanoide/mischia",0],[3,2,"elementale/mago",0],[6,2,"elementale/mago",0]],
+ obj:{k:"boss"},law:"no_fiamma",lv:[5,7],par:9},
+gelo_05:{name:"Rovine Gelate",biome:"gelo",w:11,h:10,
+ z:["32333333323","33332223333","22222222222","22112222112","11111111111","11101111011","00000000000","00000000000","00000000000","00000000000"],
+ t:["iirrrsrrrii","irrrcrcrrri","iiirrwwrrii","irrwwiiwwri","iiwwiiiwwii","irsiiwiisri","iiggwwwggii","iggggwggggi","ggggggggggg","ggggggggggg"],
+ d:[[3,8],[4,8],[5,8],[6,8],[7,8],[3,9],[4,9],[6,9],[7,9],[2,8],[8,8],[2,9]],a:[[4,8],[6,8],[3,8],[7,8],[5,8],[4,9]],
+ e:[[2,2,"bestia/mischia",0],[8,2,"bestia/mischia",0],[3,1,"non_morto/distanza",0],[7,1,"non_morto/distanza",0],[5,2,"non_morto/mago",1]],
+ obj:{k:"scorta",vip:[5,9],exit:[5,0]},law:"passo_misurato",lv:[5,7],par:12},
+cimitero_06:{name:"Cimitero delle Ceneri",biome:"cimitero",w:10,h:11,
+ z:["0001111000","0012222100","0123333210","1233443321","1223333221","0112222110","0111221110","0011111100","0001111000","0000000000","0000000000"],
+ t:["ssrrrrrrss","srrtccrrrs","rrrtrrrrrs","rrccrrttrs","rrtrrrcrrr","srrtrrrtrs","srrrrrrrrs","ssrrttrrss","ssrrrrrrss","ssssssssss","ssssssssss"],
+ d:[[3,9],[4,9],[5,9],[6,9],[3,10],[4,10],[5,10],[6,10],[2,9],[7,9],[2,10],[7,10]],a:[[4,9],[5,9],[3,9],[6,9],[4,10],[5,10]],
+ e:[[1,1,"non_morto/mischia",0],[8,1,"non_morto/mischia",0],[2,2,"umanoide/elite",1],[7,2,"umanoide/elite",1],[4,0,"non_morto/supporto",0]],
+ obj:{k:"conquista",zone:[[4,3],[5,3],[4,4],[5,4]],n:3},law:"no_luce",lv:[6,7],par:10},
+fortezza_07:{name:"Fortezza Infestata",biome:"fortezza",w:11,h:11,
+ z:["00011111000","00122222100","01233333210","12344444321","12345554321","12345554321","12345554321","12344444321","01233333210","00122222100","00011111000"],
+ t:["sssssssssss","srrrsssrrrs","srsccsccsrs","ssrsrsssrss","ssrstssstss","sssssssssss","ssrsscssrss","ssrsssrsrss","srsccsccsrs","srrrsstrrrs","ssssrssssss"],
+ d:[[3,10],[4,10],[5,10],[6,10],[7,10],[3,9],[4,9],[5,9],[6,9],[7,9],[2,10],[8,10]],a:[[5,10],[4,10],[6,10],[3,10],[7,10],[5,9]],
+ e:[[5,4,"non_morto/boss:negromante",1],[3,3,"non_morto/mago",0],[7,3,"non_morto/mago",0],[2,2,"non_morto/distanza",0],[8,2,"non_morto/distanza",0]],
+ obj:{k:"boss"},law:"nessuna_cura",lv:[6,8],par:11},
+santuario_08:{name:"Santuario delle Radici",biome:"santuario",w:12,h:10,
+ z:["000111222333","001122233333","011222333222","112223332221","112223332211","001122221100","000112211000","000011110000","000000000000","000000000000"],
+ t:["ggffggffgggg","gfggffggffgg","ggwwffggffgg","ggwfffggwggg","ggffpggwgggg","ggffppgggggg","ggwwggffgggg","ggggggffgggg","gpgggggggggg","gggggggggggg"],
+ d:[[0,6],[1,6],[0,7],[1,7],[0,8],[1,8],[0,9],[1,9],[2,8],[2,9],[2,7],[3,9]],a:[[1,7],[1,8],[0,7],[0,8],[1,9],[0,9]],
+ e:[[9,1,"costrutto/mischia",0],[10,2,"costrutto/mischia",0],[8,3,"bestia/mischia",0],[10,4,"bestia/mischia",0],[9,5,"umanoide/supporto",1],[10,6,"bestia/elite",1]],
+ obj:{k:"fuga",exit:[[10,0],[11,0],[11,1]]},law:"no_oggetti",lv:[7,8],par:12},
+ponte_09:{name:"Ponte dei Dannati",biome:"ponte",w:12,h:9,
+ z:["000000000000","000000000000","111002200111","111222222111","111222222111","111222222111","111002200111","000000000000","000000000000"],
+ t:["vvvvvvvvvvvv","vvvvvvvvvvvv","ssrvvrrvvrss","ssstsssstsss","sgsrsccsrsgs","ssstsssstsss","ssrvvrrvvrss","vvvvvvvvvvvv","vvvvvvvvvvvv"],
+ d:[[0,3],[1,3],[2,3],[0,4],[1,4],[2,4],[0,5],[1,5],[2,5],[1,2],[1,6],[2,2]],a:[[1,4],[1,3],[1,5],[0,4],[2,4],[2,3]],
+ e:[[10,4,"umanoide/elite",1],[10,3,"umanoide/distanza",0],[10,5,"umanoide/distanza",0],[8,4,"umanoide/mischia",1],[9,2,"umanoide/elite",1],[9,6,"umanoide/mischia",0]],
+ obj:{k:"sopravvivi",n:8},law:"nessuna_spinta",lv:[8,9],par:12},
+trono_10:{name:"Trono del Discesista",biome:"trono",w:12,h:12,
+ z:["000011110000","000122221000","001233332100","012344443210","123455554321","123455554321","123455554321","123455554321","012344443210","001233332100","000122221000","000011110000"],
+ t:["ssssssssssss","ssrrssssrrss","srrssrrssrrs","rrrsssssssrr","rrsccsssccsr","ssrrssssrrss","ssrrbbssrrss","rrsccsssccsr","rrrsssssssrr","srrssrrssrrs","ssrrssssrrss","ssssssssssss"],
+ d:[[4,11],[5,11],[6,11],[7,11],[4,10],[5,10],[6,10],[7,10],[3,11],[8,11],[3,10],[8,10]],a:[[5,11],[6,11],[4,11],[7,11],[5,10],[6,10]],
+ e:[[5,5,"demone/boss:discesista",2],[3,3,"demone/mischia",1],[8,3,"demone/mischia",1],[2,6,"elementale/mago",0],[9,6,"elementale/mago",0]],
+ obj:{k:"boss"},law:"duello",lv:[9,10],par:13}
+};
+const DEPLOY3={cripta_01:[[1,7],[2,7],[3,7],[4,7],[1,6],[2,6],[3,6],[4,6]],bosco_02:[[2,8],[3,8],[4,8],[5,8],[2,7],[3,7],[4,7],[5,7],[6,8],[1,8]],fogne_03:[[2,7],[3,7],[5,7],[6,7],[2,8],[3,8],[4,8],[5,8],[4,7],[6,8]]};
+
+
+Object.assign(TAC_MAPS,MAPS7);
+(function(){ const ex={cripta_01:{lv:[4,6],par:10},bosco_02:{lv:[4,6],par:10},fogne_03:{lv:[4,6],par:12}}; Object.keys(DEPLOY3).forEach(id=>{ TAC_MAPS[id].d=DEPLOY3[id]; Object.assign(TAC_MAPS[id],ex[id]); }); TAC_MAPS.cripta_01.name="Cripta Sommersa"; })();
+(function(){ /* 1.172.0: caselle trappola (t) distribuite in 6 mappe, lontane da schieramenti e nemici */
+  const pick={cripta_01:2,bosco_02:2,fogne_03:3,miniere_04:2,fortezza_07:3,santuario_08:2};
+  Object.keys(pick).forEach(id=>{ const M=TAC_MAPS[id]; if(!M||!M.t) return; const occ=(M.a||[]).concat((M.e||[]).map(e=>[e[0],e[1]])).concat(M.d||[]); const cand=[];
+    for(let y=1;y<M.h-1;y++) for(let x=1;x<M.w-1;x++){ const ch=M.t[y][x]; if(ch!=="s"&&ch!=="g") continue; if((()=>{ for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++){ const r=M.t[y+dy]; const c=r&&r[x+dx]; if(c&&"wbc".indexOf(c)>=0) return true; } return false; })()) continue; /* mai su passaggi obbligati vicino ad acqua o muri */ if(occ.some(o=>Math.abs(o[0]-x)+Math.abs(o[1]-y)<=2)) continue; cand.push([x,y,(x*31+y*17+id.length*7)%23]); }
+    cand.sort((a,b)=>a[2]-b[2]); const used=[]; for(const c of cand){ if(used.length>=pick[id]) break; if(used.some(u=>Math.abs(u[0]-c[0])+Math.abs(u[1]-c[1])<3)) continue; used.push(c); const row=M.t[c[1]]; M.t[c[1]]=row.slice(0,c[0])+"t"+row.slice(c[0]+1); } });
+})();
+const TAC_MAP_ORDER=["cripta_01","bosco_02","fogne_03","miniere_04","gelo_05","cimitero_06","fortezza_07","santuario_08","ponte_09","trono_10"];
+function tacParseMap(m){
+  const g = [];
+  for(let y=0;y<m.h;y++){ const row=[]; for(let x=0;x<m.w;x++){
+    const ch = m.t[y][x]; const T = TAC_TERRAINS[ch];
+    row.push({x,y,z:+m.z[y][x],ch,terrain:T}); } g.push(row); }
+  return {w:m.w,h:m.h,cells:g};
+}
+
+/* ---------- Raggio di movimento (Dijkstra) con quote, terreno, unita' ---------- */
+function tacReach(map, unit, occupied){              // occupied: Set "x,y" (nemici bloccano, alleati attraversabili)
+  const key=(x,y)=>x+","+y, best=new Map(), open=[{x:unit.x,y:unit.y,c:0}]; best.set(key(unit.x,unit.y),0);
+  while(open.length){
+    open.sort((a,b)=>a.c-b.c); const cur=open.shift();
+    if(cur.c>best.get(key(cur.x,cur.y))) continue;
+    for(const d of TAC_DIRS){
+      const nx=cur.x+d[0], ny=cur.y+d[1];
+      if(nx<0||ny<0||nx>=map.w||ny>=map.h) continue;
+      const a=map.cells[cur.y][cur.x], b=map.cells[ny][nx];
+      if(b.terrain.block) continue;
+      if(occupied.has(key(nx,ny))) continue;
+      if(!tacCanStep(a.z,b.z,unit.jmp)) continue;
+      const c = cur.c + tacStepCost(b.terrain.cost,a.z,b.z);
+      if(c>unit.mov) continue;
+      const k=key(nx,ny); if(best.has(k) && best.get(k)<=c) continue;
+      best.set(k,c); open.push({x:nx,y:ny,c});
+    }
+  }
+  return best;                                        // Map "x,y" -> costo
+}
+/* Nota: gli alleati NON bloccano il transito ma non si puo' fermarsi su una cella occupata:
+   il chiamante filtra le celle di arrivo. Il facing a fine movimento = direzione dell'ultimo passo. */
+
+
+/* =====================  TAPPA 1: motore di battaglia (puro, senza DOM)  ===================== */
+const TAC_ROLES = {
+  /* ruoli nemici: moltiplicatori sulle stesse formule del giocatore (DESIGN 4.6) */
+  e_mischia:{hp:1.0, atk:1.0, mat:0.5, def:1.0, rsd:0.8, spd:0, mov:4, jmp:2},
+  e_distanza:{hp:0.75,atk:1.05,mat:0.6, def:0.8, rsd:0.9, spd:0, mov:4, jmp:3},
+  e_mago:    {hp:0.7, atk:0.5, mat:1.15,def:0.7, rsd:1.2, spd:0, mov:4, jmp:2}
+};
+Object.keys(TAC_ROLES).forEach(k=>{TAC_JOBS[k]=TAC_ROLES[k];});
+/* mostro esistente -> [ruolo, mov, jmp, spd, elemento, portata min, portata max, profilo] */
+const TAC_MONSTER_TABLE = {
+  "Goblin":[ "e_mischia",4,2, 1,"fisico",1,1],
+  "Skeleton":["e_mischia",3,2, 0,"fisico",1,1],
+  "Dire Wolf":["e_mischia",5,3, 2,"fisico",1,1],
+  "Giant Spider":["e_distanza",4,3, 1,"fisico",2,4],
+  "Gnoll":["e_mischia",4,2, 0,"fisico",1,1],
+  "Orc":["e_mischia",4,2, 0,"fisico",1,1],
+  "Hellhound":["e_distanza",5,3, 1,"fiamma",2,4],
+  "Wraith":["e_mago",4,4, 1,"ombra",1,4],
+  "Stone Golem":["e_mischia",3,1, -2,"fisico",1,1],
+  "Troll":["e_mischia",4,2, -1,"fisico",1,1],
+  "Ember Elemental":["e_mago",4,2, 0,"fiamma",1,3],
+  "Basilisk":["e_distanza",4,2, 0,"fisico",2,4],
+  "Dragon Whelp":["e_distanza",5,5, 1,"fiamma",2,5],
+  "Lich":["e_mago",3,2, -1,"ombra",1,4],
+  "Mimic":["e_mischia",3,1, 0,"fisico",1,1]
+};
+const TAC_TIER_MUL = {"Comune":1.0,"Non comune":1.08,"Raro":1.18,"Epico":1.32,"Leggendario":1.5};
+const TAC_HP_ENEMY = 0.85;
+
+function tacEnemyLevel(heroLevel, depth){ if(heroLevel<=3) return Math.max(1, Math.round(0.7*heroLevel + 1.1*depth - 0.4)); return Math.max(1, Math.round(0.75*heroLevel + 1.5*depth)); }
+
+/* enemy: oggetto di rpgScaleMonster/rpgRollBoss; mon: riga di RPG_MONSTERS (o null per i boss) */
+function tacEnemyOpts(enemy, mon, heroLevel, depth){
+  const nm = enemy.baseName || enemy.name;
+  const row = TAC_MONSTER_TABLE[nm] || (enemy.boss ? ["e_mischia",4,2,0,"fisico",1,1] : ["e_mischia",4,2,0,"fisico",1,1]);
+  const tier = mon ? (TAC_TIER_MUL[mon.tier]||1) : 1.3;
+  const elite = !!enemy.elite, boss = !!enemy.boss;
+  return {
+    name: enemy.name, team:"e", job:row[0], level:tacEnemyLevel(heroLevel, depth),
+    str:10,dex:10,con:10,int:10,wis:10,cha:10,
+    kind: row[0]==="e_mago" ? "magic" : (row[5]>1 ? "ranged" : "melee"),
+    rmin:row[5], rmax:row[6], mov:row[1], jmp:row[2], spdAdd:row[3], elem:row[4],
+    hpMul: TAC_HP_ENEMY*tier*(elite?1.6:1)*(boss?4:1)*(1+Math.min(0.32,heroLevel*0.009))*((heroLevel<=3&&!boss)?0.82:1), atkMul: (elite?1.2:1)*(boss?1.15:1)*(0.9+0.1*tier)*(1+Math.min(0.08,heroLevel*0.003)),
+    sprite: enemy.sprite||"goblin", family: (mon&&mon.family)||"Umanoidi", elite, boss, ref:enemy,
+    baseName:nm, skills: (TAC_MON_SKILLS_OF[nm]||(boss?["frantumaossa_o","grido_guerra"]:["randellata"])).slice(), profile: boss?"boss":(TAC_MON_PROFILE[nm]||"aggressivo"), permRegen: nm==="Troll"
+  };
+}
+/* eroe: d = rpgDerivedHero(...); gregario: stats base */
+const TAC_JOB_KIND = Object.assign({guerriero:["melee",1,1], mago:["magic",1,4], ladro:["melee",1,1], chierico:["melee",1,1], ranger:["ranged",2,5], barbaro:["melee",1,1]},TAC_JOB_KIND_ADV);
+function tacLoadoutOf(tac, klass, level){
+  if(!tac||tac.v!==TAC_VERSION){ tac={v:TAC_VERSION,level:level}; const t2={klass:klass,level:level||1}; tacMigrateChar(t2); tac=t2.tac; }
+  const sl=tacCleanSlots(tac,level); return {skills:sl.act, rea:sl.rea[0]||null, pas:sl.pas, job:tac.job};
+}
+function tacHeroOpts(d, tac, items){
+  const lo=tacLoadoutOf(tac&&tac.v?tac:null, d.klass, d.level);
+  const job = lo.job || TAC_CLASS_TO_JOB[d.klass] || "guerriero";
+  const ki = TAC_JOB_KIND[job];
+  return {skills:lo.skills, rea:lo.rea, pas:lo.pas, profile:TAC_PROFILE_BY_JOB[job]||"aggressivo",
+    name:d.name, team:"a", job, level:d.level, str:d.str,dex:d.dex,con:d.con,int:d.int,wis:d.wis,cha:d.cha,
+    weaponTier:d.weaponTier||0, weaponPlus:d.weaponPlus||0, atkGear:d.atkBonus||0, dmgGear:d.dmgBonus||0,
+    defGear:Math.max(0,(d.ac||10)-10-Math.floor(((d.dex||10)-10)/2)), hpGear:d.hpBonus||0,
+    kind:ki[0], rmin:ki[1], rmax:ki[2], elem:"fisico", sprite:"hero", klass:d.klass, race:d.race, gender:d.gender,
+    hpFrac: d.maxHp>0 ? Math.max(0.05, Math.min(1, d.hp/d.maxHp)) : 1, main:true, family:"Umanoidi", hpMul:tacMasteryMul(tac&&tac.v?tac:null), atkMul:tacMasteryMul(tac&&tac.v?tac:null), wk:tacWkOf(items)
+  };
+}
+function tacGregarioOpts(job, name, level){
+  const ki = TAC_JOB_KIND[job]; const lo=tacLoadoutOf(null, TAC_JOBS[job].from, level);
+  const st = job==="ranger" ? {str:11,dex:15,con:12,int:10,wis:12,cha:10} : {str:15,dex:11,con:14,int:8,wis:10,cha:10};
+  return Object.assign({name, team:"a", job, level, kind:ki[0], rmin:ki[1], rmax:ki[2], elem:"fisico", sprite:"hero",
+    klass: TAC_JOBS[job].from, skills:lo.skills, rea:lo.rea, pas:lo.pas, profile:TAC_PROFILE_BY_JOB[job]||"aggressivo", race:"Human", gender: name==="Ilda"?"F":"M", family:"Umanoidi", hpFrac:1, hpMul:1, atkMul:1, gregario:true}, st);
+}
+
+function tacMapOf(id){ if(!tacMapOf.c) tacMapOf.c={}; return tacMapOf.c[id]||(tacMapOf.c[id]=tacParseMap(TAC_MAPS[id])); }
+function tacCell(map,x,y){ return (x<0||y<0||x>=map.w||y>=map.h) ? null : map.cells[y][x]; }
+function tacKey(x,y){ return x+","+y; }
+
+function tacMakeUnit(o, id){
+  const d = tacDerive(o, o.job);
+  const j = TAC_JOBS[o.job];
+  const maxHp = Math.max(1, Math.round(d.maxHp*(o.hpMul||1)));
+  const spd = Math.max(6, Math.min(16, Math.round((d.spd + (o.spdAdd||0))*100)/100));
+  return {
+    id, name:o.name, team:o.team, ally:o.team==="a", job:o.job, level:o.level, kind:o.kind, rmin:o.rmin, rmax:o.rmax, elem:o.elem||"fisico",
+    sprite:o.sprite, family:o.family||"Umanoidi", boss:!!o.boss, elite:!!o.elite, main:!!o.main, gregario:!!o.gregario,
+    klass:o.klass||null, race:o.race||null, gender:o.gender||null,
+    maxHp, hp: Math.max(1, Math.round(maxHp*(o.hpFrac==null?1:o.hpFrac))),
+    atk:Math.round(d.atk*(o.atkMul||1)), mat:Math.round(d.mat*(o.atkMul||1)), def:d.def, rsd:d.rsd, spd,
+    mov:o.mov||j.mov, jmp:o.jmp||j.jmp, cAgi:d.cAgi, cInt:d.cInt, cSag:d.cSag, cPre:d.cPre, crit:d.crit,
+    x:0,y:0,f:0, ct:0, alive:true, ref:o.ref||null,
+    spd0:spd, pm:d.maxPm, maxPm:d.maxPm, pt:d.maxPt, maxPt:d.maxPt, status:{}, buffs:[], shield:0, shieldDur:0,
+    skills:(o.skills||[]).slice(), rea:o.rea||null, pas:(o.pas||[]).slice(), rUsed:false, immune:0, crystal:false, koWin:0, acts:0, used:null,
+    profile:o.profile||"aggressivo", baseName:o.baseName||null, summoned:!!o.summoned, member:o.member||null, furia:false, permRegen:!!o.permRegen,
+    rangeAdd:(o.kind==="ranged"&&(o.pas||[]).indexOf("occhio_cacciatore")>=0)?1:0, job_:o.job, wk:(o.wk||[]).slice(), kills:0,
+    vip:!!o.vip, bossId:o.bossId||null, bossObj:!!o.bossObj, phase:o.bossId?1:0, amm:0, cond:0, fled:false, combo:0
+  };
+}
+
+/* Crea la battaglia. opt: {seed,mapId,allies:[opts],enemies:[opts],depth,meta} */
+function tacCreateBattle(opt){
+  const map = tacMapOf(opt.mapId), M = TAC_MAPS[opt.mapId];
+  const rng = tacRng(opt.seed);
+  const units = []; let n=0;
+  const cells=(M.d&&M.d.length?M.d:M.a), start=(M.a&&M.a.length>=opt.allies.length?M.a:cells);
+  opt.allies.forEach((o,i)=>{ const u=tacMakeUnit(o,"a"+(++n)); const s0=start[i%start.length]; u.x=s0[0]; u.y=s0[1]; u.f=0; units.push(u); });
+  n=0;
+  opt.enemies.forEach((o,i)=>{ const u=tacMakeUnit(o,"e"+(++n)); const s0=(o.slot!=null&&M.e[o.slot])?M.e[o.slot]:M.e[i%M.e.length]; u.x=s0[0]; u.y=s0[1]; u.f=2; units.push(u); });
+  const obj=Object.assign({k:"annienta"},opt.obj||M.obj||{});
+  if(obj.k==="scorta"&&obj.vip){ const vo=Object.assign(tacGregarioOpts("ranger",opt.vipName||"Superstite",Math.max(1,(opt.allies[0]&&opt.allies[0].level)||1)),{vip:true,gregario:true,hpMul:0.8,skills:[],rea:null,pas:[],name:opt.vipName||"Superstite",profile:"difensivo"}); const u=tacMakeUnit(vo,"a"+(++n)); u.x=obj.vip[0]; u.y=obj.vip[1]; u.f=0; u.vip=true; units.push(u); }
+  units.forEach(u=>{ u.ct = rng()*25; });
+  const laws=(opt.laws!==undefined?opt.laws:(M.law?[M.law]:[])).slice();
+  return { v:3, seed:opt.seed, rng:rng.get(), mapId:opt.mapId, units, turnNo:0, active:null, turn:null, over:null,
+           depth:opt.depth||1, meta:opt.meta||null, log:[], obj, laws, deploying:!!opt.deploy, round:0, rcAcc:0, hold:0, ammTot:0, condanne:0, lawViol:{}, duel:{},
+           potions:opt.potions||0, reinf:(opt.reinf||[]).map(r=>({r:r.r,o:r.o,at:r.at||[],done:0})) };
+}
+function tacUnit(st,id){ return st.units.find(u=>u.id===id)||null; }
+function tacAlive(st,team){ return st.units.filter(u=>u.alive && (!team || u.team===team)); }
+function tacAt(st,x,y){ return st.units.find(u=>u.alive && u.x===x && u.y===y)||null; }
+function tacRngOf(st){ const r=tacRng(0); r.set(st.rng); return r; }
+
+function tacPathTo(area, u, x, y){
+  const out=[]; let k=tacKey(x,y); if(!area.cost.has(k)) return null;
+  while(k!==tacKey(u.x,u.y)){ out.unshift(k.split(",").map(Number)); k=area.prev.get(k); if(!k) return null; }
+  return out;
+}
+
+/* ---- facing, linea di tiro, portate ---- */
+function tacDirTo(ax,ay,bx,by){            // direzione cardinale dominante da a verso b
+  const dx=bx-ax, dy=by-ay;
+  if(Math.abs(dx)>=Math.abs(dy)) return dx>0?1:3; return dy>0?2:0;
+}
+function tacLos(map, a, b, arc, st){            // a,b:{x,y}; Bresenham, quota occhio = z+1
+  const ca=tacCell(map,a.x,a.y), cb=tacCell(map,b.x,b.y);
+  let x0=a.x,y0=a.y; const x1=b.x,y1=b.y, dx=Math.abs(x1-x0), dy=Math.abs(y1-y0), sx=x0<x1?1:-1, sy=y0<y1?1:-1;
+  let err=dx-dy; const total=Math.max(1,dx+dy); let step=0;
+  while(!(x0===x1&&y0===y1)){
+    const e2=2*err; if(e2>-dy){err-=dy;x0+=sx;} if(e2<dx){err+=dx;y0+=sy;} step++;
+    if(x0===x1&&y0===y1) break;
+    const c=tacCell(map,x0,y0); if(!c) return false;
+    const t=step/total, lineZ=(ca.z+1)+((cb.z+1)-(ca.z+1))*t;
+    const ter=st?tacTer(st,x0,y0):c.terrain;
+    if(ter.cover==="full") return false;
+    if(c.z > lineZ + (arc?1:0)) return false;
+  }
+  return true;
+}
+function tacAttackInfo(st, a, d, fromX, fromY){   // a attacca d, eventualmente da una cella ipotetica
+  const map=tacMapOf(st.mapId), ax=fromX==null?a.x:fromX, ay=fromY==null?a.y:fromY;
+  if(!d||!d.alive||d.team===a.team) return {ok:false,reason:"Bersaglio non valido"};
+  const dist=Math.abs(ax-d.x)+Math.abs(ay-d.y), ca=tacCell(map,ax,ay), cd=tacCell(map,d.x,d.y), dz=Math.abs(ca.z-cd.z);
+  if(a.kind==="melee"){
+    if(dist!==1) return {ok:false,reason:"Troppo lontano (mischia)"};
+    if(dz>2) return {ok:false,reason:"Dislivello troppo alto"};
+    return {ok:true,dist};
+  }
+  const rmax=a.rmax+((a.rangeAdd)||0);
+  if(dist<a.rmin) return {ok:false,reason:"Troppo vicino"};
+  if(dist>rmax) return {ok:false,reason:"Fuori portata"};
+  if(dz>(a.kind==="ranged"?5:4)) return {ok:false,reason:"Dislivello troppo alto"};
+  if(!tacLos(map,{x:ax,y:ay},{x:d.x,y:d.y}, a.kind==="ranged", st)) return {ok:false,reason:"Linea di tiro bloccata"};
+  return {ok:true,dist};
+}
+function tacTargetsFrom(st,a,x,y){ return tacAlive(st, a.team==="a"?"e":"a").filter(d=>tacAttackInfo(st,a,d,x,y).ok); }
+
+/* ---- anteprima e risoluzione dell'attacco base ---- */
+function tacCalc(st, a, d, fromX, fromY){
+  const info=tacAttackInfo(st,a,d,fromX,fromY);
+  if(!info.ok) return Object.assign({ok:false},info);
+  const c=tacCalcSkill(st,a,tacBasicSkill(a),d,fromX,fromY);
+  c.ok=true; c.dist=info.dist; return c;
+}
+
+/* ---------- abilita' dei mostri (DESIGN 4.6) ---------- */
+function MS(id,name,fam,cost,range,area,pow,extra,desc){ return Object.assign({id,job:"mostro",name,ap:0,fam,cost,range,area,pow,desc:desc||"",elem:"fisico"}, extra||{}); }
+const TAC_MON_SKILLS=[
+ MS("pugno_sporco","Pugno Sporco","fis",{pt:2},R("mischia",1,1,2),A("singolo"),0.9,{status:{id:"cecita",chance:35}},"Colpo sleale, può accecare."),
+ MS("scudo_ossa","Scudo d'Ossa","supp",{pt:2},R("se",0,0,0),A("singolo"),0,{buff:{def:0.3,dur:2}},"+30% difesa."),
+ MS("morso","Morso","fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.15,{backBonus:0.25},"+25% alle spalle."),
+ MS("balzo","Balzo","fis",{pt:3},R("bersaglio",2,3,3),A("singolo"),1.0,{leapTo:true},"Salta addosso al bersaglio."),
+ MS("ragnatela","Ragnatela","dist",{pt:2},R("arco",2,4,5),A("singolo"),0.4,{status:{id:"rallentato",chance:80}},"Rallenta il bersaglio."),
+ MS("morso_velenoso","Morso Velenoso","fis",{pt:2},R("mischia",1,1,2),A("singolo"),0.8,{status:{id:"veleno",chance:80}},"Avvelena."),
+ MS("lancia_gnoll","Lancia","fis",{pt:2},R("linea",1,2,2),A("linea",2),1.0,{},"Colpisce in linea."),
+ MS("risata","Risata Sguaiata","supp",{pt:2},R("bersaglio",1,3,3),A("singolo"),0,{hostile:true,status:{id:"paura",chance:45}},"Incute paura."),
+ MS("frantumaossa_o","Colpo Frantumaossa","fis",{pt:3},R("mischia",1,1,2),A("singolo"),1.3,{},"Colpo pesante."),
+ MS("grido_guerra","Grido di Guerra","supp",{pt:3},R("se",0,0,0),A("cerchio",2),0,{buff:{atk:0.2,dur:2}},"+20% attacco agli alleati vicini."),
+ MS("soffio_brace","Soffio di Brace","dist",{pt:3},R("dir",1,1,5),A("cono",3),0.9,{elem:"fiamma",status:{id:"bruciatura",chance:35}},"Cono di fiamme."),
+ MS("morso_ardente","Morso Ardente","fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.0,{elem:"fiamma",status:{id:"bruciatura",chance:35}},"Morso infuocato."),
+ MS("tocco_ombra","Tocco d'Ombra","mag",{pm:4},R("bersaglio",1,3,4),A("singolo"),1.0,{elem:"ombra",status:{id:"paura",chance:50}},"Gelo dell'ombra."),
+ MS("pugno_sismico","Pugno Sismico","fis",{pt:3},R("se",0,0,0),A("croce",2),0.9,{ignoreFacing:true,status:{id:"prono",chance:30}},"Scuote il terreno a croce."),
+ MS("corazza","Corazza","supp",{pt:2},R("se",0,0,0),A("singolo"),0,{buff:{def:0.4,dur:4}},"+40% difesa."),
+ MS("randellata","Randellata","fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.3,{},"Colpo brutale."),
+ MS("esplosione_brace","Esplosione di Brace","mag",{pm:5},R("bersaglio",1,3,4),A("cerchio",1),1.0,{elem:"fiamma",status:{id:"bruciatura",chance:40}},"Esplosione, raggio 1."),
+ MS("sguardo","Sguardo Pietrificante","dist",{pt:3},R("linea",1,4,2),A("linea",4),0.6,{status:{id:"paralisi",chance:50}},"Linea di 4 celle."),
+ MS("fiato_corrosivo","Fiato Corrosivo","dist",{pt:2},R("bersaglio",1,3,3),A("singolo"),0.6,{status:{id:"fragilita",chance:70}},"Corrode l'armatura."),
+ MS("soffio_drago","Soffio del Drago","dist",{pt:4},R("dir",1,1,5),A("cono",4),1.0,{elem:"fiamma",status:{id:"bruciatura",chance:30}},"Cono di fuoco lungo 4."),
+ MS("coda","Colpo di Coda","fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.0,{push:1},"Spinge indietro."),
+ MS("silenzio_lich","Silenzio","supp",{pm:4},R("bersaglio",1,4,4),A("singolo"),0,{hostile:true,elem:"ombra",status:{id:"silenzio",chance:70}},"Zittisce i lanciatori."),
+ MS("evoca_scheletri","Evoca Scheletri","supp",{pm:8},R("se",0,0,0),A("singolo"),0,{summon:{name:"Skeleton",n:2},once:true},"Richiama due scheletri."),
+ MS("dardo_ombra","Dardo d'Ombra","mag",{pm:3},R("bersaglio",1,4,4),A("singolo"),1.1,{elem:"ombra"},"Dardo oscuro."),
+ MS("sorpresa","Attacco a Sorpresa","fis",{pt:0},R("mischia",1,1,2),A("singolo"),1.5,{status:{id:"prono",chance:40},once:true},"Il primo colpo è micidiale.")
+];
+const TAC_MON_SKILL_BY_ID={}; TAC_MON_SKILLS.forEach(s=>TAC_MON_SKILL_BY_ID[s.id]=s);
+const TAC_MON_SKILLS_OF={"Goblin":["pugno_sporco"],"Skeleton":["scudo_ossa"],"Dire Wolf":["morso","balzo"],"Giant Spider":["ragnatela","morso_velenoso"],"Gnoll":["lancia_gnoll","risata"],"Orc":["frantumaossa_o","grido_guerra"],"Hellhound":["soffio_brace","morso_ardente"],"Wraith":["tocco_ombra"],"Stone Golem":["pugno_sismico","corazza"],"Troll":["randellata"],"Ember Elemental":["esplosione_brace"],"Basilisk":["sguardo","fiato_corrosivo"],"Dragon Whelp":["soffio_drago","coda"],"Lich":["silenzio_lich","evoca_scheletri","dardo_ombra"],"Mimic":["sorpresa"]};
+const TAC_MON_PROFILE={"Goblin":"aggressivo","Skeleton":"difensivo","Dire Wolf":"cacciatore","Giant Spider":"cacciatore","Gnoll":"aggressivo","Orc":"aggressivo","Hellhound":"cacciatore","Wraith":"cacciatore","Stone Golem":"difensivo","Troll":"aggressivo","Ember Elemental":"aggressivo","Basilisk":"cacciatore","Dragon Whelp":"boss","Lich":"supporto","Mimic":"aggressivo"};
+const TAC_MON_TRAIL={"Ember Elemental":1};
+
+/* =====================  TAPPA 2: Compagnia e Mestieri (motore puro)  ===================== */
+/* Costanti di risorsa (tarate con la revisione di GPT: PT max 8, +2 a attivazione) */
+const TAC_PT_MAX=8, TAC_PT_REGEN=2, TAC_PM_REGEN=3, TAC_WAIT_PT=2, TAC_WAIT_PM=3;
+const TAC_STATUS_BOSS = {congelamento:0, paura:0, prono:0, immobile:0, paralisi:"dur1", veleno:0.5, rallentato:0.5};
+
+function tacTerrOf(ch,fx){ const k=ch+"|"+(fx||""); if(!tacTerrOf.c) tacTerrOf.c={}; let t=tacTerrOf.c[k]; if(!t){ t=Object.assign({},TAC_TERRAINS[ch]); if(fx==="fire"){ t.burn=0.05; t.fire=true; t.name="Bosco in fiamme"; } if(fx==="ice"){ t.ice=true; } t.ch=ch; tacTerrOf.c[k]=t; } return t; }
+function tacTer(st,x,y){ const c=tacCell(tacMapOf(st.mapId),x,y); if(!c) return null; const o=st.tov&&st.tov[x+","+y]; return o?tacTerrOf(o.ch,o.fx):c.terrain; }
+
+/* ---------- abilita': ricerca per id, categorie ---------- */
+const TAC_REA_BY_ID={}, TAC_PAS_BY_ID={};
+TAC_REACTIONS.forEach(r=>TAC_REA_BY_ID[r.id]=r); TAC_PASSIVES.forEach(p=>TAC_PAS_BY_ID[p.id]=p);
+function tacAbilityKind(id){ return TAC_SKILL_BY_ID[id]?"act":TAC_REA_BY_ID[id]?"rea":TAC_PAS_BY_ID[id]?"pas":null; }
+function tacAbility(id){ return TAC_SKILL_BY_ID[id]||TAC_REA_BY_ID[id]||TAC_PAS_BY_ID[id]||null; }
+function tacJobSkills(job){ return TAC_SKILLS.filter(s=>s.job===job); }
+const TAC_JOBLV_UNLOCK=[1,2,4,6,9,11,13,15,17,19], TAC_JOBLV_REA=10, TAC_JOBLV_PAS=5;
+const TAC_LEVEL_UNLOCK=[1,3,5,8,12,16,22,30,40,50], TAC_LEVEL_REA=14, TAC_LEVEL_PAS=8;     // soglie della migrazione dal livello personaggio
+function tacJobXpToReach(n){ return n<=1?0:Math.round(40*Math.pow(n-1,1.5)); }
+function tacJobLevelOf(xp){ let n=1; while(n<20 && xp>=tacJobXpToReach(n+1)) n++; return n; }
+function tacUnlockedBy(job,jobLv,byLevel){
+  const U=byLevel?TAC_LEVEL_UNLOCK:TAC_JOBLV_UNLOCK, out=[];
+  tacJobSkills(job).forEach((s,i)=>{ if(jobLv>=U[i]) out.push(s.id); });
+  const r=TAC_REACTIONS.find(x=>x.job===job); if(r&&jobLv>=(byLevel?TAC_LEVEL_REA:TAC_JOBLV_REA)) out.push(r.id);
+  const p=TAC_PASSIVES.find(x=>x.job===job); if(p&&jobLv>=(byLevel?TAC_LEVEL_PAS:TAC_JOBLV_PAS)) out.push(p.id);
+  return out;
+}
+const TAC_SLOT_MAX={act:3,rea:1,pas:2};
+function tacCleanSlots(tac,lvl){
+  const m=new Set(tac.mastered), s=tac.slots||{act:[],rea:[],pas:[]}, out={act:[],rea:[],pas:[]}; lvl=lvl||tac.lvl||1; if(lvl>(tac.lvl||0)) tac.lvl=lvl;
+  ["act","rea","pas"].forEach(k=>{ const mx=tacSlotMax(k,lvl); (s[k]||[]).forEach(id=>{ if(m.has(id)&&tacAbilityKind(id)===k&&out[k].indexOf(id)<0&&out[k].length<mx) out[k].push(id); }); });
+  return out;
+}
+function tacAutoSlots(tac,lvl){            // riempie gli slot liberi con le abilità padroneggiate del job corrente, poi di altri job
+  lvl=lvl||tac.lvl||1; const out=tacCleanSlots(tac,lvl), order=[tac.job].concat(Object.keys(TAC_JOBS).filter(j=>TAC_JOBS[j].from&&j!==tac.job));
+  ["act","rea","pas"].forEach(k=>{ order.forEach(j=>{ const list=k==="act"?tacJobSkills(j).map(s=>s.id):k==="rea"?TAC_REACTIONS.filter(r=>r.job===j).map(r=>r.id):TAC_PASSIVES.filter(p=>p.job===j).map(p=>p.id);
+    list.forEach(id=>{ if(tac.mastered.indexOf(id)>=0&&out[k].length<tacSlotMax(k,lvl)&&out[k].indexOf(id)<0) out[k].push(id); }); }); });
+  return out;
+}
+/* migrazione di un personaggio: crea l'oggetto tac dal livello (idempotente: se esiste e v===1 non tocca nulla) */
+function tacAllPlayerAbilityIds(){ const out=[]; Object.keys(TAC_JOBS).forEach(j=>{ if(!TAC_JOBS[j].from) return; tacJobSkills(j).forEach(x=>out.push(x.id)); TAC_REACTIONS.filter(r=>r.job===j).forEach(r=>out.push(r.id)); TAC_PASSIVES.filter(p=>p.job===j).forEach(p=>out.push(p.id)); }); return out; }
+function tacGrantAll(tac){ /* ripristino 1.148.4: la 1.148.3 le aveva sbloccate tutte per errore. Si tengono solo quelle davvero guadagnate. */
+  const keep=new Set(); const lvl=tac.lvl||1;
+  Object.keys(tac.jobLv||{}).forEach(j=>tacUnlockedBy(j,tac.jobLv[j],false).forEach(id=>keep.add(id)));
+  tacUnlockedBy(tac.job,lvl,true).forEach(id=>keep.add(id));
+  Object.keys(tac.ap||{}).forEach(id=>{ const a=tacAbility(id); if(a&&(+tac.ap[id]||0)>=tacApNeed(a)) keep.add(id); });
+  tac.mastered=tac.mastered.filter(id=>keep.has(id)); keep.forEach(id=>{ if(tac.mastered.indexOf(id)<0) tac.mastered.push(id); });
+}
+function tacUpgradePv(h){                    // 1.146.0 -> 1.147.0: aggiunge PA, livello per gli slot e (per le reclute) l'equipaggiamento; non toglie nulla
+  const t=h.tac; if(!t.ap||typeof t.ap!=="object") t.ap={}; t.lvl=Math.max(1,h.level||1); if(!h.equipment&&!h.eq) h.eq={};
+  if(t.pv===2) tacGrantAll(t); t.slots=tacAutoSlots(t,t.lvl); t.pv=TAC_PV; return true;
+}
+function tacMigrateChar(h){
+  if(h.tac && h.tac.v===TAC_VERSION){ if(h.tac.pv===TAC_PV) return false; return tacUpgradePv(h); }
+  const job=TAC_CLASS_TO_JOB[h.klass]||"guerriero", lv=Math.max(1,h.level||1);
+  const jl=Math.max(1,Math.min(20,1+Math.floor(lv/3)));
+  const tac={v:TAC_VERSION, job, jobLv:{}, jobXp:{}, mastered:tacUnlockedBy(job,lv,true), slots:null, facing:2};
+  tac.jobLv[job]=jl; tac.jobXp[job]=tacJobXpToReach(jl);
+  tac.ap={}; tac.lvl=lv; tac.slots=tacAutoSlots(tac,lv); tac.pv=TAC_PV; h.tac=tac; if(!h.equipment&&!h.eq) h.eq={}; return true;
+}
+/* sblocca per livello di mestiere le abilita' del job (si aggiungono alle padroneggiate); ritorna gli id nuovi */
+function tacGrantJobUnlocks(tac){
+  const added=[]; Object.keys(tac.jobLv).forEach(j=>{ tacUnlockedBy(j,tac.jobLv[j],false).forEach(id=>{ if(tac.mastered.indexOf(id)<0){ tac.mastered.push(id); added.push(id); } }); });
+  if(added.length){ const s=tacAutoSlots(tac,tac.lvl); tac.slots=s; } return added;
+}
+function tacGainJobXp(tac,amount){
+  const j=tac.job; tac.jobXp[j]=(tac.jobXp[j]||0)+amount; const nl=tacJobLevelOf(tac.jobXp[j]), old=tac.jobLv[j]||1; let up=false;
+  if(nl>old){ tac.jobLv[j]=nl; up=true; }
+  const added=tacGrantJobUnlocks(tac); return {up, lv:tac.jobLv[j], added};
+}
+function tacJobUnlocked(tac,job){ const J=TAC_JOBS[job]; if(!J||!J.from) return false; if(!J.adv) return true; return J.adv.every(b=>((tac.jobLv&&tac.jobLv[b])||0)>=3); }
+function tacSetJob(tac,job){
+  if(!TAC_JOBS[job]||!TAC_JOBS[job].from||!tacJobUnlocked(tac,job)) return false;
+  tac.job=job; if(!tac.jobLv[job]) tac.jobLv[job]=1; if(tac.jobXp[job]==null) tac.jobXp[job]=0;
+  tacGrantJobUnlocks(tac); tac.slots=tacAutoSlots(tac,tac.lvl); return true;
+}
+function tacSetSlot(tac,kind,idx,id,lvl){            // id null: svuota
+  lvl=lvl||tac.lvl||1; const s=tacCleanSlots(tac,lvl); const arr=s[kind], mx=tacSlotMax(kind,lvl);
+  if(id){ if(tac.mastered.indexOf(id)<0||tacAbilityKind(id)!==kind) return false; const i=arr.indexOf(id); if(i>=0) arr.splice(i,1); if(idx>=mx) return false; arr[Math.min(idx,arr.length)]=id; arr.length=Math.min(arr.length,mx); }
+  else arr.splice(idx,1);
+  tac.slots=s; return true;
+}
+
+/* ---------- reclute ---------- */
+const TAC_RECRUIT_COSTS=[300,600,1000,1500,2200,3200,4600,6500], TAC_COMPANY_MAX=8;
+const TAC_NAMES_M=["Brenno","Osric","Tobia","Corvin","Edric","Dagan","Lothar","Mirko","Anselmo","Rurik","Valen","Gerolf"], TAC_NAMES_F=["Ilda","Mara","Sira","Edith","Brynja","Elowen","Talia","Nerys","Ottilia","Runa","Vesna","Isaura"];
+const TAC_CLASS_PRIMARY={Fighter:["str","con"],Wizard:["int","wis"],Rogue:["dex","cha"],Cleric:["wis","con"],Ranger:["dex","wis"],Barbarian:["str","con"]};
+function tacGenRecruit(seed,level,races){
+  const r=tacRng(seed>>>0), pick=a=>a[Math.floor(r()*a.length)];
+  const klasses=["Fighter","Wizard","Rogue","Cleric","Ranger","Barbarian"], klass=pick(klasses), gender=r()<0.5?"F":"M";
+  const lv=Math.max(1,level+Math.floor(r()*3)-1), name=pick(gender==="F"?TAC_NAMES_F:TAC_NAMES_M), race=pick(races||["Human","Elf","Dwarf","Halfling","Dragonborn","Tiefling"]);
+  const st={str:9,dex:9,con:10,int:9,wis:9,cha:9}, pr=TAC_CLASS_PRIMARY[klass];
+  Object.keys(st).forEach(k=>st[k]+=Math.floor(r()*3));
+  st[pr[0]]+=6; st[pr[1]]+=4; const g=Math.floor(lv/2); st[pr[0]]+=Math.floor(g*0.6); st[pr[1]]+=Math.floor(g*0.4);
+  const m={id:"c"+(seed>>>0).toString(36), name, race, gender, klass, level:lv, xp:0, str:st.str,dex:st.dex,con:st.con,int:st.int,wis:st.wis,cha:st.cha, hp:1, hired:0};
+  tacMigrateChar(m); return m;
+}
+function tacMemberXpForLevel(l){ return Math.round(60*Math.pow(l,1.65)); }
+function tacMemberLevelUp(m){
+  let n=0; while(m.level<1000 && m.xp>=tacMemberXpForLevel(m.level+1)){ m.level++; n++; const pr=TAC_CLASS_PRIMARY[m.klass]||["str","con"]; m[pr[m.level%2?0:1]]++; if(m.level%4===0) m[["str","dex","con","int","wis","cha"][m.level%6]]++; }
+  return n;
+}
+function tacMemberOpts(m,inv){
+  const job=(m.tac&&m.tac.job)||TAC_CLASS_TO_JOB[m.klass]||"guerriero", lv=m.level;
+  const o=tacGregarioOpts(job,m.name,lv);
+  Object.assign(o,{ str:m.str,dex:m.dex,con:m.con,int:m.int,wis:m.wis,cha:m.cha, klass:m.klass, race:m.race, gender:m.gender, gregario:false, member:m.id,
+    weaponTier:Math.floor(lv/8), weaponPlus:Math.floor(lv/12), dmgGear:Math.floor(lv/8), defGear:Math.floor(lv/4), hpGear:Math.floor(lv/3), gearTag:true });
+  if(m.tac){ const s=tacCleanSlots(m.tac,lv); o.skills=s.act.slice(); o.rea=s.rea[0]||null; o.pas=s.pas.slice(); o.hpMul=o.atkMul=tacMasteryMul(m.tac); }
+  const items=inv?tacEquippedItems(m,inv):[]; if(items.length){ const g=tacGearStats(items); o.defGear+=g.ac; o.atkGear=(o.atkGear||0)+g.atk; o.dmgGear+=g.dmg; o.hpGear+=g.hp; } o.wk=tacWkOf(items);
+  o.hpFrac=m.hp>0?Math.max(0.05,Math.min(1,m.hp)):1;   // m.hp qui è una frazione 0-1 (0 = pieno per le reclute nuove)
+  return o;
+}
+
+/* ---------- statistiche effettive (stati, buff, passive, terreno) ---------- */
+function tacPasCrit(u){ let c=0; (u.pas||[]).forEach(id=>{ const p=TAC_PAS_BY_ID[id]; if(p&&p.gen&&p.critAdd) c+=p.critAdd; }); return c; }
+function tacHasPas(u,id){ return !!(u.pas&&u.pas.indexOf(id)>=0); }
+let tacEffMemo=null;
+function tacEff(st,u){
+  if(tacEffMemo){ const m=tacEffMemo.get(u.id); if(m) return m; const r=tacEff0(st,u); tacEffMemo.set(u.id,r); return r; }
+  return tacEff0(st,u);
+}
+function tacEff0(st,u){
+  let atkM=1,matM=1,defM=1,rsdM=1,hit=0,eva=0,dmgAdd=0,taken=0,spd=0,healAdd=0;
+  const S=u.status; for(const id in S){ const d=TAC_STATUS[id]; if(!d) continue; atkM*=d.atkMul||1; defM*=d.defMul||1; hit+=d.hit||0; eva+=d.eva||0; dmgAdd+=d.dmgAdd||0; taken+=d.dmgTaken||0; spd+=d.spd||0; healAdd+=d.healAdd||0; }
+  for(const b of u.buffs){ atkM*=(1+(b.atk||0)); defM*=(1+(b.def||0)); rsdM*=(1+(b.rsd||0)); }
+  if(tacHasPas(u,"disciplina")) defM*=1.10; if(tacHasPas(u,"concentrazione")) matM*=1.10; if(tacHasPas(u,"fede")) healAdd+=0.10;
+  if(tacHasPas(u,"sangue_selvaggio")&&u.hp<=u.maxHp/2) defM*=1.15;
+  if(u.pas){ for(const pid of u.pas){ const p=TAC_PAS_BY_ID[pid]; if(!p||!p.gen) continue; if(p.below&&!(u.hp<=u.maxHp*p.below)) continue;
+    atkM*=1+(p.mulAtk||0); matM*=1+(p.mulMat||0); defM*=1+(p.mulDef||0); rsdM*=1+(p.mulRsd||0); hit+=p.hit||0; eva+=p.eva||0; healAdd+=p.healAdd||0; dmgAdd+=p.dmgAdd||0; } }
+  if(u.furia) atkM*=1.2;
+  if(u.rage) { /* reserved */ }
+  return {atk:u.atk*atkM, mat:u.mat*matM, def:u.def*defM, rsd:u.rsd*rsdM, hitMod:hit, evaMod:eva, dmgAdd, dmgTaken:taken, spdAdd:spd, healAdd};
+}
+function tacRefreshSpd(u){ let s=0; for(const id in u.status){ const d=TAC_STATUS[id]; if(d&&d.spd) s+=d.spd; } u.spd=Math.max(3,Math.min(16,Math.round((u.spd0+s)*100)/100)); }
+function tacHasStatus(u,id){ return !!u.status[id]; }
+function tacCanMove(u){ const s=u.status||{}; return !(s.congelamento||s.immobile); }
+function tacSilenced(u){ return !!u.status.silenzio; }
+
+/* ---------- geometria: portate, aree, linea di tiro, quota ---------- */
+function tacLosSt(st,a,b,arc){ return tacLos(tacMapOf(st.mapId),a,b,arc,st); }
+function tacIsHostile(sk){ return sk.fam==="fis"||sk.fam==="mag"||sk.fam==="dist"||!!sk.hostile; }
+function tacSkillMaxRange(u,sk){ let m=sk.range.max; if(sk.basic) return m; if(sk.range.k==="arco"||(sk.range.k==="bersaglio"&&(sk.fam==="dist"||sk.fam==="mag"))){ if(tacHasPas(u,"occhio_cacciatore")&&sk.fam==="dist") m+=1; } return m; }
+function tacRangeLos(sk){ if(sk.range.k==="arco") return "arc"; if(sk.range.k==="bersaglio"&&sk.pow>0&&sk.fam!=="cura"&&!sk.noLos&&!sk.teleport) return "flat"; return null; }
+/* la cella (tx,ty) e' un bersaglio di posizione legale per l'abilita' lanciata da (fx,fy)? */
+function tacCellInRange(st,u,sk,fx,fy,tx,ty){
+  const map=tacMapOf(st.mapId), r=sk.range, ca=tacCell(map,fx,fy), ct=tacCell(map,tx,ty); if(!ca||!ct) return false;
+  if(r.k==="se") return tx===fx&&ty===fy;
+  const dx=tx-fx, dy=ty-fy, dist=Math.abs(dx)+Math.abs(dy);
+  if(r.k==="mischia"||r.k==="dir"){ if(dist!==1) return false; return Math.abs(ca.z-ct.z)<=(r.v||2); }
+  let max=tacSkillMaxRange(u,sk); if(!sk.basic&&(r.k==="arco"||r.k==="bersaglio")&&ca.z-ct.z>=2&&sk.pow>0) max+=1;   // raggio con quota: +1 da 2 quote più in alto
+  if(dist<r.min||dist>max) return false;
+  if(Math.abs(ca.z-ct.z)>(r.v||4)) return false;
+  if(r.k==="linea"){ if(dx!==0&&dy!==0) return false; const sx=Math.sign(dx), sy=Math.sign(dy); for(let i=1;i<dist;i++){ const c=tacTer(st,fx+sx*i,fy+sy*i); if(!c||c.cover==="full"||c.block&&c.solid) return false; } return true; }
+  const los=tacRangeLos(sk); if(los&&!tacLosSt(st,{x:fx,y:fy},{x:tx,y:ty},los==="arc")) return false;
+  return true;
+}
+function tacRangeCells(st,u,sk,fx,fy){
+  fx=fx==null?u.x:fx; fy=fy==null?u.y:fy; const map=tacMapOf(st.mapId), out=[], R=sk.range.k==="se"?0:tacSkillMaxRange(u,sk)+1;
+  for(let y=Math.max(0,fy-R);y<=Math.min(map.h-1,fy+R);y++) for(let x=Math.max(0,fx-R);x<=Math.min(map.w-1,fx+R);x++) if(tacCellInRange(st,u,sk,fx,fy,x,y)) out.push([x,y]);
+  return out;
+}
+/* celle colpite: centro (tx,ty), origine del lanciatore (fx,fy) */
+function tacAreaCells(st,sk,tx,ty,fx,fy){
+  const map=tacMapOf(st.mapId), a=sk.area||{k:"singolo",r:0}, out=[], add=(x,y)=>{ if(tacCell(map,x,y)) out.push([x,y]); };
+  if(a.k==="singolo") add(tx,ty);
+  else if(a.k==="cerchio"){ for(let dy=-a.r;dy<=a.r;dy++) for(let dx=-a.r;dx<=a.r;dx++) if(Math.abs(dx)+Math.abs(dy)<=a.r) add(tx+dx,ty+dy); }
+  else if(a.k==="croce"){ add(tx,ty); for(const d of TAC_DIRS) for(let i=1;i<=a.r;i++) add(tx+d[0]*i,ty+d[1]*i); }
+  else if(a.k==="cono"){ const d=TAC_DIRS[tacDirTo(fx,fy,tx,ty)], p=[d[1],d[0]]; for(let k=1;k<=(a.r||3);k++) for(let w=-(k-1);w<=k-1;w++) add(fx+d[0]*k+(d[0]===0?w:0), fy+d[1]*k+(d[1]===0?w:0)); }
+  else if(a.k==="linea"){ const d=TAC_DIRS[tacDirTo(fx,fy,tx,ty)]; for(let i=1;i<=a.r;i++) add(fx+d[0]*i,fy+d[1]*i); }
+  return out;
+}
+/* tutto cio' che serve a validare e mostrare un'abilita' */
+function tacSkillCost(u,sk){ return {pt:(sk.cost&&sk.cost.pt)||0, pm:(sk.cost&&sk.cost.pm)||0}; }
+function tacSkillUsable(st,u,sk){            // risorse, silenzio, requisiti: ritorna null se ok, altrimenti il motivo
+  const c=tacSkillCost(u,sk);
+  if(c.pm>0&&tacSilenced(u)) return "Silenzio";
+  if(c.pt>u.pt) return "PT insufficienti"; if(c.pm>u.pm) return "PM insufficienti";
+  if(sk.once&&u.used&&u.used[sk.id]) return "Già usata";
+  if(sk.req==="arco"&&u.kind!=="ranged"&&!(u.wk&&u.wk.indexOf("arco")>=0)) return "Richiede un arco";
+  if(sk.range.k==="se"&&sk.revive) return null;
+  return null;
+}
+function tacLandingFor(st,u,tx,ty){          // cella libera adiacente al bersaglio più vicina al lanciatore (per i balzi)
+  const map=tacMapOf(st.mapId); let best=null,bd=1e9;
+  for(const d of TAC_DIRS){ const x=tx+d[0], y=ty+d[1], c=tacCell(map,x,y); if(!c) continue; const t=tacTer(st,x,y); if(t.block) continue; const o=tacAt(st,x,y); if(o&&o!==u) continue; if(tacCrystalAt(st,x,y)) continue; const dd=Math.abs(x-u.x)+Math.abs(y-u.y); if(dd<bd||(dd===bd&&(y<best[1]||(y===best[1]&&x<best[0])))){ bd=dd; best=[x,y]; } }
+  return best;
+}
+function tacCrystalAt(st,x,y){ return st.units.find(c=>!c.alive&&c.crystal&&c.x===x&&c.y===y)||null; }
+function tacCellFree(st,x,y,ignore){ const map=tacMapOf(st.mapId), c=tacCell(map,x,y); if(!c) return false; const t=tacTer(st,x,y); if(t.block) return false; const o=tacAt(st,x,y); if(o&&o!==ignore) return false; if(tacCrystalAt(st,x,y)) return false; return true; }
+/* legalita' completa di un'abilita' verso la cella (tx,ty) dal punto (fx,fy). Ritorna {ok,reason,cells,targets} */
+function tacSkillCheck(st,u,sk,tx,ty,fx,fy){
+  fx=fx==null?u.x:fx; fy=fy==null?u.y:fy;
+  const why=tacSkillUsable(st,u,sk); if(why) return {ok:false,reason:why};
+  if(!tacCellInRange(st,u,sk,fx,fy,tx,ty)) return {ok:false,reason:"Fuori portata o linea bloccata"};
+  const cells=tacAreaCells(st,sk,tx,ty,fx,fy);
+  if(sk.teleport||sk.retreat){ if(!tacCellFree(st,tx,ty,u)) return {ok:false,reason:"Cella non libera"};
+    if(sk.retreat){ const foes=tacAlive(st,u.team==="a"?"e":"a"); const nd=p=>foes.reduce((m,f)=>Math.min(m,Math.abs(f.x-p[0])+Math.abs(f.y-p[1])),99); if(nd([tx,ty])<=nd([fx,fy])) return {ok:false,reason:"Devi allontanarti dai nemici"}; } return {ok:true,cells,targets:[],dest:[tx,ty]}; }
+  if(sk.placeTrap){ if(!tacCellFree(st,tx,ty,null)||(st.traps||[]).some(t=>t.x===tx&&t.y===ty)) return {ok:false,reason:"Cella non libera"}; return {ok:true,cells,targets:[]}; }
+  if(sk.summon){ const free=[]; for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){ if(Math.abs(dx)+Math.abs(dy)<=2&&(dx||dy)&&tacCellFree(st,u.x+dx,u.y+dy,null)) free.push([u.x+dx,u.y+dy]); } if(!free.length) return {ok:false,reason:"Nessuno spazio"}; return {ok:true,cells,targets:[],free}; }
+  if(sk.revive){ const c=tacCrystalAt(st,tx,ty); if(!c||c.team!==u.team||c.koWin<=0) return {ok:false,reason:"Nessun alleato caduto"}; return {ok:true,cells,targets:[],crystal:c}; }
+  if(sk.leapTo){ const t=tacAt(st,tx,ty); if(!t||t.team===u.team) return {ok:false,reason:"Serve un nemico"}; const l=tacLandingFor(st,u,tx,ty); if(!l) return {ok:false,reason:"Nessun punto di atterraggio"}; return {ok:true,cells,targets:[t],land:l}; }
+  const hostile=tacIsHostile(sk), targets=[];
+  for(const c of cells){ const t=tacAt(st,c[0],c[1]); if(!t) continue; if(sk.cleanse){ targets.push(t); continue; } if(t===u&&hostile) continue; if(hostile?t.team!==u.team:t.team===u.team) targets.push(t); }
+  if(!targets.length) return {ok:false,reason:hostile?"Serve un nemico":"Serve un alleato"};
+  /* Provocazione e simili: un solo bersaglio */
+  return {ok:true,cells,targets};
+}
+
+/* ---------- calcolo di una abilita' su un bersaglio (anteprima = risoluzione) ---------- */
+function tacCalcSkill(st,a,sk,d,fx,fy){
+  fx=fx==null?a.x:fx; fy=fy==null?a.y:fy;
+  const map=tacMapOf(st.mapId), ca=tacCell(map,fx,fy), cd=tacCell(map,d.x,d.y), td=tacTer(st,d.x,d.y);
+  const ea=tacEff(st,a), ed=tacEff(st,d);
+  const fam=sk.fam, mag=fam==="mag", heal=fam==="cura";
+  const ign=!!sk.ignoreFacing||(sk.area&&sk.area.k!=="singolo"&&sk.area.k!=="linea"&&sk.range.k!=="mischia");
+  const fc=ign?"fronte":tacFacingClass({x:fx,y:fy},{x:d.x,y:d.y,f:d.f==null?2:d.f});
+  const facing=TAC_FACING[fc], hh=tacHeightBonus(ca.z,cd.z);
+  const cover=(sk.range.k!=="mischia"&&sk.range.k!=="se"&&td.cover==="light"&&!ign)?-10:0;
+  let extra=0; if(sk.backBonus&&fc==="retro") extra+=sk.backBonus;
+  if(sk.elem==="fulmine"&&sk.conductive_bonus&&td.conductive) extra+=sk.conductive_bonus;
+  const A={cAgi:a.cAgi,cInt:a.cInt,atk:ea.atk,mat:ea.mat,hitMod:ea.hitMod,dmgAdd:ea.dmgAdd}, D={cAgi:d.cAgi,cSag:d.cSag,def:ed.def,rsd:ed.rsd,evaMod:ed.evaMod+(td.evaMod||0),dmgTaken:ed.dmgTaken};
+  const hit=tacHitChance(A,D,{fam:mag?"mag":(fam==="dist"?"dist":"fis"),never_miss:sk.never_miss},{facing,hh,coverHit:cover});
+  const elem=sk.elem||"fisico", aff0=(TAC_FAMILY_AFFINITY[d.family]||{})[elem], aff=aff0==null?1:aff0;
+  const out={ok:true,hit,facing:fc,hh,cover,aff,elem,crit:Math.round(a.crit+(sk.critAdd||0)+tacPasCrit(a)+((tacHasPas(a,"opportunista")&&fc!=="fronte")?15:0))};
+  if(sk.pow>0&&!heal){
+    const dm=tacDamage(A,D,{fam:mag?"mag":"fis",pow:sk.pow},{facing,hh,aff,extra});
+    const hits=sk.hits||1; out.hits=hits; out.min=Math.max(0,dm.min); out.max=Math.max(0,dm.max); out.mult=dm.mult;
+    out.critMin=Math.floor(dm.min*1.5); out.critMax=Math.floor(dm.max*1.5);
+    out.lethal=d.hp+d.shield<=dm.min*hits&&aff>0; out.mayKill=d.hp+d.shield<=dm.max*hits&&aff>0;
+  } else if(heal){
+    const raw=ea.mat*sk.pow*(1+ea.healAdd), cap=Math.floor(d.maxHp*0.30);
+    out.min=Math.min(cap,Math.floor(raw*0.9)); out.max=Math.min(cap,Math.ceil(raw*1.1)); out.heal=true; out.hit=100;
+  } else { out.min=0; out.max=0; }
+  if(sk.status){ out.statusId=sk.status.id; out.statusChance=tacStatusChance(st,a,d,sk.status.id,sk.status.chance,mag); }
+  return out;
+}
+function tacStatusChance(st,a,d,id,base,magic){
+  if(!tacIsHostileStatus(id)) return 100;
+  let p=base+Math.round(magic?(a.cInt-d.cSag):(a.cPre-d.cPre)); p=Math.max(10,Math.min(90,p));
+  if(base>=100) p=100;
+  const R=d.boss&&TAC_STATUS_BOSS[id]; if(R===0) return 0; if(typeof R==="number") p=Math.round(p*R);
+  if(d.status[id]) return p; if((id==="congelamento"||id==="paralisi"||id==="immobile")&&d.immune>0) return 0;
+  return p;
+}
+function tacIsHostileStatus(id){ const s=TAC_STATUS[id]; return !(s&&s.good); }
+function tacPreviewSkill(st,u,sk,tx,ty){
+  const ck=tacSkillCheck(st,u,sk,tx,ty); if(!ck.ok) return ck;
+  const out={ok:true,cells:ck.cells,rows:[],land:ck.land||null,dest:ck.dest||null};
+  (ck.targets||[]).forEach(t=>{ out.rows.push({unit:t,calc:tacCalcSkill(st,u,sk,t,ck.land?ck.land[0]:null,ck.land?ck.land[1]:null)}); });
+  return out;
+}
+
+/* ---------- risoluzione: danno, stati, reazioni, KO ---------- */
+function tacKill(st,d,ev,killer){
+  if(!d.alive) return; d.alive=false; d.hp=0; d.status={}; d.buffs=[]; d.shield=0;
+  if(d.team==="a"){ d.crystal=true; d.koWin=3; } else d.crystal=false;
+  ev.push({t:"ko",id:d.id,crystal:d.crystal});
+  if(killer&&killer.alive&&killer!==d){ killer.pm=Math.min(killer.maxPm,killer.pm+2); killer.kills=(killer.kills||0)+1; killer.combo=Math.min(10,(killer.combo||0)+1); }
+}
+function tacSelfDamage(st,d,amount,ev,src){          // danni diretti senza difesa (cadute, stati periodici, trappole)
+  amount=Math.max(0,Math.round(amount)); if(!amount||!d.alive) return 0;
+  const sh=Math.min(d.shield,amount); d.shield-=sh; const real=amount-sh; d.hp=Math.max(0,d.hp-real);
+  ev.push({t:"dot",id:d.id,dmg:amount,hp:d.hp,src:src||"dot"}); if(d.hp<=0) tacKill(st,d,ev,null); return amount;
+}
+function tacHeal(st,d,amount,ev,by){ amount=Math.max(0,Math.min(Math.round(amount),d.maxHp-d.hp)); d.hp+=amount; ev.push({t:"heal",id:by?by.id:d.id,target:d.id,amt:amount,hp:d.hp}); return amount; }
+function tacAddStatus(st,d,id,dur,by,ev,force){
+  const S=TAC_STATUS[id]; if(!S||!d.alive) return false;
+  let dd=dur||S.dur; if(d.boss&&id==="paralisi") dd=1;
+  if(S.stun&&!force){ if(d.immune>0) return false; if(d.boss&&TAC_STATUS_BOSS[id]===0) return false; }
+  const cur=d.status[id]; if(cur&&cur.dur>=dd){ if(by) cur.by=by; return true; }
+  d.status[id]={dur:dd,by:by||null}; if(S.spd) tacRefreshSpd(d);
+  ev.push({t:"status",id:d.id,st:id,on:true,name:S.name}); return true;
+}
+function tacRemoveStatus(st,d,id,ev){ if(!d.status[id]) return; const S=TAC_STATUS[id]; delete d.status[id]; if(S&&S.spd) tacRefreshSpd(d); ev.push({t:"status",id:d.id,st:id,on:false,name:S?S.name:id}); }
+function tacPushUnit(st,d,fromX,fromY,cells,ev,rng){          // spinta di 'cells' celle lontano da (fromX,fromY)
+  const map=tacMapOf(st.mapId); for(let i=0;i<cells;i++){
+    const dir=Math.abs(d.x-fromX)>=Math.abs(d.y-fromY)?[Math.sign(d.x-fromX)||1,0]:[0,Math.sign(d.y-fromY)||1];
+    const nx=d.x+dir[0], ny=d.y+dir[1], c=tacCell(map,nx,ny), here=tacCell(map,d.x,d.y);
+    if(!c){ tacSelfDamage(st,d,d.maxHp*0.05,ev,"urto"); return; }
+    const t=tacTer(st,nx,ny);
+    if(t.id==="lava"){ tacSelfDamage(st,d,d.maxHp*0.25,ev,"lava"); return; }
+    if(t.void){ tacSelfDamage(st,d,d.maxHp*0.35,ev,"precipizio"); if(d.alive) tacAddStatus(st,d,"prono",1,null,ev); return; }
+    if(t.block){ tacSelfDamage(st,d,d.maxHp*0.05,ev,"urto"); return; }
+    const o=tacAt(st,nx,ny); if(o||tacCrystalAt(st,nx,ny)){ tacSelfDamage(st,d,d.maxHp*0.05,ev,"urto"); if(o) tacSelfDamage(st,o,o.maxHp*0.05,ev,"urto"); return; }
+    const drop=here.z-c.z; const from=[d.x,d.y]; d.x=nx; d.y=ny; ev.push({t:"push",id:d.id,from,to:[nx,ny]});
+    if(drop>=3){ tacSelfDamage(st,d,d.maxHp*0.04*(drop-2),ev,"caduta"); if(d.alive&&drop>=4) tacAddStatus(st,d,"prono",1,null,ev); }
+    if(!d.alive) return; if(tacEnterEffects(st,d,[nx,ny],ev,rng)) return;
+  }
+}
+/* effetti di ingresso in una cella: trappole. Ritorna true se l'unita' e' stata fermata */
+function tacEnterEffects(st,u,cell,ev,rng){
+  const x=cell[0], y=cell[1], t=tacTer(st,x,y); let hit=false;
+  if(t.trap&&!(st.tdone&&st.tdone[x+","+y])){ st.tdone=st.tdone||{}; st.tdone[x+","+y]=1; hit=true; tacSelfDamage(st,u,u.maxHp*0.10,ev,"trappola"); if(u.alive) tacAddStatus(st,u,"immobile",1,null,ev); ev.push({t:"trap",x,y,id:u.id}); }
+  const tr=(st.traps||[]).findIndex(q=>q.x===x&&q.y===y&&q.team!==u.team);
+  if(tr>=0){ st.traps.splice(tr,1); hit=true; tacAddStatus(st,u,"immobile",1,null,ev); tacSelfDamage(st,u,u.maxHp*0.06,ev,"trappola"); ev.push({t:"trap",x,y,id:u.id}); }
+  return hit;
+}
+/* ---- reazioni ---- */
+function tacReactReady(u){ return u.alive&&u.rea&&!u.rUsed&&u.pt>=1; }
+function tacReactPay(u){ u.pt-=1; u.rUsed=true; }
+/* prima del colpo: Schivata e Scudo Magico. ritorna {dodged, magRed} */
+function tacReactPre(st,att,d,sk,rngv,ev){
+  const out={dodged:false,magRed:1}; if(!tacReactReady(d)) return out;
+  const R=TAC_REA_BY_ID[d.rea]; if(!R) return out; const phys=sk.fam!=="mag";
+  if(R.dodge&&phys&&rngv()*100<R.chance){ tacReactPay(d); out.dodged=true; ev.push({t:"react",id:d.id,kind:"schivata",name:R.name}); }
+  else if(R.magReduce&&!phys&&rngv()*100<R.chance){ tacReactPay(d); out.magRed=1-R.magReduce; ev.push({t:"react",id:d.id,kind:"scudo_magico",name:R.name}); }
+  return out;
+}
+function tacReactPost(st,att,d,sk,dist,rngv,ev){
+  /* Furia Reattiva: sotto il 30% PF (una volta per battaglia, senza PT) */
+  if(d.alive&&d.rea==="furia_reattiva"&&!d.furia&&d.hp<=d.maxHp*0.30){ d.furia=true; ev.push({t:"react",id:d.id,kind:"furia",name:"Furia Reattiva"}); }
+  if(!att.alive) return;
+  if(d.alive&&tacReactReady(d)){
+    const R=TAC_REA_BY_ID[d.rea];
+    if(R&&R.pow&&dist!=null){
+      const melee=dist===1, ok=R.range?(d.kind==="ranged"&&dist>=d.rmin&&dist<=d.rmax+(tacHasPas(d,"occhio_cacciatore")?1:0)&&tacLosSt(st,d,att,true)):(melee&&d.kind==="melee"||melee&&d.kind==="magic");
+      if(ok&&rngv()*100<R.chance){ tacReactPay(d);
+        const A=tacEff(st,d), Dd=tacEff(st,att), fc=tacFacingClass({x:d.x,y:d.y},{x:att.x,y:att.y,f:att.f}), facing=TAC_FACING[fc]; const ca=tacCell(tacMapOf(st.mapId),d.x,d.y), cd=tacCell(tacMapOf(st.mapId),att.x,att.y);
+        const dm=tacDamage({cAgi:d.cAgi,atk:A.atk,mat:A.mat,dmgAdd:A.dmgAdd},{def:Dd.def,rsd:Dd.rsd,dmgTaken:Dd.dmgTaken},{fam:"fis",pow:R.pow},{facing,hh:tacHeightBonus(ca.z,cd.z),aff:1});
+        const dmg=tacRoll(rngv,dm); const sh=Math.min(att.shield,dmg); att.shield-=sh; att.hp=Math.max(0,att.hp-(dmg-sh));
+        ev.push({t:"react",id:d.id,kind:"contrattacco",name:R.name,target:att.id,dmg,hp:att.hp}); if(att.hp<=0) tacKill(st,att,ev,d); }
+    }
+  }
+  if(!d.alive) return;
+  /* Intercessione: un chierico alleato cura chi e' stato colpito */
+  for(const h of st.units){ if(h===d||!h.alive||h.team!==d.team||h.rea!=="intercessione"||!tacReactReady(h)) continue; if(Math.abs(h.x-d.x)+Math.abs(h.y-d.y)>4) continue; if(d.hp>=d.maxHp) continue;
+    if(rngv()*100<TAC_REA_BY_ID.intercessione.chance){ tacReactPay(h); ev.push({t:"react",id:h.id,kind:"intercessione",name:"Intercessione",target:d.id}); tacHeal(st,d,d.maxHp*TAC_REA_BY_ID.intercessione.heal,ev,h); break; } }
+}
+/* ---- un colpo di abilita' su un bersaglio ---- */
+function tacHitOne(st,u,sk,d,ev,rngv,ctx){
+  const c=tacCalcSkill(st,u,sk,d,ctx.fx,ctx.fy), dist=Math.abs(u.x-d.x)+Math.abs(u.y-d.y);
+  const rollHit=rngv(); const hits=sk.hits||1; let total=0, any=false, crit=false, dodged=false;
+  for(let i=0;i<hits&&d.alive;i++){
+    const r1=i===0?rollHit:rngv(); const hit=r1*100<c.hit;
+    if(!hit){ ev.push({t:"dmg",id:u.id,target:d.id,hit:false,dmg:0,hp:d.hp,elem:c.elem,facing:c.facing,i}); continue; }
+    const pre=tacReactPre(st,u,d,sk,rngv,ev); if(pre.dodged){ dodged=true; ev.push({t:"dmg",id:u.id,target:d.id,hit:false,dmg:0,hp:d.hp,elem:c.elem,facing:c.facing,dodged:true,i}); continue; }
+    let dmg=tacRoll(rngv,{min:c.min,max:c.max}); const cr=rngv()*100<c.crit; if(cr){ dmg=Math.floor(dmg*1.5); crit=true; }
+    if(pre.magRed!==1) dmg=Math.floor(dmg*pre.magRed);
+    if(c.aff<0){ const heal=Math.min(d.maxHp-d.hp,Math.floor(dmg*0.5)); if(heal>0){ d.hp+=heal; ev.push({t:"heal",id:u.id,target:d.id,amt:heal,hp:d.hp,absorb:true}); } continue; }
+    const sh=Math.min(d.shield,dmg); d.shield-=sh; d.hp=Math.max(0,d.hp-(dmg-sh)); total+=dmg; any=true;
+    ev.push({t:"dmg",id:u.id,target:d.id,hit:true,dmg,sh,crit:cr,hp:d.hp,elem:c.elem,facing:c.facing,aff:c.aff,i});
+    if(d.hp<=0){ tacKill(st,d,ev,u); break; }
+    tacReactPost(st,u,d,sk,dist,rngv,ev);
+  }
+  if(any&&d.alive){
+    if(sk.status){ const sc=c.statusChance, r2=rngv(); if(r2*100<sc) tacAddStatus(st,d,sk.status.id,sk.status.dur,u.id,ev); }
+    if(sk.mark){ tacAddStatus(st,d,"marchio",sk.mark.dur,u.id,ev,true); }
+    if(sk.push) tacPushUnit(st,d,u.x,u.y,sk.push,ev,rngv);
+  }
+  if(any&&d.alive&&sk.elem==="fulmine") ctx.chainFrom&&ctx.chainFrom.push(d);
+  return {any,total,crit,dodged};
+}
+/* ---- terreno e elementi: reazioni (R22) ---- */
+function tacTerrainElement(st,u,sk,cells,ev){
+  if(!sk.elem||sk.elem==="fisico") return;
+  const set=(x,y,ch,fx,dur)=>{ st.tov=st.tov||{}; st.tov[x+","+y]={ch,fx:fx||null,until:st.turnNo+dur}; ev.push({t:"terrain",x,y,ch,fx:fx||null}); };
+  for(const c of cells){ const t=tacTer(st,c[0],c[1]); if(!t) continue; const k=c[0]+","+c[1];
+    if(sk.elem==="fiamma"){
+      if(t.id==="bosco"&&!(t.fire)) set(c[0],c[1],"f","fire",8);
+      else if(t.id==="ghiaccio"){ set(c[0],c[1],"w",null,99); }
+      else if(t.id==="palude"&&!(st.tdone&&st.tdone["g"+k])){ st.tdone=st.tdone||{}; st.tdone["g"+k]=1; set(c[0],c[1],"g",null,99); ev.push({t:"boom",x:c[0],y:c[1]});
+        for(const o of st.units){ if(o.alive&&Math.abs(o.x-c[0])+Math.abs(o.y-c[1])<=1) tacSelfDamage(st,o,o.maxHp*0.12,ev,"gas"); } }
+    } else if(sk.elem==="gelo"){ if(t.id==="acqua_bassa") set(c[0],c[1],"i","ice",8); }
+  }
+}
+function tacChainLightning(st,u,sk,firstHits,ev,rngv,done){
+  const set=new Set((done||[]).map(x=>x.id)); let jumps=0;
+  for(const h of firstHits){ const th=tacTer(st,h.x,h.y); if(!th||!th.conductive) continue;
+    for(const d of TAC_DIRS){ if(jumps>=3) return; const o=tacAt(st,h.x+d[0],h.y+d[1]); if(!o||set.has(o.id)||o===u) continue; const to=tacTer(st,o.x,o.y); if(!to||!to.conductive) continue;
+      set.add(o.id); jumps++; const eo=tacEff(st,u), ed=tacEff(st,o);
+      const dm=tacDamage({cAgi:u.cAgi,atk:eo.atk,mat:eo.mat,hitMod:0,dmgAdd:eo.dmgAdd},{def:ed.def,rsd:ed.rsd,dmgTaken:ed.dmgTaken},{fam:"mag",pow:sk.pow*0.5},{facing:TAC_FACING.fronte,hh:{hit:0,add:0},aff:1});
+      const dmg=tacRoll(rngv,dm); const sh=Math.min(o.shield,dmg); o.shield-=sh; o.hp=Math.max(0,o.hp-(dmg-sh)); ev.push({t:"dmg",id:u.id,target:o.id,hit:true,dmg,hp:o.hp,elem:"fulmine",chain:true,facing:"fronte"}); if(o.hp<=0) tacKill(st,o,ev,u); } }
+}
+/* ---- esecuzione di un'abilita' ---- */
+function tacExecSkill(st,u,sk,tx,ty,ev,rngv){
+  const ck=tacSkillCheck(st,u,sk,tx,ty); const c=tacSkillCost(u,sk); u.pt-=c.pt; u.pm-=c.pm; if(sk.once){ u.used=u.used||{}; u.used[sk.id]=1; }
+  const fx=u.x, fy=u.y; if(!(sk.range.k==="se"||sk.teleport||sk.retreat)) u.f=tacDirTo(u.x,u.y,tx,ty);
+  const cells=ck.cells.map(p=>p.slice());
+  ev.push({t:"cast",id:u.id,sk:sk.id,name:sk.name,x:tx,y:ty,cells,elem:sk.elem,fam:sk.fam,rk:sk.range.k,f:u.f,hostile:tacIsHostile(sk)});
+  if(sk.teleport||sk.retreat){ const from=[u.x,u.y]; u.x=tx; u.y=ty; u.f=tacDirTo(from[0],from[1],tx,ty); ev.push({t:"tp",id:u.id,from,to:[tx,ty]}); tacEnterEffects(st,u,[tx,ty],ev,rngv); return; }
+  if(sk.placeTrap){ st.traps=st.traps||[]; st.traps.push({x:tx,y:ty,team:u.team}); ev.push({t:"trapset",x:tx,y:ty,id:u.id}); return; }
+  if(sk.summon){ const free=ck.free, n=Math.min(sk.summon.n,free.length); for(let i=0;i<n;i++){ const p=free[Math.floor(rngv()*free.length)]; free.splice(free.indexOf(p),1); const nu=tacSummonUnit(st,u,sk.summon.name,p); if(nu) ev.push({t:"summon",id:nu.id,x:p[0],y:p[1],by:u.id}); } return; }
+  if(sk.revive){ const k=ck.crystal; k.alive=true; k.crystal=false; k.hp=Math.max(1,Math.round(k.maxHp*sk.revive)); k.status={}; k.buffs=[]; k.rUsed=true; ev.push({t:"revive",id:k.id,hp:k.hp}); tacAddStatus(st,k,"debolezza",1,null,ev,true); return; }
+  if(sk.leapTo){ const l=ck.land, from=[u.x,u.y]; u.x=l[0]; u.y=l[1]; u.f=tacDirTo(l[0],l[1],tx,ty); ev.push({t:"leap",id:u.id,from,to:l}); if(tacEnterEffects(st,u,l,ev,rngv)&&!u.alive) return; }
+  const fx2=u.x, fy2=u.y, ctx={fx:fx2,fy:fy2,chainFrom:[]}; const hostile=tacIsHostile(sk), tgs=ck.targets.slice();
+  /* ordine: dal piu' vicino al lanciatore */
+  tgs.sort((a,b)=>(Math.abs(a.x-fx)+Math.abs(a.y-fy))-(Math.abs(b.x-fx)+Math.abs(b.y-fy))||a.id.localeCompare(b.id));
+  if(hostile){
+    const foesT=tgs.filter(t=>t.team!==u.team), allyT=tgs.filter(t=>t.team===u.team), hitU=[];
+    if(sk.pow>0){
+      for(const d of foesT){ if(!d.alive) continue; tacHitOne(st,u,sk,d,ev,rngv,ctx); hitU.push(d); }
+      tacTerrainElement(st,u,sk,cells,ev);
+      if(sk.elem==="fulmine"&&ctx.chainFrom.length) tacChainLightning(st,u,sk,ctx.chainFrom,ev,rngv,hitU);
+    } else {
+      for(const d of foesT){ if(!d.alive) continue;
+        if(sk.status){ const ch=tacStatusChance(st,u,d,sk.status.id,sk.status.chance,false); if(rngv()*100<ch) tacAddStatus(st,d,sk.status.id,sk.status.dur,u.id,ev); }
+        if(sk.mark) tacAddStatus(st,d,"marchio",sk.mark.dur,u.id,ev,true);
+        if(sk.taunt) tacAddStatus(st,d,"provocato",sk.taunt,u.id,ev,true);
+      }
+    }
+    if(sk.cleanse) allyT.forEach(d=>{ ["bruciatura","veleno","sanguinamento","congelamento","paralisi","cecita","silenzio","paura","prono","rallentato","debolezza","fragilita","immobile","marchio","provocato"].forEach(s=>{ if(d.status[s]) tacRemoveStatus(st,d,s,ev); }); });
+  } else {
+    for(const d of tgs){ if(!d.alive) continue;
+      if(sk.fam==="cura"&&sk.pow>0){ const c2=tacCalcSkill(st,u,sk,d,fx2,fy2); const amt=tacRoll(rngv,{min:c2.min,max:c2.max}); tacHeal(st,d,amt,ev,u); }
+      if(sk.buff) tacBuff(st,d,sk,ev);
+      if(sk.status) tacAddStatus(st,d,sk.status.id,sk.status.dur,u.id,ev,true);
+    }
+  }
+  u.acts=(u.acts||0)+1;
+}
+function tacBuff(st,d,sk,ev){
+  const b=sk.buff; if(b.shield){ d.shield=Math.max(d.shield,Math.round(d.maxHp*b.shield)); d.shieldDur=b.dur||3; ev.push({t:"buff",id:d.id,name:sk.name,kind:"shield",amt:d.shield}); }
+  if(b.def||b.rsd||b.atk){ d.buffs=d.buffs.filter(x=>x.id!==sk.id); d.buffs.push({id:sk.id,name:sk.name,def:b.def||0,rsd:b.rsd||0,atk:b.atk||0,dur:b.dur||3}); ev.push({t:"buff",id:d.id,name:sk.name,kind:(b.def<0||b.atk>0&&!b.def)?"atk":"def"}); }
+}
+function tacSummonUnit(st,by,name,pos){
+  const mt=TAC_MONSTER_TABLE[name]; if(!mt) return null; const SPR={Goblin:"goblin",Skeleton:"skeleton"}, o=tacEnemyOpts({name:name==="Goblin"?"Goblin evocato":"Scheletro evocato",baseName:name,sprite:SPR[name]||"skeleton"},{tier:"Comune",family:name==="Goblin"?"Umanoidi":"Non Morti"},1,1); o.level=Math.max(1,by.level-2); o.summoned=true;
+  let n=0; st.units.forEach(x=>{ const m=/^e(\d+)$/.exec(x.id); if(m) n=Math.max(n,+m[1]); }); const nu=tacMakeUnit(o,"e"+(n+1)); nu.x=pos[0]; nu.y=pos[1]; nu.f=by.f; nu.ct=20; nu.summoned=true; st.units.push(nu); return nu;
+}
+
+/* ---- inizio / fine attivazione ---- */
+function tacStartActivation(st,u,ev){
+  st.units.forEach(x=>{ x.rUsed=false; });
+  /* finestra di rianimazione: cala a ogni attivazione alleata */
+  if(u.team==="a") st.units.forEach(k=>{ if(!k.alive&&k.crystal&&k.team==="a"){ k.koWin--; if(k.koWin<=0){ k.crystal=false; k.gone=true; ev.push({t:"gone",id:k.id}); } } });
+  /* terreno temporaneo */
+  if(st.tov) Object.keys(st.tov).forEach(k=>{ const o=st.tov[k]; if(o.until!=null&&st.turnNo>=o.until){ const p=k.split(",").map(Number), base=tacCell(tacMapOf(st.mapId),p[0],p[1]); let nc=base.ch; if(o.fx==="fire") nc="g"; delete st.tov[k]; if(nc!==base.ch) st.tov[k]={ch:nc,fx:null}; ev.push({t:"terrain",x:p[0],y:p[1],ch:nc,fx:null}); } });
+  u.pm=Math.min(u.maxPm,u.pm+TAC_PM_REGEN); u.pt=Math.min(u.maxPt,u.pt+TAC_PT_REGEN);
+  if(u.status.prono){ tacRemoveStatus(st,u,"prono",ev); st.turn.moved=true; st.turn.stood=true; ev.push({t:"standup",id:u.id}); }
+  /* provocazione scaduta se chi provoca e' caduto */
+  if(u.status.provocato){ const by=tacUnit(st,u.status.provocato.by); if(!by||!by.alive) delete u.status.provocato; }
+}
+function tacEndActivation(st,u,ev){
+  if(!u.alive) return;
+  const T=tacTer(st,u.x,u.y);
+  if(T&&T.burn&&!T.block) tacSelfDamage(st,u,u.maxHp*T.burn,ev,T.fire?"fuoco":"brace");
+  if(u.alive&&u.status.bruciatura) tacSelfDamage(st,u,u.maxHp*TAC_STATUS.bruciatura.dot,ev,"bruciatura");
+  if(u.alive&&u.status.veleno) tacSelfDamage(st,u,u.maxHp*TAC_STATUS.veleno.dot,ev,"veleno");
+  if(u.alive&&u.status.rigenerazione) tacHeal(st,u,u.maxHp*TAC_STATUS.rigenerazione.hot,ev,u);
+  if(!u.alive) return;
+  let freed=false;
+  Object.keys(u.status).forEach(id=>{ const s=u.status[id]; s.dur--; if(s.dur<=0){ if(TAC_STATUS[id]&&TAC_STATUS[id].stun) { u.immune=TAC_STUN_IMMUNITY+1; } tacRemoveStatus(st,u,id,ev); } });
+  if(u.immune>0) u.immune--;
+  u.buffs=u.buffs.filter(b=>{ b.dur--; return b.dur>0; });
+  if(u.shield>0){ u.shieldDur=(u.shieldDur||1)-1; if(u.shieldDur<=0) u.shield=0; }
+  if(u.permRegen&&!u.status.rigenerazione) u.status.rigenerazione={dur:99,by:null};
+}
+
+/* ---- movimento (con stati, trappole, ghiaccio) ---- */
+/* ---- 1.1.0: anteprima di movimento e profilo di portata (solo calcolo, nessuno stato scritto) ---- */
+function tacMoveBudget(st,u){ let mov=tacCanMove(u)?u.mov:0; if(u.team==="a"&&st.laws&&st.laws.indexOf("passo_misurato")>=0) mov=Math.min(mov,3); return mov; }
+function tacMovePreview(st,u,area,x,y){
+  const k=tacKey(x,y); if(!area||!area.cost||!area.cost.has(k)) return {ok:false,reason:"Cella non raggiungibile"};
+  if(x===u.x&&y===u.y) return {ok:false,reason:"Sei già qui"};
+  const path=tacPathTo(area,u,x,y); if(!path||!path.length) return {ok:false,reason:"Cella non raggiungibile"};
+  const map=tacMapOf(st.mapId), z0=tacCell(map,u.x,u.y).z; let pz=z0, up=0, down=0, px=u.x, py=u.y; const names=[], traps=[];
+  path.forEach(c=>{ const cc=tacCell(map,c[0],c[1]), ter=tacTer(st,c[0],c[1]), dz=cc.z-pz; if(dz>0) up=Math.max(up,dz); else if(dz<0) down=Math.max(down,-dz);
+    if(ter.cost>1&&ter.name&&names.indexOf(ter.name)<0) names.push(ter.name); if(ter.trap&&!(st.tdone&&st.tdone[c[0]+","+c[1]])) traps.push([c[0],c[1]]); pz=cc.z; px=c[0]; py=c[1]; });
+  const budget=tacMoveBudget(st,u), cost=area.cost.get(k), zT=pz;
+  return {ok:true,path,steps:path.length,cost,budget,left:Math.max(0,budget-cost),zFrom:z0,zTo:zT,dz:zT-z0,maxUp:up,maxDown:down,terrains:names,traps};
+}
+function tacMovePreviewText(pv){
+  if(!pv||!pv.ok) return pv&&pv.reason||"";
+  const q=pv.dz>0?"sali di "+pv.dz+(pv.dz===1?" quota":" quote"):pv.dz<0?"scendi di "+(-pv.dz)+(pv.dz===-1?" quota":" quote"):"stessa quota";
+  let s=pv.steps+(pv.steps===1?" passo":" passi")+" · costo "+pv.cost+" su "+pv.budget+" · "+q+" (quota "+pv.zTo+")";
+  if(pv.terrains.length) s+=" · "+pv.terrains.join(", ");
+  if(pv.traps.length) s+=" · ATTENZIONE: trappola sul percorso";
+  return s;
+}
+function tacRangeProfile(u,sk){
+  const r=sk.range||{k:"se"}; if(r.k==="se") return {k:"se",min:0,max:0,v:0,los:null,high:false};
+  if(r.k==="mischia"||r.k==="dir") return {k:r.k,min:1,max:1,v:(r.v||2),los:null,high:false};
+  const max=tacSkillMaxRange(u,sk), high=!sk.basic&&(r.k==="arco"||r.k==="bersaglio")&&sk.pow>0;
+  return {k:r.k,min:r.min,max,v:(r.v||4),los:tacRangeLos(sk),high};
+}
+function tacRangeText(u,sk){
+  const f=tacRangeProfile(u,sk); if(f.k==="se") return "su di te";
+  let s=f.k==="mischia"||f.k==="dir"?"adiacente":"portata "+(f.min===f.max?f.max:f.min+"-"+f.max);
+  s+=" · dislivello max "+f.v; if(f.high) s+=" · +1 da 2 quote sopra"; if(f.los==="arc") s+=" · tiro ad arco"; else if(f.los==="flat") s+=" · serve linea di tiro";
+  return s;
+}
+function tacMoveArea(st, u){
+  const map=tacMapOf(st.mapId), best=new Map(), prev=new Map(), open=[{x:u.x,y:u.y,c:0}];
+  best.set(tacKey(u.x,u.y),0);
+  const mov=tacMoveBudget(st,u);
+  while(open.length){
+    let bi=0; for(let i=1;i<open.length;i++) if(open[i].c<open[bi].c) bi=i;
+    const cur=open.splice(bi,1)[0];
+    if(cur.c>best.get(tacKey(cur.x,cur.y))) continue;
+    for(const d of TAC_DIRS){
+      const nx=cur.x+d[0], ny=cur.y+d[1], b=tacCell(map,nx,ny); if(!b) continue;
+      const bt=tacTer(st,nx,ny); if(bt.block) continue;
+      if(tacAiMode&&bt.trap&&!(st.tdone&&st.tdone[nx+","+ny])) continue; /* i nemici aggirano le trappole: il piano resta coerente */
+      const oc=tacAt(st,nx,ny); if(oc && oc.team!==u.team) continue;
+      const cr=tacCrystalAt(st,nx,ny); if(cr&&cr.team!==u.team) continue;
+      const a=map.cells[cur.y][cur.x];
+      if(!tacCanStep(a.z,b.z,u.jmp)) continue;
+      const c=cur.c+tacStepCost(bt.cost,a.z,b.z); if(c>mov) continue;
+      const k=tacKey(nx,ny); if(best.has(k)&&best.get(k)<=c) continue;
+      best.set(k,c); prev.set(k,tacKey(cur.x,cur.y)); open.push({x:nx,y:ny,c});
+    }
+  }
+  const stops=new Map(), fear=u.status&&u.status.paura;
+  let d0=1e9; if(fear){ st.units.forEach(f=>{ if(f.alive&&f.team!==u.team) d0=Math.min(d0,Math.abs(f.x-u.x)+Math.abs(f.y-u.y)); }); }
+  best.forEach((c,k)=>{ const p=k.split(",").map(Number); const o=tacAt(st,p[0],p[1]); if((o&&o!==u)||tacCrystalAt(st,p[0],p[1])) return;
+    if(fear&&!(p[0]===u.x&&p[1]===u.y)){ let dm=1e9; st.units.forEach(f=>{ if(f.alive&&f.team!==u.team) dm=Math.min(dm,Math.abs(f.x-p[0])+Math.abs(f.y-p[1])); }); if(dm<d0) return; }
+    stops.set(k,c); });
+  return {cost:best, prev, stops};
+}
+
+/* ---- comandi (reducer) ---- */
+function tacRefreshAll(st){ st.units.forEach(u=>tacRefreshSpd(u)); }
+function tacBeginTurn(st){
+  const ev=[]; let guard=0;
+  while(!st.over && guard++<60){
+    tacCheckPhases(st,ev); tacCheckEnd(st,ev); if(st.over) break;
+    const live=tacAlive(st); if(!live.length) break;
+    const a=tacNextActor(live);
+    st.active=a.id; st.turnNo++; st.turn={moved:false,acted:false,sx:a.x,sy:a.y,sf:a.f};
+    tacRoundTick(st,ev); tacCheckEnd(st,ev); if(st.over){ st.active=null; st.turn=null; break; }
+    ev.push({t:"turn",id:a.id,n:st.turnNo});
+    tacStartActivation(st,a,ev);
+    if(a.status.congelamento||a.cond>0){ const why=a.cond>0?"condanna":"congelamento"; if(a.cond>0) a.cond--; ev.push({t:"skip",id:a.id,why}); a.ct-=100; tacEndActivation(st,a,ev); tacCheckEnd(st,ev); st.active=null; continue; }
+    break;
+  }
+  return ev;
+}
+function tacBasicSkill(u){            // l'attacco base come abilità (per anteprime uniformi)
+  return {id:"attacco",name:"Attacco",fam:u.kind==="magic"?"mag":(u.kind==="ranged"?"dist":"fis"),cost:{},range:{k:u.kind==="melee"?"mischia":(u.kind==="ranged"?"arco":"bersaglio"),min:u.rmin,max:u.rmax+(u.rangeAdd||0),v:u.kind==="melee"?2:(u.kind==="ranged"?5:4)},area:{k:"singolo",r:0},pow:1,elem:u.elem||"fisico",basic:true};
+}
+function tacDispatch0(st, cmd){
+  const ev=[]; if(st.over) return {ok:false,err:"Battaglia finita",events:ev};
+  const u=tacUnit(st,st.active);
+  if(u&&!u.alive){ st.active=null; st.turn=null; return {ok:true,events:tacBeginTurn(st)}; }   // l'attore è caduto durante il suo turno (contrattacco, stato)
+  if(!u) return {ok:false,err:"Nessun attore",events:ev};
+  const T=st.turn;
+  if(cmd.c==="move"){
+    if(T.moved) return {ok:false,err:"Hai già mosso",events:ev};
+    if(!tacCanMove(u)) return {ok:false,err:"Non puoi muoverti",events:ev};
+    const area=tacMoveArea(st,u), k=tacKey(cmd.x,cmd.y);
+    if(!area.stops.has(k)) return {ok:false,err:"Cella non raggiungibile",events:ev};
+    if(cmd.x===u.x&&cmd.y===u.y) return {ok:false,err:"Sei già lì",events:ev};
+    let path=tacPathTo(area,u,cmd.x,cmd.y);
+    /* una trappola sul percorso ferma l'unita' li' */
+    for(let i=0;i<path.length;i++){ const p=path[i], t=tacTer(st,p[0],p[1]); if((t.trap&&!(st.tdone&&st.tdone[p[0]+","+p[1]]))||(st.traps||[]).some(q=>q.x===p[0]&&q.y===p[1]&&q.team!==u.team)){ path=path.slice(0,i+1); break; } }
+    const from=[u.x,u.y]; let last=path[path.length-1], pre=path.length>1?path[path.length-2]:from;
+    u.x=last[0]; u.y=last[1]; u.f=tacDirTo(pre[0],pre[1],last[0],last[1]); T.moved=true;
+    ev.push({t:"move",id:u.id,from,path:path.map(p=>p.slice()),f:u.f});
+    const rngv=tacRngOf(st);
+    if(tacEnterEffects(st,u,last,ev,rngv)) { /* fermato dalla trappola */ }
+    else { const tt=tacTer(st,last[0],last[1]);
+      if(tt&&tt.slide&&u.alive){ const d=TAC_DIRS[u.f], nx=u.x+d[0], ny=u.y+d[1], map=tacMapOf(st.mapId), a=tacCell(map,u.x,u.y), b=tacCell(map,nx,ny);
+        if(b&&tacCellFree(st,nx,ny,u)&&tacCanStep(a.z,b.z,u.jmp)){ const fr=[u.x,u.y]; u.x=nx; u.y=ny; ev.push({t:"push",id:u.id,from:fr,to:[nx,ny],slide:true}); tacEnterEffects(st,u,[nx,ny],ev,rngv); } } }
+    if(u.alive&&u.status.sanguinamento) tacSelfDamage(st,u,u.maxHp*TAC_STATUS.sanguinamento.dotOnMove,ev,"sanguinamento");
+    if(u.status.rallentato&&0){}
+    if(u.alive&&TAC_MON_TRAIL[u.baseName||""]&&path.length){ path.forEach(p=>{ const t=tacTer(st,p[0],p[1]); if(t&&!t.block&&t.id!=="brace"&&t.id!=="acqua_bassa"&&t.id!=="ghiaccio"){ st.tov=st.tov||{}; st.tov[p[0]+","+p[1]]={ch:"b",fx:null,until:st.turnNo+6}; ev.push({t:"terrain",x:p[0],y:p[1],ch:"b",fx:null}); } }); }
+    st.rng=rngv.get(); if(!u.alive){ tacCheckEnd(st,ev); }
+    return {ok:true,events:ev};
+  }
+  if(cmd.c==="undo"){
+    if(!T.moved||T.acted||T.stood) return {ok:false,err:"Niente da annullare",events:ev};
+    if(T.trapped) return {ok:false,err:"Niente da annullare",events:ev};
+    ev.push({t:"undo",id:u.id,from:[u.x,u.y],to:[T.sx,T.sy]});
+    u.x=T.sx;u.y=T.sy;u.f=T.sf;T.moved=false; return {ok:true,events:ev};
+  }
+  if(cmd.c==="attack"){
+    if(T.acted) return {ok:false,err:"Hai già agito",events:ev};
+    const d=tacUnit(st,cmd.target); const c=d&&tacCalc(st,u,d);
+    if(!c||!c.ok) return {ok:false,err:(c&&c.reason)||"Bersaglio non valido",events:ev};
+    if(cmd.combo&&!(u.combo>0)) return {ok:false,err:"Nessuna carica combo: servono uccisioni",events:ev};
+    const r=tacRngOf(st);
+    u.f=tacDirTo(u.x,u.y,d.x,d.y);
+    T.acted=true; u.acts=(u.acts||0)+1;
+    if(u.status.paralisi&&r()*100<TAC_STATUS.paralisi.failAct*100){ st.rng=r.get(); ev.push({t:"fail",id:u.id,why:"paralisi"}); return {ok:true,events:ev}; }
+    if(cmd.combo){
+      const ci=tacComboInfo(st,u), eu=tacEff(st,u), ratio=Math.max(eu.atk,eu.mat)/Math.max(1,eu.atk), sk1=tacBasicSkill(u), dist1=Math.abs(u.x-d.x)+Math.abs(u.y-d.y);
+      let dmg=Math.floor(tacRoll(r,{min:c.min,max:c.max})*ratio*ci.pw*ci.am*(ci.brutal?TAC_COMBO_BRUTAL:1));
+      if(d.boss) dmg=Math.min(dmg,Math.ceil(d.maxHp*TAC_COMBO_BOSS_CAP));
+      dmg=Math.max(1,dmg); u.combo=0;
+      ev.push({t:"attack",id:u.id,target:d.id,hit:true,dmg,crit:ci.brutal,facing:c.facing,f:u.f,kind:u.kind,elem:u.elem,dodged:false,combo:true,am:ci.am,ch:ci.ch,brutal:ci.brutal});
+      if(c.aff<0){ const heal=Math.min(d.maxHp-d.hp,Math.floor(dmg*0.5)); d.hp+=heal; }
+      else { const sh=Math.min(d.shield,dmg); d.shield-=sh; d.hp=Math.max(0,d.hp-(dmg-sh)); if(d.hp<=0) tacKill(st,d,ev,u); else tacReactPost(st,u,d,sk1,dist1,r,ev); }
+      st.rng=r.get(); tacCheckEnd(st,ev); return {ok:true,events:ev};
+    }
+    const rollHit=r(); const hit=rollHit*100<c.hit; let dmg=0,crit=false,dodged=false; const sk0=tacBasicSkill(u), dist=Math.abs(u.x-d.x)+Math.abs(u.y-d.y);
+    if(hit){ const pre=tacReactPre(st,u,d,sk0,r,ev); if(pre.dodged){ dodged=true; } else { dmg=tacRoll(r,{min:c.min,max:c.max}); crit=r()*100<c.crit; if(crit) dmg=Math.floor(dmg*1.5); if(pre.magRed!==1) dmg=Math.floor(dmg*pre.magRed); } }
+    const real=hit&&!dodged;
+    ev.push({t:"attack",id:u.id,target:d.id,hit:real,dmg,crit,facing:c.facing,f:u.f,kind:u.kind,elem:u.elem,dodged});
+    if(real){ const aff=c.aff; if(aff<0){ const heal=Math.min(d.maxHp-d.hp,Math.floor(dmg*0.5)); d.hp+=heal; } else { const sh=Math.min(d.shield,dmg); d.shield-=sh; d.hp=Math.max(0,d.hp-(dmg-sh)); if(d.hp<=0) tacKill(st,d,ev,u); else tacReactPost(st,u,d,sk0,dist,r,ev); } }
+    st.rng=r.get(); tacCheckEnd(st,ev); return {ok:true,events:ev};
+  }
+  if(cmd.c==="skill"){
+    if(T.acted) return {ok:false,err:"Hai già agito",events:ev};
+    const sk=TAC_SKILL_BY_ID[cmd.id]||TAC_MON_SKILL_BY_ID[cmd.id]; if(!sk||!u.skills||u.skills.indexOf(sk.id)<0) return {ok:false,err:"Abilità non disponibile",events:ev};
+    const ck=tacSkillCheck(st,u,sk,cmd.x,cmd.y); if(!ck.ok) return {ok:false,err:ck.reason||"Abilità non valida",events:ev};
+    const r=tacRngOf(st); T.acted=true;
+    if(u.status.paralisi&&r()*100<TAC_STATUS.paralisi.failAct*100){ const c0=tacSkillCost(u,sk); u.pt-=c0.pt; u.pm-=c0.pm; st.rng=r.get(); ev.push({t:"fail",id:u.id,why:"paralisi"}); return {ok:true,events:ev}; }
+    tacExecSkill(st,u,sk,cmd.x,cmd.y,ev,r);
+    st.rng=r.get(); tacCheckEnd(st,ev); return {ok:true,events:ev};
+  }
+  if(cmd.c==="wait"){
+    const f=cmd.f==null?u.f:((cmd.f%4)+4)%4; u.f=f;
+    const idle=!T.moved&&!T.acted; u.ct-= idle?70:100;
+    if(idle){ u.pm=Math.min(u.maxPm,u.pm+TAC_WAIT_PM); u.pt=Math.min(u.maxPt,u.pt+TAC_WAIT_PT); }
+    ev.push({t:"wait",id:u.id,f,idle});
+    tacEndActivation(st,u,ev); tacCheckEnd(st,ev);
+    st.active=null; st.turn=null;
+    if(st.over) return {ok:true,events:ev};
+    return {ok:true,events:ev.concat(tacBeginTurn(st))};
+  }
+  return {ok:false,err:"Comando sconosciuto",events:ev};
+}
+
+/* ---------- Combo (1.148.5, stile Final Fantasy Tactics) ----------
+   Ogni uccisione dà una carica (max 10). L'azione Combo spende tutte le cariche: colpo che non manca mai, calcolato
+   sulla caratteristica principale, moltiplicato per gli alleati vicini (distanza <=2): 0=x1, 1=x2, 2=x4, 3+=x8.
+   A 10 cariche è un critico brutale x5. Contro i boss un singolo colpo toglie al massimo il 50% dei PF massimi. */
+const TAC_COMBO_ALLY_CAP = 8, TAC_COMBO_BRUTAL = 5, TAC_COMBO_BOSS_CAP = 0.5;
+function tacComboInfo(st,u){
+  const ch=Math.min(10,u.combo||0); let n=0;
+  st.units.forEach(o=>{ if(o!==u&&o.alive&&o.team===u.team&&!o.vip&&Math.abs(o.x-u.x)+Math.abs(o.y-u.y)<=2) n++; });
+  const am=Math.min(TAC_COMBO_ALLY_CAP,Math.pow(2,n)), brutal=ch>=10, pw=1+0.1*ch;
+  return {ch,n,am,brutal,pw,mult:Math.round(pw*am*(brutal?TAC_COMBO_BRUTAL:1)*10)/10};
+}
+function tacDispatch(st, cmd){
+  if(st.deploying) return {ok:false,err:"Schieramento in corso",events:[]};
+  const u=tacUnit(st,st.active); let viol=null, targets=[], sk=null;
+  if(u&&u.alive&&u.team==="a"&&st.laws&&st.laws.length&&!st.over){
+    if(cmd.c==="attack"){ const d=tacUnit(st,cmd.target); if(d){ sk=tacBasicSkill(u); targets=[d]; } }
+    else if(cmd.c==="skill"){ sk=TAC_SKILL_BY_ID[cmd.id]||TAC_MON_SKILL_BY_ID[cmd.id]; if(sk){ const ck=tacSkillCheck(st,u,sk,cmd.x,cmd.y); targets=ck.ok?ck.targets:[]; if(!ck.ok) sk=null; } }
+    else if(cmd.c==="potion") sk={potion:true,fam:"supp",pow:0,elem:"fisico"};
+    if(sk) viol=tacLawCheckAct(st,u,sk,targets);
+    if(viol&&st.aiGuard) return {ok:false,err:"Legge dei Custodi",events:[]};
+  }
+  if(cmd.c==="potion"){
+    const T=st.turn; if(!u||!u.alive) return {ok:false,err:"Nessun attore",events:[]};
+    if(st.over||!T) return {ok:false,err:"Battaglia finita",events:[]}; if(T.acted) return {ok:false,err:"Hai già agito",events:[]};
+    if(u.team!=="a"||!(st.potions>0)) return {ok:false,err:"Nessuna pozione",events:[]}; if(u.hp>=u.maxHp) return {ok:false,err:"PF già al massimo",events:[]};
+    const ev=[]; T.acted=true; st.potions--; st.potUsed=(st.potUsed||0)+1; u.acts=(u.acts||0)+1; ev.push({t:"potion",id:u.id}); tacHeal(st,u,u.maxHp*0.35,ev,u);
+    if(viol) tacPenalize(st,u,viol,ev); return {ok:true,events:ev};
+  }
+  const r=tacDispatch0(st,cmd);
+  if(r.ok){
+    if(sk&&u&&u.team==="a"&&(cmd.c==="attack"||cmd.c==="skill")){ tacNoteDuel(st,u,sk,targets); if(viol) tacPenalize(st,u,viol,r.events); }
+    tacCheckPhases(st,r.events); tacCheckEnd(st,r.events);
+  }
+  return r;
+}
+/* ---------- calcoli unificati attacco base / abilita' (usati dall'IA) ---------- */
+function tacActCheck(st,u,act,tx,ty,fx,fy){
+  if(act.basic){ const d=tacAt(st,tx,ty); if(!d) return {ok:false}; const i=tacAttackInfo(st,u,d,fx,fy); return i.ok?{ok:true,targets:[d],cells:[[tx,ty]]}:{ok:false,reason:i.reason}; }
+  return tacSkillCheck(st,u,act,tx,ty,fx,fy);
+}
+const TAC_PROFILES={
+  aggressivo:{D:1.35,U:0.60,C:0.80,P:0.80,R:0.65},
+  cacciatore:{D:1.10,U:0.80,C:1.15,P:1.30,R:0.85},
+  difensivo: {D:0.70,U:1.30,C:0.90,P:1.40,R:1.50},
+  supporto:  {D:0.50,U:1.70,C:1.20,P:1.00,R:1.15},
+  boss:      {D:1.30,U:1.10,C:1.20,P:1.10,R:0.75}
+};
+const TAC_CTRL_VALUE={immobile:35,congelamento:45,paralisi:30,prono:20,paura:20,rallentato:12,fragilita:20,cecita:15,silenzio:25,debolezza:15,bruciatura:12,veleno:12,marchio:20,provocato:10};
+const TAC_PROFILE_BY_JOB=Object.assign({guerriero:"difensivo",mago:"cacciatore",ladro:"cacciatore",chierico:"supporto",ranger:"cacciatore",barbaro:"aggressivo"},TAC_PROFILE_ADV);
+function tacHash(a,b,c){ let h=Math.imul((a|0)^0x9E3779B9,0x85EBCA6B)^Math.imul((b|0)+0x27D4EB2F,0xC2B2AE35)^Math.imul((c|0)+0x165667B1,0x27D4EB2F); h^=h>>>15; h=Math.imul(h,0x2C1B3C6D); h^=h>>>12; return h>>>0; }
+function tacIdNum(id){ let n=0; for(let i=0;i<id.length;i++) n=(n*31+id.charCodeAt(i))|0; return n; }
+function tacAiActs(st,u){
+  const acts=[]; if(!(u.team==="a"&&tacLawsFor(st,u,tacBasicSkill(u)))) acts.push(tacBasicSkill(u));
+  (u.skills||[]).forEach(id=>{ const sk=TAC_SKILL_BY_ID[id]||TAC_MON_SKILL_BY_ID[id]; if(!sk) return; if(sk.teleport||sk.retreat||sk.placeTrap) return; if(tacSkillUsable(st,u,sk)) return; if(u.team==="a"&&tacLawsFor(st,u,sk)) return; acts.push(sk); });
+  return acts;
+}
+function tacAiTargets(st,u,act,px,py,foes,allies){
+  const out=[], seen=new Set(), push=(x,y)=>{ const k=x+","+y; if(!seen.has(k)){ seen.add(k); out.push([x,y]); } };
+  const R=act.basic?(act.range.max+(u.rangeAdd||0)+1):tacSkillMaxRange(u,act)+2, r=act.range, hostile=act.basic||tacIsHostile(act), map=tacMapOf(st.mapId);
+  const near=(x,y)=>Math.abs(x-px)+Math.abs(y-py)<=R;
+  if(r.k==="se"){ push(px,py); return out; }
+  if(act.summon){ push(px,py); return out; }
+  if(act.revive){ st.units.forEach(k=>{ if(!k.alive&&k.crystal&&k.team===u.team&&k.koWin>0&&near(k.x,k.y)) push(k.x,k.y); }); return out; }
+  if(r.k==="dir"){ TAC_DIRS.forEach(d=>push(px+d[0],py+d[1])); return out; }
+  if(r.k==="linea"){ TAC_DIRS.forEach(d=>{ for(let i=r.min;i<=r.max;i++) push(px+d[0]*i,py+d[1]*i); }); return out; }
+  const me={x:px,y:py}, lst=hostile?(act.cleanse?foes.concat(allies,[me]):foes):allies.concat([me]);
+  lst.forEach(t=>{ if(near(t.x,t.y)) push(t.x,t.y); });
+  if(hostile&&act.area&&act.area.r>=1&&act.area.k!=="linea"){ foes.forEach(t=>{ if(near(t.x,t.y)) TAC_DIRS.forEach(d=>{ const x=t.x+d[0],y=t.y+d[1]; if(tacCell(map,x,y)&&near(x,y)) push(x,y); }); }); }
+  return out;
+}
+let tacAiMode=false;
+function tacAiPlan(st, uid){
+  tacEffMemo=new Map(); tacAiMode=true; try{ return tacAiPlan0(st,uid); } finally { tacEffMemo=null; tacAiMode=false; }
+}
+function tacAiPlan0(st, uid){
+  const u=tacUnit(st,uid), map=tacMapOf(st.mapId), T=st.turn||{moved:false,acted:false};
+  const base=TAC_PROFILES[u.profile]||TAC_PROFILES.aggressivo, P=Object.assign({},base);
+  if(u.boss||u.profile==="boss"){ const f=u.hp/u.maxHp; if(f<=0.6) P.C*=1.3; if(f<=0.3){ P.R*=0.5; P.D*=1.15; } }
+  const foes=tacAlive(st,u.team==="a"?"e":"a"), allies=tacAlive(st,u.team).filter(x=>x!==u);
+  const rn=tacRng(tacHash(st.seed,st.turnNo,tacIdNum(u.id)));
+  const area=tacMoveArea(st,u), canMove=!T.moved&&tacCanMove(u);
+  let taunter=null; if(u.status.provocato){ const b=tacUnit(st,u.status.provocato.by); if(b&&b.alive) taunter=b; }
+  const hp0=Math.max(1,u.hp+u.shield);
+  /* rischio atteso: danno stimato che i nemici possono infliggere a chi sta in (x,y) */
+  const thr=foes.filter(f=>!f.status.congelamento&&!f.status.paralisi).map(f=>{ const e=tacEff(st,f), mg=f.kind==="magic", raw=(mg?e.mat:e.atk), dfv=(mg?u.rsd:u.def); return {f,est:Math.max(raw*0.15,raw-dfv)*0.85,reach:(f.status.immobile?0:f.mov)+f.rmax+(f.rangeAdd||0),rmax:f.rmax+(f.rangeAdd||0),ranged:f.kind!=="melee"}; });
+  const riskCache=new Map();
+  const riskAt=(x,y)=>{ const k=x+","+y; if(riskCache.has(k)) return riskCache.get(k); let E=0; const cov=tacTer(st,x,y).cover==="light";
+    for(const t of thr){ const dd=Math.abs(t.f.x-x)+Math.abs(t.f.y-y); if(dd>t.reach) continue; let A=dd<=t.rmax?1:0.5; if(cov&&t.ranged) A*=0.65; E+=t.est*A; }
+    const r=Math.min(100,E/hp0*100); riskCache.set(k,r); return r; };
+  const acts=tacAiActs(st,u);
+  const kiter=u.kind==="ranged"||(u.profile==="cacciatore"&&u.rmax>=3);
+  const ideal=Math.max(u.rmin,u.rmax-1);
+  const own=tacKey(u.x,u.y);
+  let stops=canMove?Array.from(area.stops.keys()):[own];
+  /* potatura deterministica delle celle: le piu' utili per distanza dal nemico piu' vicino */
+  const reachMax=acts.reduce((m,a)=>Math.max(m,a.basic?a.range.max+(u.rangeAdd||0):tacSkillMaxRange(u,a)+(a.range.k==="se"?1:0)),1)+1+(u.kind==="melee"?0:0);
+  if(stops.length>16){ const sc=k=>{ const p=k.split(",").map(Number); let dm=99; foes.forEach(f=>{ dm=Math.min(dm,Math.abs(f.x-p[0])+Math.abs(f.y-p[1])); }); return Math.abs(dm-(kiter?ideal:1))*10+area.stops.get(k)*0.1+(k===own?-5:0); };
+    stops=stops.map(k=>[sc(k),k]).sort((a,b)=>a[0]-b[0]||(a[1]<b[1]?-1:1)).slice(0,16).map(x=>x[1]); if(stops.indexOf(own)<0&&canMove) stops.push(own); }
+  const cmdOf=(act,tx,ty)=>act.basic?{c:"attack",target:tacAt(st,tx,ty).id}:{c:"skill",id:act.id,x:tx,y:ty};
+  const quick=(x,y)=>{ let dm=99; foes.forEach(f=>{ dm=Math.min(dm,Math.abs(f.x-x)+Math.abs(f.y-y)); }); return dm; };
+  /* valutazione di una (azione, bersaglio) da (px,py) */
+  function evalAct(act,px,py,tx,ty,ck){
+    let D=0,Uu=0,Cc=0,face=null,hh=false;
+    const hostile=act.basic||tacIsHostile(act); const hits=(act.hits||1);
+    for(const t of ck.targets||[]){
+      const isFoe=t.team!==u.team;
+      if(isFoe&&(hostile||act.cleanse&&act.pow>0)){
+        if(taunter&&t!==taunter&&hostile) { D-=15; continue; }
+        if(act.pow>0||act.basic){
+          const c=act.basic?tacCalc(st,u,t,px,py):tacCalcSkill(st,u,act,t,px,py); if(!c.ok) continue;
+          const exp=c.hit/100*(c.min+c.max)/2*hits; let d=Math.min(100,exp/Math.max(1,t.hp+t.shield)*100); if(c.lethal) d+=35; else if(c.mayKill) d+=15; if(c.aff<=0) d-=30*(c.aff===0?1:1.5);
+          /* valore del bersaglio per il cacciatore: fragili e feriti */
+          if(u.profile==="cacciatore"){ const sq=(t.job==="mago"||t.job==="chierico"||t.job==="e_mago"||t.kind!=="melee")?18:0; d+=(sq+25*(1-t.hp/t.maxHp))*1.4*0.5; }
+          if(t.status.marchio) d+=8; if(taunter&&t===taunter) d+=10;
+          D+=d; if(!face){ face=c.facing; hh=!!c.hh.hit; } else if(c.facing==="retro") face="retro";
+          if(c.statusId&&act.status&&hostile) Cc+=(c.statusChance/100)*(TAC_CTRL_VALUE[c.statusId]||10)*(t.status[c.statusId]?0.2:1);
+        } else {
+          const c=tacCalcSkill(st,u,act,t,px,py);
+          if(act.status){ Cc+=(c.statusChance/100)*(TAC_CTRL_VALUE[act.status.id]||10)*(t.status[act.status.id]?0.2:1); }
+          if(act.mark) Cc+=(t.status.marchio?2:TAC_CTRL_VALUE.marchio); if(act.taunt) Cc+=(t.status.provocato?0:15+(u.profile==="difensivo"?10:0));
+          if(act.buffFoes) Cc+=5;
+          if(!face){ face="fronte"; }
+        }
+      } else if(!isFoe){
+        const hpf=t.hp/t.maxHp;
+        if(act.fam==="cura"&&act.pow>0){ const c=tacCalcSkill(st,u,act,t,px,py); const need=t.maxHp-t.hp; if(need>0){ const base=hpf<0.3?45:hpf<0.5?25:hpf<0.75?10:2; Uu+=base*Math.min(1,((c.min+c.max)/2)/Math.max(1,need)*1.2); } }
+        if(act.buff){ const has=t.buffs.some(b=>b.id===act.id)||(act.buff.shield&&t.shield>0); if(!has){ let v=act.buff.shield?(hpf<0.7?22:12):15; if(t.kind==="melee"&&(act.buff.atk>0||act.buff.def>0)) v+=5; if(t===u&&act.buff.atk>0&&act.buff.def<0&&hpf<0.5) v-=20; Uu+=v; } }
+        if(act.status&&TAC_STATUS[act.status.id]&&TAC_STATUS[act.status.id].good&&!t.status[act.status.id]) Uu+=14;
+        if(act.cleanse){ let n=0; Object.keys(t.status).forEach(s=>{ if(tacIsHostileStatus(s)) n+=(TAC_STATUS[s]&&TAC_STATUS[s].stun)?35:8; }); Uu+=n; }
+      }
+    }
+    if(act.revive) Uu+=60; if(act.summon) Uu+=45;
+    return {D:Math.min(140,D),U:Math.min(100,Uu),C:Math.min(100,Cc),face,hh};
+  }
+  function posScore(x,y,face,hh,tgtDist){
+    let p=0; if(face==="retro") p+=25; else if(face==="fianco") p+=15; if(hh) p+=10;
+    const cell=tacTer(st,x,y); if(cell.cover==="light") p+=10; if(cell.id==="brace"||cell.fire) p-=12;
+    if(allies.length){ let dm=99; allies.forEach(a=>{ dm=Math.min(dm,Math.abs(a.x-x)+Math.abs(a.y-y)); }); if(dm>4) p-=20; else if(u.profile==="difensivo"&&dm<=2) p+=10; }
+    if(kiter&&tgtDist!=null){ p+=Math.max(0,20-Math.abs(tgtDist-ideal)*8); if(quick(x,y)<=1) p-=15; }
+    if(u.profile==="supporto"){ let dn=99; foes.forEach(f=>{ dn=Math.min(dn,Math.abs(f.x-x)+Math.abs(f.y-y)); }); let da=99; allies.forEach(a=>{ da=Math.min(da,Math.abs(a.x-x)+Math.abs(a.y-y)); }); if(allies.length&&dn>da) p+=12; }
+    return p;
+  }
+  const total=(c,pos,R)=>0.40*c.D*P.D+0.25*c.U*P.U+0.15*c.C*P.C+0.20*pos*P.P-R*P.R;
+  let best=null;
+  const consider=(sc,plan)=>{ sc+=(rn()-0.5)*10; if(!best||sc>best.sc) best={sc,plan}; };
+  /* A) muovi e agisci (o agisci senza muoverti) */
+  if(!T.acted){
+    for(const k of stops){ const p=k.split(",").map(Number), px=p[0], py=p[1], R=riskAt(px,py), qd=quick(px,py);
+      for(const act of acts){
+        if(act.basic&&false) continue;
+        const tl=tacAiTargets(st,u,act,px,py,foes,allies);
+        for(const t of tl){ const ck=tacActCheck(st,u,act,t[0],t[1],px,py); if(!ck.ok) continue;
+          const c=evalAct(act,px,py,t[0],t[1],ck); if(c.D+c.U+c.C<=0&&!act.summon) continue;
+          const pos=posScore(px,py,c.face,c.hh,Math.abs(px-t[0])+Math.abs(py-t[1]));
+          const plan=[]; if(k!==own) plan.push({c:"move",x:px,y:py}); plan.push(cmdOf(act,t[0],t[1]));
+          consider(total(c,pos,R)-area.stops.get(k)*0.3,plan); }
+      }
+    }
+    /* B) kiting: agisci da dove stai, poi ritirati nella cella piu' sicura */
+    if(kiter&&canMove&&stops.length>1){
+      for(const act of acts){ const tl=tacAiTargets(st,u,act,u.x,u.y,foes,allies);
+        for(const t of tl){ const ck=tacActCheck(st,u,act,t[0],t[1],u.x,u.y); if(!ck.ok) continue; const c=evalAct(act,u.x,u.y,t[0],t[1],ck); if(c.D<=0) continue; if(c.D>=100) continue;
+          let rb=null; for(const k of stops){ if(k===own) continue; const p=k.split(",").map(Number); const R=riskAt(p[0],p[1]); const td=Math.abs(p[0]-t[0])+Math.abs(p[1]-t[1]); const rs=posScore(p[0],p[1],null,false,td)-R*0.5; if(!rb||rs>rb.rs) rb={rs,x:p[0],y:p[1],R,pos:posScore(p[0],p[1],c.face,c.hh,td),k}; }
+          if(!rb||riskAt(u.x,u.y)-rb.R<8) continue;
+          consider(total(c,rb.pos,rb.R)-area.stops.get(rb.k)*0.3,[cmdOf(act,t[0],t[1]),{c:"move",x:rb.x,y:rb.y}]); } }
+    }
+  }
+  if(best) return best.plan;
+  /* nessuna azione utile: avvicinati (o tieni la posizione) secondo il profilo */
+  const cmds=[]; if(!canMove) return cmds;
+  let goal=null;
+  if(u.profile==="supporto"&&allies.length){ let w=allies[0]; allies.forEach(a=>{ if(a.hp/a.maxHp<w.hp/w.maxHp) w=a; }); goal=w; }
+  else if(taunter) goal=taunter;
+  if(u.profile==="difensivo"&&!goal){ const nf=foes.reduce((m,f)=>Math.min(m,Math.abs(f.x-u.x)+Math.abs(f.y-u.y)),99); if(nf>6&&st.turnNo<24) return cmds; }
+  let tgt=null,td=1e9; for(const f of (goal?[goal]:foes)){ const dm=tacDistMap(st,u,f.x,f.y); const dd=dm.get(own); if(dd!=null&&dd<td){td=dd;tgt={f,dm};} }
+  if(tgt){ let bk=null,bv=1e9; const keep=kiter&&!goal?ideal:0; area.stops.forEach((cost,k)=>{ let v=tgt.dm.get(k); if(v==null) return; if(keep) v=Math.abs(v-keep)*2+riskAt(...k.split(",").map(Number))*0.05; if(v<bv){bv=v;bk=k;} });
+    if(bk&&bk!==own){ const p=bk.split(",").map(Number); cmds.push({c:"move",x:p[0],y:p[1]}); } }
+  return cmds;
+}
+function tacDistMap(st, u, tx, ty){          // costo di cammino da (tx,ty) verso ogni cella, ignorando unita' e limiti di movimento
+  const map=tacMapOf(st.mapId), best=new Map(); best.set(tacKey(tx,ty),0); const open=[{x:tx,y:ty,c:0}];
+  while(open.length){
+    let bi=0; for(let i=1;i<open.length;i++) if(open[i].c<open[bi].c) bi=i;
+    const cur=open.splice(bi,1)[0]; if(cur.c>best.get(tacKey(cur.x,cur.y))) continue;
+    for(const d of TAC_DIRS){ const nx=cur.x+d[0], ny=cur.y+d[1], b=tacCell(map,nx,ny); if(!b) continue; const bt=tacTer(st,nx,ny); if(bt.block) continue;
+      const c=cur.c+bt.cost; const k=tacKey(nx,ny); if(best.has(k)&&best.get(k)<=c) continue; best.set(k,c); open.push({x:nx,y:ny,c}); }
+  }
+  return best;
+}
+function tacRunAiTurn(st){                    // esegue un intero turno dell'IA: restituisce tutti gli eventi
+  const u=tacUnit(st,st.active), out=[]; if(!u||st.over) return out;
+  st.aiGuard=(u.team==="a");
+  for(let rep=0;rep<3;rep++){
+    const plan=tacAiPlan(st,u.id); let failed=false;
+    for(const c of plan){ const r=tacDispatch(st,c); if(r.ok) out.push(...r.events); else { failed=true; break; } if(st.over) return out; if(!tacUnit(st,u.id)||tacUnit(st,u.id)!==u||!u.alive||st.active!==u.id) break; }
+    if(!failed||!u.alive||st.active!==u.id) break;      // piano interrotto (trappola, ghiaccio, reazione): si ripianifica dallo stato reale
+  }
+  if(!u.alive||st.active!==u.id){ st.aiGuard=false; if(!u.alive&&st.active===u.id){ const r0=tacDispatch(st,{c:"wait"}); out.push(...r0.events); } return out; }
+  const foes=tacAlive(st,u.team==="a"?"e":"a"); let f=u.f;
+  if(foes.length){ let b=foes[0],bd=1e9; foes.forEach(o=>{const dd=Math.abs(o.x-u.x)+Math.abs(o.y-u.y); if(dd<bd){bd=dd;b=o;}}); f=tacDirTo(u.x,u.y,b.x,b.y); }
+  st.aiGuard=false; const r=tacDispatch(st,{c:"wait",f}); out.push(...r.events); return out;
+}
+
+/* porta una battaglia salvata dal 1.145.0 (v1) al formato corrente (v2): campi mancanti con valori neutri, abilita' dal mestiere */
+function tacPatchBattle12(st){
+  if(!st||st.v>=2) return false;
+  st.v=2; st.tov=st.tov||{}; st.traps=st.traps||[]; st.tdone=st.tdone||{};
+  st.units.forEach(u=>{
+    if(u.spd0==null) u.spd0=u.spd;
+    if(u.maxPm==null){ u.maxPm=12; u.pm=12; } if(u.maxPt==null){ u.maxPt=TAC_PT_MAX; u.pt=TAC_PT_MAX; }
+    u.status=u.status||{}; u.buffs=u.buffs||[]; u.shield=u.shield||0; u.shieldDur=u.shieldDur||0; u.immune=u.immune||0; u.rUsed=!!u.rUsed; u.crystal=!!u.crystal; u.koWin=u.koWin||0; u.acts=u.acts||0; u.used=u.used||null;
+    u.wk=u.wk||[]; u.kills=u.kills||0; u.summoned=!!u.summoned; u.member=u.member||null; u.furia=!!u.furia; u.permRegen=!!u.permRegen; u.rangeAdd=u.rangeAdd||0; u.baseName=u.baseName||u.name;
+    if(!u.skills){
+      if(u.ally){ const lo=tacLoadoutOf(null,u.klass||(TAC_JOBS[u.job]&&TAC_JOBS[u.job].from)||"Fighter",u.level); u.skills=lo.skills; u.rea=lo.rea; u.pas=lo.pas; u.profile=TAC_PROFILE_BY_JOB[u.job]||"aggressivo"; }
+      else { u.skills=(TAC_MON_SKILLS_OF[u.baseName]||(u.boss?["frantumaossa_o","grido_guerra"]:["randellata"])).slice(); u.rea=null; u.pas=[]; u.profile=u.boss?"boss":(TAC_MON_PROFILE[u.baseName]||"aggressivo"); }
+    }
+  });
+  return true;
+}
+function tacPatchBattle(st){
+  if(!st) return false; let ch=tacPatchBattle12(st);
+  if(st.v<3){ st.v=3; st.obj=st.obj||{k:"annienta"}; st.laws=st.laws||[]; st.deploying=false; st.round=st.round||0; st.rcAcc=st.rcAcc||0; st.hold=0; st.ammTot=0; st.condanne=0; st.lawViol={}; st.duel={}; st.potions=st.potions||0; st.reinf=st.reinf||[];
+    st.units.forEach(u=>{ if(u.vip==null) u.vip=false; if(u.bossId==null) u.bossId=null; u.bossObj=!!u.bossObj; u.phase=u.phase||0; u.amm=u.amm||0; u.cond=u.cond||0; u.fled=!!u.fled; }); ch=true; }
+  return ch;
+}
+function tacStart(st){ return tacBeginTurn(st); }
+function tacSimulate(st, maxTurns){
+  tacStart(st); let n=0;
+  while(!st.over && n++<(maxTurns||600)) tacRunAiTurn(st);
+  return st.over||"timeout";
+}
+function tacMapCheck3(id){                      // verifiche strutturali di una mappa (usate dai test)
+  const M=TAC_MAPS[id], map=tacMapOf(id), errs=[];
+  if(M.z.length!==M.h||M.t.length!==M.h) errs.push("righe");
+  M.z.forEach((r,i)=>{ if(r.length!==M.w||M.t[i].length!==M.w) errs.push("colonne riga "+i); });
+  const seen={}; [].concat(M.a,M.e).forEach(p=>{ const c=tacCell(map,p[0],p[1]); const k=p.join(","); if(!c||c.terrain.block) errs.push("spawn bloccato "+k); if(seen[k]) errs.push("spawn doppio "+k); seen[k]=1; });
+  const st={mapId:id,units:[]}, u={x:M.a[0][0],y:M.a[0][1],mov:99,jmp:2,team:"a",status:{}}; const area=tacMoveArea(st,u);
+  M.e.forEach(p=>{ if(!area.cost.has(tacKey(p[0],p[1]))) errs.push("nemico irraggiungibile "+p.join(",")); });
+  return errs;
+}
+
+function tacMapCheck(id){
+  const errs=tacMapCheck3(id), M=TAC_MAPS[id], map=tacMapOf(id); if(!M.d||M.d.length<8) errs.push("zona di schieramento troppo piccola");
+  const st={mapId:id,units:[]}, d0=(M.d||M.a)[0], u={x:d0[0],y:d0[1],mov:99,jmp:2,team:"a",status:{}}, area=tacMoveArea(st,u), seen={};
+  (M.d||[]).forEach(p=>{ const c=tacCell(map,p[0],p[1]); const k=p.join(","); if(!c||c.terrain.block) errs.push("schieramento bloccato "+k); else if(!area.cost.has(k)) errs.push("schieramento isolato "+k); if(seen[k]) errs.push("schieramento doppio "+k); seen[k]=1; });
+  M.e.forEach(p=>{ if(seen[p[0]+","+p[1]]) errs.push("nemico su schieramento "+p.join(",")); });
+  (M.a||[]).forEach(p=>{ if(!(M.d||[]).some(q=>q[0]===p[0]&&q[1]===p[1])) errs.push("allineamento iniziale fuori zona "+p.join(",")); });
+  const o=M.obj||{k:"annienta"}; tacObjCells(o).concat(o.vip?[o.vip]:[]).forEach(p=>{ const c=tacCell(map,p[0],p[1]); const k=p.join(","); if(!c||c.terrain.block) errs.push("obiettivo bloccato "+k); else if(!area.cost.has(k)) errs.push("obiettivo irraggiungibile "+k); });
+  if(o.k==="boss"&&!M.e.some(e=>/boss:/.test(e[2]))) errs.push("manca il boss");
+  if(M.law&&!TAC_LAWS[M.law]) errs.push("legge sconosciuta "+M.law);
+  return errs;
+}
+/* ===== Tappa 3 «Padronanza» (1.147.0): PA, oggetti che insegnano, slot per livello, maestria dei mestieri ===== */
+const TAC_PV = 3;                                   // versione dei dati di padronanza dentro hero.tac (tac.v resta 1)
+const TAC_SLOT_LV = {act:[1,1,1,1,1,1,5,10,20,30], rea:[1], pas:[1,1,1,1,10,20,30,40]};   /* 1.148.4: 6 azioni subito, fino a 10; 4 passive, fino a 8 */
+function tacSlotMax(kind,lvl){ let n=0; (TAC_SLOT_LV[kind]||[]).forEach(x=>{ if((lvl||1)>=x) n++; }); return n; }
+function tacSlotNextLv(kind,lvl){ const a=TAC_SLOT_LV[kind]||[]; for(let i=0;i<a.length;i++) if((lvl||1)<a[i]) return a[i]; return 0; }
+const TAC_AP_TIER = [60,65,75,85,100,125,155];       // PA per padroneggiare l'abilità di un oggetto, per grado (0-6)
+const TAC_RARITY_NAME = ["Comune","Comune","Non comune","Non comune","Raro","Epico","Leggendario"];
+const TAC_JOB_RATE = 0.5;                           // l'apprendimento dal solo mestiere corrente è la metà
+const TAC_STONE_AP = 50;
+function tacApNeed(ab){ return ab&&ab.ap?ab.ap:60; }
+function tacBattlePa(o){                            // PA di una battaglia per un'unità: {enemies,kills,boss,elite,acted}
+  const base=8+3*Math.min(8,o.enemies||3)+(o.boss?20:0)+(o.elite?8:0)+2*Math.min(4,o.kills||0);
+  return Math.max(1,Math.round(base*(o.acted?1:0.5)*(o.mul==null?1:o.mul)));
+}
+function tacDiffMul(foeLv, allyLv){                 // anti-farm: scontri molto sotto il livello della squadra danno pochi PA
+  const r=(foeLv||1)/Math.max(1,allyLv||1); return r<0.5?0.25:r<0.75?0.6:r>1.25?1.25:1;
+}
+/* arma: tipo dedotto dal nome (per i requisiti d'arma) */
+function tacWeaponKind(it){
+  if(!it) return ""; if(it.tk) return it.tk; const n=(it.name||"").toLowerCase();
+  if(/\barco\b|\barchi|balestra|cacciat/.test(n)) return "arco"; if(/bastone|verga|scettro/.test(n)) return "bastone";
+  if(/pugnale|daga|stiletto/.test(n)) return "pugnale"; if(/ascia|scure|mietitrice/.test(n)) return "ascia"; if(/martello|maglio/.test(n)) return "martello";
+  if(/lancia|glaivia|picca/.test(n)) return "lancia"; if(/mazza|clava/.test(n)) return "mazza"; if(/spada|lama|zannadrago|sciabola|stocco/.test(n)) return "spada"; return "";
+}
+const TAC_POOL = {
+  weapon:["fendente","affondo","pugnalata","taglio_preciso","frantumaossa","freccia_precisa","spezzaguardia","veleno_lama","raffica","balzo_brutale","colpo_scudo","carica","doppia_lama","sgambetto","colpo_furioso","tiro_gamba","freccia_veleno","colpo_decisivo","colpo_mortale","tiro_perfetto"],
+  armor:["scudo_acciaio","provocazione","scudo_sacro","barriera","disciplina","sangue_selvaggio","contrattacco","scudo_magico","ordine_tattico","tempra","muro_scudi","egida","pelle_orso","pelle_dura","aura_protettiva"],
+  helm:["dardo_arcano","fiamma","gelo","benedizione","luce_curativa","concentrazione","fede","marchio","occhio_cacciatore","palla_fuoco","catena_fulmini","silenzio_arcano","accecare","cura_maggiore","martello_sacro","anatema","mente_lucida","studioso","occhio_acuto"],
+  gloves:["pugnalata","ira","scossa","trappola","raffica","opportunista","taglio_preciso","luce_purificatrice","frantumaossa","ciclone","scure_rotante","colpi_mirati","maestria_armi","urlo_lacerante","pioggia_frecce","rete","bomba_fumo"],
+  boots:["passo_ombra","ritirata","balzo_brutale","schivata","mira_reattiva","trappola","ruggito","terremoto","carica_selvaggia","passo_leggero","passo_silvano","parata","riflessi_felini","salto_indietro","passo_etereo"],
+  accessory:["contrattacco","scudo_magico","schivata","intercessione","mira_reattiva","furia_reattiva","disciplina","concentrazione","opportunista","fede","occhio_cacciatore","sangue_selvaggio","rinascita","freccia_esplosiva","luce_purificatrice","preghiera_gruppo","giudizio_divino","meteora","furia_cieca","mani_gentili","ira_interiore","controffensiva","rappresaglia","tiro_risposta","contrincantesimo","parata_sacra","tempra"]
+};
+function tacHashStr(s){ let h=2166136261>>>0; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; }
+/* abilità insegnate da un oggetto: campo teaches se presente, altrimenti dedotte da slot e grado (tabella deterministica, nessun dato nuovo nel salvataggio) */
+function tacTeachesOf(it){
+  if(!it||typeof it!=="object") return [];
+  const tier=Math.max(0,Math.min(6,it.tier|0));
+  if(it.teaches&&it.teaches.length){ const out=[]; it.teaches.forEach(x=>{ const id=typeof x==="string"?x:x&&x.id; if(id&&tacAbility(id)) out.push({id,ap:(x&&x.ap)||TAC_AP_TIER[tier]}); }); return out.slice(0,2); }
+  const pool=TAC_POOL[it.slot]; if(!pool||it.kind==="relic"||it.slot==="relic") return [];
+  const okp=pool.filter(id=>{ const a=tacAbility(id), need=tacApNeed(a); return tier>=(need>=100?3:need>=60?1:0); }); if(!okp.length) return [];
+  const h=tacHashStr((it.name||"")+"|"+it.slot+"|"+tier), out=[{id:okp[h%okp.length],ap:TAC_AP_TIER[tier]}];
+  if(tier>=3&&okp.length>1){ const id2=okp[(h>>>7)%okp.length]; if(id2!==out[0].id) out.push({id:id2,ap:TAC_AP_TIER[tier]}); }
+  return out;
+}
+function tacEquippedItems(ch, inv){                 // ch.equipment (eroe) oppure ch.eq (recluta): id di oggetti dell'inventario
+  const m=ch&&(ch.equipment||ch.eq); if(!m||!inv) return []; const out=[];
+  ["weapon","armor","helm","gloves","boots","accessory"].forEach(s=>{ const id=m[s]; if(!id) return; const it=inv.find(i=>i&&i.id===id); if(it) out.push(it); });
+  return out;
+}
+function tacWkOf(items){ const o=[]; (items||[]).forEach(it=>{ if(it.slot==="weapon"){ const k=tacWeaponKind(it); if(k&&o.indexOf(k)<0) o.push(k); } }); return o; }
+/* cosa si sta imparando: [{id,need,rate,src:"oggetto"|"mestiere",from:nome}] */
+function tacLearning(tac, items, job){
+  const mastered=new Set(tac.mastered), map={};
+  (items||[]).forEach(it=>{ tacTeachesOf(it).forEach(t=>{ if(mastered.has(t.id)) return; const c=map[t.id]; if(!c||t.ap<c.need){ map[t.id]={id:t.id,need:t.ap,rate:1,src:"oggetto",from:it.name}; } }); });
+  const order=tacJobSkills(job).map(s=>s.id).concat(TAC_REACTIONS.filter(r=>r.job===job).map(r=>r.id),TAC_PASSIVES.filter(p=>p.job===job).map(p=>p.id));
+  const nxt=order.find(id=>!mastered.has(id));                    // dal solo mestiere si impara una abilità alla volta, nell'ordine
+  if(nxt&&!map[nxt]){ const a=tacAbility(nxt); if(a) map[nxt]={id:nxt,need:tacApNeed(a),rate:TAC_JOB_RATE,src:"mestiere",from:TAC_JOBS[job].name}; }
+  return Object.keys(map).map(k=>map[k]);
+}
+/* assegna PA: ritorna {learned:[id], prog:[{id,ap,need}]} */
+function tacGainAp(tac, amount, items, level){
+  amount=Math.max(0,+amount||0); const L=tacLearning(tac,items,tac.job), learned=[], prog=[]; tac.ap=tac.ap||{};
+  L.forEach(l=>{ const add=Math.round(amount*l.rate); const cur=Math.min(l.need,(+tac.ap[l.id]||0)+add); tac.ap[l.id]=cur; prog.push({id:l.id,ap:cur,need:l.need});
+    if(cur>=l.need&&tac.mastered.indexOf(l.id)<0){ tac.mastered.push(l.id); learned.push(l.id); } });
+  if(learned.length) tac.slots=tacAutoSlots(tac,level);
+  return {learned,prog};
+}
+/* Pietra di Studio: PA diretti su un'abilità in apprendimento */
+function tacApplyStone(tac, id, items, level){
+  const l=tacLearning(tac,items,tac.job).find(x=>x.id===id); if(!l) return null; tac.ap=tac.ap||{};
+  tac.ap[id]=Math.min(l.need,(tac.ap[id]||0)+TAC_STONE_AP); let learned=false;
+  if(tac.ap[id]>=l.need&&tac.mastered.indexOf(id)<0){ tac.mastered.push(id); learned=true; tac.slots=tacAutoSlots(tac,level); }
+  return {ap:tac.ap[id],need:l.need,learned};
+}
+function tacMasteredJobs(tac){ let n=0; Object.keys(TAC_JOBS).forEach(j=>{ const ids=tacJobSkills(j).map(s=>s.id).concat(TAC_REACTIONS.filter(r=>r.job===j).map(r=>r.id),TAC_PASSIVES.filter(p=>p.job===j).map(p=>p.id)); if(ids.length&&ids.every(id=>tac.mastered.indexOf(id)>=0)) n++; }); return n; }
+function tacMasteryMul(tac){ return 1+0.03*Math.min(3,tac?tacMasteredJobs(tac):0); }
+function tacGearStats(items){ const s={ac:0,atk:0,dmg:0,hp:0}; (items||[]).forEach(it=>{ s.ac+=it.ac||0; s.atk+=it.atk||0; s.dmg+=it.dmgBonus||0; s.hp+=it.hpBonus||0; if(it.slot==="gloves") s.dmg+=Math.floor((it.atk||0)/2); }); return s; }
+/* catalogo oggetti didattici: [nome, slot, grado, [abilità], tipoArma, descrizione] */
+const TAC_ITEMS_RAW = [["Ferro della Prima Guardia","weapon",0,["fendente","scudo_acciaio"],"spada","Forgiato nelle fucine militari ai piedi di Hollowmark."],["Corazza delle Sentinelle","armor",0,["scudo_acciaio","provocazione"],0,"Indossata dalle guardie che presidiano le mura orientali."],["Elmo del Primo Voto","helm",0,["disciplina","fendente"],0,"Conservato nelle caserme delle antiche guarnigioni."],["Guanti del Taglio Rapido","gloves",0,["pugnalata","passo_ombra"],0,"Usati dagli infiltratori delle strade sotterranee."],["Stivali del Ladro Silente","boots",0,["passo_ombra","ritirata"],0,"Ritrovati lungo i passaggi segreti della città vecchia."],["Sigillo della Brace Fredda","accessory",0,["dardo_arcano","fiamma"],0,"Custodito in una bottega di alchimia abbandonata."],["Bastone delle Due Fiamme","weapon",1,["dardo_arcano","concentrazione"],"bastone","Intagliato nel legno di un albero pietrificato."],["Tonaca del Devoto","armor",1,["luce_curativa","benedizione"],0,"Vestita dai guaritori dei villaggi di confine."],["Copricapo del Pellegrino","helm",1,["fede","luce_curativa"],0,"Rinvenuto presso un santuario dimenticato."],["Guanti del Tiratore","gloves",1,["freccia_precisa","trappola"],0,"Realizzati dai cacciatori delle foreste settentrionali."],["Calzari del Sentiero","boots",1,["occhio_cacciatore","freccia_precisa"],0,"Indossati dalle vedette delle terre selvagge."],["Ciondolo del Sangue Vivo","accessory",1,["ira","frantumaossa"],0,"Estratto dalle rovine di un'arena tribale."],["Lancia della Guardia Alta","weapon",2,["affondo","provocazione"],"lancia","Forgiata per i difensori dei valichi montani."],["Maglia delle Catene Rosse","armor",2,["spezzaguardia","disciplina"],0,"Rinvenuta in una fortezza caduta sotto assedio."],["Elmo del Duellante","helm",2,["contrattacco","disciplina"],0,"Appartenuto a un campione delle arene imperiali."],["Guanti della Lama Corta","gloves",2,["taglio_preciso","opportunista"],0,"Fabbricati nelle officine dei mercanti clandestini."],["Stivali della Fuga Stretta","boots",2,["schivata","ritirata"],0,"Nascosti in un rifugio sotto il quartiere mercantile."],["Anello della Scintilla","accessory",2,["scossa","concentrazione"],0,"Recuperato da un laboratorio colpito da un fulmine."],["Mazza del Custode Pallido","weapon",3,["luce_purificatrice","fede"],"mazza","Benedetta nei sotterranei di un monastero in rovina."],["Corazza del Cuore Saldo","armor",3,["scudo_sacro","intercessione"],0,"Appartenuta ai protettori della Cattedrale Sommersa."],["Elmo della Veglia Sacra","helm",3,["intercessione","fede"],0,"Custodito nelle cripte dei sacerdoti guerrieri."],["Guanti della Presa Ferrea","gloves",3,["frantumaossa","furia_reattiva"],0,"Forgiati nelle fornaci delle tribù del nord."],["Stivali del Salto Selvaggio","boots",3,["balzo_brutale","ira"],0,"Ritrovati presso le gole abitate dai clan selvaggi."],["Amuleto della Pelle Dura","accessory",3,["sangue_selvaggio","furia_reattiva"],0,"Ricavato da un antico rito delle montagne."],["Arco delle Foglie Scure","weapon",4,["raffica","marchio"],"arco","Costruito con legno nero delle foreste corrotte."],["Corazza del Passo Ombroso","armor",4,["veleno_lama","opportunista"],0,"Indossata dagli assassini della corte decaduta."],["Elmo dell'Occhio Vigile","helm",4,["mira_reattiva","occhio_cacciatore"],0,"Usato dalle sentinelle delle torri di frontiera."],["Guanti della Mano Fulminea","gloves",4,["scossa","scudo_magico"],0,"Rinvenuti tra le apparecchiature di una torre arcana."],["Stivali della Cenere Viva","boots",4,["balzo_brutale","furia_reattiva"],0,"Realizzati con cuoio trattato nelle miniere di brace."],["Medaglione della Mente Ferma","accessory",4,["concentrazione","barriera"],0,"Ritrovato nella biblioteca sigillata degli arcanisti."],["Martello della Guardia Spezzata","weapon",4,["spezzaguardia","contrattacco"],"martello","Forgiato per abbattere le difese dei colossi."],["Corazza della Runa Profonda","armor",4,["barriera","scudo_magico"],0,"Rinforzata con rune estratte dalle miniere abissali."],["Elmo della Furia Antica","helm",4,["ruggito","sangue_selvaggio"],0,"Rinvenuto in un sepolcro riservato ai capi tribù."],["Guanti del Fulmine Rapido","gloves",4,["mira_reattiva","raffica"],0,"Indossati dagli arcieri delle pattuglie di confine."],["Stivali della Soglia Nera","boots",4,["schivata","passo_ombra"],0,"Fabbricati nei laboratori segreti della città bassa."],["Anello della Luce Integra","accessory",4,["luce_purificatrice","benedizione"],0,"Consacrato presso le sorgenti sacre di Valdombra."],["Ascia della Terra Infranta","weapon",4,["terremoto","frantumaossa"],"ascia","Recuperata da una sala cerimoniale sotterranea."],["Corazza del Martire Silente","armor",4,["rinascita","intercessione"],0,"Rinvenuta nella cripta dei guaritori caduti."],["Bastone del Gelo Profondo","weapon",5,["gelo","barriera"],"bastone","Intagliato nel ghiaccio eterno delle Rovine Gelate."],["Corazza del Sangue Ardente","armor",5,["ira","terremoto"],0,"Forgiata con ferro estratto dalle montagne vulcaniche."],["Elmo del Giuramento Infranto","helm",5,["provocazione","ruggito"],0,"Appartenuto a un comandante caduto in disgrazia."],["Guanti del Colpo Fatale","gloves",5,["taglio_preciso","veleno_lama"],0,"Realizzati per i sicari della nobiltà decaduta."],["Stivali della Corsa Eterea","boots",5,["schivata","balzo_brutale"],0,"Ritrovati nei passaggi sospesi della Fortezza Infestata."],["Sigillo della Seconda Alba","accessory",5,["rinascita","luce_curativa"],0,"Custodito in un altare nascosto sotto la cattedrale."],["Spada della Guardia Eterna","weapon",5,["contrattacco","spezzaguardia"],"spada","Forgiata per i campioni dell'ultima guarnigione."],["Armatura della Tempesta","armor",5,["scudo_magico","scossa"],0,"Rivestita di frammenti di cristallo tempestoso."],["Elmo del Cacciatore Supremo","helm",5,["marchio","occhio_cacciatore"],0,"Indossato dai custodi delle foreste più remote."],["Guanti della Benedizione Rossa","gloves",5,["scudo_sacro","fede"],0,"Consacrati nel santuario dei martiri senza nome."],["Mazza del Sole Sepolto","weapon",6,["rinascita","luce_purificatrice"],"mazza","Riemersa dalle fondamenta di un tempio perduto."],["Corazza del Terremoto Antico","armor",6,["terremoto","sangue_selvaggio"],0,"Forgiata nel cuore incandescente della montagna."],["Elmo della Volontà Assoluta","helm",6,["disciplina","concentrazione"],0,"Custodito nella sala dei sovrani dimenticati."],["Guanti della Lama Fantasma","gloves",6,["opportunista","pugnalata"],0,"Rinvenuti nella dimora dell'ultimo maestro assassino."],["Stivali del Vento Cremisi","boots",6,["raffica","freccia_esplosiva"],0,"Creati con materiali recuperati dalle terre bruciate."],["Reliquiario della Freccia Ardente","accessory",6,["freccia_esplosiva","mira_reattiva"],0,"Racchiuso in una cassa sigillata sotto le mura antiche."],["Pugnale del Velo Silenzioso","weapon",3,["veleno_lama","passo_ombra"],"pugnale","Usato dalle spie che attraversano i canali sotterranei."],["Corazza delle Braci Guardiane","armor",2,["ira","furia_reattiva"],0,"Indossata dai guerrieri delle fornaci settentrionali."],["Elmo della Fiamma Vigile","helm",2,["fiamma","concentrazione"],0,"Ritrovato in un osservatorio degli antichi maghi."],["Guanti del Patto Benedetto","gloves",2,["benedizione","scudo_sacro"],0,"Conservati nell'infermeria di un monastero isolato."],["Stivali del Passo Selvatico","boots",2,["trappola","occhio_cacciatore"],0,"Utilizzati dai guardiacaccia delle paludi occidentali."],["Anello della Lama Riflessa","accessory",3,["affondo","contrattacco"],0,"Rinvenuto nel campo di addestramento dei veterani."],["Spada della Fenditura Profonda","weapon",3,["fendente","spezzaguardia"],"spada","Forgiata con acciaio nero delle fucine abbandonate."],["Corazza della Pietra Vigile","armor",4,["scudo_acciaio","disciplina"],0,"Recuperata dalle mura di una cittadella sotterranea."],["Elmo della Mente Arcana","helm",4,["scudo_magico","concentrazione"],0,"Appartenuto agli studiosi della torre degli astri."],["Guanti della Luce Bianca","gloves",4,["luce_curativa","intercessione"],0,"Usati dai guaritori nelle battaglie delle terre desolate."],["Stivali del Predatore Scarlatto","boots",4,["ritirata","schivata"],0,"Indossati dai ricognitori delle lande insanguinate."],["Anello del Tuono Silente","accessory",4,["scossa","mira_reattiva"],0,"Rinvenuto in una caverna attraversata da correnti arcane."],["Arco della Luna Spezzata","weapon",4,["freccia_precisa","marchio"],"arco","Costruito dagli arcieri che sorvegliavano le rovine lunari."],["Scudo della Muraglia", "armor", 3, ["colpo_scudo", "ordine_tattico"], 0, "Portato dalla guardia scelta che difese le porte nord."],["Corazza del Comandante", "armor", 4, ["muro_scudi", "tempra"], 0, "Appartenne a un capitano caduto sulle mura."],["Armatura delle Mille Battaglie", "armor", 5, ["pelle_orso", "ciclone"], 0, "Ogni ammaccatura racconta uno scontro sopravvissuto."],["Lama del Cavaliere Errante", "weapon", 3, ["carica", "colpo_furioso"], "spada", "Forgiata per chi combatte sempre in prima linea."],["Spadone del Giudice", "weapon", 5, ["colpo_decisivo", "maestria_armi"], "spada", "Si dice che non sbagli mai bersaglio."],["Ascia dell'Orda", "weapon", 4, ["scure_rotante", "carica_selvaggia"], "ascia", "Usata dai razziatori delle steppe di cenere."],["Martello del Furore", "weapon", 5, ["furia_cieca", "rappresaglia"], "martello", "Pesa quanto un'ira antica."],["Pugnale delle Mille Notti", "weapon", 3, ["doppia_lama", "sgambetto"], "pugnale", "Silenzioso come un respiro trattenuto."],["Stiletto dell'Ombra Lunga", "weapon", 5, ["colpo_mortale", "colpi_mirati"], "pugnale", "Mai estratto alla luce del sole."],["Arco del Cacciatore Silenzioso", "weapon", 3, ["tiro_gamba", "occhio_acuto"], "arco", "Costruito in legno di tasso bianco."],["Arco dell'Alba Rossa", "weapon", 5, ["tiro_perfetto", "pioggia_frecce"], "arco", "Le sue frecce fischiano prima di colpire."],["Arco del Veleno Lento", "weapon", 4, ["freccia_veleno", "passo_silvano"], "arco", "Le punte sono sempre umide."],["Bastone del Tuono Antico", "weapon", 4, ["catena_fulmini", "studioso"], "bastone", "Conserva l'eco di una tempesta."],["Bastone della Brace Viva", "weapon", 5, ["palla_fuoco", "meteora"], "bastone", "Tiepido anche d'inverno."],["Verga del Silenzio", "weapon", 3, ["silenzio_arcano", "accecare"], "bastone", "Intagliata con rune dell'oblio."],["Mazza dell'Alba", "weapon", 3, ["martello_sacro", "anatema"], "mazza", "Consacrata a un tempio dimenticato."],["Mazza del Giudizio Eterno", "weapon", 5, ["giudizio_divino", "cura_maggiore"], "mazza", "Pesa sulla coscienza di chi la impugna."],["Elmo del Vigile", "helm", 3, ["occhio_acuto", "rete"], 0, "Montato di sentinella sulla torre est."],["Cerchietto dello Studioso", "helm", 3, ["mente_lucida", "silenzio_arcano"], 0, "Indossato da chi legge sino all'alba."],["Corona del Saggio Guaritore", "helm", 4, ["preghiera_gruppo", "mani_gentili"], 0, "Aiuta a ricordare ogni preghiera."],["Maschera del Predatore", "helm", 4, ["tiro_furtivo", "passo_leggero"], 0, "Offusca il volto, non lo sguardo."],["Guanti del Fabbro di Guerra", "gloves", 3, ["ciclone", "maestria_armi"], 0, "Spessi quanto basta per afferrare il ferro rovente."],["Guanti del Tessitore d'Ombre", "gloves", 4, ["bomba_fumo", "colpi_mirati"], 0, "Tessuti con filo di notte."],["Manopole dell'Urlo Lacerante", "gloves", 4, ["urlo_lacerante", "pelle_dura"], 0, "Rimbombano quando serri i pugni."],["Guanti del Ragno", "gloves", 3, ["rete", "freccia_veleno"], 0, "Lasciano fili sottili dietro di sé."],["Stivali del Corriere", "boots", 3, ["passo_leggero", "parata"], 0, "Fatti per correre senza mai guardare indietro."],["Stivali del Saltatore", "boots", 4, ["salto_indietro", "tiro_gamba"], 0, "Ogni passo rimbalza un po' più in alto."],["Sandali del Pellegrino", "boots", 3, ["parata_sacra", "egida"], 0, "Consumati da cento santuari."],["Calzari dell'Eco Spezzato", "boots", 5, ["passo_etereo", "contrincantesimo"], 0, "Ogni passo lascia due impronte."],["Anello del Fulmine Domato", "accessory", 4, ["catena_fulmini", "mente_lucida"], 0, "Sfrigola quando lo sfreghi."],["Amuleto del Cuore Saldo", "accessory", 3, ["tempra", "parata"], 0, "Pulsa piano contro il petto."],["Medaglione della Luce Gentile", "accessory", 4, ["cura_maggiore", "aura_protettiva"], 0, "Tiepido come un mattino d'estate."],["Sigillo della Caccia Infinita", "accessory", 5, ["tiro_risposta", "occhio_acuto"], 0, "Inciso con la costellazione del Cervo."],["Talismano dell'Orso Grigio", "accessory", 4, ["pelle_orso", "ira_interiore"], 0, "Un dente grande quanto un pollice."],["Fibbia del Duellante", "accessory", 4, ["controffensiva", "riflessi_felini"], 0, "Appartenne a un maestro di scherma."]];
+const TAC_ITEMS = TAC_ITEMS_RAW.map((r,i)=>({n:r[0],s:r[1],t:r[2],a:r[3],k:r[4]||"",l:r[5]||"",i}));
+const TAC_STAT = {
+  armor:{ac:[0,1,3,4,6,7,9]}, helm:{ac:[1,1,2,2,3,4,5],hp:[0,2,4,6,8,10,12]}, gloves:{atk:[1,1,2,2,3,4,5]}, boots:{ac:[1,1,1,2,2,3,4]},
+  accessory:{hp:[0,4,6,8,12,16,20]}, weapon:{}
+};
+function tacItemPrice(t){ return Math.round(90*Math.pow(1.85,t)); }
+function tacItemTemplate(tpl){                      // campi dell'oggetto (l'interfaccia aggiunge id, rarità, dado)
+  const t=tpl.t, st=TAC_STAT[tpl.s]||{};
+  const o={kind:tpl.s,slot:tpl.s,name:tpl.n,tier:t,qty:1,plus:0,stackable:false,ac:(st.ac&&st.ac[t])||0,atk:(st.atk&&st.atk[t])||0,hpBonus:(st.hp&&st.hp[t])||0,dmgBonus:0,
+    teaches:tpl.a.map(id=>({id,ap:TAC_AP_TIER[t]})),didactic:true,lore:tpl.l,value:Math.round(tacItemPrice(t)/2.5)};
+  if(tpl.k) o.tk=tpl.k; return o;
+}
+function tacShopStock(slotSeed, level, n){          // 8 oggetti a rotazione, coerenti col livello dell'eroe
+  const r=tacRng(slotSeed>>>0), maxT=level>=40?6:level>=25?5:level>=16?4:level>=10?3:level>=5?2:1, pool=TAC_ITEMS.filter(x=>x.t<=maxT), out=[], used={};
+  let g=0; while(out.length<Math.min(n||8,pool.length)&&g++<200){ const x=pool[Math.floor(r()*pool.length)]; if(used[x.i]) continue; if(x.t<maxT-2&&r()<0.6) continue; used[x.i]=1; out.push(x); }
+  return out.sort((a,b)=>a.t-b.t||a.i-b.i);
+}
+function tacDropItem(rng, depth, boss, elite){      // ritorna un modello del catalogo o null
+  const chance=boss?0.6:elite?0.3:0.1; if(rng()>=chance) return null;
+  const t=Math.max(0,Math.min(6,Math.floor(depth/3)+(boss?1:0)+(rng()<0.25?1:0))), pool=TAC_ITEMS.filter(x=>x.t===t||x.t===t-1); if(!pool.length) return null;
+  return pool[Math.floor(rng()*pool.length)];
+}
+
+/* =====================  TAPPA 4 «Incarichi e Leggi» (1.148.0): obiettivi, leggi, boss a fasi, schieramento, missioni  ===================== */
+const TAC_LAWS = {
+  nessuna_magia:{name:"Bando dell'Arcano",rule:"Sono vietate tutte le abilità magiche.",why:"I Custodi temono che la magia alteri le prove e risvegli ciò che dorme sotto Hollowmark.",seal:"Vietate le magie"},
+  nessuna_cura:{name:"Editto del Sangue",rule:"Sono vietate tutte le abilità di cura.",why:"Nelle terre della Gilda il dolore è considerato parte del giuramento di ogni combattente.",seal:"Vietate le cure"},
+  nessuna_spinta:{name:"Vincolo della Posizione",rule:"È vietato spingere o trascinare le unità nemiche.",why:"I Custodi non tollerano alterazioni forzate delle linee di combattimento.",seal:"Vietate le spinte"},
+  passo_misurato:{name:"Decreto del Passo",rule:"Nessuna unità può muoversi per più di 3 caselle durante il proprio turno.",why:"La fretta ha già trascinato intere compagnie dentro imboscate senza ritorno.",seal:"Movimento massimo 3",hard:true},
+  terra_piana:{name:"Legge della Terra",rule:"È vietato attaccare un bersaglio da una quota superiore.",why:"I Custodi considerano sleale trasformare l'altezza in un vantaggio contro chi combatte a terra.",seal:"Vietati gli attacchi dall'alto"},
+  duello:{name:"Patto del Duello",rule:"Al massimo due alleati possono attaccare lo stesso bersaglio durante un giro.",why:"La Gilda pretende che ogni avversario abbia una possibilità di difendersi.",seal:"Due assalitori per bersaglio"},
+  no_luce:{name:"Eclissi Consacrata",rule:"Sono vietate tutte le abilità di luce.",why:"La luce consacrata ha già provocato ustioni inspiegabili nelle cripte cittadine.",seal:"Vietate le abilità di luce"},
+  no_elementi:{name:"Bando degli Elementi",rule:"Sono vietate le abilità di fiamma, gelo, fulmine, marea e radice.",why:"Le forze elementali disturbano le vene sotterranee che attraversano Hollowmark.",seal:"Vietati gli elementi"},
+  no_oggetti:{name:"Restrizione dell'Alchimista",rule:"È vietato usare pozioni durante il combattimento.",why:"Le pozioni contraffatte hanno avvelenato tre pattuglie dei Custodi.",seal:"Vietate le pozioni"},
+  no_fiamma:{name:"Silenzio della Brace",rule:"Sono vietate tutte le abilità di fiamma.",why:"Le fornaci abbandonate di Hollowmark reagiscono anche alla più piccola scintilla.",seal:"Vietate le abilità di fiamma"},
+  no_retro:{name:"Codice del Volto",rule:"Sono vietati gli attacchi alle spalle.",why:"Un Custode deve guardare negli occhi chi condanna, anche quando rischia la propria vita.",seal:"Vietati gli attacchi alle spalle"},
+  no_taglio:{name:"Bando della Lama",rule:"Sono vietate le armi da taglio: spade, asce e pugnali.",why:"Le lame impiegate durante il massacro del Vecchio Ponte portavano tutte lo stesso marchio.",seal:"Vietate le armi da taglio"}
+};
+const TAC_LAW_IDS = Object.keys(TAC_LAWS);
+const TAC_OBJS = {
+  annienta:{name:"Annientamento",short:"Nemici {n}/{c}",icon:"⚔",long:"Eliminate ogni unità nemica presente sul campo.",win:"Il campo è vostro. Nessun nemico è rimasto in piedi.",lose:"La compagnia è stata sopraffatta."},
+  boss:{name:"Eliminazione del bersaglio",short:"Abbatti il capo",icon:"☠",long:"Abbattete il comandante nemico. Gli altri nemici fuggiranno non appena cadrà.",win:"Il comandante è caduto. La Gilda riconosce la vostra vittoria.",lose:"La compagnia è stata sopraffatta."},
+  sopravvivi:{name:"Resistenza",short:"Giri {n}/{c}",icon:"⏳",long:"Resistete all'assalto per il numero di giri stabilito. Non serve eliminare tutti.",win:"Avete resistito fino alla fine.",lose:"La linea ha ceduto prima del tempo."},
+  scorta:{name:"Scorta",short:"Scorta all'uscita",icon:"🛡",long:"Conducete il superstite fino all'uscita senza lasciarlo cadere.",win:"La scorta è arrivata a destinazione.",lose:"La scorta è perduta."},
+  conquista:{name:"Conquista",short:"Zona {n}/{c}",icon:"⚑",long:"Occupate la zona indicata e tenetela per il numero di giri richiesto.",win:"La posizione è sotto il vostro controllo.",lose:"La posizione è stata perduta."},
+  fuga:{name:"Evacuazione",short:"Raggiungi l'uscita",icon:"➜",long:"Portate il vostro eroe fino al punto di fuga.",win:"L'eroe ha raggiunto la salvezza.",lose:"Non siete riusciti a fuggire."}
+};
+const TAC_RANKS = [{n:"Novizio",rep:0,t:"Voce alla Porta"},{n:"Iniziato",rep:100,t:"Lama di Recluta"},{n:"Avventuriero",rep:300,t:"Compagno di Strada"},{n:"Veterano",rep:650,t:"Scudo di Hollowmark"},{n:"Maestro",rep:1100,t:"Custode del Sigillo"},{n:"Leggenda",rep:1800,t:"Eroe della Gilda"}];
+const TAC_MISSIONS = [
+ {id:"cripta_01",title:"Il silenzio sotto la cripta",client:"Marta, archivista della Gilda",brief:"Dai registri sotterranei della vecchia cripta provengono rumori che nessun custode vuole più ascoltare. Una spedizione è scomparsa durante il recupero di un registro funerario.",tip:"Le colonne e le rovine interrompono le linee di tiro: usatele per avvicinarvi senza esporre i più fragili."},
+ {id:"bosco_02",title:"Le radici della corruzione",client:"Elio, guardaboschi",brief:"Gli alberi a nord di Hollowmark hanno cominciato a crescere verso il basso, affondando le radici nelle tombe dimenticate. Chi si avventura tra i tronchi torna con ricordi che non gli appartengono.",tip:"Il bosco ripara dalle frecce ma brucia: attenzione al fuoco."},
+ {id:"fogne_03",title:"Sei giri nelle fogne",client:"Nerio, ispettore civico",brief:"Una falla nei condotti ha riversato nelle fogne creature che si nutrono dei residui degli alchimisti. La pattuglia non può intervenire prima di aver chiuso le paratoie: dovrete resistere.",tip:"Il canale d'acqua taglia in due la squadra e conduce il fulmine, anche quello nemico."},
+ {id:"miniere_04",title:"Il cuore della fornace",client:"Dario, caposquadra minerario",brief:"Dalle gallerie profonde arriva un battito metallico che fa tremare i sostegni. Gli operai giurano di aver visto un uomo fatto di ferro camminare dentro la fornace ancora accesa.",tip:"Le piattaforme alte aiutano chi tira da lontano, ma evitate le caselle di brace."},
+ {id:"gelo_05",title:"Il cammino dei dispersi",client:"Lidia, guida delle rovine",brief:"Un gruppo di superstiti è rimasto intrappolato tra le mura gelate di un antico presidio. Il ghiaccio si sta aprendo sotto i loro passi e le creature delle rovine ne seguono già le tracce.",tip:"Sul ghiaccio si scivola oltre la cella prevista: lasciate un corridoio sicuro alla scorta."},
+ {id:"cimitero_06",title:"La terra dei senza nome",client:"Rocco, custode del camposanto",brief:"Le lapidi del settore orientale sono state divelte dall'interno e il terreno cede attorno al mausoleo centrale. I Custodi vogliono la zona riconquistata prima che le tombe raggiungano le mura.",tip:"Conquistate le caselle attorno al mausoleo e chiudete i vialetti laterali ai nemici."},
+ {id:"fortezza_07",title:"Le ossa del comandante",client:"Viola, inquisitrice",brief:"La fortezza non risponde più ai segnali della Gilda, ma ogni notte dalle sue torri si levano canti funebri. Vhal, un negromante creduto morto da decenni, ha trasformato le guardie cadute in un esercito senza sonno.",tip:"Conquistare la torre centrale dà il vantaggio di quota: non raggruppate le unità dove Vhal colpisce ad area."},
+ {id:"santuario_08",title:"Fuga dal santuario",client:"Terenzio, erborista",brief:"Nel santuario abbandonato le radici hanno invaso le navate e bloccato l'antico passaggio verso valle. Un frammento di pietra verde è stato staccato dall'altare e qualcosa si è risvegliato sotto il pavimento.",tip:"Non serve vincere lo scontro: aprite la strada al vostro eroe e raggiungete l'uscita."},
+ {id:"ponte_09",title:"Otto giri sull'abisso",client:"Silvano, comandante di pattuglia",brief:"Il Ponte dei Dannati è l'unico collegamento ancora praticabile tra le due sponde della gola. Una colonna di profughi deve attraversarlo mentre le sentinelle nemiche cercano di chiuderlo.",tip:"Sul ponte stretto una spinta può essere fatale: il posizionamento decide il rischio di caduta."},
+ {id:"trono_10",title:"L'ultima legge del nulla",client:"Aurelia, Prima Custode",brief:"Il Trono del Discesista è tornato visibile oltre le mura che nessuna mappa di Hollowmark riconosce. Nihil attende sul seggio di pietra e ogni legge pronunciata nella sua presenza cancella una parte del mondo.",tip:"Durante lo scontro compaiono nuove leggi: tenete una formazione flessibile."}
+];
+/* boss a fasi: soglie 60% e 30% dei PF; gli effetti si applicano subito, prima della prossima attivazione */
+const TAC_BOSSES = {
+  forgiato:{hp:0.45,atk:0.88,name:"Il Forgiato",title:"Cuore delle Miniere",sprite:"golem",family:"Costrutti",base:"Stone Golem",skills:["martello_scoria","schegge_forgia"],
+    phases:[{name:"Brace Dormiente",say:""},
+      {name:"Fornace Vivente",say:"Le mie catene si spezzano. La fornace respira!",fx:{atk:1.1,skills:["ruggito_fornace"],summon:{name:"Goblin",n:2},status:{id:"paura",r:2,chance:80}}},
+      {name:"Collera di Brace",say:"Diventerete cenere sotto il mio ultimo colpo!",fx:{atk:1.25,def:0.8,skills:["pugno_rovente"],tiles:{shape:"cross",r:3,ch:"b",turns:5}}}]},
+  negromante:{hp:0.45,atk:0.88,name:"Vhal",title:"Signore della Fortezza Infestata",sprite:"lich",family:"Non Morti",base:"Lich",skills:["dardo_ombra","lancia_funebre"],
+    phases:[{name:"Evocatore Sepolto",say:""},
+      {name:"Coro dei Defunti",say:"Alzatevi, miei fedeli. La carne vi aspetta.",fx:{def:0.9,summon:{name:"Skeleton",n:2},skills:["mormorio_muto"],status:{id:"silenzio",r:2,chance:75}}},
+      {name:"Danza d'Ossa",say:"Le vostre tombe sono già state scavate.",fx:{atk:1.2,skills:["danza_ossa"],tiles:{shape:"around",r:2,ch:"c",turns:6}}}]},
+  discesista:{hp:0.28,atk:0.75,name:"Nihil",title:"Il Discesista",sprite:"demon",family:"Demoni",base:"Dragon Whelp",skills:["frattura_nome"],
+    phases:[{name:"Giudizio Senza Volto",say:"La prima legge è questa: non vi è ritorno.",fx:{atk:1.05}},
+      {name:"Divoratore di Nomi",say:"La seconda legge: persino il silenzio vi negherà.",fx:{atk:1.15,law:"no_luce",skills:["divora_nomi"],status:{id:"silenzio",r:2,chance:90}}},
+      {name:"Fine del Mondo",say:"L'ultima legge: non sarete mai esistiti.",fx:{atk:1.3,def:0.85,law:"no_oggetti",skills:["fine_del_mondo"],tiles:{shape:"around",r:3,ch:"l",turns:8}}}]},
+  guardiano:{name:"Guardiano",title:"Custode del piano",sprite:null,family:"Umanoidi",base:null,skills:[],
+    phases:[{name:"Guardia",say:""},{name:"Furia del guardiano",say:"Non passerete!",fx:{atk:1.1,skills:["grido_guerra"]}},{name:"Ultimo respiro",say:"",fx:{atk:1.2,def:0.9}}]}
+};
+[
+ MS("martello_scoria","Martello di Scoria","fis",{pt:2},R("mischia",1,1,2),A("singolo"),1.1,{},"Un colpo pesante che sfrutta la massa del costrutto."),
+ MS("schegge_forgia","Schegge di Forgia","dist",{pt:2},R("bersaglio",1,4,4),A("singolo"),0.95,{},"Lancia frammenti metallici contro un bersaglio distante."),
+ MS("ruggito_fornace","Ruggito di Fornace","mag",{pm:4},R("se",0,0,0),A("cerchio",2),0.8,{elem:"fiamma",status:{id:"paura",chance:85},hostile:true},"Un boato rovente investe le unità vicine e diffonde il terrore."),
+ MS("pugno_rovente","Pugno Rovente","fis",{pt:3},R("mischia",1,1,2),A("croce",2),1.35,{elem:"fiamma",ignoreFacing:true},"Un pugno incandescente investe le caselle a croce."),
+ MS("lancia_funebre","Lancia Funebre","dist",{pm:3},R("bersaglio",2,6,4),A("singolo"),1.3,{elem:"ombra"},"Una lancia d'ombra perfora il bersaglio da lontano."),
+ MS("mormorio_muto","Mormorio Muto","mag",{pm:4},R("bersaglio",1,4,4),A("singolo"),0.8,{elem:"ombra",status:{id:"silenzio",chance:90}},"Una voce sepolta soffoca la magia del bersaglio."),
+ MS("danza_ossa","Danza d'Ossa","mag",{pm:5},R("se",0,0,0),A("cerchio",2),1.2,{elem:"ombra",hostile:true},"Una tempesta di ossa attraversa le caselle circostanti."),
+ MS("frattura_nome","Frattura del Nome","mag",{pm:3},R("bersaglio",1,5,4),A("singolo"),1.0,{elem:"ombra"},"Una lacerazione oscura ferisce il bersaglio dall'interno."),
+ MS("divora_nomi","Divora Nomi","mag",{pm:5},R("bersaglio",1,4,4),A("singolo"),1.15,{elem:"ombra",status:{id:"silenzio",chance:100}},"Nihil cancella una voce dalla memoria del mondo."),
+ MS("fine_del_mondo","Fine del Mondo","mag",{pm:8},R("bersaglio",1,5,4),A("cerchio",3),1.5,{elem:"ombra"},"Un'onda di annientamento travolge un'intera zona."),
+ MS("freccia_corrotta","Freccia Corrotta","dist",{pt:2},R("arco",2,5,5),A("singolo"),1.0,{},"Una freccia scoccata da lontano."),
+ MS("cura_cinerea","Rito Cinereo","supp",{pm:4},R("bersaglio",1,3,3),A("singolo"),0,{hostile:true,elem:"ombra",status:{id:"debolezza",chance:80}},"Indebolisce il bersaglio."),
+].forEach(s=>{ TAC_MON_SKILL_BY_ID[s.id]=s; TAC_MON_SKILLS.push(s); });
+/* creature nuove (sprite riusati) */
+Object.assign(TAC_MONSTER_TABLE,{
+  "Arciere Corrotto":["e_distanza",4,3,1,"fisico",2,5],"Arciere Scheletrico":["e_distanza",4,3,1,"fisico",2,5],
+  "Cavaliere Caduto":["e_mischia",4,2,0,"fisico",1,1],"Sciamano Cinereo":["e_mago",4,2,0,"ombra",1,3],
+  "Mago Annegato":["e_mago",4,2,0,"ombra",1,4],"Sacerdote delle Ceneri":["e_mago",3,2,-1,"ombra",1,3],
+  "Guardia Infernale":["e_mischia",4,2,1,"fisico",1,1],"Capitano Dannato":["e_mischia",4,2,1,"fisico",1,1]});
+Object.assign(TAC_MON_SKILLS_OF,{"Arciere Corrotto":["freccia_corrotta"],"Arciere Scheletrico":["freccia_corrotta"],"Cavaliere Caduto":["frantumaossa_o","scudo_ossa"],
+  "Sciamano Cinereo":["dardo_ombra","risata"],"Mago Annegato":["tocco_ombra","dardo_ombra"],"Sacerdote delle Ceneri":["cura_cinerea","silenzio_lich"],
+  "Guardia Infernale":["morso_ardente","frantumaossa_o"],"Capitano Dannato":["frantumaossa_o","grido_guerra"]});
+Object.assign(TAC_MON_PROFILE,{"Arciere Corrotto":"cacciatore","Arciere Scheletrico":"cacciatore","Cavaliere Caduto":"difensivo","Sciamano Cinereo":"supporto","Mago Annegato":"cacciatore","Sacerdote delle Ceneri":"supporto","Guardia Infernale":"aggressivo","Capitano Dannato":"aggressivo"});
+/* ruolo della mappa -> creatura: [nome base, sprite, famiglia, elite] */
+function tacSpecCreature(spec, L, idx){
+  const p=String(spec).split("/"), fam=p[0], role=p[1]||"mischia";
+  if(role.indexOf("boss:")===0) return {boss:role.slice(5)};
+  const T={
+   "umanoide/mischia":[["Goblin","goblin","Umanoidi"],["Gnoll","gnoll","Umanoidi"],["Orc","orc","Umanoidi"]],
+   "umanoide/distanza":[["Arciere Corrotto","gnoll","Umanoidi"]],
+   "umanoide/mago":[["Sciamano Cinereo","goblin","Umanoidi"]],
+   "umanoide/supporto":[["Sciamano Cinereo","goblin","Umanoidi"]],
+   "umanoide/elite":[["Cavaliere Caduto","orc","Umanoidi",1]],
+   "non_morto/mischia":[["Skeleton","skeleton","Non Morti"]],
+   "non_morto/distanza":[["Arciere Scheletrico","skeleton","Non Morti"]],
+   "non_morto/mago":[["Mago Annegato","wraith","Non Morti"],["Wraith","wraith","Non Morti"]],
+   "non_morto/supporto":[["Sacerdote delle Ceneri","lich","Non Morti"]],
+   "non_morto/elite":[["Wraith","wraith","Non Morti",1]],
+   "bestia/mischia":[["Dire Wolf","beast","Bestie"],["Troll","troll","Bestie"]],
+   "bestia/distanza":[["Giant Spider","spider","Bestie"]],
+   "bestia/elite":[["Troll","troll","Bestie",1]],
+   "costrutto/mischia":[["Stone Golem","golem","Costrutti"]],
+   "elementale/mago":[["Ember Elemental","elemental","Elementali"]],
+   "demone/mischia":[["Guardia Infernale","demon","Demoni"]],
+   "demone/elite":[["Capitano Dannato","demon","Demoni",1]]
+  };
+  const list=T[fam+"/"+role]||T[fam+"/mischia"]||T["umanoide/mischia"];
+  let k=0; if(list.length>1){ k=L<6?0:(L<12?Math.min(1,list.length-1):list.length-1); if(list[k][0]==="Troll"&&L<14) k=0; }
+  const r=list[k]; return {name:r[0],sprite:r[1],family:r[2],elite:!!r[3]};
+}
+/* nemici di una missione: elenco di {enemy,mon,dl} pronto per tacEnemyOpts (nessun Math.random) */
+function tacMissionEnemies(mapId, L, rank, nAl){
+  const M=TAC_MAPS[mapId], out=[], isB=M.e.some(e=>/boss:/.test(e[2])), early=(L<=3), want=isB?Math.max(early?2:3,Math.min(M.e.length,(nAl||3)-1)):Math.max(early?2:4,Math.min(M.e.length,(nAl||3)+(early?0:2)));
+  const bossI=[], rest=[]; M.e.forEach((e,i)=>{ (/boss:/.test(e[2])?bossI:rest).push(i); });
+  const sel=bossI.concat(rest).slice(0,want).sort((a,b)=>a-b), depth=1+0.55*(rank-1);
+  sel.forEach(i=>{ const e=M.e[i], c=tacSpecCreature(e[2],L,i), dl=e[3]|0;
+    if(c.boss){ out.push({slot:i,boss:c.boss,dl}); return; }
+    out.push({slot:i,enemy:{name:c.name,baseName:c.name,sprite:c.sprite,elite:c.elite,boss:false,xp:0,mission:true},mon:{tier:"Comune",family:c.family},dl,depth}); });
+  return out;
+}
+function tacBossEnemy(bossId, L, rank, base){
+  const B=TAC_BOSSES[bossId]; const row=TAC_MONSTER_TABLE[B.base]||TAC_MONSTER_TABLE["Orc"];
+  return {name:B.name,baseName:B.base||"Orc",sprite:B.sprite||"orc",boss:true,elite:false,xp:0,mission:true,bossId,title:B.title};
+}
+/* opzioni dell'unita' boss: statistiche da boss, abilita' proprie, fasi */
+function tacBossOpts(bossId, L, rank, extra){
+  const B=TAC_BOSSES[bossId]; const en=bossId==="guardiano"?(extra||{}):tacBossEnemy(bossId,L,rank);
+  const base=B.base&&TAC_MONSTER_TABLE[B.base]?B.base:null;
+  const o=tacEnemyOpts(Object.assign({},en,{boss:true,baseName:base||en.baseName}),null,L,Math.max(1,Math.round(1+0.55*(rank-1))));
+  if(bossId!=="guardiano"){ o.name=B.name; o.skills=B.skills.slice().concat((TAC_MON_SKILLS_OF[B.base]||[]).slice(0,1)); o.profile="boss"; o.family=B.family; o.sprite=B.sprite; }
+  o.hpMul=(o.hpMul||1)*(B.hp||1); o.atkMul=(o.atkMul||1)*(B.atk||1); o.bossId=bossId; o.bossObj=!!(extra&&extra.bossObj); return o;
+}
+function tacLevelFor(L, rank, dl){ return Math.max(1,tacEnemyLevel(L,1+0.55*(rank-1))+(dl|0)); }
+
+/* ---------- leggi: controllo unico (anche per l'IA alleata) ---------- */
+const TAC_CUT=["spada","ascia","pugnale"];
+function tacCutter(u){ const wk=u.wk&&u.wk.length?u.wk:(u.job==="guerriero"||u.job==="ladro"||u.job==="barbaro"||u.job==="cavaliere"||u.job==="duellante"||u.job==="assassino"?["spada"]:[]); return wk.some(k=>TAC_CUT.indexOf(k)>=0); }
+const TAC_LAW_CHECK = {
+  nessuna_magia:(st,u,sk)=>sk.fam==="mag",
+  nessuna_cura:(st,u,sk)=>sk.fam==="cura",
+  nessuna_spinta:(st,u,sk)=>!!(sk.push&&sk.push>0),
+  terra_piana:(st,u,sk,ts)=>tacIsHostile(sk)&&sk.pow>0&&ts.some(d=>d.team!==u.team&&tacCell(tacMapOf(st.mapId),u.x,u.y).z>tacCell(tacMapOf(st.mapId),d.x,d.y).z),
+  duello:(st,u,sk,ts)=>tacIsHostile(sk)&&sk.pow>0&&ts.some(d=>{ const r=st.duel&&st.duel[d.id]; return r&&r.r===(st.round||0)&&r.a.length>=2&&r.a.indexOf(u.id)<0; }),
+  no_luce:(st,u,sk)=>sk.elem==="luce",
+  no_elementi:(st,u,sk)=>["fiamma","gelo","fulmine","marea","radice"].indexOf(sk.elem)>=0,
+  no_oggetti:(st,u,sk)=>!!sk.potion,
+  no_fiamma:(st,u,sk)=>sk.elem==="fiamma",
+  no_retro:(st,u,sk,ts)=>tacIsHostile(sk)&&sk.pow>0&&ts.some(d=>d.team!==u.team&&tacFacingClass({x:u.x,y:u.y},{x:d.x,y:d.y,f:d.f})==="retro"),
+  no_taglio:(st,u,sk)=>sk.fam==="fis"&&!sk.mon&&sk.pow>0&&tacCutter(u)
+};
+function tacLawCheckAct(st,u,sk,targets){
+  if(!st||!u||u.team!=="a"||!st.laws||!st.laws.length) return null;
+  const ts=targets||[]; for(const id of st.laws){ const f=TAC_LAW_CHECK[id]; if(f&&f(st,u,sk,ts)) return id; } return null;
+}
+function tacLawsFor(st,u,sk){          // per il menu: legge violata da un'abilità in modo indipendente dal bersaglio (sigillo)
+  if(!st||!u||u.team!=="a"||!st.laws) return null;
+  for(const id of st.laws){ if(id==="terra_piana"||id==="duello"||id==="no_retro") continue; const f=TAC_LAW_CHECK[id]; if(f&&f(st,u,sk,[])) return id; } return null;
+}
+function tacPenalize(st,u,lawId,ev){
+  u.amm=(u.amm||0)+1; st.ammTot=(st.ammTot||0)+1; st.lawViol=st.lawViol||{}; st.lawViol[lawId]=(st.lawViol[lawId]||0)+1;
+  ev.push({t:"amm",id:u.id,law:lawId,n:u.amm,tot:st.ammTot});
+  if(u.amm>=3){ u.amm=0; u.cond=3; st.condanne=(st.condanne||0)+1; ev.push({t:"condanna",id:u.id}); }
+}
+function tacNoteDuel(st,u,sk,targets){ if(!st.laws||st.laws.indexOf("duello")<0||!tacIsHostile(sk)||!(sk.pow>0)) return; st.duel=st.duel||{}; targets.forEach(d=>{ if(d.team===u.team) return; let r=st.duel[d.id]; if(!r||r.r!==(st.round||0)) r=st.duel[d.id]={r:st.round||0,a:[]}; if(r.a.indexOf(u.id)<0) r.a.push(u.id); }); }
+
+/* ---------- schieramento ---------- */
+function tacDeployCells(st){ const M=TAC_MAPS[st.mapId]; return (M.d&&M.d.length?M.d:M.a).map(c=>c.slice()); }
+function tacDeployMove(st,uid,x,y){
+  if(!st.deploying) return false; const cells=tacDeployCells(st); if(!cells.some(c=>c[0]===x&&c[1]===y)) return false;
+  const u=tacUnit(st,uid); if(!u||u.team!=="a"||u.vip) return false; const o=tacAt(st,x,y);
+  if(o&&(o.team!=="a"||o.vip)) return false;
+  if(o&&o!==u){ o.x=u.x; o.y=u.y; } u.x=x; u.y=y; return true;
+}
+function tacFaceFoes(st){ const foes=tacAlive(st,"e"); st.units.forEach(u=>{ if(u.team!=="a"||!foes.length) return; let b=foes[0],bd=1e9; foes.forEach(o=>{ const dd=Math.abs(o.x-u.x)+Math.abs(o.y-u.y); if(dd<bd){bd=dd;b=o;} }); u.f=tacDirTo(u.x,u.y,b.x,b.y); }); }
+function tacDeployAuto(st){
+  const cells=tacDeployCells(st), foes=tacAlive(st,"e"); const cx=foes.reduce((s,f)=>s+f.x,0)/Math.max(1,foes.length), cy=foes.reduce((s,f)=>s+f.y,0)/Math.max(1,foes.length);
+  cells.sort((a,b)=>(Math.abs(a[0]-cx)+Math.abs(a[1]-cy))-(Math.abs(b[0]-cx)+Math.abs(b[1]-cy))||a[1]-b[1]||a[0]-b[0]);
+  const al=st.units.filter(u=>u.team==="a"&&!u.vip), front=u=>(u.kind==="melee"?0:u.kind==="ranged"?2:3)+(u.job==="chierico"?1:0);
+  al.sort((a,b)=>front(a)-front(b)||(a.main?-1:0)-(b.main?-1:0)||a.id.localeCompare(b.id));
+  al.forEach((u,i)=>{ const c=cells[i]||cells[cells.length-1]; u.x=c[0]; u.y=c[1]; }); tacFaceFoes(st);
+}
+function tacDeployEnd(st){ if(!st.deploying) return []; st.deploying=false; tacFaceFoes(st); return tacBeginTurn(st); }
+
+/* ---------- obiettivi, giri, rinforzi, fasi dei boss ---------- */
+function tacObjCells(o){ return o.k==="conquista"?(o.zone||[]):o.k==="fuga"?(o.exit||[]):o.k==="scorta"&&o.exit?[o.exit]:[]; }
+function tacObjProgress(st){
+  const o=st.obj||{k:"annienta"}, foes=st.units.filter(u=>u.team==="e"&&!u.summoned);
+  if(o.k==="annienta"){ const dead=foes.filter(u=>!u.alive).length; return {n:dead,c:foes.length}; }
+  if(o.k==="sopravvivi") return {n:Math.min(o.n,st.round||0),c:o.n};
+  if(o.k==="conquista") return {n:Math.min(o.n,st.hold||0),c:o.n};
+  return {n:0,c:0};
+}
+function tacObjText(st){ const o=st.obj||{k:"annienta"}, D=TAC_OBJS[o.k], p=tacObjProgress(st); return D.short.replace("{n}",p.n).replace("{c}",p.c); }
+function tacRoundTick(st,ev){
+  st.rcAcc=(st.rcAcc||0)+1; if(st.rcAcc<tacAlive(st).length) return false;
+  st.rcAcc=0; st.round=(st.round||0)+1; ev.push({t:"round",n:st.round});
+  const o=st.obj||{};
+  if(o.k==="conquista"){ const z=o.zone||[], ally=tacAlive(st,"a").some(u=>z.some(c=>c[0]===u.x&&c[1]===u.y)), foe=tacAlive(st,"e").some(u=>z.some(c=>c[0]===u.x&&c[1]===u.y)); st.hold=(ally&&!foe)?(st.hold||0)+1:0; ev.push({t:"hold",n:st.hold}); }
+  (st.reinf||[]).forEach(rf=>{ if(rf.done||(st.round||0)<rf.r) return; rf.done=1; const cells=rf.at||[]; let k=0;
+    rf.o.forEach(op=>{ let p=null; for(let i=0;i<cells.length+12&&!p;i++){ const c=cells[(k+i)%Math.max(1,cells.length)]; if(!c) break; const cand=[[c[0],c[1]],[c[0]+1,c[1]],[c[0]-1,c[1]],[c[0],c[1]+1],[c[0],c[1]-1]]; p=cand.find(q=>tacCellFree(st,q[0],q[1],null))||null; } k++;
+      if(!p) return; let n=0; st.units.forEach(x=>{ const m=/^e(\d+)$/.exec(x.id); if(m) n=Math.max(n,+m[1]); }); const nu=tacMakeUnit(op,"e"+(n+1)); nu.x=p[0]; nu.y=p[1]; nu.f=2; nu.ct=30; nu.reinf=true; st.units.push(nu); ev.push({t:"summon",id:nu.id,x:p[0],y:p[1],by:null,reinf:true}); }); ev.push({t:"reinf",n:rf.o.length}); });
+  return true;
+}
+function tacCheckEnd(st, ev){
+  if(st.over) return;
+  const o=st.obj||{k:"annienta"}, foes=tacAlive(st,"e"), al=tacAlive(st,"a"), squad=al.filter(u=>!u.vip);
+  const win=why=>{ st.over="victory"; st.why=why; ev.push({t:"end",r:"victory",why}); };
+  const lose=why=>{ st.over="defeat"; st.why=why; ev.push({t:"end",r:"defeat",why}); };
+  if(!squad.length) return lose("squad");
+  if(o.k==="scorta"){ const v=st.units.find(u=>u.vip); if(v&&!v.alive) return lose("vip"); if(v&&o.exit&&v.x===o.exit[0]&&v.y===o.exit[1]) return win("scorta"); }
+  if(o.k==="fuga"){ const h=st.units.find(u=>u.main); if(h&&!h.alive) return lose("hero"); if(h&&(o.exit||[]).some(c=>c[0]===h.x&&c[1]===h.y)) return win("fuga"); }
+  if(o.k==="boss"){ const b=st.units.find(u=>u.bossObj); if(b&&!b.alive){ foes.forEach(f=>{ f.alive=false; f.hp=0; f.fled=true; f.crystal=false; ev.push({t:"flee",id:f.id}); }); return win("boss"); } }
+  if(o.k==="sopravvivi"&&(st.round||0)>=o.n) return win("giri");
+  if(o.k==="conquista"&&(st.hold||0)>=o.n) return win("zona");
+  if(!foes.length&&(o.k==="annienta"||o.k==="boss"||o.k==="sopravvivi"||o.k==="conquista"||o.k==="scorta"||o.k==="fuga")) return win("annienta");
+}
+function tacBossPhaseOf(u){ const f=u.hp/u.maxHp; return f>0.6?1:f>0.3?2:3; }
+function tacApplyPhase(st,u,n,ev){
+  const B=TAC_BOSSES[u.bossId]; if(!B) return; const P=B.phases[n-1]||{}, fx=P.fx||{};
+  if(fx.atk){ u.atk=Math.round(u.atk*fx.atk); u.mat=Math.round(u.mat*fx.atk); } if(fx.def){ u.def=Math.round(u.def*fx.def); u.rsd=Math.round(u.rsd*fx.def); }
+  (fx.skills||[]).forEach(id=>{ if(u.skills.indexOf(id)<0) u.skills.push(id); });
+  ev.push({t:"phase",id:u.id,n,name:P.name||("Fase "+n),say:P.say||""});
+  const rng=tacRngOf(st);
+  if(fx.law){ st.laws=st.laws||[]; if(st.laws.indexOf(fx.law)<0){ st.laws.push(fx.law); ev.push({t:"law",law:fx.law}); } }
+  if(fx.summon){ const free=[]; for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){ if(Math.abs(dx)+Math.abs(dy)<=3&&(dx||dy)&&tacCellFree(st,u.x+dx,u.y+dy,null)) free.push([u.x+dx,u.y+dy]); } free.sort((a,b)=>(Math.abs(a[0]-u.x)+Math.abs(a[1]-u.y))-(Math.abs(b[0]-u.x)+Math.abs(b[1]-u.y))||a[1]-b[1]||a[0]-b[0]);
+    for(let i=0;i<fx.summon.n&&free.length;i++){ const p=free.shift(); const nu=tacSummonUnit(st,u,fx.summon.name,p); if(nu) ev.push({t:"summon",id:nu.id,x:p[0],y:p[1],by:u.id}); } }
+  if(fx.tiles){ const T=fx.tiles, cells=[]; const map=tacMapOf(st.mapId);
+    for(let dy=-T.r;dy<=T.r;dy++)for(let dx=-T.r;dx<=T.r;dx++){ const d=Math.abs(dx)+Math.abs(dy); if(!d||d>T.r) continue; if(T.shape==="cross"&&dx&&dy) continue; if(T.shape==="ring"&&d<T.r) continue; cells.push([u.x+dx,u.y+dy]); }
+    st.tov=st.tov||{}; cells.forEach(c=>{ const cell=tacCell(map,c[0],c[1]); if(!cell||cell.terrain.block||tacAt(st,c[0],c[1])||tacCrystalAt(st,c[0],c[1])) return; if(T.ch==="c"&&(T.shape==="around")&&((c[0]+c[1])%2)) return;
+      const k=c[0]+","+c[1]; if(st.tov[k]&&st.tov[k].until==null&&false) return; st.tov[k]={ch:T.ch,fx:null,until:st.turnNo+(T.turns||5)*Math.max(2,tacAlive(st).length)}; ev.push({t:"terrain",x:c[0],y:c[1],ch:T.ch,fx:null}); }); }
+  if(fx.status){ tacAlive(st,u.team==="a"?"e":"a").forEach(d=>{ if(Math.abs(d.x-u.x)+Math.abs(d.y-u.y)<=fx.status.r&&rng()*100<fx.status.chance) tacAddStatus(st,d,fx.status.id,null,u.id,ev); }); }
+  st.rng=rng.get();
+}
+function tacCheckPhases(st,ev){
+  st.units.forEach(u=>{ if(!u.bossId||!u.alive) return; const n=tacBossPhaseOf(u); while((u.phase||1)<n){ u.phase=(u.phase||1)+1; tacApplyPhase(st,u,u.phase,ev); } });
+}
+/* ---------- grado, premi di battaglia ---------- */
+const TAC_GRADES=["C","B","A","S"];
+function tacLawsRespected(st){ const ids=(st.laws0||st.laws||[]).filter(id=>!(TAC_LAWS[id]&&TAC_LAWS[id].hard)); return ids.filter(id=>!(st.lawViol&&st.lawViol[id])).length; }
+function tacGradeOf(st){
+  const M=TAC_MAPS[st.mapId]||{}, par=M.par||12, ko=st.units.filter(u=>u.team==="a"&&!u.summoned&&!u.vip&&!u.alive).length;
+  let g=3; if((st.round||0)>par) g--; g-=Math.min(2,ko); g-=((st.ammTot||0)>=3?2:(st.ammTot||0)>=1?1:0); g-=(st.condanne||0);
+  return Math.max(0,Math.min(3,g));
+}
+function tacBattleMuls(st){ const bon=Math.min(0.2,0.05*tacLawsRespected(st)), a=st.ammTot||0; return {xp:1+bon-(a>=1?0.10:0),gold:1+bon-(a>=2?0.25:0),bonus:bon}; }
+function tacXpNeed(l){ return Math.round(60*Math.pow(l,1.65)); }
+function tacMissionReward(L,rank,grade,first){
+  const gm=[1,1.1,1.25,1.5][grade]||1, dxp=Math.max(40,tacXpNeed(L+1)-tacXpNeed(L)), f=first?1:0.5;
+  const xp=Math.round(dxp*(0.30+0.05*rank)*gm*f), gold=3*Math.round((xp*0.8+20*rank)*(first?1:0.8));
+  const pa=Math.round((12+3*rank+[0,3,6,10][grade])*(first?1:0.5)), rep=first?30+grade*15:2+grade;
+  return {xp,gold,pa,rep};
+}
+function tacRankOf(rep){ let i=0; TAC_RANKS.forEach((r,k)=>{ if(rep>=r.rep) i=k; }); const nx=TAC_RANKS[i+1]||null; return {i,rank:TAC_RANKS[i],next:nx}; }
+function tacMissionUnlocked(tm,idx){ if(idx<=0) return true; const prev=TAC_MISSIONS[idx-1]; return !!(tm&&tm.cleared&&tm.cleared[prev.id]); }
+
+const TAC4X={tacBasicSkill,TAC_LAWS,TAC_LAW_IDS,TAC_OBJS,TAC_RANKS,TAC_MISSIONS,TAC_BOSSES,TAC_GRADES,tacSpecCreature,tacMissionEnemies,tacBossOpts,tacBossEnemy,tacLevelFor,tacLawCheckAct,tacLawsFor,tacPenalize,tacDeployCells,tacDeployMove,tacDeployAuto,tacDeployEnd,tacFaceFoes,tacObjCells,tacObjProgress,tacObjText,tacRoundTick,tacCheckPhases,tacBossPhaseOf,tacGradeOf,tacBattleMuls,tacLawsRespected,tacMissionReward,tacRankOf,tacMissionUnlocked,tacXpNeed,TAC_CUT,tacCutter};
+
+return {tacMoveBudget,tacMovePreview,tacMovePreviewText,tacRangeProfile,tacRangeText,tacComboInfo,TAC_PV,TAC_SLOT_LV,tacGrantAll,tacSlotMax,tacSlotNextLv,TAC_AP_TIER,TAC_RARITY_NAME,TAC_JOB_RATE,TAC_STONE_AP,tacApNeed,tacBattlePa,tacDiffMul,tacWeaponKind,tacTeachesOf,tacEquippedItems,tacWkOf,tacLearning,tacGainAp,tacApplyStone,tacMasteredJobs,tacMasteryMul,tacGearStats,TAC_ITEMS,tacItemTemplate,tacItemPrice,tacShopStock,tacDropItem,tacUpgradePv,tacHashStr,TAC_POOL,tacSkillText,tacRng,tacP,tacC,TAC_JOBS,TAC_SKILLS,TAC_REACTIONS,TAC_PASSIVES,TAC_SKILL_BY_ID,TAC_MAPS,TAC_TERRAINS,TAC_STATUS,TAC_FAMILY_AFFINITY,TAC_FACING,TAC_DIRS,TAC_MONSTER_TABLE,TAC_ROLES,TAC_CLASS_TO_JOB,TAC_ELEMENTS,tacDerive,tacFacingClass,tacHeightBonus,tacHitChance,tacDamage,tacRoll,tacNextActor,tacForecast,tacParseMap,tacReach,tacEnemyOpts,tacEnemyLevel,tacHeroOpts,tacGregarioOpts,tacMapOf,tacCell,tacKey,tacMakeUnit,tacCreateBattle,tacUnit,tacAlive,tacAt,tacMoveArea,tacPathTo,tacDirTo,tacLos,tacAttackInfo,tacTargetsFrom,tacCalc,tacBeginTurn,tacPatchBattle,tacStartActivation,tacRefreshSpd,tacAddStatus,tacRemoveStatus,tacEndActivation,tacKill,tacDispatch,tacAiPlan,tacRunAiTurn,tacStart,tacSimulate,tacMapCheck,TAC_VERSION,
+ TAC_MON_SKILLS,TAC_MON_SKILL_BY_ID,TAC_MON_SKILLS_OF,TAC_PROFILES,TAC_REA_BY_ID,TAC_PAS_BY_ID,tacJobUnlocked,TAC_JOBLV_UNLOCK,TAC_JOBLV_REA,TAC_JOBLV_PAS,TAC_LEVEL_UNLOCK,tacAbility,tacAbilityKind,tacJobSkills,tacUnlockedBy,tacMigrateChar,tacGrantJobUnlocks,tacGainJobXp,tacSetJob,tacSetSlot,tacCleanSlots,tacAutoSlots,tacGenRecruit,tacMemberOpts,tacMemberLevelUp,tacMemberXpForLevel,TAC_RECRUIT_COSTS,TAC_COMPANY_MAX,TAC_SLOT_MAX,tacEff,tacTer,tacRangeCells,tacAreaCells,tacCellInRange,tacSkillCheck,tacPreviewSkill,tacCalcSkill,tacSkillUsable,tacBasicSkill,tacSkillCost,tacJobXpToReach,tacJobLevelOf,tacStatusChance,tacCrystalAt,tacAiActs,tacIsHostile,tacLoadoutOf,TAC_STATUS_BOSS,tacAddStatus,tacKill,tacSelfDamage,tacEndActivation,tacHash,tacCanMove,tacSilenced,tacIsHostileStatus,tacCellFree,tacLandingFor,tacRefreshSpd,TAC_PT_MAX,tacActCheck,tacHasPas,tacTerrOf,TAC_MAPS,TAC_MAP_ORDER,tacMapCheck,tacPatchBattle,tacCheckEnd,tacDispatch,tacDispatch0,tacMapOf,...TAC4X};
+})();
+if(typeof module!=="undefined") module.exports=MRTAC_CORE;
+/*TAC_CORE_END*/
+
+/* =====================  SPRITE procedurali 24x28 (pixel art da codice)  ===================== */
+var MRTAC_SPR=(function(){
+"use strict";
+const SW=24, SH=28, cache={}, flashC=new WeakMap();
+const C=(g,x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+function adj(r,g,b,d){return [Math.max(0,Math.min(255,r+d)),Math.max(0,Math.min(255,g+d)),Math.max(0,Math.min(255,b+d))];}
+/* pittura: 4 bande di luce (alto-sinistra), ombre che virano al viola, luci ambra, dithering Bayer, outline colorato (selout) e luce di bordo */
+const BAY=[0,2,3,1];
+function mixc(c,t,k){ return [c[0]+(t[0]-c[0])*k,c[1]+(t[1]-c[1])*k,c[2]+(t[2]-c[2])*k]; }
+function paint(g, outline, gold){
+  const im=g.getImageData(0,0,SW,SH), d=im.data, s=new Uint8ClampedArray(d), ix=(x,y)=>(y*SW+x)*4;
+  const A=(x,y)=>(x<0||y<0||x>=SW||y>=SH)?0:s[ix(x,y)+3];
+  const SHD=[53,28,45], WARM=[255,208,154];
+  for(let y=0;y<SH;y++) for(let x=0;x<SW;x++){
+    const i=ix(x,y);
+    if(s[i+3]===0){
+      let n=null; if(A(x-1,y)>0) n=ix(x-1,y); else if(A(x,y-1)>0) n=ix(x,y-1); else if(A(x+1,y)>0) n=ix(x+1,y); else if(A(x,y+1)>0) n=ix(x,y+1);
+      if(n!==null){ let c=outline||mixc([s[n],s[n+1],s[n+2]],[34,16,26],0.78); if(!outline&&(x<SW&&A(x+1,y)>0||A(x,y+1)>0)) c=mixc(c,[147,96,78],0.0); d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];d[i+3]=255; }
+      continue;
+    }
+    let k=((SH*0.5-y)/SH)*0.34+((SW*0.5-x)/SW)*0.26;
+    k+=(BAY[(y&1)*2+(x&1)]-1.5)*0.05;
+    const tl=(A(x-1,y)===0||A(x,y-1)===0), br=(A(x+1,y)===0||A(x,y+1)===0);
+    if(tl) k+=0.16; if(br) k-=0.2;
+    let c=[s[i],s[i+1],s[i+2]];
+    if(k<-0.14) c=mixc(c.map(v=>v*0.62),SHD,0.34);
+    else if(k<0.0) c=mixc(c.map(v=>v*0.84),SHD,0.14);
+    else if(k>0.22) c=mixc(c,WARM,0.40);
+    else if(k>0.1) c=mixc(c,WARM,0.17);
+    if(y>0&&A(x+1,y-1)===0&&A(x,y-1)===0&&k>0.0) c=mixc(c,[245,184,121],0.35);
+    d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];
+  }
+  g.putImageData(im,0,0);
+}
+const PAL0={skin:"#bd8063",hair:"#38232a",cloth1:"#762f3d",cloth2:"#40232e",metal:"#a77b51",accent:"#ed974b",eye:"#ffd27a"};
+function humanoid(g,view,f,pal,o){
+  const p=Object.assign({},PAL0,pal), back=view==="back";
+  o=Object.assign({tall:0,bulk:0,weapon:"sword",shield:false,hood:false,cape:false,robe:false,helm:false,horns:false,skull:false,extra:""},o);
+  const H=Math.max(-2,Math.min(3,o.tall|0)), B=Math.max(0,Math.min(4,o.bulk|0)), cx=12;
+  let legA=f===1?-2:f===2?2:f===4?-2:0, legB=-legA, armA=-legA, armB=legA, spread=f===3?1:0;
+  if(f===3){ armB=-5; armA=1; } else if(f===4){ armB=3; armA=-2; } else if(f===5){ armA=2; armB=2; legA=1; legB=1; } else if(f===6){ armA=-5; armB=-5; }
+  const skin=p.skin,c1=p.cloth1,c2=p.cloth2,metal=p.metal,accent=p.accent;
+  const left=cx-3-(B>>1)-spread, right=cx+1+spread;
+  if(o.cape||back){ C(g,cx-5,9+H,10+B,12,c2); C(g,cx-6,12+H,2,8,c1); C(g,cx+5+B,12+H,2,8,c1); if(f) C(g,cx-5,21+H,10+B,2,c1); }
+  if(o.extra==="quiver"&&!back){ C(g,cx-6,8+H,2,9,"#4a321e"); C(g,cx-6,6+H,1,3,"#e8e0cc"); C(g,cx-5,7+H,1,2,"#c58c50"); }
+  const legY=19+H;
+  C(g,left,legY+Math.max(0,legA),4,6,c2); C(g,left+legA,legY+5+Math.max(0,legA),5,2,"#2a1a14"); C(g,left+legA,legY+5+Math.max(0,legA),5,1,metal);
+  C(g,right,legY+Math.max(0,legB),4,6,c2); C(g,right+legB,legY+5+Math.max(0,legB),5,2,"#2a1a14"); C(g,right+legB,legY+5+Math.max(0,legB),5,1,metal);
+  const tw=8+B; C(g,cx-(tw>>1),10+H,tw,10,c1); C(g,cx-3,11+H,6,6,c2); C(g,cx-1,11+H,2,7,accent);
+  C(g,cx-(tw>>1),17+H,tw,2,"#2a1a14"); C(g,cx-1,17+H,2,2,accent);   /* cintura e fibbia */
+  if(o.robe){ C(g,cx-6-(B>>1),14+H,12+B,7,c1); C(g,cx-7-(B>>1),20+H,14+B,2,c2); C(g,cx-1,14+H,2,7,accent); }
+  if(o.extra==="ribs"&&!back){ for(let i=0;i<3;i++){ C(g,cx-3,11+H+i*2,6,1,"#e6dcc0"); } }
+  if(o.extra==="sun"&&!back){ C(g,cx-1,11+H,2,5,"#ffe08a"); C(g,cx-2,12+H,4,1,"#ffe08a"); }
+  if(o.extra==="fur"){ C(g,cx-6-(B>>1),9+H,12+B,3,p.hair); C(g,cx-6-(B>>1),12+H,2,1,p.hair); C(g,cx+4+(B>>1),12+H,2,1,p.hair); }
+  C(g,cx-6-(B>>1),11+H+armA,3,7,c1); C(g,cx+4,11+H+armB,3,7,c1);
+  C(g,cx-6-(B>>1),16+H+armA,3,2,skin); C(g,cx+4,16+H+armB,3,2,skin);
+  C(g,cx-7-(B>>1),10+H,4,3,metal); C(g,cx+4,10+H,4,3,metal);
+  const hy=3+H;
+  C(g,cx-4,hy,8,7,skin); C(g,cx-5,hy+2,2,3,skin); C(g,cx+3,hy+2,2,3,skin);
+  if(o.extra==="ears"){ C(g,cx-7,hy+1,3,2,skin); C(g,cx+4,hy+1,3,2,skin); }
+  if(o.hood){ C(g,cx-5,hy-1,10,5,c2); C(g,cx-4,hy+3,8,2,c1); if(back) C(g,cx-5,hy+1,10,7,c2); }
+  else if(o.helm){ C(g,cx-5,hy-1,10,4,metal); C(g,cx-5,hy+2,10,2,c2); C(g,cx-2,hy-3,4,2,accent); if(o.extra==="plume"){ C(g,cx-1,hy-3,3,3,"#c23b2a"); C(g,cx,hy-3,1,2,"#ff5a3c"); } }
+  else if(o.skull){ if(o.extra==="crown"){ C(g,cx-4,hy-2,8,2,"#b98a52"); C(g,cx-3,hy-3,1,1,"#e0a83c"); C(g,cx,hy-3,1,1,"#e0a83c"); C(g,cx+3,hy-3,1,1,"#e0a83c"); } }
+  else { C(g,cx-5,hy-1,10,3,p.hair); C(g,cx-5,hy+1,2,4,p.hair); }
+  if(o.horns){ C(g,cx-5,hy-4,2,4,metal); C(g,cx+3,hy-4,2,4,metal); }
+  if(!back){ const ey=f===5?"#1c1214":p.eye; C(g,cx-3,hy+3,2,1,ey); C(g,cx+1,hy+3,2,1,ey); C(g,cx-1,hy+5,2,1,o.skull?"#1c1214":(f===5||f===4)?"#4a1a18":c2); if(o.skull){C(g,cx-3,hy+2,2,2,"#1c1214");C(g,cx+1,hy+2,2,2,"#1c1214");C(g,cx-3,hy+3,1,1,p.eye);C(g,cx+1,hy+3,1,1,p.eye);}
+    if(o.extra==="mask"){ C(g,cx-4,hy+4,8,3,c2); } if(o.extra==="tusks"){ C(g,cx-3,hy+5,1,2,"#f6efe0"); C(g,cx+2,hy+5,1,2,"#f6efe0"); } if(o.extra==="paint"){ C(g,cx-4,hy+2,8,1,"#8a0f0f"); } }
+  else if(!o.hood) C(g,cx-4,hy+2,8,2,o.skull?skin:p.hair);
+  const wx=back?2:17, wy=Math.max(o.weapon==="staff"?8:3,10+H+(f===3?-6:f===4?3:f===6?-3:0)), wxx=wx+(f===4&&!back?1:0);
+  if(o.weapon==="sword"){ C(g,wxx,wy+1,2,8,"#cfc6b4"); C(g,wxx,wy,1,2,"#e8e0cc"); C(g,wxx-1,wy+7,4,2,accent); C(g,wxx,wy+9,2,3,c2); if(f===4){ C(g,wxx+2,wy+2,1,6,"#fff3d0"); } }
+  else if(o.weapon==="dagger"){ C(g,wxx,wy+5,2,5,"#cfc6b4"); C(g,wxx-1,wy+9,4,1,accent); C(g,wxx,wy+10,2,2,c2); }
+  else if(o.weapon==="bow"){ C(g,wxx,wy,1,11,accent); C(g,wxx+1,wy-1,1,2,accent); C(g,wxx+1,wy+10,1,2,accent); C(g,wxx+2,wy+1,1,9,f===3?"#e8e0cc":"#a89c80"); }
+  else if(o.weapon==="staff"){ C(g,wxx,wy-4,2,17,c2); C(g,wxx-1,wy-6,4,3,accent); C(g,wxx,wy-7,2,2,f===6?"#ffffff":p.eye); if(f===6){ C(g,wxx-2,wy-8,6,1,"#ffe9b0"); C(g,wxx+1,wy-9,0,0,"#fff"); } }
+  else if(o.weapon==="axe"){ C(g,wxx,wy+2,2,11,c2); C(g,wxx-3,wy,5,5,"#b9b2a2"); C(g,wxx-3,wy,2,2,"#e8e0cc"); }
+  else if(o.weapon==="club"){ C(g,wxx,wy+3,3,9,c2); C(g,wxx-1,wy,5,5,metal); }
+  if(o.shield){ C(g,back?18:2,12+H,4,7,metal); C(g,back?19:3,13+H,2,5,c1); C(g,back?19:3,14+H,2,1,accent); }
+  if(f===6&&!back){ C(g,cx-8,hy+10+armA,2,2,"#fff0b8"); C(g,cx+6,hy+10+armB,2,2,"#fff0b8"); }
+}
+function quad(g,p,view,f,o){
+  const c=Object.assign({},PAL0,p), back=view==="back", fo=f===1?1:f===2?-1:0;
+  const R=(a,b,w,h,col)=>C(g,a,b,w,h,col);
+  R(5,12,14,7,c.cloth2); R(7,10,11,8,c.cloth1); R(9,15,8,3,c.skin);
+  R(6+fo,17,3,6,c.cloth2); R(15-fo,17,3,6,c.cloth2); R(9-fo,17,3,6,c.cloth2); R(18+fo,17,3,6,c.cloth2);
+  R(5+fo,22,4,2,c.metal); R(14-fo,22,4,2,c.metal); R(8-fo,22,4,2,c.metal); R(17+fo,22,4,2,c.metal);
+  R(back?3:16,8,6,6,c.cloth2); R(back?2:16,5,7,6,c.skin); R(back?3:17,4,5,2,c.cloth1);
+  if(!back){ R(18,7,1,1,c.eye); R(20,7,1,1,c.eye); R(21,9,1,2,"#f0e8d8"); }
+  R(back?16:1,14,5,2,c.cloth2); R(back?19:0,13,3,2,c.cloth1);
+  if(o&&o.hell){ R(8,9,2,2,c.accent); R(12,8,2,2,c.accent); R(16,10,2,2,c.accent); R(20,3,2,3,c.accent); }
+  if(o&&o.dragon){ R(5,8,5,5,c.cloth2);R(3,6,4,4,c.cloth1);R(2,5,2,3,c.accent);R(14,8,5,5,c.cloth2);R(18,6,4,4,c.cloth1);R(21,5,2,3,c.accent);R(16,3,2,3,c.metal);R(21,3,2,3,c.metal);R(9,12,2,2,c.accent);R(13,13,2,2,c.accent); }
+  if(o&&o.basil){ R(14,4,7,3,c.cloth1);R(17,3,3,2,c.accent);R(8,10,3,2,c.metal);R(6,11,2,2,c.accent); }
+}
+function spider(g,p,view,f){ const c=Object.assign({},PAL0,p), fo=f===1?2:f===2?-2:0, R=(a,b,w,h,col)=>C(g,a,b,w,h,col);
+  R(4,9,5,1,c.cloth2);R(3,10+fo,2,7,c.cloth2);R(7,15+fo,5,1,c.cloth2);R(15,9,5,1,c.cloth2);R(19,10-fo,2,7,c.cloth2);R(12,15-fo,5,1,c.cloth2);
+  R(2,12,3,1,c.cloth2);R(19,13,3,1,c.cloth2);R(6,18,3,1,c.cloth2);R(15,18,3,1,c.cloth2);
+  R(8,11,9,8,c.cloth2);R(9,10,7,2,c.cloth1);R(10,17,5,2,c.metal);R(10,6,6,6,c.cloth1);R(11,5,4,2,c.cloth2);
+  if(view!=="back"){R(11,8,1,2,c.eye);R(14,8,1,2,c.eye);R(12,10,2,2,"#f0e8d8");} else { R(10,13,5,3,c.accent); } }
+function wraith(g,p,view,f){ const c=Object.assign({},PAL0,p), fo=f===1?1:f===2?-1:0, R=(a,b,w,h,col)=>C(g,a,b,w,h,col);
+  R(7,2,10,3,c.cloth2);R(5,4,14,6,c.cloth1);R(7,8,10,7,c.cloth2);
+  if(view!=="back"){R(9,7,6,5,"#160f1c");R(10,9,2,1,c.eye);R(14,9,2,1,c.eye);}
+  R(4,10,4,5,c.cloth1);R(16,10,4,5,c.cloth1);R(7,15,3,3,c.cloth1);R(10,16+fo,3,4,c.cloth2);R(13,15-fo,3,3,c.cloth1);R(16,16,2,2,c.cloth2);R(8,18,2,3,c.cloth2);R(15,18,2,2,c.cloth1); }
+function golem(g,p,view,f){ const c=Object.assign({},PAL0,p), fo=f===1?1:f===2?-1:0, R=(a,b,w,h,col)=>C(g,a,b,w,h,col);
+  R(6,3,12,5,c.metal);R(4,8,16,11,c.cloth2);R(5,9,14,9,c.metal);R(2,9+fo,5,8,c.cloth2);R(17,9-fo,5,8,c.cloth2);R(1,16+fo,6,3,c.metal);R(17,16-fo,6,3,c.metal);R(7,19,4,6,c.cloth2);R(14,19,4,6,c.cloth2);R(6,24,6,2,c.metal);R(13,24,6,2,c.metal);
+  if(view!=="back"){R(8,5,2,2,c.accent);R(14,5,2,2,c.accent);R(10,11,2,3,c.accent);R(13,15,2,2,c.accent);} else {R(9,11,6,2,c.cloth2);} }
+function ember(g,p,view,f){ const c=Object.assign({},PAL0,p), fo=f===1?1:f===2?-1:0, R=(a,b,w,h,col)=>C(g,a,b,w,h,col);
+  R(8,19,8,5,c.cloth2);R(6,14,12,7,c.cloth1);R(8,8,9,9,c.accent);R(10,4,6,7,"#ffbd55");R(7,7,3,7,c.accent);R(15,6,4,8,c.accent);R(10,2+fo,3,4,"#ffe09a");R(5,18,3,3,c.accent);R(16,17,4,3,c.accent);R(14,1-fo,2,3,"#ffbd55");
+  if(view!=="back"){R(9,11,2,2,c.eye);R(14,11,2,2,c.eye);} }
+function mimic(g,p,view,f){ const c=Object.assign({},PAL0,p), R=(a,b,w,h,col)=>C(g,a,b,w,h,col), fo=f===1?1:0;
+  R(4,12,16,10,c.cloth2);R(3,10,18,4,c.metal);R(5,13,14,7,c.cloth1);R(10,14,4,5,c.accent);
+  R(5,6-fo,14,5,c.cloth2);R(6,7-fo,12,2,c.cloth1);
+  if(view!=="back"){ for(let i=0;i<6;i++){R(7+i*2,9,1,2,"#f4ecd8");R(8+i*2,7-fo,1,2,"#f4ecd8");} R(8,5-fo,2,2,c.eye);R(14,5-fo,2,2,c.eye); R(11,11,2,3,"#c0392b"); }
+  R(5,22,4,2,c.cloth2);R(15,22,4,2,c.cloth2); }
+/* palette e opzioni per creatura */
+const SK={skin:"#c89070"};
+const RACE_SKIN={Human:"#c89070",Elf:"#dcb896",Dwarf:"#b87a5a",Halfling:"#d0a07a",Gnome:"#e0b896",Orc:"#7a9a58",Tiefling:"#a86088",Dragonborn:"#5a9a78",HalfElf:"#d0a888","Half-Elf":"#d0a888","Half-Orc":"#8a9a60"};
+function heroLook(u){
+  const k=u.klass||"Fighter", skin=RACE_SKIN[u.race]||"#c89070", greg=u.gregario;
+  const hairs=["#38232a","#6a3b1e","#c9a35a","#2a2a30","#8a3a22"]; let h=0; for(const ch of u.name) h=(h*31+ch.charCodeAt(0))|0; const hair=hairs[Math.abs(h)%hairs.length];
+  const blue=greg?{cloth1:"#3b4f7a",cloth2:"#232c44"}:{};
+  const M={
+   Fighter:[Object.assign({skin,hair,cloth1:"#762f3d",cloth2:"#40232e",metal:"#b68b57",accent:"#e5a05c"},blue),{weapon:"sword",shield:true,helm:true,bulk:1,extra:"plume"}],
+   Barbarian:[{skin,hair:"#6a3b1e",cloth1:"#7a4a2a",cloth2:"#3a261a",metal:"#a27a4d",accent:"#d39a55"},{weapon:"axe",bulk:3,tall:1,extra:"fur"}],
+   Wizard:[{skin,hair,cloth1:"#51334e",cloth2:"#241e32",metal:"#ad8457",accent:"#d18b53",eye:"#f4c778"},{weapon:"staff",robe:true,hood:true,tall:1}],
+   Rogue:[{skin,hair,cloth1:"#3a3a48",cloth2:"#1e1e28",metal:"#8a8a98",accent:"#c58c50"},{weapon:"dagger",hood:true,cape:true,extra:"mask"}],
+   Cleric:[{skin,hair,cloth1:"#c9bfa6",cloth2:"#6a5a3a",metal:"#d3a85a",accent:"#e8c46a"},{weapon:"club",shield:true,robe:true,bulk:1,extra:"sun"}],
+   Ranger:[Object.assign({skin,hair,cloth1:"#46503a",cloth2:"#252e28",metal:"#94704c",accent:"#c58c50",eye:"#d9bd79"},greg?{cloth1:"#4e6a3a"}:{}),{weapon:"bow",hood:true,cape:true,extra:"quiver"}]
+  }[k]||[{},{}];
+  return M;
+}
+const ENEMY={
+  goblin:["h",{skin:"#8eaa59",hair:"#342b22",cloth1:"#60402d",cloth2:"#30251f",metal:"#98764a",accent:"#cf9950",eye:"#f6c44c"},{weapon:"dagger",tall:-2,extra:"ears"}],
+  skeleton:["h",{skin:"#d9ccac",hair:"#b9aa89",cloth1:"#55404a",cloth2:"#30262d",metal:"#aa895e",accent:"#d6a25d",eye:"#ff9a4c"},{weapon:"sword",skull:true,extra:"ribs"}],
+  gnoll:["h",{skin:"#ad8756",hair:"#47352b",cloth1:"#755038",cloth2:"#35272a",metal:"#a27a4d",accent:"#d39a55",eye:"#ffbb55"},{weapon:"axe",bulk:2,tall:1,extra:"fur"}],
+  orc:["h",{skin:"#64834b",hair:"#29231d",cloth1:"#59333a",cloth2:"#29232a",metal:"#aa7950",accent:"#d78b4e",eye:"#ffcf66"},{weapon:"axe",bulk:4,tall:1,horns:true,extra:"tusks"}],
+  troll:["h",{skin:"#65816c",hair:"#353a30",cloth1:"#485746",cloth2:"#29352e",metal:"#89734e",accent:"#d18c4f",eye:"#f4c56a"},{weapon:"club",bulk:4,tall:2}],
+  lich:["h",{skin:"#c9c2a8",hair:"#222",cloth1:"#3a2a5a",cloth2:"#1e1630",metal:"#a58ad0",accent:"#9b6bff",eye:"#7dffd2"},{weapon:"staff",robe:true,hood:true,tall:1,skull:true,cape:true,extra:"crown"}],
+  beast:["q",{skin:"#a08060",cloth1:"#6a5236",cloth2:"#3b2d1e",metal:"#cdbfa0",accent:"#c58c50",eye:"#ffd27a"},{}],
+  demon:["q",{skin:"#7a2a22",cloth1:"#5a1a16",cloth2:"#2a0e0c",metal:"#c9a35a",accent:"#ff6a2c",eye:"#ffd24c"},{hell:true}],
+  basilisk:["q",{skin:"#6a8a52",cloth1:"#3f5a3a",cloth2:"#243a26",metal:"#b9a050",accent:"#d9c04a",eye:"#ff5a3c"},{basil:true}],
+  dragon:["q",{skin:"#8a2a2a",cloth1:"#6a1a1a",cloth2:"#3a0e10",metal:"#e0c880",accent:"#ff7a2a",eye:"#ffe27a"},{dragon:true}],
+  spider:["s",{cloth1:"#3a2a40",cloth2:"#1e1426",metal:"#6a5a70",accent:"#b03a5a",eye:"#ff4a5a"},{}],
+  wraith:["w",{cloth1:"#3b3652",cloth2:"#1e1a2e",accent:"#8a7ad0",eye:"#9dfcff"},{}],
+  golem:["g",{metal:"#7a7468",cloth2:"#3e3a34",accent:"#ff9a3c"},{}],
+  elemental:["e",{cloth1:"#7a1a12",cloth2:"#3a0c08",accent:"#ff6a2c",eye:"#fff2a8"},{}],
+  mimic:["m",{cloth1:"#6a4326",cloth2:"#35200f",metal:"#c9a35a",accent:"#e8c46a",eye:"#ff5a3c"},{}]
+};
+(function(){ const A=ENEMY; A.hound=A.demon; A.zombie=A.skeleton; A.ghoul=A.skeleton; A.bandit=A.goblin; A.cultist=A.goblin; A.ogre=A.troll; A.vampire=A.lich; A.wyvern=A.dragon; A.hydra=A.dragon; A.sentinel=["e",{cloth1:"#3a3258",cloth2:"#171229",accent:"#a58af0",eye:"#e9dcff"},{}]; })();
+function keyOf(u){ if(u.sprite==="hero") return "hero|"+(u.klass||"")+"|"+(u.race||"")+"|"+(u.gregario?"g":"m")+"|"+u.name; const b=u.ref&&u.ref.baseName; if(b==="Mimic") return "mimic"; return u.sprite||"goblin"; }
+function build(u,view,f){
+  const cv=document.createElement("canvas"); cv.width=SW; cv.height=SH; const g=cv.getContext("2d",{willReadFrequently:true});
+  let outline=null, isH=false;
+  if(u.sprite==="hero"){ const L=heroLook(u); humanoid(g,view,f,L[0],L[1]); isH=true; }
+  else { const key=keyOf(u), E=ENEMY[key]||ENEMY.goblin; let pal=E[1];
+    if(u.elite) pal=Object.assign({},pal,{accent:"#ffd24c",metal:"#e8c46a"});
+    if(E[0]==="h"){ humanoid(g,view,f,pal,Object.assign({},E[2],u.boss?{bulk:Math.min(4,(E[2].bulk||0)+2),tall:Math.min(3,(E[2].tall||0)+1),horns:true}:{})); isH=true; }
+    else { /* pose delle creature non umanoidi: spostamenti del corpo intero */
+      const ps=f>=3?[0,0,0,[-1,1],[3,0],[-2,0],[0,-1]][f]:0, ff=f>=3?0:f; g.save(); if(ps) g.translate(ps[0]*(view==="back"?-1:1),ps[1]);
+      if(E[0]==="q") quad(g,pal,view,ff,E[2]); else if(E[0]==="s") spider(g,pal,view,ff); else if(E[0]==="w") wraith(g,pal,view,ff);
+      else if(E[0]==="g") golem(g,pal,view,ff); else if(E[0]==="e") ember(g,pal,view,ff); else mimic(g,pal,view,ff);
+      g.restore(); }
+    if(u.elite||u.boss) outline=[120,84,20]; }
+  paint(g,outline); return cv;
+}
+function get(u,facing,pose){
+  const view=(facing===0||facing===3)?"back":"front", k=keyOf(u)+(u.elite?"E":"")+(u.boss?"B":"")+"|"+view+"|"+(pose|0);
+  return cache[k]||(cache[k]=build(u,view,pose|0));
+}
+function flash(cv){ let f=flashC.get(cv); if(f) return f; f=document.createElement("canvas"); f.width=cv.width; f.height=cv.height; const g=f.getContext("2d"); g.drawImage(cv,0,0); g.globalCompositeOperation="source-atop"; g.fillStyle="#fff"; g.fillRect(0,0,f.width,f.height); flashC.set(cv,f); return f; }
+function portrait(u,px){ { const A=window.MRTAC_ART, s=A&&A.slugOf?A.slugOf(u):null, im=s&&A.get(s+"_idle"); if(im){ const k=A.k[s]||1, sz=100*k, cx=108, cy=(255-210*k)+0.22*210*k, c2=document.createElement("canvas"); c2.width=c2.height=px*3; const x2=c2.getContext("2d"); x2.imageSmoothingEnabled=true; x2.imageSmoothingQuality="high"; x2.fillStyle=(u.team==="e"||u.ally===false)?"#2a1210":"#121a2a"; x2.fillRect(0,0,c2.width,c2.height); x2.drawImage(im,cx-sz/2,cy-sz*0.5,sz,sz,0,0,c2.width,c2.height); return c2; } }
+  const cv=document.createElement("canvas"); cv.width=px; cv.height=px; const g=cv.getContext("2d"); g.imageSmoothingEnabled=false; const s=get(u,1,0); const sc=Math.max(1,Math.floor(px/20)); g.drawImage(s,4,2,16,14,0,0,px,px); return cv; }
+return {get,flash,portrait,SW,SH};
+})();
+
+
+/* =====================  ARTE DIPINTA (asset esterni WebP, ripiego procedurale)  ===================== */
+var MRTAC_ART=(function(){
+"use strict";
+const BASES=["https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/tactics/","https://cdn.jsdelivr.net/gh/CarmineAbbagnale/rollone-desktop@main/assets/tactics/"];
+const SUBJ=["guerriero","mago","ladro","chierico","ranger","barbaro","goblin","scheletro","orco","negromante"], POSE=["idle","back","atk","ko"];
+const NAMES=["tac_top_a","tac_top_b","tac_top_w","tac_wall_l","tac_wall_r","tac_bg_cripta"]; SUBJ.concat(["lupo","ragno","zombi","ghoul","ogre","bandito","cultista","demone","drago","golem","spettro","mimic","vampiro","viverna","idra"]).forEach(s=>POSE.forEach(p=>NAMES.push(s+"_"+p)));
+["spuntoni","ruota","glifo","fossa","piastra","fiamma","rete","ossa","barile","cassa","torcia","cristallo","funghi","acqua","lava","tossico","scrigno","altare","leva","forziere","forziere_aperto","enigma","sequenza","portale"].forEach(n=>NAMES.push("prop_"+n));
+["grulk","vhal","molvath","kaelthas","colosso","nihil"].forEach(n=>NAMES.push("boss_"+n+"_idle"));
+const BOSSK={"Grulk":"boss_grulk","Vhal":"boss_vhal","Molvath":"boss_molvath","Kaelthas":"boss_kaelthas","Colossus":"boss_colosso","Nihil":"boss_nihil"};
+const BOSSS={orc:"boss_grulk",gnoll:"boss_grulk",lich:"boss_vhal",demon:"boss_molvath",dragon:"boss_kaelthas",golem:"boss_colosso",wraith:"boss_nihil"};
+const CN="mr-tac-art-v1", img={}, cbs=[]; let started=false;
+const A={ok:false, loaded:0, total:NAMES.length};
+async function blobOf(name){
+  let cache=null; try{ if(window.caches) cache=await caches.open(CN); }catch(e){}
+  for(const b of BASES){ const url=b+name+".webp";
+    try{ if(cache){ const m=await cache.match(url); if(m) return await m.blob(); }
+      const r=await fetch(url,{mode:"cors"}); if(r&&r.ok){ if(cache){ try{ await cache.put(url,r.clone()); }catch(e){} } return await r.blob(); } }catch(e){} }
+  return null; }
+async function one(n){ try{ const bl=await blobOf(n); if(!bl) return; img[n]=await createImageBitmap(bl); A.loaded++; }catch(e){} }
+const PKK={guerriero:1,mago:1,ladro:.95,chierico:1,ranger:1,barbaro:1.08,goblin:.72,scheletro:.98,orco:1.2,negromante:1,lupo:.7,ragno:.7,zombi:1,ghoul:.95,ogre:1,bandito:.98,cultista:1,demone:1.1,drago:.8,golem:1.1,spettro:1.1,mimic:.8,vampiro:1.05,viverna:.72,idra:.8};
+const DKK={ogre:1.35,demone:1.3,drago:1.8,golem:1.5,viverna:1.5,idra:1.7};
+const HKK={Fighter:"guerriero",Paladin:"guerriero",Barbarian:"barbaro",Wizard:"mago",Sorcerer:"mago",Warlock:"mago",Rogue:"ladro",Bard:"ladro",Cleric:"chierico",Druid:"chierico",Monk:"chierico",Ranger:"ranger"};
+const EKK={goblin:"goblin",skeleton:"scheletro",orc:"orco",gnoll:"orco",lich:"negromante",beast:"lupo",hound:"lupo",spider:"ragno",demon:"demone",dragon:"drago",golem:"golem",wraith:"spettro",troll:"ogre",basilisk:"viverna",zombie:"zombi",ghoul:"ghoul",bandit:"bandito",cultist:"cultista",ogre:"ogre",vampire:"vampiro",wyvern:"viverna",hydra:"idra"};
+Object.keys(BOSSK).forEach(k=>{ DKK[BOSSK[k]]=1.15; });
+A.k=PKK; A.d=function(s){ return DKK[s]||PKK[s]||1; };
+A.slugOf=function(u){ if(!A.ok) return null; let s=null; if(u.sprite==="hero") s=HKK[u.klass||"Fighter"]||"guerriero"; else if(u.ref&&u.ref.baseName==="Mimic") s="mimic"; else s=EKK[u.sprite]||null; if(u.boss&&BOSSS[u.sprite]&&img[BOSSS[u.sprite]+"_idle"]) s=BOSSS[u.sprite]; if(u.boss&&u.name){ for(const k in BOSSK){ if(u.name.indexOf(k)>=0&&img[BOSSK[k]+"_idle"]){ s=BOSSK[k]; break; } } } return (s&&img[s+"_idle"])?s:null; };
+A.get=function(n){ return img[n]||null; };
+A.load=function(){ if(started||typeof createImageBitmap!=="function"||typeof fetch!=="function") return; started=true;
+  const first=NAMES.slice(0,6), rest=NAMES.slice(6);
+  Promise.all(first.map(one)).then(()=>{ A.ok=!!(img.tac_top_a&&img.tac_wall_l&&img.tac_wall_r); return Promise.all(rest.map(one)); })
+   .then(()=>{ A.ok=!!(img.tac_top_a&&img.tac_wall_l&&img.tac_wall_r); cbs.slice().forEach(f=>{ try{ f(); }catch(e){} }); }).catch(()=>{}); };
+const BIO=["bosco","fogne","miniere","gelo","cimitero","fortezza","santuario","ponte","trono"], bdone={}, bprom={};
+A.biomeNames=function(b){ const n=["tac_top_a_"+b,"tac_top_b_"+b,"tac_top_w_"+b,"tac_bg_"+b]; if(b!=="ponte"&&b!=="trono"){ n.push("tac_wall_l_"+b,"tac_wall_r_"+b); } return n; };
+A.loadBiome=function(b){ if(b==="cripta"||BIO.indexOf(b)<0) return Promise.resolve(); if(bprom[b]) return bprom[b]; return bprom[b]=Promise.all(A.biomeNames(b).map(one)).then(()=>{ bdone[b]=1; }).catch(()=>{ bdone[b]=1; }); };
+A.biomeReady=function(b){ return b==="cripta"||BIO.indexOf(b)<0||!!bdone[b]; };
+A.gb=function(n,b){ return (b&&b!=="cripta"&&img[n+"_"+b])||img[n]||null; };
+A.hasOwn=function(n,b){ return !!(b&&b!=="cripta"&&img[n+"_"+b]); };
+A.on=function(f){ cbs.push(f); if(A.ok&&started&&A.loaded>=A.total-2) try{ f(); }catch(e){} };
+A.off=function(f){ const i=cbs.indexOf(f); if(i>=0) cbs.splice(i,1); };
+return A;
+})();
+
+/* =====================  RENDER isometrico (canvas 2D, pixel art procedurale)  ===================== */
+var MRTAC_R=(function(){
+"use strict";
+const C=MRTAC_CORE, ZH=8, OBJ_UP=30;
+const COL={bg:"#070504",ivory:"#e9dcc2",ember:"#ff5a3c",bronze:"#b98a52",blood:"#7a1a12"};
+
+/* ---------- palette di bioma ---------- */
+const BIOME={
+  cripta:{stone:["#5b5662","#6f6979","#46424f","#2c2933","#3b3744"], grass:["#4c5a44","#5f7054","#3b4636","#262b22","#343b2d"], tint:"rgba(40,50,110,.16)"},
+  bosco: {stone:["#6a6558","#7d7767","#524e44","#2e2a24","#3d382f"], grass:["#4d6a35","#628845","#3b5228","#2d2417","#3d301f"], tint:"rgba(30,60,20,.13)"},
+  fogne: {stone:["#5a5a49","#6c6c58","#454538","#26261d","#34342a"], grass:["#4a5a38","#5d6f45","#38442a","#25251a","#33331f"], tint:"rgba(60,70,20,.15)"},
+  miniere:{stone:["#6b5a4a","#7f6c59","#4f4136","#2b221b","#3a2e25"], grass:["#5a5a3a","#6e6e48","#444429","#26261a","#33331f"], tint:"rgba(140,60,10,.16)"},
+  gelo:{stone:["#8fa9b8","#aac3d0","#6d8795","#3d5564","#4a6475"], grass:["#7f9fa0","#98b8b8","#62807f","#374d4d","#445c5c"], tint:"rgba(120,180,255,.14)"},
+  cimitero:{stone:["#4e4b55","#615e6b","#3a3842","#24222b","#2f2d38"], grass:["#3d4a3a","#4d5d49","#2f392d","#1d241c","#273022"], tint:"rgba(70,40,120,.2)"},
+  fortezza:{stone:["#6a6a72","#7e7e88","#505058","#2e2e36","#3d3d46"], grass:["#4c5a44","#5f7054","#3b4636","#262b22","#343b2d"], tint:"rgba(20,20,70,.12)"},
+  santuario:{stone:["#6b7a62","#7f9076","#515f4a","#2d372a","#3b473a"], grass:["#4f7a4a","#639a5c","#3b5c38","#22331f","#2e4429"], tint:"rgba(120,210,130,.1)"},
+  ponte:{stone:["#7a6a55","#8f7e66","#5c4f3d","#33291e","#443829"], grass:["#5d6a3c","#728250","#465230","#2a311c","#383f26"], tint:"rgba(190,120,60,.1)"},
+  trono:{stone:["#4a3d5c","#5e4f73","#352b45","#201a2c","#2b2339"], grass:["#3f3a55","#51496b","#2e2a40","#1c1928","#262236"], tint:"rgba(130,40,170,.2)"}
+};
+const TERR={ /* base: [top,hi,lo,wallLeft,wallRight] oppure chiave di bioma */
+  pietra:"stone", erba:"grass", rovine:"stone", bosco:"grass", colonna:"stone",
+  sabbia:["#a8895c","#bd9d6d","#8a6f48","#5c4a30","#6e5a3b"],
+  acqua_bassa:["#2f6670","#4d8d94","#245059","#173a42","#1e4650"],
+  acqua_profonda:["#17323f","#214657","#102530","#0b1b24","#10242f"],
+  palude:["#4b5436","#617043","#3a4229","#252b1b","#2f3722"],
+  ghiaccio:["#7aa4b5","#a5ccd9","#5d8798","#385c6c","#456b7c"],
+  brace:["#5a2a1a","#a8441e","#3a190f","#241008","#2e140b"],
+  lava:["#b53b12","#ff7a2a","#7a1f08","#3a0f05","#4d1407"],
+  trappola:"stone",
+  precipizio:["#07060b","#0c0a12","#040308","#030206","#050409"]
+};
+function colorsFor(biome,tid){ let t=TERR[tid]||"stone"; if(typeof t==="string") t=(BIOME[biome]||BIOME.cripta)[t]; return t; }
+function hsh(a,b,s){ let n=Math.imul(a+(s|0)*131,374761393)^Math.imul(b+7,668265263); n=Math.imul(n^(n>>>13),1274126177); return ((n^(n>>>16))>>>0)/4294967296; }
+
+/* ---------- tile ---------- */
+function px(g,x,y,w,h,c){ g.fillStyle=c; g.fillRect(x,y,w,h); }
+function drawDiamond(g,cx,cy,cols,seed,opt){            // cx,cy: vertice sinistro->centro; diamante 32x16 con origine (0,cy-8)
+  const top=cols[0],hi=cols[1],lo=cols[2], oy=cy-8, sty=(opt&&opt.style)||"stone", mid=shade(top,-10);
+  for(let r=0;r<16;r++){
+    const w=4*(Math.min(r,15-r)+1), x0=16-(w>>1);
+    for(let i=0;i<w;i+=2){
+      const X=x0+i, n=hsh(X,r,seed), n2=hsh(X>>2,r>>1,seed+3); let c=top;
+      if(sty==="stone"){
+        const u=(X-16)/2+(r-7.5), v=(r-7.5)-(X-16)/2;                // assi isometrici: lastre da quattro
+        const slab=(u>0?1:0)+(v>0?2:0), sn=hsh(slab,seed,4);
+        c=sn>0.68?hi:sn<0.3?mid:top;
+        if(Math.abs(u)<0.8||Math.abs(v)<0.8) c=lo;                  // giunti
+        else if(n>0.9) c=hi; else if(n<0.08) c=lo;
+        else if(n2>0.82&&sn>0.3) c=mid;
+      } else if(sty==="grass"){
+        c=n2>0.7?hi:n2<0.22?lo:top; if(n>0.9) c=hi; else if(n<0.1) c=lo; else if(((X>>1)+r)%7===0&&n>0.5) c=mid;
+      } else if(sty==="water"){
+        const wv=(r+((X>>2)&3)+((seed&3)))%5; c=wv===0?hi:(wv===3?lo:top); if(n>0.95) c=hi;
+      } else if(sty==="lava"){
+        c=n2>0.55?hi:(n2<0.18?lo:top); if(n>0.82) c="#ffd36a";
+      } else if(sty==="ice"){
+        const dg=((X+r*2)%13===0)||((X-r*2+64)%17===0); c=dg?hi:(n2>0.75?hi:n2<0.2?lo:top);
+      } else { c=n>0.86?hi:n<0.14?lo:top; }
+      px(g,cx-16+X,oy+r,2,1,c);
+    }
+    /* smusso: bordo alto-sinistro chiaro, basso-destro scuro */
+    if(r<8){ px(g,cx-16+x0,oy+r,2,1,hi); px(g,cx-16+x0+w-2,oy+r,2,1,(opt&&opt.rim)||hi); }
+    else { px(g,cx-16+x0,oy+r,2,1,top); px(g,cx-16+x0+w-2,oy+r,2,1,lo); }
+  }
+  if(opt&&opt.shore){ /* riva scura */
+    for(let r=0;r<16;r++){ const w=4*(Math.min(r,15-r)+1), x0=16-(w>>1); px(g,cx-16+x0,oy+r,2,1,lo); px(g,cx-16+x0+w-2,oy+r,2,1,lo); }
+  }
+}
+function wallCol(g,ox,oy,x,D,cLight,cDark,seed,flip,lip){        // una colonna di parete (x in 0..15 da sinistra della faccia)
+  const gx=flip?31-x:x, rb=Math.min(15,(x+16)>>1), y0=oy+rb+1, bot=shade(cDark,-14);
+  for(let j=0;j<D;j++){
+    let c=cLight; const course=((y0+j)>>2), t=j/Math.max(1,D);
+    if(((y0+j)&3)===3) c=cDark;                                     // giunto orizzontale
+    else if((((x+(course&1)*5)%10)===9)) c=cDark;                    // giunto verticale sfalsato
+    else if(hsh(gx,j,seed)>0.9) c=cDark;
+    else if(j<2) c=shade(cLight,flip?10:16);                         // luce sul bordo superiore
+    else if(t>0.72&&((x+j)&1)===0) c=cDark;                          // ombra che scende verso il basso (dithering)
+    if(lip&&j<2+(hsh(gx,seed,6)>0.6?1:0)) c=j===0?lip[0]:lip[1];     // frangia d'erba
+    px(g,ox+gx,y0+j,1,1,c);
+  }
+  px(g,ox+gx,y0+D-1,1,1,bot);
+}
+const _tiles={};
+function tileKey(map,biome,c){
+  const n=(x,y)=>{const q=C.tacCell(map,x,y);return q?q.z:-1;};
+  return biome+"|"+c.ch+(c.fx||"")+"|"+c.z+"|"+n(c.x,c.y+1)+"|"+n(c.x+1,c.y)+"|"+((c.x*7+c.y*13)%5);
+}
+function buildTile(map,biome,c){
+  const tid=c.terrain.id, cols=colorsFor(biome,tid);
+  const nS=C.tacCell(map,c.x,c.y+1), nE=C.tacCell(map,c.x+1,c.y);
+  const DL=Math.max(0,(c.z-(nS?nS.z:-1))*ZH), DR=Math.max(0,(c.z-(nE?nE.z:-1))*ZH);
+  const D=Math.max(DL,DR,0), cv=document.createElement("canvas"); cv.width=32; cv.height=OBJ_UP+17+D+2;
+  const g=cv.getContext("2d",{willReadFrequently:true}), seed=c.x*53+c.y*17+c.z*3;
+  const grassy=(tid==="erba"||tid==="bosco"), lip=grassy?[(BIOME[biome]||BIOME.cripta).grass[1],(BIOME[biome]||BIOME.cripta).grass[0]]:null;
+  const P=!!(window.MRTAC_ART&&window.MRTAC_ART.ok&&window.MRTAC_ART.biomeReady(biome));
+  if(!P){ for(let x=0;x<16;x++){ if(DL) wallCol(g,0,OBJ_UP,x,DL,cols[3],shade(cols[3],-18),seed,false,lip); }
+  for(let x=0;x<16;x++){ if(DR) wallCol(g,0,OBJ_UP,x,DR,cols[4],shade(cols[4],-20),seed+9,true,lip); } }
+  const sty=(tid==="erba"||tid==="bosco")?"grass":(tid==="acqua_bassa"||tid==="acqua_profonda"||tid==="palude")?"water":tid==="lava"?"lava":tid==="ghiaccio"?"ice":tid==="sabbia"||tid==="precipizio"?"plain":tid==="brace"?"plain":"stone";
+  if(!P) drawDiamond(g,16,OBJ_UP+8,cols,seed,{shore:tid==="acqua_bassa"||tid==="acqua_profonda"||tid==="palude",style:sty});
+  const h1=hsh(c.x,c.y,5), h2=hsh(c.x,c.y,9), cy=OBJ_UP+8; let light=null, shim=0;
+  if(tid==="rovine"){ if(!P) drawRuin(g,16,cy,seed); }
+  else if(tid==="bosco") drawTree(g,16,OBJ_UP+7,seed);
+  else if(tid==="colonna"){ if(!P) drawColumn(g,16,OBJ_UP+9,seed); if(!P&&!/bosco|gelo|santuario/.test(biome)){ px(g,20,OBJ_UP-8,4,1,"#1a100c"); px(g,20,OBJ_UP-7,1,2,"#1a100c"); px(g,23,OBJ_UP-7,1,2,"#1a100c"); light={k:"amber",r:46,dx:5,dy:-18,fl:1}; } if(P&&!/bosco|gelo|santuario/.test(biome)) light={k:"amber",r:46,dx:0,dy:-22,fl:0}; }
+  else if(tid==="palude"){ drawMarsh(g,16,cy,seed); shim=1; }
+  else if(tid==="trappola"){ if(!P){ px(g,12,OBJ_UP+7,8,2,"#7a1a12"); px(g,14,OBJ_UP+6,4,1,"#ff5a3c"); } }
+  else if(tid==="lava"){ drawLava(g,16,cy,seed); light={k:"lava",r:26,dx:0,dy:-3}; shim=2; }
+  else if(tid==="ghiaccio"){ drawIce(g,16,cy,seed); if(h1>0.8) light={k:"cold",r:26,dx:0,dy:-3}; }
+  else if(tid==="acqua_bassa"||tid==="acqua_profonda") shim=1;
+  else if(tid==="brace"){ for(let i=0;i<6;i++){ const x=8+Math.floor(hsh(i,seed,11)*16), y=cy-4+Math.floor(hsh(i,seed,12)*8); px(g,x,y,2,1,"#ff9a3c"); px(g,x,y,1,1,"#ffd36a"); } light={k:"amber",r:34,dx:0,dy:-3}; }
+  else if(tid==="erba"){ if(h1>0.5) drawTuft(g,16,cy,seed); if(h2>0.93){ px(g,11,cy-1,1,1,"#e8c46a"); px(g,12,cy-2,1,1,"#fff3b0"); px(g,20,cy+1,1,1,"#c23b2a"); } }
+  else if(tid==="pietra"){
+    if(biome==="cimitero"&&h1>0.8) drawGrave(g,16,cy,seed);
+    else if(biome==="cimitero"&&h2>0.88){ px(g,11,cy-1,4,1,"#e9dcc2"); px(g,13,cy-2,2,2,"#f6efe0"); px(g,17,cy+1,3,1,"#c7b595"); }
+    else if(biome==="trono"&&h1>0.88){ px(g,13,cy-2,6,2,"#a070e8"); px(g,15,cy-4,2,3,"#d0b0ff"); light={k:"violet",r:34,dx:0,dy:-4}; }
+    else if(biome==="gelo"&&h1>0.85){ px(g,12,cy-2,3,2,"#e6f6ff"); px(g,16,cy,4,1,"#e6f6ff"); light={k:"cold",r:24,dx:0,dy:-3}; }
+    else if(biome==="ponte"&&((c.x+c.y)%2===0)){ px(g,6,cy,20,1,"#33291e"); px(g,10,cy+3,12,1,"#5c4f3d"); }
+    else if(biome==="miniere"&&h1>0.84){ px(g,13,cy-2,4,3,"#c8843a"); px(g,14,cy-3,2,1,"#ffd36a"); light={k:"amber",r:22,dx:0,dy:-4}; }
+    else if(biome==="miniere"&&h2>0.9){ px(g,6,cy-1,20,1,"#2b1c10"); px(g,9,cy-3,2,5,"#5a3a1c"); px(g,16,cy-3,2,5,"#5a3a1c"); }
+    else if(biome==="santuario"&&h1>0.86){ px(g,13,cy-2,6,1,"#7dffb0"); px(g,15,cy-4,2,5,"#7dffb0"); light={k:"green",r:32,dx:0,dy:-3}; }
+    else if(biome==="fortezza"&&h1>0.9){ px(g,12,cy-3,8,6,"#5c1c1c"); px(g,14,cy-2,4,4,"#8a0f0f"); px(g,15,cy-1,2,2,"#e0a83c"); }
+    else if(biome==="fogne"&&h2>0.82){ px(g,9,cy-1,10,3,"#3a5230"); px(g,11,cy-2,6,1,"#6a8a44"); shim=1; }
+    else if(biome==="cripta"&&h2>0.86){ px(g,12,cy-1,5,2,"#24506e"); px(g,13,cy-2,3,1,"#4a8aa8"); shim=1; }
+    else if(biome==="cripta"&&h1>0.74){ px(g,10,cy-2,3,2,"#3a5230"); px(g,13,cy-1,2,1,"#6a8a44"); px(g,19,cy+1,2,1,"#3a5230"); }
+    else if(h1>0.82) drawCrack(g,16,cy,seed);
+  }
+  if(c.fx==="fire"){ drawFire(g,16,cy,seed); light={k:"amber",r:42,dx:0,dy:-6,fl:0}; }
+  if(P) return paintTile(cv,DL,DR,tid,biome,seed,light,shim);
+  return {cv, up:OBJ_UP+8, light, shim, seed};
+}
+const TT={erba:"#9bb868",bosco:"#8aa862",sabbia:"#e8d29a",precipizio:"#6a5a4a",brace:"#b8604a",ghiaccio:"#bcd8f0",lava:"#ff8a3c",palude:"#a8c090",acqua_profonda:"#6a82b8"};
+const _tt={};
+function tintedTop(name,col,flip){ const A=window.MRTAC_ART, k=name+col+flip; if(_tt[k]) return _tt[k]; const im=A.get(name), c=document.createElement("canvas"); c.width=128; c.height=64; const x=c.getContext("2d");
+  x.imageSmoothingEnabled=true; if(flip){ x.translate(128,0); x.scale(-1,1); } x.drawImage(im,0,0,128,64); x.setTransform(1,0,0,1,0,0);
+  if(col){ x.globalCompositeOperation="multiply"; x.fillStyle=col; x.fillRect(0,0,128,64); x.globalCompositeOperation="destination-in"; if(flip){ x.translate(128,0); x.scale(-1,1); } x.drawImage(im,0,0,128,64); x.setTransform(1,0,0,1,0,0); x.globalCompositeOperation="source-over"; }
+  return _tt[k]=c; }
+function block(g,T,A,fw,hh,seed,biome){ const wl=A.gb("tac_wall_l",biome), wr=A.gb("tac_wall_r",biome), cy=OBJ_UP+8;
+  function face(im,x0,y0,sl,w){ if(!im) return; for(let y=0;y<hh;y+=16){ const q=Math.min(16,hh-y); g.setTransform(T,sl*T,0,T,x0*T,(y0+y)*T); g.drawImage(im,0,0,im.width,im.height*q/16,0,0,w,q+0.3); } g.setTransform(1,0,0,1,0,0); }
+  g.fillStyle="rgba(0,0,0,.28)"; g.beginPath(); g.moveTo(16*T,(cy-fw/2+1)*T); g.lineTo((16+fw+2)*T,(cy+1)*T); g.lineTo(16*T,(cy+fw/2+3)*T); g.lineTo((16-fw-2)*T,(cy+1)*T); g.closePath(); g.fill();
+  face(wl,16-fw,cy-hh,0.5,fw); face(wr,16,cy-hh+fw/2,-0.5,fw);
+  const tpn=A.hasOwn("tac_top_b",biome)?"tac_top_b_"+biome:"tac_top_b", tp=tintedTop(tpn,"#c8c0b0",(seed&1)?1:0); g.drawImage(tp,(16-fw)*T,(cy-hh-fw/2)*T,2*fw*T,fw*T); }
+function paintTile(pc,DL,DR,tid,biome,seed,light,shim){
+  const A=window.MRTAC_ART, T=4, Hh=pc.height, h=document.createElement("canvas"); h.width=32*T; h.height=Hh*T;
+  const g=h.getContext("2d"); g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high";
+  const wl=A.gb("tac_wall_l",biome), wr=A.gb("tac_wall_r",biome);
+  function wall(im,x0,y0,sl,H){ if(!im||!H) return; for(let y=0;y<H;y+=16){ const hh=Math.min(16,H-y); g.setTransform(T,sl*T,0,T,x0*T,(y0+y)*T); g.drawImage(im,0,0,im.width,im.height*hh/16,0,0,16,hh+0.3); } g.setTransform(1,0,0,1,0,0); }
+  wall(wl,0,OBJ_UP+8,0.5,DL); wall(wr,16,OBJ_UP+16,-0.5,DR);
+  const water=(tid==="acqua_bassa"||tid==="acqua_profonda"||tid==="palude");
+  const own=A.hasOwn("tac_top_a",biome), liquid=water||(own&&(tid==="lava"||tid==="ghiaccio"));
+  const base=liquid?"tac_top_w":(((seed*7)%5)<3?"tac_top_a":"tac_top_b"), nm=own?base+"_"+biome:base, top=A.get(nm)?tintedTop(nm,own?"":(TT[tid]||""),(seed&1)?1:0):null;
+  if(top) g.drawImage(top,0,OBJ_UP*T,128,64);
+  function spr(n,bw,sc,cx,by){ const im=A.get("prop_"+n); if(!im) return false; const w=bw?bw*T:im.width*sc, hh=im.height*(w/im.width); g.imageSmoothingEnabled=true; g.drawImage(im,cx*T-w/2,by*T-hh,w,hh); return true; }
+  const sh=((seed*2654435761)>>>0)%1000;
+  let done=false;
+  if(tid==="trappola"){ const L=["spuntoni","glifo","fossa","piastra","fiamma","ruota"]; const n=L[sh%6]; done=spr(n,n==="ruota"||n==="fiamma"?30:32,0,16,OBJ_UP+16.5); }
+  else if(tid==="rovine"&&sh%2===0){ const p=/miniere/.test(biome)?(sh%4===0?"barile":"cassa"):/gelo|santuario/.test(biome)?"cristallo":/bosco|fogne/.test(biome)?"funghi":null; if(p){ const wd={barile:13,cassa:16,cristallo:17,funghi:15}[p]; done=spr(p,wd,0,16,OBJ_UP+12); } }
+  if(!done){ if(tid==="rovine") block(g,T,A,15,11,seed,biome); else if(tid==="colonna") block(g,T,A,8.5,26,seed,biome); }
+  g.drawImage(pc,0,0,32*T,Hh*T);
+  return {cv:h,hr:T,up:OBJ_UP+8,light,shim,seed};
+}
+function shade(hex,d){ const n=parseInt(hex.slice(1),16); let r=(n>>16)+d,g=((n>>8)&255)+d,b=(n&255)+d; r=Math.max(0,Math.min(255,r));g=Math.max(0,Math.min(255,g));b=Math.max(0,Math.min(255,b)); return "#"+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1); }
+function drawTree(g,cx,by,seed){
+  px(g,cx-1,by-8,3,9,"#2a1d12"); px(g,cx,by-8,1,9,"#3d2a18");
+  const L=[["#17301b",9,7,-26],["#244a26",11,8,-22],["#2f6232",9,7,-17],["#3d7a3d",7,5,-14]];
+  L.forEach(([c,w,h,y])=>{ px(g,cx-(w>>1),by+y,w,h,c); px(g,cx-(w>>1)+1,by+y-1,w-2,1,c); });
+  px(g,cx-5,by-16,10,5,"#244a26"); px(g,cx-3,by-27,6,3,"#2f6232"); px(g,cx-4,by-22,2,1,"#5a9a4a"); px(g,cx+1,by-19,2,1,"#5a9a4a"); px(g,cx-3,by-13,2,1,"#5a9a4a");
+  px(g,cx+3,by-15,3,2,"#17301b");
+}
+function drawRuin(g,cx,cy,seed){
+  px(g,cx-9,cy-9,8,9,"#2e2a26"); px(g,cx-8,cy-10,7,9,"#7c7468"); px(g,cx-8,cy-10,7,2,"#9d9486"); px(g,cx-4,cy-7,2,4,"#4f483f");
+  px(g,cx+2,cy-6,6,6,"#2e2a26"); px(g,cx+3,cy-7,5,6,"#6d665b"); px(g,cx+3,cy-7,5,1,"#8b8374");
+  px(g,cx-2,cy-2,3,2,"#8b8374"); px(g,cx-1,cy-1,1,1,"#4f483f");
+}
+function drawGrave(g,cx,cy,seed){ px(g,cx-4,cy-9,8,10,"#24222b"); px(g,cx-3,cy-10,6,10,"#8c8a96"); px(g,cx-3,cy-10,6,1,"#b0aebc"); px(g,cx-1,cy-8,2,5,"#4a4852"); px(g,cx-3,cy-6,6,1,"#4a4852"); }
+function drawColumn(g,cx,by,seed){
+  px(g,cx-6,by-2,12,3,"#2a2622"); px(g,cx-5,by-3,10,3,"#8a8272"); px(g,cx-5,by-3,10,1,"#a69d8b");
+  px(g,cx-4,by-27,8,25,"#2a2622"); px(g,cx-3,by-27,6,25,"#9a917f"); px(g,cx-3,by-27,2,25,"#b9b09c"); px(g,cx+1,by-27,2,25,"#6f685a");
+  for(let y=by-24;y<by-5;y+=5) px(g,cx-3,y,6,1,"#6f685a");
+  px(g,cx-6,by-30,12,3,"#2a2622"); px(g,cx-5,by-30,10,2,"#b9b09c"); px(g,cx-4,by-29,8,1,"#d3cab4");
+}
+function drawMarsh(g,cx,cy,seed){ for(let i=0;i<5;i++){ const x=cx-10+Math.floor(hsh(i,seed,1)*20), y=cy-4+Math.floor(hsh(i,seed,2)*8); px(g,x,y,2,1,"#7d8a4c"); px(g,x+1,y-1,1,1,"#a9b86a"); } px(g,cx-1,cy-2,1,4,"#8a7a3a"); }
+function drawLava(g,cx,cy,seed){ for(let i=0;i<4;i++){ const x=cx-9+Math.floor(hsh(i,seed,3)*18), y=cy-4+Math.floor(hsh(i,seed,4)*8); px(g,x,y,3,1,"#ffd36a"); px(g,x+1,y-1,1,1,"#fff2b0"); } }
+function drawIce(g,cx,cy,seed){ px(g,cx-6,cy-2,5,1,"#e6f6ff"); px(g,cx+1,cy+1,4,1,"#e6f6ff"); px(g,cx-2,cy+2,1,1,"#fff"); }
+function drawFire(g,cx,cy,seed){ for(let i=0;i<5;i++){ const x=cx-9+Math.floor(hsh(i,seed,7)*18), y=cy-2+Math.floor(hsh(i,seed,8)*6); px(g,x,y-4,3,5,"#ff7a2a"); px(g,x+1,y-6,1,3,"#ffd36a"); px(g,x+1,y-2,1,2,"#fff2b0"); } }
+function drawCrack(g,cx,cy,seed){ px(g,cx-4,cy-2,2,1,"#2a2730"); px(g,cx-2,cy-1,2,1,"#2a2730"); px(g,cx,cy,3,1,"#2a2730"); }
+function drawTuft(g,cx,cy,seed){ const x=cx-8+Math.floor(hsh(seed,1,1)*14); px(g,x,cy-2,1,3,"#7aa04a"); px(g,x+1,cy-3,1,3,"#8ab85a"); px(g,x+2,cy-1,1,2,"#7aa04a"); }
+
+/* ---------- pattern di evidenziazione (evidenziazioni per forme, non solo colore) ---------- */
+const HLK={move:1,range:2,target:3,area:4,danger:5,sel:6,ally:7};
+function mkHL(kind){
+  const cv=document.createElement("canvas"); cv.width=32; cv.height=16; const g=cv.getContext("2d",{willReadFrequently:true});
+  const cols={8:["rgba(255,210,70,.26)","#ffd860"],9:["rgba(90,255,150,.30)","#7dffb0"],10:["rgba(120,150,255,.26)","#a8c0ff"],1:["rgba(70,170,255,.30)","#8fd0ff"],2:["rgba(255,184,70,.10)","#ffc860"],3:["rgba(255,70,50,.38)","#ff7a5c"],4:["rgba(255,60,40,.26)","#ff5a3c"],5:["rgba(160,30,40,.34)","#c84b4b"],6:["rgba(255,255,255,.16)","#ffffff"],7:["rgba(90,220,140,.24)","#8fe8b0"]}[kind];
+  for(let r=0;r<16;r++){ const w=4*(Math.min(r,15-r)+1), x0=16-(w>>1);
+    g.fillStyle=cols[0]; g.fillRect(x0,r,w,1);
+    g.fillStyle=cols[1]; g.fillRect(x0,r,2,1); g.fillRect(x0+w-2,r,2,1);
+    for(let i=2;i<w-2;i++){ const X=x0+i; let on=false;
+      if(kind===1) on=((X+r)%4===0)&&(r%2===0);            // punti
+      else if(kind===2) on=false;        // tratti
+      else if(kind===3||kind===4) on=((X-r)%6===0&&r%2===1) ; // croci
+      else if(kind===5) on=((X+r)%5===0);                    // diagonali
+      else if(kind===7) on=((X%4===0)&&(r%4===2));           // losanghe
+      else if(kind===8) on=((X+r)%6===0&&r%2===0);
+      else if(kind===9) on=(X%4===0&&r%4===1);
+      else if(kind===10) on=((X-r)%8===0&&r%2===1);
+      if(on){ g.fillStyle=cols[1]; g.fillRect(X,r,1,1); } } }
+  if(kind===3||kind===4){ g.fillStyle=cols[1]; g.fillRect(14,7,4,2); g.fillRect(15,6,2,4); }
+  return cv;
+}
+let HLS=null;
+
+/* ---------- font bitmap 3x5 ---------- */
+const GL={"0":"111101101101111","1":"010110010010111","2":"111001111100111","3":"111001111001111","4":"101101111001001","5":"111100111001111","6":"111100111101111","7":"111001010010010","8":"111101111101111","9":"111101111001111","-":"000000111000000","+":"000010111010000",
+ "M":"101111111101101","I":"111010010010111","S":"111100111001111","C":"111100100100111","R":"110101110101101","T":"111010010010010","K":"101101110101101","O":"111101101101111","!":"010010010000010","P":"111101111100100","F":"111100110100100","A":"010101111101101","E":"111100110100111","V":"101101101101010","L":"100100100100111","D":"110101101101110","H":"101101111101101","N":"111101101101101","U":"101101101101111","B":"110101110101110","G":"111100101101111","Y":"101101010010010","/":"001001010100100"," ":"000000000000000","W":"101101111111101","X":"101101010101101","Z":"111001010100111","J":"001001001101111","Q":"111101101111001","%":"101001010100101",".":"000000000000010","'":"010010000000000"};
+function text(g,s,x,y,col,sc){ sc=sc||1; for(let n=0;n<s.length;n++){ const gl=GL[s[n].toUpperCase()]; if(!gl) continue; g.fillStyle=col; for(let i=0;i<15;i++) if(gl[i]==="1") g.fillRect(x+(n*4+(i%3))*sc,y+((i/3)|0)*sc,sc,sc); } }
+function textO(g,s,x,y,col,sc){ sc=sc||1; const o="#0b0706"; text(g,s,x-sc,y,o,sc);text(g,s,x+sc,y,o,sc);text(g,s,x,y-sc,o,sc);text(g,s,x,y+sc,o,sc);text(g,s,x+sc,y+sc,o,sc);text(g,s,x-sc,y-sc,o,sc); text(g,s,x,y,col,sc); }
+
+/* ---------- istanza del renderer ---------- */
+function create(host, opt){
+  opt=opt||{};
+  const R={}, wrap=host;
+  const cv=document.createElement("canvas"), ov=document.createElement("canvas");
+  cv.className="tac-cv"; ov.className="tac-ov"; wrap.appendChild(cv); wrap.appendChild(ov);
+  const g=cv.getContext("2d",{alpha:false,willReadFrequently:true}), og=ov.getContext("2d");
+  g.imageSmoothingEnabled=false;
+  let st=null,map=null,biome="cripta",tiles=null,S=2,W=195,H=235,cssW=390,cssH=470,dpr=1;
+  const cam={x:0,y:0,tx:0,ty:0}; let raf=0,last=0,userS=0,auto=true,panned=false;
+  const vis=new Map();                     // id -> stato visivo {x,y,z,f,hp,alpha,flash,off,ox,oy,walk}
+  const hl=new Map();                      // "x,y" -> kind
+  let showZ=false; let marks=new Map(); let badges=null; let tileTip=true; let cursor=null, marker=null, pathLine=null, facingArrows=null, shake=0, shakeT=0, bannerT=null;
+  const q=[]; let cur=null, speed=1, idleCb=null, notify=false;
+  const NP=160, parts={n:NP,x:new Float32Array(NP),y:new Float32Array(NP),vx:new Float32Array(NP),vy:new Float32Array(NP),life:new Float32Array(NP),max:new Float32Array(NP),sz:new Uint8Array(NP),kd:new Uint8Array(NP),col:new Array(NP).fill("#fff"),on:new Uint8Array(NP)};
+  const floats=[]; for(let i=0;i<24;i++) floats.push({on:0,s:"",x:0,y:0,t:0,col:"#fff",sc:1,crit:false});
+  const fxs=[]; for(let i=0;i<24;i++) fxs.push({on:0,k:"",x:0,y:0,t:0,d:1,col:"#fff",col2:"#fff",a:0,b:0,ang:0});
+  const dls=[]; for(let i=0;i<10;i++) dls.push({on:0,x:0,y:0,r:0,k:"white",t:0,d:1,a:1});
+  const amb={n:28,x:new Float32Array(28),y:new Float32Array(28),vx:new Float32Array(28),vy:new Float32Array(28),ph:new Float32Array(28)};
+  let ovDirty=true, frames=0, lights=[], fxLevel=(opt.fx==="low")?"low":"full", autoOk=true, muted=false, introT=-1, introLabel="Battaglia", introSub="", bannerAge=0, auraT=0, tmr=0, lowT=0, drawEma=0;
+  const reduced=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const lvl=()=>fxLevel==="full"&&autoOk;
+  let rot=0;
+  const rcx=(x,y)=>rot===0?x:rot===1?map.h-1-y:rot===2?map.w-1-x:y, rcy=(x,y)=>rot===0?y:rot===1?x:rot===2?map.h-1-y:map.w-1-x;
+  const ux=(X,Y)=>rot===0?X:rot===1?Y:rot===2?map.w-1-X:map.w-1-Y, uy=(X,Y)=>rot===0?Y:rot===1?map.h-1-X:rot===2?map.h-1-Y:X;
+  const rdep=(x,y)=>rcx(x,y)+rcy(x,y);
+  const proj=(x,y,z)=>{ if(!rot||!map) return {x:(x-y)*16,y:(x+y)*8-z*ZH}; const X=rcx(x,y), Y=rcy(x,y); return {x:(X-Y)*16,y:(X+Y)*8-z*ZH}; };
+  function effCell(x,y){ const c=map.cells[y][x], o=st&&st.tov&&st.tov[x+","+y]; if(!o) return c; return Object.assign({},c,{ch:o.ch,fx:o.fx||"",terrain:C.tacTerrOf(o.ch,o.fx)}); }
+  function tileAt(x,y){ const c=effCell(x,y), k=tileKey(map,biome,c); return _tiles[k]||(_tiles[k]=buildTile(map,biome,c)); }
+  let castFx=null, trapMap=new Map();
+  const cellZ=(x,y)=>{const c=C.tacCell(map,Math.round(x),Math.round(y));return c?c.z:0;};
+
+  R.setBattle=function(state){
+    st=state; map=C.tacMapOf(st.mapId); biome=C.TAC_MAPS[st.mapId].biome||"cripta";
+    HLS=HLS||{}; [1,2,3,4,5,6,7,8,9,10].forEach(k=>{ if(!HLS[k]) HLS[k]=mkHL(k); });
+    try{ const A_=window.MRTAC_ART; if(A_&&!A_.biomeReady(biome)){ const b0=biome; A_.loadBiome(b0).then(()=>{ if(st&&biome===b0) R.artReady(); }); } }catch(e){}
+    tiles=[]; for(let y=0;y<map.h;y++){ for(let x=0;x<map.w;x++){ tiles.push(tileAt(x,y)); } }
+    vis.clear(); st.units.forEach(u=>R.syncUnit(u)); castFx=null; auto=true; panned=false;
+    hl.clear(); q.length=0; cur=null; floats.forEach(f=>f.on=0); parts.on.fill(0); fxs.forEach(f=>f.on=0); dls.forEach(f=>f.on=0); collectLights(); fogCv=null; vigCv=null; bannerT=null; bannerAge=0;
+    { const ap=AMBP[biome]||AMBP.cripta; for(let i=0;i<amb.n;i++){ amb.x[i]=Math.random()*W; amb.y[i]=Math.random()*H; amb.vx[i]=ap[1]*(0.5+Math.random()); amb.vy[i]=ap[2]*(0.5+Math.random()); amb.ph[i]=Math.random()*6.28; } }
+    const a=st.units.find(u=>u.id===st.active)||st.units[0]; R.centerOn(a.x,a.y,true); wake();
+  };
+  R.artReady=function(){ try{ if(window.MRTAC&&MRTAC.M&&MRTAC.M.portraits) MRTAC.M.portraits={}; }catch(e){} if(!st||!map) return; for(const k in _tiles) delete _tiles[k]; tiles=[]; for(let y=0;y<map.h;y++){ for(let x=0;x<map.w;x++){ tiles.push(tileAt(x,y)); } } collectLights(); bgCv=null; if(opt.onArt) try{ opt.onArt(); }catch(e){} wake(); };
+  try{ if(window.MRTAC_ART){ window.MRTAC_ART.on(R.artReady); window.MRTAC_ART.load(); } }catch(e){}
+  R.syncUnit=function(u){ const z=cellZ(u.x,u.y); let ph=0; const sid=String(u.id); for(let i=0;i<sid.length;i++) ph=(ph*31+sid.charCodeAt(i))%997; vis.set(u.id,{x:u.x,y:u.y,z:z,f:u.f,hp:u.hp,gh:u.hp,alpha:u.alive?1:0,flash:0,ox:0,oy:0,walk:0,jump:0,pp:0,pt:0,rot:0,ph}); };
+  R.rebuildTile=function(x,y){ if(!map||!tiles) return; tiles[y*map.w+x]=tileAt(x,y); collectLights(); wake(); };
+  R.syncAll=function(){ st.units.forEach(u=>R.syncUnit(u)); wake(); };
+  R.vis=vis;
+  R.size=function(w,h){
+    cssW=Math.max(100,w|0); cssH=Math.max(100,h|0);
+    const big=cssW>=720&&cssH>=420; S=userS||(big?3:2);
+    if(!userS && big && (cssW/3<200)) S=2;
+    if(auto&&map) S=fitS();
+    W=Math.max(60,Math.floor(cssW/S)); H=Math.max(60,Math.floor(cssH/S));
+    dpr=Math.min(2,window.devicePixelRatio||1);
+    const HRf=Math.max(1,Math.min(4,S*Math.min(2,dpr))); cv.width=Math.round(W*HRf); cv.height=Math.round(H*HRf); cv.style.width=(W*S)+"px"; cv.style.height=(H*S)+"px";
+    cv.style.left=Math.floor((cssW-W*S)/2)+"px"; cv.style.top=Math.floor((cssH-H*S)/2)+"px";
+    ov.width=Math.round(cssW*dpr); ov.height=Math.round(cssH*dpr); ov.style.width=cssW+"px"; ov.style.height=cssH+"px";
+    g.imageSmoothingEnabled=false; vigCv=null; ovDirty=true;
+    if(map){ if(auto&&!panned){ const b=bounds(); if(fitsAll()){ cam.tx=cam.x=(b.x0+b.x1)/2; cam.ty=cam.y=(b.y0+b.y1)/2; } else if(!focusUnits()){ const a=st&&(st.units.find(u=>u.id===st.active)||st.units[0]); if(a) R.centerOn(a.x,a.y,true); } } clamp(); wake(); }
+  };
+  /* adattamento automatico: scala a tutta la griglia (intera se entra, altrimenti 1x) */
+  function fitS(){ const b=bounds(), pad=6, fs=Math.min((cssW-pad*2)/(b.x1-b.x0),(cssH-pad*2)/(b.y1-b.y0)); return fs>=2?Math.min(3,Math.floor(fs)):2; }
+  /* v1.177: inquadratura iniziale: se tutte le unità entrano nello schermo, centra il gruppo (eroi + nemici), altrimenti l'unità attiva */
+  function focusUnits(){ if(!st||!st.units||!st.units.length) return false; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; st.units.forEach(u=>{ if(u.hp!=null&&u.hp<=0) return; const p=proj(u.x,u.y,cellZ(u.x,u.y)); x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y); }); if(x0>x1) return false; if((x1-x0+40)*S>cssW||(y1-y0+60)*S>cssH){ /* non entrano tutti: eroe attivo + nemico più vicino */
+      const A=st.units.find(u=>u.id===st.active)||st.units[0]; if(!A) return false; let best=null,bd=1e9; st.units.forEach(u=>{ if(u===A||(u.hp!=null&&u.hp<=0)||!!u.ally===!!A.ally) return; const d=Math.abs(u.x-A.x)+Math.abs(u.y-A.y); if(d<bd){bd=d;best=u;} }); if(!best) return false;
+      const pa=proj(A.x,A.y,cellZ(A.x,A.y)), pb=proj(best.x,best.y,cellZ(best.x,best.y)); if((Math.abs(pa.x-pb.x)+40)*S>cssW||(Math.abs(pa.y-pb.y)+60)*S>cssH) return false;
+      cam.tx=cam.x=(pa.x+pb.x)/2; cam.ty=cam.y=(pa.y+pb.y)/2-6; return true; } cam.tx=cam.x=(x0+x1)/2; cam.ty=cam.y=(y0+y1)/2-6; return true; }
+  function fitsAll(){ const b=bounds(); return (b.x1-b.x0)*S<=cssW+1&&(b.y1-b.y0)*S<=cssH+1; }
+  R.fit=function(){ auto=true; panned=false; userS=0; R.size(cssW,cssH); if(!fitsAll()&&st&&!focusUnits()){ const a=st.units.find(u=>u.id===st.active)||st.units[0]; if(a) R.centerOn(a.x,a.y,true); } wake(); };
+  R.onRot=null; R.rotate=function(dir){ rot=((rot+(dir||1))%4+4)%4; auto=true; panned=false; R.size(cssW,cssH); const a=st&&(st.units.find(u=>u.id===st.active)||st.units[0]); if(a) R.centerOn(a.x,a.y,true); wake(); if(R.onRot) try{ R.onRot(rot); }catch(e){} return rot; };
+  R.getRot=()=>rot;
+  R.getS=()=>S; R.setZoom=function(z){ auto=false; userS=z|0; R.size(cssW,cssH); };
+  R.cycleZoom=function(){ const order=[1,2,3]; const i=order.indexOf(Math.round(S)); auto=false; userS=order[(i+1)%3]; R.size(cssW,cssH); return userS; };
+  function bounds(){ let zm=0; for(let y=0;y<map.h;y++) for(let x=0;x<map.w;x++){ const c=map.cells[y][x]; if(c&&c.z>zm) zm=c.z; } const rw=rot%2?map.h:map.w, rh=rot%2?map.w:map.h; return {x0:-(rh-1)*16-18,x1:(rw-1)*16+18,y0:-zm*ZH-24,y1:(rw+rh-2)*8+30}; }
+  function clamp(){ const b=bounds(); const cl=(v,a,bb,half)=>{ if(bb-a<=half*2) return (a+bb)/2; return Math.max(a+half-12,Math.min(bb-half+12,v)); };
+    cam.tx=cl(cam.tx,b.x0,b.x1,W/2); cam.ty=cl(cam.ty,b.y0,b.y1,H/2); }
+  R.centerOn=function(x,y,snap){ const z=cellZ(x,y), p=proj(x,y,z); cam.tx=p.x; cam.ty=p.y-6; clamp(); if(snap){cam.x=cam.tx;cam.y=cam.ty;} wake(); };
+  R.panBy=function(dxCss,dyCss){ panned=true; cam.tx-=dxCss/S; cam.ty-=dyCss/S; clamp(); cam.x=cam.tx; cam.y=cam.ty; wake(); };
+  R.setMarks=function(m){ marks.clear(); if(m) m.forEach((v,k)=>marks.set(k,v)); wake(); };
+  R.setHL=function(m){ hl.clear(); if(m) m.forEach((v,k)=>hl.set(k,v)); wake(); };
+  R.addHL=function(k,v){ hl.set(k,v); wake(); };
+  R.setShowZ=function(v){ showZ=!!v; ovDirty=true; wake(); }; R.getShowZ=function(){ return showZ; };
+  R.setCursor=function(c){ cursor=c; wake(); };
+  R.setMarker=function(id){ marker=id; wake(); };
+  R.setPath=function(p){ pathLine=p; wake(); };
+  R.setFacingArrows=function(a){ facingArrows=a; wake(); };
+  R.setTileTip=function(v){ tileTip=!!v; ovDirty=true; wake(); };
+  R.setBadges=function(b){ badges=(b&&b.length)?b:null; ovDirty=true; wake(); };
+  R.setSpeed=function(s){ speed=s; };
+  R.setIdle=function(f){ idleCb=f; };
+  R.busy=()=>!!cur||q.length>0;
+  /* conversione schermo: css (relativo al contenitore) -> cella */
+  function s2w(cx,cy){ const lx=cx/S-(W-W)/2, ly=cy/S; return {x:lx-W/2+Math.round(cam.x),y:ly-H/2+Math.round(cam.y)}; }
+  R.hit=function(cssX,cssY){
+    const p=s2w(cssX-parseFloat(cv.style.left),cssY-parseFloat(cv.style.top));
+    /* prima le unita' (sprite 16x24 sopra i piedi) */
+    let bu=null,bd=-1;
+    st.units.forEach(u=>{ if(!u.alive) return; const v=vis.get(u.id); const q2=proj(v.x,v.y,v.z); const dx=p.x-q2.x, dy=p.y-(q2.y+2);
+      if(Math.abs(dx)<=13 && dy>=-40 && dy<=6){ const d=rdep(v.x,v.y); if(d>bd){bd=d;bu=u;} } });
+    if(bu) return {x:bu.x,y:bu.y,unit:bu};
+    let best=null,bk=-1; const tol=0.12;
+    for(let y=0;y<map.h;y++) for(let x=0;x<map.w;x++){
+      const c=map.cells[y][x], q2=proj(x,y,c.z), dx=Math.abs(p.x-q2.x), dy=p.y-q2.y;
+      const D=(c.z+1)*ZH; let ay=dy<=0?-dy:Math.max(0,dy-D)*1; if(dy>0&&dy<=D) ay=0;
+      if(dx/16+ay/8<=1+tol){ const k=rdep(x,y)*100+c.z; if(k>bk){bk=k;best=c;} } }
+    if(!best) return null;
+    return {x:best.x,y:best.y,unit:C.tacAt(st,best.x,best.y)};
+  };
+  R.cellCss=function(x,y){ const z=cellZ(x,y), q2=proj(x,y,z); return {x:(W/2+q2.x-Math.round(cam.x))*S+parseFloat(cv.style.left), y:(H/2+q2.y-Math.round(cam.y))*S+parseFloat(cv.style.top)}; };
+
+  /* ---------- particelle, forme, luci e testi ---------- */
+  const GR=[0.03,-0.012,-0.004,0.05,-0.012,0,0.045,0.012,0], LF=[260,520,700,420,700,420,420,800,500], LFR=[260,420,500,300,300,0,200,300,200];
+  function emit(x,y,n,col,spd,up,kind){
+    kind=kind|0; n=Math.ceil(n*(lvl()?1:0.55));
+    for(let i=0;i<parts.n&&n>0;i++){ if(parts.on[i]) continue; parts.on[i]=1; parts.x[i]=x+(Math.random()-0.5)*2; parts.y[i]=y;
+      const a=Math.random()*6.283, s=(0.2+Math.random())*(spd||1); parts.vx[i]=Math.cos(a)*s; parts.vy[i]=Math.sin(a)*s*(kind===3||kind===8?0.9:1)-(up||0.6);
+      if(kind===5){ parts.vx[i]*=0.5; parts.vy[i]*=0.5; }
+      parts.life[i]=parts.max[i]=LF[kind]+Math.random()*LFR[kind]; parts.col[i]=col; parts.sz[i]=Math.random()<0.3?2:1; parts.kd[i]=kind; n--; } wake();
+  }
+  function addFloat(s,x,y,col,sc,crit){ for(const f of floats){ if(f.on) continue; f.on=1; f.s=s; f.x=x; f.y=y; f.t=0; f.col=col; f.sc=sc||1; f.crit=!!crit; break; } wake(); }
+  function addFx(k,x,y,d,col,col2,a,b,ang){ for(const f of fxs){ if(f.on) continue; f.on=1; f.k=k; f.x=x; f.y=y; f.t=0; f.d=d; f.col=col; f.col2=col2||"#fff"; f.a=a||0; f.b=b||0; f.ang=ang||0; break; } wake(); }
+  function addLight(x,y,r,k,d,a){ if(!lvl()&&r>0&&k!=="white"&&k!=="heal") d=Math.min(d,200); for(const l of dls){ if(l.on) continue; l.on=1; l.x=x; l.y=y; l.r=r; l.k=k; l.t=0; l.d=d; l.a=a==null?1:a; break; } wake(); }
+  function snd(n){ if(muted||!opt.sfx) return; try{ opt.sfx(n); }catch(e){} }
+  function hap(ms){ if(muted||!opt.haptic) return; try{ opt.haptic(ms); }catch(e){} }
+  function kickN(n,t){ if(reduced) return; shake=n; shakeT=t; }
+  R.kick=function(n){ kickN(n||4,260); wake(); };
+  function elemFx(el,x,y,big){
+    const n=big?1.5:1;
+    if(el==="fiamma"){ emit(x,y-8,9*n,"#ff9b38",1.2,0.8,1); emit(x,y-8,5,"#ffd477",0.8,0.7,1); emit(x,y-6,3,"#3a2a28",0.5,0.4,2); addFx("ring",x,y-2,380,"#ff572e","#ffd477",3,15*n); addLight(x,y-8,64,"amber",360); }
+    else if(el==="gelo"){ emit(x,y-8,8*n,"#bdefff",1.4,0.3,3); emit(x,y-10,4,"#f4ffff",0.5,0.2,5); addFx("ring",x,y-2,420,"#8debff","#f4ffff",3,14*n); addLight(x,y-8,54,"cold",420); }
+    else if(el==="fulmine"){ addFx("bolt",x,y-4,220,"#b6a1ff","#ffffff",(x*7+y*3)&255,0); emit(x,y-8,8*n,"#e5dbff",1.8,0.2,0); addLight(x,y-10,78,"white",200); }
+    else if(el==="marea"){ emit(x,y-8,10*n,"#36b9ce",1.0,0.9,6); emit(x,y-8,4,"#a4f1e9",0.8,0.6,6); addFx("ring",x,y-2,460,"#36b9ce","#a4f1e9",3,15*n); addLight(x,y-8,48,"cold",360,0.7); }
+    else if(el==="radice"){ addFx("spikes",x,y,520,"#394d32","#b1a65b",13,0); emit(x,y-6,6*n,"#718b43",0.9,0.5,7); }
+    else if(el==="morte"||el==="ombra"){ emit(x,y-8,8*n,"#a17ac0",1.1,0.2,8); emit(x,y-8,4,"#57416f",0.5,0.4,2); addFx("ring",x,y-2,440,"#57416f","#a17ac0",14*n,3); addLight(x,y-8,56,"violet",420); }
+    else if(el==="luce"){ emit(x,y-10,7*n,"#fff4cf",0.7,0.7,5); addFx("pillar",x,y,520,"#ffe29a","#ffffff",12,52); addLight(x,y-10,70,"white",480); }
+    else { emit(x,y-8,8*n,"#e9c18a",1.3,0.5,0); addFx("ring",x,y-2,300,"#d18a55","#e9c18a",2,11*n); addLight(x,y-8,36,"amber",200,0.6); }
+  }
+  function healFx(x,y){ emit(x,y-6,9,"#9be8a8",0.7,0.8,4); emit(x,y-6,4,"#e8fff0",0.5,0.9,5); addFx("ring",x,y-2,520,"#8fe8a0","#e8fff0",3,13); addFx("pillar",x,y,520,"#8fe8a0","#e8fff0",10,46); addLight(x,y-10,56,"heal",520); }
+
+  /* ---------- coda di animazioni ---------- */
+  const DUR={move:150,atk:260,hit:300,ko:600,turn:260,float:750,banner:1500};
+  const TAC_STATUS_COL={bruciatura:"#ff9a3c",veleno:"#9be84a",sanguinamento:"#e0463c",congelamento:"#bfe6ff",paralisi:"#ffe85a",cecita:"#c8c8d8",silenzio:"#c8b0e8",paura:"#b090d8",prono:"#e8d8b0",rallentato:"#8ab0e0",debolezza:"#c8a890",fragilita:"#e8a0a0",immobile:"#d8b878",marchio:"#ff7a5c",provocato:"#ffb04a",rigenerazione:"#9be8a8",benedizione:"#fff3b0",velocizzato:"#8fe8f0"};
+  R.play=function(events){
+    notify=true;
+    for(const e of events){
+      if(e.t==="move") q.push({k:"move",e,t:0,d:DUR.move*e.path.length});
+      else if(e.t==="undo") q.push({k:"snap",e,t:0,d:1});
+      else if(e.t==="attack") q.push({k:"atk",e,t:0,d:DUR.atk+(e.kind!=="melee"?140:0),done:0});
+      else if(e.t==="ko") q.push({k:"ko",e,t:0,d:DUR.ko});
+      else if(e.t==="turn") q.push({k:"turn",e,t:0,d:DUR.turn});
+      else if(e.t==="wait") q.push({k:"face",e,t:0,d:1});
+      else if(e.t==="end") q.push({k:"banner",e,t:0,d:DUR.banner});
+      else if(e.t==="cast") q.push({k:"cast",e,t:0,d:e.rk==="se"?330:430,done:0});
+      else if(e.t==="dmg") q.push({k:"dmg",e,t:0,d:e.chain?140:200,done:0});
+      else if(e.t==="dot"||e.t==="heal") q.push({k:e.t,e,t:0,d:230,done:0});
+      else if(e.t==="push"||e.t==="tp"||e.t==="leap") q.push({k:"jump",e,t:0,d:e.t==="push"?200:e.t==="tp"?320:380,done:0});
+      else if(e.t==="terrain") q.push({k:"terr",e,t:0,d:200,done:0});
+      else if(e.t==="revive"||e.t==="summon"||e.t==="gone"||e.t==="flee") q.push({k:"life",e,t:0,d:340,done:0});
+      else if(e.t==="status"||e.t==="buff"||e.t==="react"||e.t==="fail"||e.t==="skip"||e.t==="trap"||e.t==="trapset"||e.t==="boom"||e.t==="standup") q.push({k:"note",e,t:0,d:e.t==="boom"?340:e.t==="status"&&!e.on?1:260,done:0});
+    }
+    q.push({k:"sync",e:{},t:0,d:1});
+    wake();
+  };
+  R.skip=function(){ speed=0; };
+  function sp(){ return speed===0?0.0001:speed; }
+  function stepAnim(dt){
+    if(!cur&&q.length){ cur=q.shift(); start(cur); }
+    if(!cur) return;
+    if(speed===0){ muted=true; finish(cur); cur=null; while(q.length){ const n=q.shift(); start(n); finish(n);} speed=R._lastSpeed||1; muted=false; return; }
+    cur.t+=dt*speed; const u=cur.t/cur.d, e=cur.e;
+    if(cur.k==="move"){ const v=vis.get(e.id), path=[e.from].concat(e.path), n=path.length-1; const f=Math.min(n-0.0001,u*n), i=Math.floor(f), t=f-i;
+      const a=path[i], b=path[i+1], za=cellZ(a[0],a[1]), zb=cellZ(b[0],b[1]);
+      v.x=a[0]+(b[0]-a[0])*t; v.y=a[1]+(b[1]-a[1])*t; v.z=za+(zb-za)*t; v.jump=Math.abs(zb-za)>0?Math.sin(t*Math.PI)*5:Math.abs(Math.sin(t*Math.PI))*1.5;
+      v.f=C.tacDirTo(a[0],a[1],b[0],b[1]); v.walk=(Math.floor(f*2)%4)+1; R.centerOn(v.x,v.y);
+      if(cur.si!==i){ cur.si=i; snd("step"); if(lvl()){ const p=proj(a[0],a[1],za); emit(p.x,p.y,2,"#8a7f6e",0.3,0.15,2); } } }
+    else if(cur.k==="atk"){ const v=vis.get(e.id), tv=vis.get(e.target);
+      v.f=e.f; const tt=cur.t;
+      const dx=Math.sign(tv.x-v.x), dy=Math.sign(tv.y-v.y);
+      const lunge=e.kind==="melee"? Math.sin(Math.min(1,tt/150)*Math.PI)*0.35 : 0; v.ox=(dx-dy)*16*lunge*0.6; v.oy=(dx+dy)*8*lunge*0.6;
+      const hitT=e.kind==="melee"?120:150; v.pp=tt<hitT?3:4; v.pt=90;
+      if(!cur.sw){ cur.sw=1; snd(e.kind==="melee"?"swing":(e.kind==="magic"?"cast_fisico":"arrow")); }
+      if(e.kind!=="melee" && tt<140){ const p0=proj(v.x,v.y,v.z), p1=proj(tv.x,tv.y,tv.z), k2=tt/140; cur.px=p0.x+(p1.x-p0.x)*k2; cur.py=p0.y+(p1.y-p0.y)*k2-10; cur.proj=1; } else cur.proj=0;
+      if(!cur.done && tt>=hitT){ cur.done=1; impact(e,tv); } }
+    else if(cur.k==="ko"){ const v=vis.get(e.id); if(!cur.done){ cur.done=1; snd("ko"); hap(60); const p=proj(v.x,v.y,v.z); emit(p.x,p.y-4,6,"#8a7f6e",0.6,0.2,2); emit(p.x,p.y-6,5,"#e9dcc2",0.7,0.4,0); }
+      v.rot=Math.min(1,u*2.6); v.alpha=u<0.5?1:Math.max(0,1-(u-0.5)/0.5); v.oy=Math.min(3,u*6); }
+    else if(cur.k==="cast"){ const v=vis.get(e.id); if(v){ v.f=e.f==null?v.f:e.f; v.oy=-Math.sin(Math.min(1,u)*Math.PI)*2.5; v.pp=6; v.pt=90; }
+      if(!cur.done){ cur.done=1; startCast(e); }
+      const tv0=vis.get(e.id); if(e.rk!=="se"&&e.rk!=="mischia"&&e.rk!=="dir"&&tv0&&cur.t<190){ const p0=proj(tv0.x,tv0.y,tv0.z), cz=cellZ(e.x,e.y), p1=proj(e.x,e.y,cz), k2=Math.min(1,cur.t/190); cur.px=p0.x+(p1.x-p0.x)*k2; cur.py=p0.y+(p1.y-p0.y)*k2-10; cur.proj=1; } else cur.proj=0;
+      if(castFx) castFx.a=Math.max(0,Math.min(1,(cur.t-120)/120))*(1-Math.max(0,(u-0.7)/0.3)); }
+    else if(cur.k==="dmg"){ if(!cur.done){ cur.done=1; impactDmg(e); } }
+    else if(cur.k==="dot"||cur.k==="heal"){ if(!cur.done){ cur.done=1; const tv=vis.get(e.target||e.id); if(tv){ tv.hp=e.hp; const p=proj(tv.x,tv.y,tv.z);
+        if(cur.k==="heal"){ addFloat("+"+e.amt,p.x,p.y-24,"#8fe8a0",1); healFx(p.x,p.y); snd("heal"); }
+        else { tv.flash=0.6; tv.pp=5; tv.pt=240; const col={fuoco:"#ff9a3c",veleno:"#9be84a",gas:"#c8d84a",lava:"#ff7a2a",trappola:"#ffb0a0",caduta:"#e8d8b0"}[e.src]||"#f3ead4"; addFloat("-"+e.dmg,p.x,p.y-24,col,1); emit(p.x,p.y-8,5,col,0.9,0.5,e.src==="fuoco"||e.src==="lava"?1:0); snd("hit"); } } } }
+    else if(cur.k==="jump"){ const v=vis.get(e.id); if(v){ const a=e.from, b=e.to; const k2=Math.min(1,u);
+        if(!cur.done){ cur.done=1; snd(e.t==="tp"?"tp":"swing"); if(e.t==="tp"){ const p=proj(a[0],a[1],cellZ(a[0],a[1])); emit(p.x,p.y-10,8,"#a17ac0",0.9,0.4,8); addLight(p.x,p.y-10,40,"violet",300); } }
+        if(e.t==="tp"){ v.alpha=k2<0.5?1-k2*2:(k2-0.5)*2; v.x=k2<0.5?a[0]:b[0]; v.y=k2<0.5?a[1]:b[1]; v.z=cellZ(v.x,v.y); }
+        else { v.x=a[0]+(b[0]-a[0])*k2; v.y=a[1]+(b[1]-a[1])*k2; v.z=cellZ(a[0],a[1])+(cellZ(b[0],b[1])-cellZ(a[0],a[1]))*k2; v.jump=e.t==="leap"?Math.sin(k2*Math.PI)*10:Math.sin(k2*Math.PI)*2; }
+        R.centerOn(v.x,v.y); } }
+    else if(cur.k==="terr"){ if(!cur.done){ cur.done=1; R.rebuildTile(e.x,e.y); const p=proj(e.x,e.y,cellZ(e.x,e.y)); emit(p.x,p.y,10,e.fx==="fire"?"#ff9a3c":e.fx==="ice"?"#cfeeff":e.ch==="w"?"#6fb8c8":"#d8c8a0",1,0.7,e.fx==="fire"?1:e.fx==="ice"?3:0); if(e.fx==="fire"){ snd("cast_fiamma"); addLight(p.x,p.y-6,56,"amber",400); } else if(e.fx==="ice") snd("cast_gelo"); } }
+    else if(cur.k==="life"){ const v=vis.get(e.id); const u2=st.units.find(x=>x.id===e.id);
+      if(!v&&u2){ R.syncUnit(u2); } const vv=vis.get(e.id); if(vv){ if(e.t==="gone"||e.t==="flee") vv.alpha=0; else { if(!cur.done){ cur.done=1; if(e.t==="summon"){ vv.x=e.x; vv.y=e.y; vv.z=cellZ(e.x,e.y); vv.hp=u2?u2.hp:1; vv.gh=vv.hp; } if(e.t==="revive"&&e.hp!=null){ vv.hp=e.hp; vv.gh=e.hp; } vv.rot=0; const p=proj(vv.x,vv.y,vv.z); emit(p.x,p.y-8,e.t==="revive"?12:10,e.t==="revive"?"#fff3b0":"#a070e8",1,0.9,e.t==="revive"?5:8); if(e.t==="revive"){ healFx(p.x,p.y); snd("revive"); } else { addFx("ring",p.x,p.y-2,460,"#57416f","#a17ac0",14,3); addLight(p.x,p.y-8,50,"violet",420); snd("summon"); } }
+        vv.alpha=Math.min(1,u); } } }
+    else if(cur.k==="note"){ if(!cur.done){ cur.done=1; noteFx(e); } }
+    else if(cur.k==="turn"){ const a=st.units.find(x=>x.id===e.id); if(a){ R.centerOn(vis.get(a.id).x,vis.get(a.id).y); if(!cur.done){ cur.done=1; if(a.ally) snd("turn"); } } }
+    if(cur.t>=cur.d){ finish(cur); cur=null; }
+  }
+  const NOTE_COL={buff:"#9bd0ff",react:"#ffd36a",fail:"#d8c8e8",skip:"#b8c8e8",trap:"#ffb0a0",trapset:"#e8d8a0",standup:"#e8d8b0"};
+  function noteFx(e){
+    const v=vis.get(e.id||e.target); let p=v?proj(v.x,v.y,v.z):(e.x!=null?proj(e.x,e.y,cellZ(e.x,e.y)):null); if(!p) return;
+    if(e.t==="status"){ if(!e.on) return; addFloat((e.name||e.st).slice(0,10),p.x,p.y-30,TAC_STATUS_COL[e.st]||"#e8d8b0",1); emit(p.x,p.y-10,6,TAC_STATUS_COL[e.st]||"#e8d8b0",0.8,0.5,e.st==="congelamento"?3:e.st==="paralisi"?5:e.st==="veleno"?6:0); snd("debuff"); }
+    else if(e.t==="buff"){ addFloat((e.name||"BUFF").slice(0,10),p.x,p.y-30,"#9bd0ff",1); emit(p.x,p.y-10,e.kind==="shield"?10:6,e.kind==="shield"?"#bfe6ff":"#ffd36a",0.9,0.8,5); addFx("ring",p.x,p.y-2,480,e.kind==="shield"?"#8debff":"#ffd36a","#fff",3,14); addLight(p.x,p.y-10,46,e.kind==="shield"?"cold":"amber",420,0.8); snd("buff"); }
+    else if(e.t==="react"){ addFloat((e.name||"REAZIONE").slice(0,11),p.x,p.y-32,"#ffd36a",1); snd("swing"); if(e.dmg!=null&&e.target){ const tv=vis.get(e.target); if(tv){ tv.hp=e.hp; tv.flash=1; tv.pp=5; tv.pt=240; const q2=proj(tv.x,tv.y,tv.z); addFloat("-"+e.dmg,q2.x,q2.y-22,"#f3ead4",1); emit(q2.x,q2.y-10,6,"#ffe2a8",1,0.5,0); addFx("slash",q2.x,q2.y-8,260,"#e9c18a","#ffffff",11,0,-0.6); snd("hit"); } } }
+    else if(e.t==="fail"){ addFloat("BLOCCATO",p.x,p.y-28,"#d8c8e8",1); snd("miss"); }
+    else if(e.t==="skip"){ addFloat("FERMO",p.x,p.y-28,"#b8e0ff",1); emit(p.x,p.y-10,8,"#cfeeff",0.7,0.3,3); }
+    else if(e.t==="standup"){ addFloat("SI RIALZA",p.x,p.y-28,"#e8d8b0",1); emit(p.x,p.y-2,4,"#8a7f6e",0.5,0.2,2); }
+    else if(e.t==="trap"){ addFloat("TRAPPOLA",p.x,p.y-28,"#ffb0a0",1); kickN(2,100); emit(p.x,p.y-4,10,"#ff8a6a",1.2,0.8,0); addFx("ring",p.x,p.y-2,300,"#ff5a3c","#ffd36a",2,14); snd("trap"); hap(30); }
+    else if(e.t==="trapset"){ addFloat("TESA",p.x,p.y-12,"#e8d8a0",1); snd("ui"); }
+    else if(e.t==="boom"){ emit(p.x,p.y-6,24,"#ffd36a",1.8,0.9,0); emit(p.x,p.y-6,12,"#ff7a2a",1.4,0.5,1); emit(p.x,p.y-6,5,"#3a2a28",0.7,0.4,2); addFx("ring",p.x,p.y-2,420,"#ff7a2a","#ffd36a",3,22); addLight(p.x,p.y-8,84,"amber",420); kickN(3,160); snd("boom"); hap(50); castFx={cells:[[e.x,e.y]],hostile:true,a:1,col:"#ff9a3c",set:new Set([e.x+","+e.y])}; }
+  }
+  const ELEM_COL={fisico:["#f3ead4","#ffe2a8"],fiamma:["#ff7a2a","#ffd36a"],gelo:["#8fd8ff","#e6f6ff"],fulmine:["#ffe85a","#ffffff"],marea:["#4aa8d8","#bfe6ff"],radice:["#6fb04a","#c0e88a"],morte:["#9a7ad0","#d8c8f0"],luce:["#fff3b0","#ffffff"],ombra:["#8a5bd0","#c8a8f0"]};
+  function startCast(e){
+    const v=vis.get(e.id), col=(ELEM_COL[e.elem]||ELEM_COL.fisico);
+    if(v){ const p=proj(v.x,v.y,v.z); if(e.name) addFloat(e.name.slice(0,12),p.x,p.y-34,e.hostile===false?"#9be8a8":"#ffd36a",1); emit(p.x,p.y-12,6,col[0],0.7,0.9,5); addLight(p.x,p.y-14,40,e.elem==="gelo"?"cold":e.elem==="fiamma"?"amber":e.elem==="ombra"||e.elem==="morte"?"violet":e.elem==="radice"?"green":"white",340,0.8); }
+    snd(e.hostile===false?"cast_luce":"cast_"+(e.elem||"fisico"));
+    castFx={cells:e.cells||[],hostile:e.hostile!==false,a:0,col:col[0],elem:e.elem}; castFx.set=new Set(castFx.cells.map(c=>c[0]+","+c[1]));
+    (e.cells||[]).forEach(c=>{ if(Math.random()<0.7){ const q2=proj(c[0],c[1],cellZ(c[0],c[1])); emit(q2.x,q2.y-3,e.elem==="fiamma"||e.elem==="fulmine"?3:2,col[Math.random()<0.5?0:1],0.9,e.elem==="gelo"?-0.1:0.7,e.elem==="fiamma"?1:e.elem==="gelo"?3:e.elem==="marea"?6:0); } });
+  }
+  function impactDmg(e){
+    const tv=vis.get(e.target); if(!tv) return; const p=proj(tv.x,tv.y,tv.z);
+    if(e.hit){ tv.hp=e.hp!=null?e.hp:Math.max(0,tv.hp-e.dmg); tv.flash=1; tv.pp=5; tv.pt=260;
+      elemFx(e.elem||"fisico",p.x,p.y,e.crit);
+      if(e.crit){ emit(p.x,p.y-10,10,"#ff5a3c",1.8,0.6,0); emit(p.x,p.y-12,2,"#ffffff",0.4,0.2,5); }
+      addFloat((e.crit?"":"-")+e.dmg+(e.crit?"!":""),p.x,p.y-24,e.crit?"#ff7a4a":(e.aff>1?"#ffd36a":e.aff<1&&e.aff!=null?"#a8b0c8":"#f3ead4"),e.crit?2:1,e.crit);
+      if(e.sh) addFloat("-"+e.sh,p.x+8,p.y-14,"#9bd0ff",1);
+      if(e.crit){ kickN(4,140); hap(40); } else { kickN(1.5,80); hap(14); }
+      snd(e.crit?"crit":"hit"); }
+    else { addFloat(e.dodged?"SCHIVA":"MISS",p.x,p.y-22,"#b8b2a4",1); snd("miss"); }
+  }
+  function start(a){ const e=a.e; if(a.k==="snap"){ const v=vis.get(e.id); v.x=e.to[0];v.y=e.to[1];v.z=cellZ(e.to[0],e.to[1]); } if(a.k==="turn") R.centerOn(vis.get(e.id).x,vis.get(e.id).y); if(a.k==="banner"){ bannerT=e.r; bannerAge=0; snd(e.r==="victory"?"victory":"defeat"); } }
+  function finish(a){ const e=a.e;
+    if(a.k==="cast"){ const v=vis.get(e.id); if(v){ v.oy=0; v.pp=0; } if(!a.done){ a.done=1; startCast(e); } castFx=null; }
+    if(a.k==="dmg"&&!a.done){ a.done=1; impactDmg(e); }
+    if((a.k==="dot"||a.k==="heal")&&!a.done){ a.done=1; const tv=vis.get(e.target||e.id); if(tv) tv.hp=e.hp; }
+    if(a.k==="jump"){ const v=vis.get(e.id); if(v){ v.x=e.to[0]; v.y=e.to[1]; v.z=cellZ(e.to[0],e.to[1]); v.jump=0; v.alpha=1; } }
+    if(a.k==="terr"&&!a.done){ a.done=1; R.rebuildTile(e.x,e.y); }
+    if(a.k==="life"){ const u2=st.units.find(x=>x.id===e.id); if(!vis.get(e.id)&&u2) R.syncUnit(u2); const vv=vis.get(e.id); if(vv){ vv.alpha=(e.t==="gone"||e.t==="flee")?0:1; vv.rot=0; if(e.t==="summon"){ vv.x=e.x; vv.y=e.y; vv.z=cellZ(e.x,e.y); } if(e.t==="revive"&&e.hp!=null) vv.hp=e.hp; } }
+    if(a.k==="note"&&!a.done){ a.done=1; noteFx(e); }
+    if(a.k==="sync"){ st.units.forEach(u=>{ let v=vis.get(u.id); if(!v){ R.syncUnit(u); v=vis.get(u.id); } v.hp=u.hp; v.x=u.x; v.y=u.y; v.z=cellZ(u.x,u.y); v.f=u.f; v.ox=0; v.oy=0; v.jump=0; v.walk=0; v.pp=0; v.pt=0; v.rot=0; v.alpha=u.alive?1:0; if(v.gh<v.hp) v.gh=v.hp; }); if(map) for(const k in (st.tov||{})){ const pp=k.split(",").map(Number); if(tiles[pp[1]*map.w+pp[0]]!==tileAt(pp[0],pp[1])) tiles[pp[1]*map.w+pp[0]]=tileAt(pp[0],pp[1]); } collectLights(); castFx=null; }
+    if(a.k==="move"){ const v=vis.get(e.id), l=e.path[e.path.length-1]; v.x=l[0];v.y=l[1];v.z=cellZ(l[0],l[1]);v.jump=0;v.walk=0;v.f=e.f; }
+    if(a.k==="atk"){ const v=vis.get(e.id); v.ox=0;v.oy=0; v.pp=0; if(!a.done){ a.done=1; impact(e,vis.get(e.target)); } }
+    if(a.k==="ko"){ const v=vis.get(e.id); v.alpha=0; v.rot=0; if(!a.done){ a.done=1; snd("ko"); } }
+    if(a.k==="face"){ const v=vis.get(e.id); v.f=e.f; }
+    if(a.k==="banner"){ bannerT=e.r; if(speed===0||muted){ bannerAge=Math.max(bannerAge,900); } }
+  }
+  function impact(e,tv){
+    const p=proj(tv.x,tv.y,tv.z), av=vis.get(e.id);
+    if(e.hit){ tv.hp=Math.max(0,tv.hp-e.dmg); tv.flash=1; tv.pp=5; tv.pt=260;
+      let ang=0; if(av){ const ap=proj(av.x,av.y,av.z); ang=Math.atan2((p.y-ap.y)*2,p.x-ap.x); }
+      if(e.kind==="melee"){ addFx("slash",p.x,p.y-9,e.crit?320:240,e.crit?"#ff7a4a":"#e9c18a","#ffffff",e.crit?15:11,0,ang); if(e.crit) addFx("slash",p.x,p.y-9,320,"#ff5a3c","#fff3d0",12,0,ang+2.2); }
+      if(e.elem&&e.elem!=="fisico") elemFx(e.elem,p.x,p.y,e.crit); else { emit(p.x,p.y-10,e.crit?16:8,e.crit?"#ff5a3c":"#ffe2a8",e.crit?1.8:1.1,0.6,0); addFx("ring",p.x,p.y-8,260,"#e9c18a","#ffffff",1,e.crit?13:8); addLight(p.x,p.y-9,e.crit?54:34,"amber",e.crit?260:160,0.8); }
+      addFloat((e.crit?"":"-")+e.dmg+(e.crit?"!":""),p.x,p.y-24,e.crit?"#ff7a4a":"#f3ead4",e.crit?2:1,e.crit);
+      if(e.crit){ kickN(4,140); hap(40); } else { kickN(1.5,80); hap(14); }
+      snd(e.crit?"crit":"hit"); }
+    else { addFloat("MISS",p.x,p.y-22,"#b8b2a4",1); tv.ox=0; snd("miss"); }
+  }
+
+  /* ---------- disegno ---------- */
+  const SPR=()=>window.MRTAC_SPR;
+  const tintC=new WeakMap();
+  function tinted(cv,col){ let m=tintC.get(cv); if(!m){ m={}; tintC.set(cv,m); } let t=m[col]; if(t) return t; t=document.createElement("canvas"); t.width=cv.width; t.height=cv.height; const x=t.getContext("2d"); x.drawImage(cv,0,0); x.globalCompositeOperation="source-atop"; x.fillStyle=col; x.fillRect(0,0,t.width,t.height); m[col]=t; return t; }
+  const AURA={bruciatura:["#ff9a3c",1],veleno:["#9be84a",6],congelamento:["#bfe6ff",3],paralisi:["#ffe85a",5],sanguinamento:["#e0463c",6],marchio:["#ff7a5c",5],benedizione:["#fff3b0",5],rigenerazione:["#9be8a8",4],velocizzato:["#8fe8f0",5],silenzio:["#c8b0e8",2],paura:["#b090d8",8]};
+  const PIPC={bruciatura:"#ff9a3c",veleno:"#9be84a",sanguinamento:"#e0463c",congelamento:"#bfe6ff",paralisi:"#ffe85a",cecita:"#c8c8d8",silenzio:"#c8b0e8",paura:"#b090d8",prono:"#e8d8b0",rallentato:"#8ab0e0",debolezza:"#c8a890",fragilita:"#e8a0a0",immobile:"#d8b878",marchio:"#ff7a5c",provocato:"#ffb04a",rigenerazione:"#9be8a8",benedizione:"#fff3b0",velocizzato:"#8fe8f0"};
+  function drawCrystal(sx,sy,now,u){ const b=Math.round(Math.sin(now/260)*1.2); const y=sy-2+b;
+    g.globalAlpha=0.5; g.fillStyle="#000"; g.fillRect(sx-5,sy,10,2); g.globalAlpha=1;
+    g.fillStyle="#0b0706"; g.fillRect(sx-4,y-13,8,14); g.fillRect(sx-3,y-15,6,2); g.fillRect(sx-2,y-16,4,1);
+    g.fillStyle="#4a8fd8"; g.fillRect(sx-3,y-12,6,12); g.fillRect(sx-2,y-14,4,2); g.fillStyle="#9bd0ff"; g.fillRect(sx-2,y-12,2,9); g.fillStyle="#e6f6ff"; g.fillRect(sx-2,y-11,1,4);
+    g.fillStyle="#2a5a9a"; g.fillRect(sx+1,y-10,2,9);
+    const left=u.koWin>0?u.koWin:0; g.fillStyle="#0b0706"; g.fillRect(sx-5,y-21,10,5); g.fillStyle="#ffd36a"; for(let i=0;i<left;i++) g.fillRect(sx-4+i*3,y-20,2,3);
+  }
+
+  const PK={guerriero:1,mago:1,ladro:.95,chierico:1,ranger:1,barbaro:1.08,goblin:.72,scheletro:.98,orco:1.2,negromante:1};
+  const HK={Fighter:"guerriero",Paladin:"guerriero",Barbarian:"barbaro",Wizard:"mago",Sorcerer:"mago",Warlock:"mago",Rogue:"ladro",Bard:"ladro",Cleric:"chierico",Druid:"chierico",Monk:"chierico",Ranger:"ranger"};
+  const EK={goblin:"goblin",skeleton:"scheletro",orc:"orco",troll:"orco",gnoll:"orco",lich:"negromante"};
+  function paintedSlug(u){ const A=window.MRTAC_ART; return A?A.slugOf(u):null; }
+  const pScale=(ps,u)=>0.162*(window.MRTAC_ART.d(ps)/(window.MRTAC_ART.k[ps]||1))*(u.boss?1.25:u.elite?1.08:1);
+  const paintedH=(ps,u)=>Math.round(34*window.MRTAC_ART.d(ps)*(u.boss?1.25:u.elite?1.08:1))+6;
+  const FWV=[[1,-0.5],[1,0.5],[-1,0.5],[-1,-0.5]];
+  function drawFacing(u,v,sx,sy,rx,ry){ if(!u.alive||v.alpha<0.2) return; const k=FWV[((v.f+rot)%4+4)%4]; const cx=sx+k[0]*(rx+2.6), cy=sy+1.2+k[1]*(ry+0.6)*2.2; const ax=k[0], ay=k[1]*1.1;
+    g.globalAlpha=v.alpha*0.95; g.fillStyle=(marker===u.id)?"#ffd36a":(u.ally?"#bfe0ff":"#ffc2b0"); g.strokeStyle="#0b0706"; g.lineWidth=0.7;
+    g.beginPath(); g.moveTo(cx+ax*4.2,cy+ay*4.2); g.lineTo(cx-ax*0.6-ay*3,cy-ay*0.6+ax*1.8); g.lineTo(cx-ax*0.6+ay*3,cy-ay*0.6-ax*1.8); g.closePath(); g.fill(); g.stroke(); g.globalAlpha=v.alpha; }
+  function drawPaintedBase(u,v,sx,sy,ps,now){
+    const k=window.MRTAC_ART.d(ps)*(u.boss?1.25:u.elite?1.08:1), rx=9*Math.max(.7,k), ry=3.3*Math.max(.7,k);
+    g.globalAlpha=v.alpha*0.5; g.fillStyle="#000"; g.beginPath(); g.ellipse(sx,sy+1,rx,ry,0,0,6.2832); g.fill();
+    g.globalAlpha=v.alpha*0.9; g.lineWidth=0.9; g.strokeStyle=u.ally?"#5aa8f0":"#e8583c"; g.beginPath(); g.ellipse(sx,sy+1.2,rx+1.4,ry+0.6,0,0,6.2832); g.stroke();
+    if(u.elite||u.boss){ g.strokeStyle="#ffd24c"; g.lineWidth=0.7; g.beginPath(); g.ellipse(sx,sy+1.2,rx+3,ry+1.5,0,0,6.2832); g.stroke(); }
+    if(marker===u.id){ const pu=(Math.sin(now/260)+1)/2; g.globalAlpha=v.alpha*(0.6+0.4*pu); g.strokeStyle="#ffd36a"; g.lineWidth=1.3; g.beginPath(); g.ellipse(sx,sy+1.2,rx+4+pu*1.5,ry+2+pu*0.7,0,0,6.2832); g.stroke(); }
+    drawFacing(u,v,sx,sy,rx,ry);
+    g.globalAlpha=v.alpha; }
+  function drawPainted(u,v,now,ps,sx,sy,flip,back){
+    const A=window.MRTAC_ART, dead=!u.alive||v.rot>0;
+    const im=A.get(ps+"_"+(dead?"ko":v.pp>0?"atk":back?"back":"idle"))||A.get(ps+"_idle"); if(!im) return; const noPose=!A.get(ps+"_ko");
+    const sc=pScale(ps,u), w=im.width*sc, h=im.height*sc, fy=255/264*h;
+    const bob=(v.walk>0&&!reduced)?-Math.abs(Math.sin(now/105))*1.5:0, br=(!v.walk&&!v.pp&&u.alive&&!reduced)?1+0.012*Math.sin(now/520+v.ph):1;
+    const flash=v.flash>0, base=flash?SPR().flash(im):im;
+    g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high"; g.globalAlpha=v.alpha;
+    g.save(); g.translate(sx,sy+3+bob); if(flip) g.scale(-1,1); if(noPose&&dead){ g.rotate(1.45); g.globalAlpha=v.alpha*0.85; } else if(noPose&&v.pp>0){ g.translate(Math.sin(v.pp*3)*5,-2); } g.scale(1,br); g.drawImage(base,-w/2,-fy,w,h);
+    if(!flash&&u.alive&&u.status){ const ch=u.status.congelamento, pa=u.status.paralisi&&(((now/90)|0)&3)===0, col=ch?"#bfe6ff":pa?"#ffe85a":null; if(col){ g.globalAlpha=(ch?0.28:0.35)*v.alpha; g.drawImage(tinted(im,col),-w/2,-fy,w,h); } }
+    g.restore(); g.globalAlpha=1; g.imageSmoothingEnabled=false; }
+  function drawUnit(u,v,now){
+    const p0=proj(v.x,v.y,v.z); if(!u.alive&&u.crystal&&!u.gone&&v.alpha<=0.01){ drawCrystal(Math.round(W/2+p0.x-Math.round(cam.x)),Math.round(H/2+p0.y-Math.round(cam.y)),now,u); return; }
+    let pose=0; if(v.pp>0) pose=v.pp; else if(v.walk>0) pose=[1,0,2,0][(v.walk-1)&3];
+    const ps=paintedSlug(u), sprite=ps?null:SPR().get(u,(v.f+rot)%4,pose), p=proj(v.x,v.y,v.z);
+    const sx=Math.round(W/2+p.x-Math.round(cam.x)+v.ox), sy=Math.round(H/2+p.y-Math.round(cam.y)+v.oy-v.jump);
+    /* ombra a terra + anello squadra */
+    if(ps) drawPaintedBase(u,v,sx,sy,ps,now); else {
+    g.globalAlpha=v.alpha*0.5; g.fillStyle="#000"; g.fillRect(sx-7,sy-1,14,3); g.fillRect(sx-5,sy-2,10,1); g.fillRect(sx-5,sy+2,10,1);
+    g.globalAlpha=v.alpha; g.fillStyle=u.ally?"#5aa0e8":"#e0553c"; g.fillRect(sx-6,sy+3,12,1); drawFacing(u,v,sx,sy,6,2);
+    if(marker===u.id){ const pu=(Math.sin(now/260)+1)/2; g.fillStyle="#ffd36a"; g.globalAlpha=v.alpha*(0.55+0.4*pu); g.fillRect(sx-8,sy,1,1);g.fillRect(sx+7,sy,1,1); g.fillRect(sx-7,sy+3,14,1); g.fillRect(sx-6,sy-2,12,1); g.fillRect(sx-9+((pu*2)|0),sy+1,1,1); g.fillRect(sx+8-((pu*2)|0),sy+1,1,1); g.globalAlpha=v.alpha; } }
+    const vf0=(v.f+rot)%4, flip=(vf0===2||vf0===3);
+    const w=ps?32:sprite.width,h=ps?paintedH(ps,u):sprite.height, dx=sx-(w>>1), dy=sy-h+4;
+    g.globalAlpha=v.alpha;
+    const base=ps?null:(v.flash>0?SPR().flash(sprite):sprite);
+    const stChill=u.status&&u.status.congelamento, stPara=u.status&&u.status.paralisi;
+    if(ps){ drawPainted(u,v,now,ps,sx,sy,flip,vf0===0||vf0===3); }
+    else if(v.rot>0){ g.save(); g.translate(sx,sy+1); g.rotate((flip?-1:1)*v.rot*1.45); if(flip) g.scale(-1,1); g.drawImage(base,-(w>>1),-h+3); g.restore(); }
+    else {
+      const idle=!v.pp&&!v.walk&&!v.jump&&!v.ox&&!v.oy&&u.alive&&!reduced&&((((now/(560+v.ph%180))|0)+(v.ph&1))&1)===1, by=idle?1:0;  /* respiro: il busto sale di 1px */
+      if(flip){ g.save(); g.translate(dx+w,dy); g.scale(-1,1); if(by){ g.drawImage(base,0,0,w,19,0,-1,w,19); g.drawImage(base,0,19,w,h-19,0,19,w,h-19); } else g.drawImage(base,0,0); g.restore(); }
+      else if(by){ g.drawImage(base,0,0,w,19,dx,dy-1,w,19); g.drawImage(base,0,19,w,h-19,dx,dy+19,w,h-19); }
+      else g.drawImage(base,dx,dy);
+      if(stChill&&v.flash<=0){ g.globalAlpha=0.28*v.alpha; g.drawImage(tinted(sprite,"#bfe6ff"),dx,dy); g.globalAlpha=v.alpha; }
+      else if(stPara&&v.flash<=0&&(((now/90)|0)&3)===0){ g.globalAlpha=0.35*v.alpha; g.drawImage(tinted(sprite,"#ffe85a"),dx,dy); g.globalAlpha=v.alpha; }
+    }
+    g.globalAlpha=1;
+    /* barra PF con scia */
+    if(v.alpha>0.2){ const bw=14,bx=sx-7,by2=sy-h+1; g.fillStyle="#0b0706"; g.fillRect(bx-1,by2-1,bw+2,4);
+      g.fillStyle="#3a1a14"; g.fillRect(bx,by2,bw,2); const f=Math.max(0,v.hp/u.maxHp), fg=Math.max(f,Math.max(0,v.gh/u.maxHp));
+      if(fg>f){ g.fillStyle="#f0d8a0"; g.fillRect(bx,by2,Math.round(bw*fg),2); }
+      g.fillStyle=f>0.5?"#7fd06a":f>0.25?"#e8b84a":"#e0553c"; g.fillRect(bx,by2,Math.round(bw*f),2); g.fillStyle="rgba(255,255,255,.28)"; g.fillRect(bx,by2,Math.round(bw*f),1); }
+    if(v.alpha>0.2&&u.alive){ const keys=Object.keys(u.status||{}); let n=0; const by2=sy-h-3;
+      for(const k of keys){ if(n>=6) break; const px0=sx-7+n*4; g.fillStyle="#0b0706"; g.fillRect(px0-1,by2-1,4,4); g.fillStyle=PIPC[k]||"#fff"; g.fillRect(px0,by2,2,2); n++; }
+      if(u.shield>0&&n<6){ const px0=sx-7+n*4; g.fillStyle="#0b0706"; g.fillRect(px0-1,by2-1,4,4); g.fillStyle="#9bd0ff"; g.fillRect(px0,by2,2,2); n++; } }
+    if(marker===u.id){ const bob=Math.round(Math.sin(now/200)*1.2); g.fillStyle="#0b0706"; const ay=sy-h-9+bob; g.fillRect(sx-3,ay-1,7,2); g.fillRect(sx-2,ay+1,5,1); g.fillRect(sx-1,ay+2,3,1); g.fillRect(sx,ay+3,1,1); g.fillStyle="#ffd36a"; g.fillRect(sx-2,ay,5,1); g.fillRect(sx-1,ay+1,3,1); g.fillRect(sx,ay+2,1,1); }
+  }
+  /* luci */
+  const LIGHTS={}; function mkLight(rgb){ const c=document.createElement("canvas"); c.width=c.height=64; const x=c.getContext("2d"), gr=x.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,"rgba("+rgb+",.62)"); gr.addColorStop(0.35,"rgba("+rgb+",.26)"); gr.addColorStop(0.7,"rgba("+rgb+",.07)"); gr.addColorStop(1,"rgba("+rgb+",0)"); x.fillStyle=gr; x.fillRect(0,0,64,64); return c; }
+  const LRGB={amber:"255,160,66",cold:"110,185,255",violet:"168,100,255",green:"110,230,150",lava:"255,100,40",white:"255,244,210",red:"255,70,50",heal:"140,255,170"};
+  function lightSpr(k){ return LIGHTS[k]||(LIGHTS[k]=mkLight(LRGB[k]||LRGB.white)); }
+  const AMBC={cripta:"#a2a6c4",bosco:"#b0bd9c",fogne:"#a8ad88",miniere:"#bba68f",gelo:"#bcc9de",cimitero:"#9a92b8",fortezza:"#9d99b6",santuario:"#b4c9b2",ponte:"#cfb99a",trono:"#9786b4"};
+  const FOGC={cripta:"150,170,220",bosco:"170,200,150",fogne:"170,190,110",miniere:"200,150,110",gelo:"230,240,255",cimitero:"170,160,210",fortezza:"150,150,190",santuario:"170,230,190",ponte:"230,200,160",trono:"190,150,230"};
+  const AMBP={cripta:["#b8c0e8",0.012,0.006,0],bosco:["#e8f88a",0.01,-0.008,1],fogne:["#b8d060",0.004,-0.02,1],miniere:["#ff9a3c",0.012,-0.05,1],gelo:["#ffffff",-0.02,0.06,0],cimitero:["#c8c0d8",0.01,0.02,0],fortezza:["#ff7a4a",0.01,-0.04,1],santuario:["#9bffb8",0.004,-0.02,1],ponte:["#e0c090",0.08,0.004,0],trono:["#c8a0ff",0.006,-0.02,1]};
+  let fogCv=null, fogBiome="", vigCv=null, vigKey="";
+  function mkFog(){ const cw=96,ch=40, c=document.createElement("canvas"); c.width=cw; c.height=ch; const x=c.getContext("2d"), im=x.createImageData(cw,ch), rgb=(FOGC[biome]||FOGC.cripta).split(",").map(Number);
+    const vn=(px,py)=>{ const ix=Math.floor(px),iy=Math.floor(py),fx=px-ix,fy=py-iy,h=(a,b)=>hsh(((a%12)+12)%12,((b%5)+5)%5,77), s=t=>t*t*(3-2*t); const a=h(ix,iy),b=h(ix+1,iy),c2=h(ix,iy+1),d=h(ix+1,iy+1); return (a+(b-a)*s(fx))*(1-s(fy))+(c2+(d-c2)*s(fx))*s(fy); };
+    for(let j=0;j<ch;j++) for(let i=0;i<cw;i++){ const n=vn(i/8,j/8)*0.65+vn(i/4,j/4)*0.35, a=Math.max(0,n-0.5)*2; const q=Math.floor(a*3.2)/3.2, k=(j*cw+i)*4, bay=((i&1)+(j&1)*2); im.data[k]=rgb[0]; im.data[k+1]=rgb[1]; im.data[k+2]=rgb[2]; im.data[k+3]=Math.round(Math.min(1,q+((bay===0&&a>0.1)?0.08:0))*85); }
+    x.putImageData(im,0,0); return c; }
+  const BGC={cripta:"#1a1e3a",bosco:"#18280f",fogne:"#222812",miniere:"#341a08",gelo:"#183048",cimitero:"#231a3c",fortezza:"#241a3a",santuario:"#123022",ponte:"#34200e",trono:"#2e1248"};
+  let bgCv=null, bgKey="";
+  function mkBg(){ const c=document.createElement("canvas"); c.width=cv.width; c.height=cv.height; const x=c.getContext("2d"); x.scale(cv.width/W,cv.height/H); const gr=x.createRadialGradient(W/2,H*0.52,0,W/2,H*0.52,Math.max(W,H)*0.72); gr.addColorStop(0,BGC[biome]||"#14101a"); gr.addColorStop(1,"#070504"); x.fillStyle=gr; x.fillRect(0,0,W,H);
+    const A=window.MRTAC_ART, im=A&&A.ok?A.get(biome==="cripta"?"tac_bg_cripta":"tac_bg_"+biome):null;
+    if(im){ x.imageSmoothingEnabled=true; x.imageSmoothingQuality="high"; const k=Math.max(W/im.width,H/im.height); const w=im.width*k, h=im.height*k; x.globalAlpha=0.9; x.drawImage(im,(W-w)/2,(H-h)/2,w,h); x.globalAlpha=1; x.fillStyle="rgba(7,5,4,.35)"; x.fillRect(0,0,W,H); }
+    return c; }
+  function mkVig(){ const c=document.createElement("canvas"); c.width=W; c.height=H; const x=c.getContext("2d"), vg=x.createRadialGradient(W/2,H/2,Math.min(W,H)*0.42,W/2,H/2,Math.max(W,H)*0.78); vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(7,5,4,.6)"); x.fillStyle=vg; x.fillRect(0,0,W,H); return c; }
+  function collectLights(){ lights=[]; if(!map||!tiles) return; for(let y=0;y<map.h;y++) for(let x=0;x<map.w;x++){ const t=tiles[y*map.w+x]; if(t&&t.light){ const p=proj(x,y,map.cells[y][x].z); lights.push({x:p.x+t.light.dx,y:p.y+t.light.dy,k:t.light.k,r:t.light.r,fl:t.light.fl,ph:(x*7+y*13)%17}); } } }
+  const shimmers=[];
+  let frErr=0;
+  function frame(now){
+    try{ frame0(now); frErr=0; }
+    catch(err){ frErr++; try{ console.error('[Mythrender] errore di disegno nella battaglia (ignorato)',err); }catch(_){}
+      raf=0; if(!st) return;
+      if(idleCb&&notify&&!animNeed()){ notify=false; const cb=idleCb; setTimeout(cb,0); }
+      if(frErr<40) raf=requestAnimationFrame(frame); }
+  }
+  function frame0(now){
+    raf=0; if(!st) return; now=performance.now(); if(last&&now-last<14){ raf=requestAnimationFrame(frame); return; } frames++; const dt=Math.min(50,now-(last||now)); last=now;
+    stepAnim(dt); if(!st) return;
+    cam.x+=(cam.tx-cam.x)*Math.min(1,dt/110); cam.y+=(cam.ty-cam.y)*Math.min(1,dt/110);
+    if(Math.abs(cam.tx-cam.x)<0.3) cam.x=cam.tx; if(Math.abs(cam.ty-cam.y)<0.3) cam.y=cam.ty;
+    for(const v of vis.values()){ if(v.flash>0) v.flash=Math.max(0,v.flash-dt/110); if(v.pt>0){ v.pt-=dt; if(v.pt<=0){ v.pp=0; } } if(v.gh>v.hp) v.gh=Math.max(v.hp,v.gh-Math.max(0.4,(v.gh-v.hp)*dt/240)); else if(v.gh<v.hp) v.gh=v.hp; }
+    if(shakeT>0){ shakeT-=dt; if(shakeT<=0) shake=0; }
+    for(let i=0;i<parts.n;i++){ if(!parts.on[i]) continue; const k=parts.kd[i]; parts.x[i]+=parts.vx[i]*dt/16; parts.y[i]+=parts.vy[i]*dt/16; parts.vy[i]+=GR[k]*dt/16; if(k===1||k===7) parts.vx[i]+=Math.sin(now/130+i)*0.012; parts.life[i]-=dt; if(parts.life[i]<=0) parts.on[i]=0; }
+    for(const f of floats) if(f.on){ f.t+=dt; if(f.t>DUR.float) f.on=0; }
+    for(const f of fxs) if(f.on){ f.t+=dt; if(f.t>=f.d) f.on=0; }
+    for(const l of dls) if(l.on){ l.t+=dt; if(l.t>=l.d) l.on=0; }
+    if(introT>=0){ introT+=dt; if(introT>(reduced?500:1500)) introT=-1; }
+    if(bannerT) bannerAge+=dt;
+    const amb_=ambientOn();
+    if(amb_){ for(let i=0;i<amb.n;i++){ amb.x[i]+=amb.vx[i]*dt/16*3; amb.y[i]+=amb.vy[i]*dt/16*3; if(amb.x[i]<-4) amb.x[i]=W+3; else if(amb.x[i]>W+4) amb.x[i]=-3; if(amb.y[i]<-4) amb.y[i]=H+3; else if(amb.y[i]>H+4) amb.y[i]=-3; }
+      auraT+=dt; if(auraT>=240){ auraT=0; st.units.forEach(u=>{ if(!u.alive||!u.status) return; const v=vis.get(u.id); if(!v||v.alpha<0.3) return; for(const k in u.status){ const a=AURA[k]; if(a){ const p=proj(v.x,v.y,v.z); emit(p.x,p.y-12,1,a[0],0.25,0.35,a[1]); } } }); } }
+    const t0=performance.now(); draw(now); drawOv(); const ms=performance.now()-t0; drawEma=drawEma*0.92+ms*0.08;
+    if(fxLevel==="full"&&autoOk&&drawEma>11){ if(++lowT>60){ autoOk=false; if(opt.onDegrade) try{ opt.onDegrade(); }catch(e){} } } else lowT=Math.max(0,lowT-1);
+    const an=animNeed();
+    if(!an&&idleCb&&notify){ notify=false; const cb=idleCb; setTimeout(cb,0); }
+    if(an) raf=requestAnimationFrame(frame);
+    else if(amb_&&!document.hidden){ last=now; tmr=setTimeout(()=>{ tmr=0; if(!raf&&st) raf=requestAnimationFrame(frame); },70); }
+    else last=0;
+  }
+  function animNeed(){
+    if(cur||q.length||shakeT>0||introT>=0) return true;
+    if(Math.abs(cam.tx-cam.x)>0.01||Math.abs(cam.ty-cam.y)>0.01) return true;
+    for(let i=0;i<parts.n;i++) if(parts.on[i]) return true;
+    for(const f of floats) if(f.on) return true;
+    for(const f of fxs) if(f.on) return true;
+    for(const l of dls) if(l.on) return true;
+    for(const v of vis.values()) if(v.flash>0||v.gh>v.hp||v.pt>0) return true;
+    if(bannerT&&bannerAge<1600) return true;
+    return false;
+  }
+  function ambientOn(){ return lvl()&&!reduced&&!document.hidden&&cv.isConnected!==false&&!!st; }
+  function wake(){ if(tmr){ clearTimeout(tmr); tmr=0; } if(!raf && cv.isConnected!==false && st){ raf=requestAnimationFrame(frame);} }
+  R.wake=wake; R.redraw=function(){ if(st&&map){ draw(0); drawOv(); } };
+  const onVis=()=>{ if(!document.hidden) wake(); };
+  document.addEventListener("visibilitychange",onVis);
+  R.setFx=function(l){ fxLevel=l==="low"?"low":"full"; if(l==="full") { autoOk=true; lowT=0; drawEma=0; } wake(); };
+  R.intro=function(label,sub){ introLabel=label||"Battaglia"; introSub=sub||""; introT=0; wake(); };
+  R.fxState=function(){ return {lvl:lvl(),ema:drawEma,amb:ambientOn(),reduced}; };
+  const order=[];
+  function plotLine(x0,y0,x1,y1,col,w){ g.fillStyle=col; const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))|0; for(let i=0;i<=n;i++){ const t=n?i/n:0; g.fillRect(Math.round(x0+(x1-x0)*t),Math.round(y0+(y1-y0)*t),w,w); } }
+
+  const HLC={8:["rgba(255,210,70,.26)","#ffd860"],9:["rgba(90,255,150,.30)","#7dffb0"],10:["rgba(120,150,255,.26)","#a8c0ff"],1:["rgba(70,170,255,.30)","#8fd0ff"],2:["rgba(255,184,70,.10)","#ffc860"],3:["rgba(255,70,50,.38)","#ff7a5c"],4:["rgba(255,60,40,.26)","#ff5a3c"],5:["rgba(160,30,40,.34)","#c84b4b"],6:["rgba(255,255,255,.16)","#ffffff"],7:["rgba(90,220,140,.24)","#8fe8b0"]};
+  const HLD={1:[],2:[2.4,1.6],3:[],4:[1.2,1.2],5:[3,1.4],7:[1.6,1.6],8:[],9:[1,1.6],10:[3,1.2]};
+  function drawHL(k,tx,y){ const A=window.MRTAC_ART; if(!(A&&A.ok)){ g.drawImage(HLS[k],tx,y); return; } const c=HLC[k]||HLC[6];
+    g.beginPath(); g.moveTo(tx+16,y+0.7); g.lineTo(tx+31.3,y+8); g.lineTo(tx+16,y+15.3); g.lineTo(tx+0.7,y+8); g.closePath(); g.fillStyle=c[0]; g.fill();
+    g.lineWidth=(k===3||k===4||k===6)?1.1:0.8; g.strokeStyle=c[1]; g.setLineDash(HLD[k]||[]); g.stroke(); g.setLineDash([]);
+    if(k===3||k===4){ g.beginPath(); g.moveTo(tx+12,y+6); g.lineTo(tx+20,y+10); g.moveTo(tx+20,y+6); g.lineTo(tx+12,y+10); g.lineWidth=0.9; g.stroke(); } }
+  function drawFx(ox,oy){
+    for(const f of fxs){ if(!f.on) continue; const k=f.t/f.d, X=ox+f.x, Y=oy+f.y; g.globalAlpha=Math.max(0,Math.min(1,(1-k)*1.2));
+      if(f.k==="ring"){ const r=f.a+(f.b-f.a)*(1-(1-k)*(1-k)), n=Math.max(12,Math.round(Math.abs(r)*2.4)); g.fillStyle=f.col; for(let i=0;i<n;i++){ const a=i/n*6.283; g.fillRect(Math.round(X+Math.cos(a)*r),Math.round(Y+Math.sin(a)*r*0.5),1,1); } g.fillStyle=f.col2; for(let i=0;i<n;i+=3){ const a=i/n*6.283; g.fillRect(Math.round(X+Math.cos(a)*r),Math.round(Y-1+Math.sin(a)*r*0.5),1,1); } }
+      else if(f.k==="slash"){ const R0=f.a, sw=Math.min(1,k*2.6); const cx2=X-Math.cos(f.ang)*R0*0.5, cy2=Y-Math.sin(f.ang)*R0*0.35; for(let s=-1.15;s<=1.15;s+=0.09){ if((s+1.15)/2.3>sw) break; const th=f.ang+s, px_=cx2+Math.cos(th)*R0, py_=cy2+Math.sin(th)*R0*0.7; g.fillStyle=f.col; g.fillRect(Math.round(px_),Math.round(py_),2,2); g.fillStyle=f.col2; g.fillRect(Math.round(cx2+Math.cos(th)*(R0-1)),Math.round(cy2+Math.sin(th)*(R0-1)*0.7),1,1); } }
+      else if(f.k==="bolt"){ if(f.t<f.d*0.7||((f.t/30)|0)%2===0){ let px_=X+((f.a&7)-3), py_=Y-72; const segs=8; for(let i=1;i<=segs;i++){ const nx=i===segs?X:X+(hsh(f.a,i,3)-0.5)*14*(1-i/segs), ny=Y-72+(72*i/segs); plotLine(px_-1,py_,nx-1,ny,f.col,3); plotLine(px_,py_,nx,ny,f.col2,1); px_=nx; py_=ny; } } }
+      else if(f.k==="pillar"){ const hh=f.b*Math.min(1,k*5), w=f.a; g.fillStyle=f.col; g.globalAlpha=(1-k)*0.3; g.fillRect(Math.round(X-w/2),Math.round(Y-hh),w,hh); g.globalAlpha=(1-k)*0.55; g.fillStyle=f.col2; g.fillRect(Math.round(X-w/4),Math.round(Y-hh),Math.max(1,w>>1),hh); }
+      else if(f.k==="spikes"){ for(let i=0;i<4;i++){ const bx=Math.round(X+(i-1.5)*5), hh=Math.round(f.a*Math.min(1,k*3.5)*(1-Math.max(0,k-0.5)*1.2)); if(hh<1) continue; g.fillStyle=f.col; g.fillRect(bx-1,Math.round(Y)-hh,3,hh); g.fillStyle=f.col2; g.fillRect(bx,Math.round(Y)-hh-1,1,2); } }
+    }
+    g.globalAlpha=1;
+  }
+  function drawParts(ox,oy){
+    for(let i=0;i<parts.n;i++){ if(!parts.on[i]) continue; const l=parts.life[i]/parts.max[i], X=Math.round(ox+parts.x[i]), Y=Math.round(oy+parts.y[i]), k=parts.kd[i], s=parts.sz[i]; g.fillStyle=parts.col[i];
+      if(k===2){ g.globalAlpha=l*0.45; const z=s+Math.round((1-l)*2); g.fillRect(X,Y,z,z); }
+      else if(k===5){ g.globalAlpha=Math.min(1,l*1.6); if(l>0.35){ g.fillRect(X-1,Y,3,1); g.fillRect(X,Y-1,1,3); } else g.fillRect(X,Y,1,1); }
+      else if(k===4){ g.globalAlpha=Math.min(1,l*1.6); g.fillRect(X-1,Y,3,1); g.fillRect(X,Y-1,1,3); }
+      else if(k===3){ g.globalAlpha=Math.min(1,l*1.5); g.fillRect(X,Y,1,2); g.fillRect(X+1,Y+1,1,1); }
+      else if(k===6){ g.globalAlpha=Math.min(1,l*1.5); g.fillRect(X,Y,1,2); }
+      else if(k===7){ g.globalAlpha=Math.min(1,l*1.5); g.fillRect(X,Y,2,1); g.fillRect(X+1,Y+1,1,1); }
+      else if(k===8){ g.globalAlpha=Math.min(1,l*1.4); g.fillRect(X,Y,2,2); g.fillRect(X+2,Y+1,1,1); }
+      else if(k===1){ g.globalAlpha=Math.min(1,l*1.8); g.fillRect(X,Y,s,s); if(l<0.4){ g.fillStyle="#7a1a12"; g.fillRect(X,Y,1,1); } }
+      else { g.globalAlpha=Math.max(0,l); g.fillRect(X,Y,s,s); } }
+    g.globalAlpha=1;
+  }
+  function draw(now){
+    const sxo=(shake&&!reduced)?Math.round((Math.random()-0.5)*2*shake):0, syo=(shake&&!reduced)?Math.round((Math.random()-0.5)*2*shake):0;
+    g.setTransform(cv.width/W,0,0,cv.height/H,0,0); g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high";
+    const _pk=biome+W+"x"+H+"|"+cv.width+(window.MRTAC_ART&&window.MRTAC_ART.ok?"p"+(window.MRTAC_ART.biomeReady(biome)?"b":""):"");
+    if(!bgCv||bgKey!==_pk){ bgCv=mkBg(); bgKey=_pk; } g.drawImage(bgCv,0,0,W,H); g.imageSmoothingEnabled=false;
+    const ccx=Math.round(cam.x)-sxo, ccy=Math.round(cam.y)-syo, ox=W/2-ccx, oy=H/2-ccy, fl=!reduced;
+    order.length=0; trapMap.clear(); (st.traps||[]).forEach(t=>trapMap.set(t.x+","+t.y,t.team));
+    st.units.forEach(u=>{ let v=vis.get(u.id); if(!v){ R.syncUnit(u); v=vis.get(u.id); v.alpha=0; } if(v.alpha>0.01||(u.crystal&&!u.alive&&!u.gone)) order.push(u); });
+    order.sort((a,b)=>{const va=vis.get(a.id),vb=vis.get(b.id);return (va.y+va.x)*0+rdep(va.x,va.y)-rdep(vb.x,vb.y)||va.z-vb.z;});
+    let ui=0; const rw=rot%2?map.h:map.w, rh=rot%2?map.w:map.h, nd=rw+rh-1, ph=(now/210)|0;
+    for(let d=0;d<nd;d++){
+      for(let X=Math.max(0,d-rh+1);X<=Math.min(rw-1,d);X++){
+        const Y=d-X, x=ux(X,Y), y=uy(X,Y), c=map.cells[y][x], t=tiles[y*map.w+x], p=proj(x,y,c.z);
+        const tx=Math.round(ox+p.x)-16, ty=Math.round(oy+p.y)-t.up;
+        if(tx>W||tx<-40||ty>H||ty<-80-OBJ_UP) continue;
+        if(t.hr){ g.imageSmoothingEnabled=true; g.drawImage(t.cv,tx,ty,32,t.cv.height/t.hr); g.imageSmoothingEnabled=false; } else g.drawImage(t.cv,tx,ty);
+        if(t.shim&&fl&&now){ const sd=t.seed; g.fillStyle=t.shim===2?"#ffd36a":"#d8f4ff"; g.globalAlpha=0.6; for(let i=0;i<3;i++){ const q=(ph+sd+i*5)%9; if(q<3){ const yy=ty+t.up-5+((sd*(i+3))%9)-4, xx=tx+9+((sd*(i+7))%15)-2+((i*7)%5); g.fillRect(xx,yy+((q===1)?0:1),q===1?4:2,1); } } g.globalAlpha=1; }
+        const mk0=marks.size&&marks.get(x+","+y); if(mk0) drawHL(mk0,tx,ty+t.up-8);
+        const k=hl.get(x+","+y); if(k) drawHL(k,tx,ty+t.up-8);
+        if(castFx&&castFx.a>0&&castFx.set.has(x+","+y)){ g.globalAlpha=castFx.a*0.9; drawHL(castFx.hostile?4:7,tx,ty+t.up-8); g.globalAlpha=1; }
+        if(trapMap.size&&trapMap.has(x+","+y)){ const ty2=ty+t.up-8; g.fillStyle="#0b0706"; g.fillRect(tx+11,ty2+5,10,6); g.fillStyle=trapMap.get(x+","+y)==="a"?"#7fd06a":"#e0553c"; g.fillRect(tx+12,ty2+6,8,1); g.fillRect(tx+12,ty2+9,8,1); g.fillRect(tx+15,ty2+5,2,6); }
+        if(cursor&&cursor.x===x&&cursor.y===y){ drawHL(6,tx,ty+t.up-8); }
+      }
+      while(ui<order.length){ const v=vis.get(order[ui].id); if(Math.ceil(rdep(v.x,v.y)-1e-6)>d) break; drawUnit(order[ui],v,now); ui++; }
+    }
+    while(ui<order.length){ drawUnit(order[ui],vis.get(order[ui].id),now); ui++; }
+    { const gids=[]; if(marker) gids.push(marker); if(cursor){ const cu=C.tacAt(st,cursor.x,cursor.y); if(cu&&cu.id!==marker) gids.push(cu.id); }
+      gids.forEach(id=>{ const mu=order.find(u=>u.id===id); const mv=mu&&vis.get(id); if(!mu||!mv||!mu.alive||mv.alpha<0.3) return; const md=rdep(mv.x,mv.y), mp=proj(mv.x,mv.y,mv.z);
+        const occ=order.some(o=>{ if(o===mu||!o.alive) return false; const w=vis.get(o.id); if(!w||w.alpha<0.3||rdep(w.x,w.y)<=md) return false; const op=proj(w.x,w.y,w.z); const dy=op.y-mp.y; return Math.abs(op.x-mp.x)<=19&&dy>=0&&dy<=46; });
+        if(occ){ const a0=mv.alpha; mv.alpha=a0*0.55; try{ drawUnit(mu,mv,now); }finally{ mv.alpha=a0; } } }); }
+    /* torce: fiamme animate sulle colonne */
+    if(fl&&now) for(const L of lights){ if(!L.fl) continue; const X=Math.round(ox+L.x), Y=Math.round(oy+L.y); if(X<-4||X>W+4||Y<-6||Y>H+6) continue; const f=(((now/85)|0)+L.ph)%3; g.fillStyle="#ff7a2a"; g.fillRect(X-1,Y-1,3,3); g.fillStyle="#ffd36a"; g.fillRect(X,Y-(f===1?3:2),1,3); g.fillStyle="#fff2b0"; g.fillRect(X,Y,1,1); if(f===2){ g.fillStyle="#ff9a3c"; g.fillRect(X+1,Y-3,1,1); } }
+    /* proiettile con scia */
+    if(cur&&cur.proj){ const X=Math.round(ox+cur.px), Y=Math.round(oy+cur.py), c0=cur.e.elem==="fiamma"?"#ff7a2a":cur.e.elem==="ombra"?"#a070e8":cur.e.elem==="gelo"?"#bdefff":cur.e.elem==="fulmine"?"#ffe85a":"#f3ead4"; g.fillStyle=c0; g.globalAlpha=0.35; g.fillRect(X-4,Y,2,1); g.fillRect(X-2,Y,2,1); g.globalAlpha=1; g.fillRect(X-1,Y,3,1); g.fillRect(X,Y-1,1,3); if(cur.e.kind==="magic"||cur.e.t==="cast"){g.fillStyle="#fff";g.fillRect(X,Y,1,1);} }
+    /* ambiente: moltiplicazione di bioma, nebbia, luci */
+    g.globalCompositeOperation="multiply"; g.fillStyle=AMBC[biome]||"#ffffff"; g.fillRect(0,0,W,H); g.globalCompositeOperation="source-over";
+    const full=lvl();
+    if(full&&!reduced&&now){ if(!fogCv||fogBiome!==biome){ fogCv=mkFog(); fogBiome=biome; } const bb=bounds(); g.save(); g.beginPath(); g.rect(Math.round(ox+bb.x0),Math.round(oy+bb.y0+10),Math.round(bb.x1-bb.x0),Math.round(bb.y1-bb.y0-10)); g.clip(); g.imageSmoothingEnabled=true; g.globalAlpha=0.3; const fw=192, ofx=-((now/70)%fw), ofy=-((now/260)%80); for(let yy=H*0.3-20+ofy*0.2;yy<H;yy+=80) for(let xx=ofx;xx<W;xx+=fw) g.drawImage(fogCv,Math.round(xx),Math.round(yy),fw,80); g.globalAlpha=1; g.imageSmoothingEnabled=false; g.restore(); }
+    g.globalCompositeOperation="lighter"; g.imageSmoothingEnabled=true;
+    if(full){ for(const L of lights){ const X=ox+L.x, Y=oy+L.y, r0=L.r; if(X<-r0||X>W+r0||Y<-r0||Y>H+r0) continue; const fk=(fl&&now)?(1+0.08*Math.sin(now/90+L.ph)+0.05*Math.sin(now/37+L.ph*2)):1; const r=r0*fk; g.globalAlpha=L.k==="lava"?0.38:L.k==="amber"?0.7:0.75; g.drawImage(lightSpr(L.k),Math.round(X-r),Math.round(Y-r),Math.round(r*2),Math.round(r*2)); } g.globalAlpha=1;
+      if(marker!=null){ const mv=vis.get(marker); if(mv){ const p=proj(mv.x,mv.y,mv.z); g.globalAlpha=0.55; g.drawImage(lightSpr("amber"),Math.round(ox+p.x-30),Math.round(oy+p.y-40),60,60); g.globalAlpha=1; } } }
+    for(const l of dls){ if(!l.on) continue; const k=l.t/l.d, a=Math.max(0,(k<0.15?k/0.15:1-(k-0.15)/0.85))*l.a; if(a<=0) continue; const r=l.r*(0.8+0.3*k); g.globalAlpha=a; g.drawImage(lightSpr(l.k),Math.round(ox+l.x-r),Math.round(oy+l.y-r),Math.round(r*2),Math.round(r*2)); }
+    g.globalAlpha=1; g.globalCompositeOperation="source-over"; g.imageSmoothingEnabled=false;
+    drawFx(ox,oy); drawParts(ox,oy);
+    if(full&&!reduced&&now){ const ap=AMBP[biome]||AMBP.cripta; g.fillStyle=ap[0]; for(let i=0;i<amb.n;i++){ const tw=ap[3]?(0.35+0.65*Math.max(0,Math.sin(now/400+amb.ph[i]))):0.6; g.globalAlpha=tw*0.8; g.fillRect(Math.round(amb.x[i]),Math.round(amb.y[i]),1,1); } g.globalAlpha=1; }
+    if(!vigCv||vigKey!==W+"x"+H){ vigCv=mkVig(); vigKey=W+"x"+H; } g.imageSmoothingEnabled=true; g.drawImage(vigCv,0,0); g.imageSmoothingEnabled=false;
+    for(const f of floats){ if(!f.on) continue; const k=f.t/DUR.float, ez=1-(1-Math.min(1,k*1.6))*(1-Math.min(1,k*1.6)), yy=Math.round(oy+f.y-ez*14), sc=(k<0.14&&f.sc<3)?f.sc+1:f.sc, xx=Math.round(ox+f.x-(f.s.length*2*sc)); g.globalAlpha=k>0.8?Math.max(0,1-(k-0.8)*5):1; if(f.crit&&((f.t/50)|0)%2===0&&k<0.3) g.globalAlpha=0.8; textO(g,f.s,xx,yy,f.col,sc); } g.globalAlpha=1;
+  }
+  function drawOv(){
+    const ovNeed=!!((pathLine&&pathLine.length)||(facingArrows&&facingArrows.length)||(badges&&badges.length)||(cursor&&tileTip)||showZ||bannerT||introT>=0); if(!ovNeed&&!ovDirty) return; ovDirty=ovNeed;
+    og.setTransform(dpr,0,0,dpr,0,0); og.clearRect(0,0,cssW,cssH);
+    const L=parseFloat(cv.style.left)||0,T=parseFloat(cv.style.top)||0;
+    const toCss=(wx,wy)=>({x:L+(W/2+wx-Math.round(cam.x))*S,y:T+(H/2+wy-Math.round(cam.y))*S});
+    if(showZ&&map&&st){ const act=st.units.find(u=>u.id===st.active); const az=act?cellZ(act.x,act.y):null; og.font="700 "+Math.max(9,Math.round(S*5))+"px 'Work Sans',sans-serif"; og.textAlign="center"; og.textBaseline="middle";
+      for(let yy=0;yy<map.h;yy++)for(let xx=0;xx<map.w;xx++){ const cc=map.cells[yy][xx]; if(!cc||(cc.terrain&&cc.terrain.block&&cc.terrain.id!=="colonna")) continue; const q2=proj(xx,yy,cc.z), c=toCss(q2.x,q2.y); if(c.x<-20||c.y<-20||c.x>cssW+20||c.y>cssH+20) continue;
+        const dz=az==null?0:cc.z-az; og.lineWidth=3; og.strokeStyle="rgba(7,5,4,.9)"; og.fillStyle=az==null||dz===0?"#e9dcc2":(dz>0?"#ffb36a":"#8fd0ff"); const t=String(cc.z); og.strokeText(t,c.x,c.y); og.fillText(t,c.x,c.y); }
+      og.textAlign="start"; og.textBaseline="alphabetic"; }
+    if(pathLine&&pathLine.length){ const pts=pathLine.map(c=>{ const q2=proj(c[0],c[1],cellZ(c[0],c[1])); return toCss(q2.x,q2.y); });
+      og.lineJoin="round"; og.lineCap="round";
+      og.strokeStyle="rgba(8,4,3,.9)"; og.lineWidth=Math.max(4,S*2+1); og.beginPath(); pts.forEach((c,i)=>i?og.lineTo(c.x,c.y):og.moveTo(c.x,c.y)); og.stroke();
+      og.strokeStyle="#bfe6ff"; og.lineWidth=Math.max(2,S); og.setLineDash([S*3,S*2]); og.beginPath(); pts.forEach((c,i)=>i?og.lineTo(c.x,c.y):og.moveTo(c.x,c.y)); og.stroke(); og.setLineDash([]);
+      pts.forEach((c,i)=>{ if(i===0) return; og.fillStyle=i===pts.length-1?"#fff":"#8fd0ff"; og.strokeStyle="#0b0706"; og.lineWidth=2; og.beginPath(); og.arc(c.x,c.y,i===pts.length-1?S*2.4:S*1.2,0,6.283); og.fill(); og.stroke(); }); }
+    if(facingArrows){ facingArrows.forEach(a=>{ const q2=proj(a.x,a.y,cellZ(a.x,a.y)), cc=toCss(q2.x,q2.y); og.save(); og.translate(cc.x,cc.y); og.fillStyle=a.on?"#ffd36a":"rgba(233,220,194,.85)"; og.strokeStyle="#0b0706"; og.lineWidth=2; const s=7*S/2; og.beginPath(); og.moveTo(a.dx*s*1.6,a.dy*s*1.6*0.5); og.lineTo(a.dx*s*0.4-a.dy*s*0.6,(a.dy*s*0.4+a.dx*s*0.6)*0.5); og.lineTo(a.dx*s*0.4+a.dy*s*0.6,(a.dy*s*0.4-a.dx*s*0.6)*0.5); og.closePath(); og.fill(); og.stroke(); og.restore(); }); }
+
+    if(badges){ const PAL={void:"#090A0D",obs:"#14161B",gold:"#B69A62",gold2:"#D9BC7E",bone:"#D8CFBD",ember:"#C16B37",ok:"#6D9876",err:"#C45C54",mag:"#8876B8",info:"#7194B5"};
+      og.textAlign="center"; og.textBaseline="middle";
+      badges.forEach(bd=>{ const v=vis.get(bd.id); if(!v||v.alpha<0.2) return; const q2=proj(v.x,v.y,v.z), c=toCss(q2.x+v.ox,q2.y+v.oy-v.jump-(bd.up||50));
+        const l1=bd.l1||"", l2=bd.l2||"", l3=bd.l3||""; const f1="700 "+(bd.sel?14:12)+"px 'Work Sans',sans-serif", f2="600 11px 'Work Sans',sans-serif", f3="700 9px 'Work Sans',sans-serif";
+        og.font=f1; let w=og.measureText(l1).width; og.font=f2; w=Math.max(w,og.measureText(l2).width); if(l3){ og.font=f3; w=Math.max(w,og.measureText(l3).width+8); }
+        w=Math.ceil(w+14); const h=(l3?44:l2?32:20); let x=Math.max(w/2+2,Math.min(cssW-w/2-2,c.x)), y=Math.max(h+6,c.y);
+        const col=bd.kind==="heal"?PAL.ok:bd.lethal?PAL.err:bd.sel?PAL.gold2:PAL.gold;
+        og.save(); og.shadowColor="rgba(0,0,0,.55)"; og.shadowBlur=6; og.fillStyle="rgba(9,10,13,"+(bd.sel?0.95:0.86)+")";
+        og.beginPath(); og.moveTo(x-w/2+4,y-h); og.lineTo(x+w/2-4,y-h); og.quadraticCurveTo(x+w/2,y-h,x+w/2,y-h+4); og.lineTo(x+w/2,y-4); og.quadraticCurveTo(x+w/2,y,x+w/2-4,y); og.lineTo(c.x+5>x+w/2-6?x+w/2-6:c.x+5,y); og.lineTo(Math.max(x-w/2+6,Math.min(x+w/2-6,c.x)),y+5); og.lineTo(Math.max(x-w/2+6,c.x-5),y); og.lineTo(x-w/2+4,y); og.quadraticCurveTo(x-w/2,y,x-w/2,y-4); og.lineTo(x-w/2,y-h+4); og.quadraticCurveTo(x-w/2,y-h,x-w/2+4,y-h); og.closePath(); og.fill(); og.shadowBlur=0;
+        og.lineWidth=bd.sel?2:1.2; og.strokeStyle=col; og.stroke(); og.restore();
+        let ty=y-h+(l3?9:l2?10:10);
+        og.font=f1; og.fillStyle=bd.kind==="heal"?PAL.ok:(bd.pct==null?PAL.bone:bd.pct>=70?PAL.ok:bd.pct>=40?PAL.gold2:PAL.ember); og.fillText(l1,x,ty);
+        if(l2){ ty+=(bd.sel?15:14); og.font=f2; og.fillStyle=bd.lethal?PAL.err:PAL.bone; og.fillText(l2,x,ty); }
+        if(l3){ ty+=12; og.font=f3; og.fillStyle=bd.tagCol||PAL.info; og.fillText(l3,x,ty); } }); }
+
+    if(cursor&&tileTip&&map&&st&&cursor.x>=0&&cursor.y>=0&&cursor.x<map.w&&cursor.y<map.h){ const cc=map.cells[cursor.y][cursor.x]; if(cc){ const ec=effCell(cursor.x,cursor.y), ter=(ec.terrain&&ec.terrain.name)||""; const act=st.units.find(u=>u.id===st.active); const dz=act?cc.z-cellZ(act.x,act.y):0;
+      const hasB=badges&&badges.some(b=>{ const u=st.units.find(x=>x.id===b.id); return u&&u.x===cursor.x&&u.y===cursor.y; });
+      if(!hasB){ const q2=proj(cursor.x,cursor.y,cc.z), c=toCss(q2.x,q2.y+9); const t="Quota "+cc.z+(act&&dz?(" ("+(dz>0?"+":"")+dz+")"):"")+(ter?" · "+ter:"");
+        og.font="600 10.5px 'Work Sans',sans-serif"; og.textAlign="center"; og.textBaseline="middle"; const w=Math.ceil(og.measureText(t).width+12), x=Math.max(w/2+2,Math.min(cssW-w/2-2,c.x)), y=Math.max(10,Math.min(cssH-10,c.y));
+        og.fillStyle="rgba(9,10,13,.82)"; og.strokeStyle="rgba(182,154,98,.8)"; og.lineWidth=1; og.beginPath(); og.rect(x-w/2,y-8,w,16); og.fill(); og.stroke(); og.fillStyle="#D8CFBD"; og.fillText(t,x,y+0.5); } } }
+    if(bannerT){ const vic=bannerT==="victory", age=bannerAge, e1=Math.min(1,age/320), ease=1-(1-e1)*(1-e1), hh=34*ease*2;
+      og.fillStyle="rgba(7,5,4,"+(0.5*ease)+")"; og.fillRect(0,0,cssW,cssH);
+      const gr=og.createLinearGradient(0,cssH/2-hh/2,0,cssH/2+hh/2); gr.addColorStop(0,"rgba(7,5,4,.1)"); gr.addColorStop(0.5,vic?"rgba(58,30,12,.92)":"rgba(40,8,8,.92)"); gr.addColorStop(1,"rgba(7,5,4,.1)"); og.fillStyle=gr; og.fillRect(0,cssH/2-hh/2,cssW,hh);
+      if(ease>0.6){ og.fillStyle=vic?"#e0b46a":"#a8321f"; og.fillRect(cssW*(1-ease)/2,cssH/2-hh/2,cssW*ease,2); og.fillRect(cssW*(1-ease)/2,cssH/2+hh/2-2,cssW*ease,2); }
+      og.globalAlpha=Math.min(1,Math.max(0,(age-120)/260)); og.fillStyle=vic?"#e0b46a":"#e0553c"; og.shadowColor=vic?"rgba(255,180,60,.8)":"rgba(255,40,20,.7)"; og.shadowBlur=14; og.font="700 "+Math.round(Math.min(36,cssW/10))+"px Cinzel, serif"; og.textAlign="center"; og.textBaseline="middle"; og.fillText(vic?"VITTORIA":"SCONFITTA",cssW/2,cssH/2+1); og.shadowBlur=0; og.globalAlpha=1;
+      const fa=Math.max(0,Math.min(1,(age-950)/450)); if(fa>0){ og.fillStyle="rgba(7,5,4,"+fa+")"; og.fillRect(0,0,cssW,cssH); } }
+    if(introT>=0){ const D=reduced?500:1500, k=Math.min(1,introT/D);
+      if(reduced){ og.fillStyle="rgba(7,5,4,"+(1-k)+")"; og.fillRect(0,0,cssW,cssH); }
+      else { const ke=Math.min(1,introT/900), ez=1-Math.pow(1-ke,3), rr=ez*Math.hypot(cssW,cssH)*0.62;
+        og.fillStyle="#070504"; og.beginPath(); og.rect(0,0,cssW,cssH); og.arc(cssW/2,cssH/2,Math.max(0.1,rr),0,6.283,true); og.fill("evenodd");
+        const bh=Math.round(cssH*0.1*(1-Math.max(0,(introT-1000)/500))); og.fillStyle="#070504"; og.fillRect(0,0,cssW,bh); og.fillRect(0,cssH-bh,cssW,bh);
+        const ta=introT<260?introT/260:introT>1050?Math.max(0,1-(introT-1050)/450):1; if(ta>0){ og.globalAlpha=ta; og.textAlign="center"; og.textBaseline="middle"; og.fillStyle="#e0b46a"; og.shadowColor="rgba(255,150,40,.7)"; og.shadowBlur=12; let fs0=Math.round(Math.min(30,cssW/12)); const tl=String(introLabel).toUpperCase(), maxW=Math.max(180,cssW-116); og.font="700 "+fs0+"px Cinzel, serif"; let lns=[tl];
+        if(og.measureText(tl).width>maxW){ const ws=tl.split(" "); let bi=1,bd=1e9; for(let i=1;i<ws.length;i++){ const d=Math.abs(og.measureText(ws.slice(0,i).join(" ")).width-og.measureText(ws.slice(i).join(" ")).width); if(d<bd){ bd=d; bi=i; } } if(ws.length>1) lns=[ws.slice(0,bi).join(" "),ws.slice(bi).join(" ")]; while(fs0>13&&lns.some(l=>og.measureText(l).width>maxW)){ fs0--; og.font="700 "+fs0+"px Cinzel, serif"; } }
+        const ex=(lns.length-1)*fs0*0.6; lns.forEach((l,i)=>og.fillText(l,cssW/2,cssH*0.42+(i-(lns.length-1)/2)*fs0*1.15)); og.shadowBlur=0; if(introSub){ og.fillStyle="#d8c8a0"; og.font="600 "+Math.round(Math.min(15,cssW/26))+"px 'Work Sans', sans-serif"; og.fillText(introSub,cssW/2,cssH*0.42+ex+Math.min(34,cssW/10)); } og.fillStyle="#8a6638"; const lw=Math.min(cssW*0.5,220)*ez; og.fillRect(cssW/2-lw/2,cssH*0.42+ex+Math.min(52,cssW/7.5),lw,2); og.globalAlpha=1; } } }
+  }
+  R.clearBanner=function(){ bannerT=null; };
+  R.destroy=function(){ try{ window.MRTAC_ART&&window.MRTAC_ART.off(R.artReady); }catch(e){} if(raf) cancelAnimationFrame(raf); raf=0; if(tmr) clearTimeout(tmr); tmr=0; document.removeEventListener("visibilitychange",onVis); st=null; try{cv.remove();ov.remove();}catch(e){} };
+  R.cv=cv; R.ov=ov; R.proj=proj; R.cam=cam; R.stats=function(){return {S,W,H,raf:!!raf,q:q.length,cur:!!cur,fx:lvl(),ema:drawEma,frames};};
+  return R;
+}
+return {create, GL};
+})();
+
+/* =====================  UI + integrazione: Battaglia Tattica  ===================== */
+/* =====================  SFX sintetizzati (WebAudio, nessun file, nessuna musica)  ===================== */
+var MRTAC_SFX=(function(){
+"use strict";
+let ctx=null, master=null, nbuf=null, last={};
+function cfg(){ const r=(typeof STATE!=="undefined"&&STATE&&STATE.rpg)||{}, t=r.tfx||{}; return {on:r.sfxOn!==false&&t.sfx!==false, vol:(typeof t.vol==="number"?Math.max(0,Math.min(1,t.vol)):0.7)}; }
+/* il contesto audio nasce SOLO dentro un gesto dell'utente */
+function unlock(){
+  try{
+    if(!ctx){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return false; ctx=new AC();
+      const comp=ctx.createDynamicsCompressor(); master=ctx.createGain(); master.connect(comp); comp.connect(ctx.destination);
+      const n=ctx.sampleRate>>1; nbuf=ctx.createBuffer(1,n,ctx.sampleRate); const d=nbuf.getChannelData(0); let s=12345; for(let i=0;i<n;i++){ s=(s*1664525+1013904223)>>>0; d[i]=(s/2147483648)-1; } }
+    if(ctx.state==="suspended") ctx.resume();
+    return true;
+  }catch(e){ return false; }
+}
+function ready(){ return !!ctx&&ctx.state==="running"; }
+function tone(f0,f1,dur,o){ o=o||{}; const t=ctx.currentTime+(o.d||0), os=ctx.createOscillator(); os.type=o.type||"sine"; os.frequency.setValueAtTime(f0,t); if(f1&&f1!==f0) os.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
+  const g=ctx.createGain(), v=o.v||0.25; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v,t+(o.a||0.004)); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  let n=os; if(o.lp){ const f=ctx.createBiquadFilter(); f.type="lowpass"; f.frequency.value=o.lp; n.connect(f); n=f; } if(o.hp){ const f=ctx.createBiquadFilter(); f.type="highpass"; f.frequency.value=o.hp; n.connect(f); n=f; }
+  n.connect(g); g.connect(master); os.start(t); os.stop(t+dur+0.05); }
+function noise(dur,o){ o=o||{}; const t=ctx.currentTime+(o.d||0), src=ctx.createBufferSource(); src.buffer=nbuf; src.loop=true; const f=ctx.createBiquadFilter(); f.type=o.ft||"bandpass"; f.frequency.setValueAtTime(o.f0||1200,t); if(o.f1) f.frequency.exponentialRampToValueAtTime(Math.max(40,o.f1),t+dur); f.Q.value=o.q||1;
+  const g=ctx.createGain(), v=o.v||0.2; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v,t+(o.a||0.004)); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); src.connect(f); f.connect(g); g.connect(master); src.start(t,Math.random()*0.4); src.stop(t+dur+0.05); }
+const N=(f,d,v)=>tone(f,f,d,{v:v||0.2,type:"triangle",a:0.01});
+const SND={
+  ui(){ tone(1100,800,0.04,{v:0.12}); },
+  ok(){ tone(520,1040,0.15,{v:0.18,a:0.005}); },
+  cancel(){ tone(500,300,0.12,{v:0.14,type:"triangle"}); },
+  step(){ noise(0.1,{ft:"lowpass",f0:500,v:0.22}); tone(100,55,0.1,{v:0.18}); },
+  swing(){ noise(0.16,{ft:"bandpass",f0:600,f1:2400,q:2,v:0.12}); },
+  hit(){ tone(750,110,0.18,{type:"sawtooth",v:0.2,lp:2600}); noise(0.12,{ft:"bandpass",f0:1800,v:0.2}); tone(90,50,0.16,{v:0.28}); },
+  crit(){ tone(1100,90,0.32,{type:"sawtooth",v:0.24,lp:3000}); tone(180,60,0.3,{type:"square",v:0.12,lp:900}); noise(0.2,{ft:"bandpass",f0:2200,v:0.24}); tone(70,40,0.3,{v:0.34}); },
+  miss(){ tone(650,180,0.19,{type:"triangle",v:0.12,hp:500}); noise(0.17,{ft:"bandpass",f0:1200,f1:500,q:1.4,v:0.1}); },
+  arrow(){ tone(1200,350,0.15,{type:"triangle",v:0.13}); noise(0.1,{ft:"highpass",f0:3000,v:0.07}); },
+  cast_fisico(){ tone(300,600,0.16,{type:"triangle",v:0.12}); },
+  cast_fiamma(){ noise(0.35,{ft:"lowpass",f0:900,f1:300,v:0.26}); tone(180,70,0.35,{type:"sawtooth",v:0.14,lp:700}); },
+  cast_gelo(){ tone(1800,650,0.42,{v:0.12,hp:700}); tone(900,900,0.3,{type:"triangle",v:0.08,d:0.04}); tone(2400,1500,0.2,{v:0.06,d:0.1}); },
+  cast_fulmine(){ tone(1400,100,0.24,{type:"square",v:0.12,lp:3500}); noise(0.24,{ft:"highpass",f0:1500,f1:5000,v:0.28}); tone(60,35,0.3,{v:0.3,d:0.04}); },
+  cast_marea(){ noise(0.4,{ft:"bandpass",f0:400,f1:1300,q:2,v:0.18}); tone(300,520,0.35,{v:0.1}); },
+  cast_radice(){ noise(0.35,{ft:"lowpass",f0:500,f1:900,v:0.2}); tone(110,160,0.3,{type:"triangle",v:0.16}); },
+  cast_ombra(){ tone(420,110,0.5,{type:"sawtooth",v:0.12,lp:900}); noise(0.4,{ft:"lowpass",f0:700,f1:200,v:0.16}); },
+  cast_morte(){ tone(300,70,0.55,{type:"sawtooth",v:0.12,lp:800}); noise(0.4,{ft:"lowpass",f0:600,f1:150,v:0.14}); },
+  cast_luce(){ tone(660,990,0.3,{v:0.14}); tone(990,1320,0.3,{v:0.1,d:0.07}); tone(1320,1760,0.25,{v:0.07,d:0.14}); },
+  heal(){ tone(440,880,0.28,{v:0.14,a:0.04}); tone(880,660,0.3,{v:0.12,d:0.2,a:0.04}); tone(1320,1320,0.2,{v:0.05,d:0.1}); },
+  buff(){ tone(330,990,0.38,{type:"triangle",v:0.14,a:0.035}); tone(660,1320,0.3,{v:0.06,d:0.08}); },
+  debuff(){ tone(520,200,0.3,{type:"triangle",v:0.14}); tone(260,150,0.25,{type:"square",v:0.05,lp:700,d:0.05}); },
+  ko(){ tone(220,35,0.48,{type:"sawtooth",v:0.24,lp:600}); noise(0.3,{ft:"lowpass",f0:500,f1:120,v:0.22}); tone(70,40,0.4,{v:0.3,d:0.06}); },
+  trap(){ tone(900,120,0.22,{type:"square",v:0.12,lp:2500}); noise(0.18,{ft:"bandpass",f0:2500,v:0.25}); },
+  boom(){ noise(0.5,{ft:"lowpass",f0:1400,f1:120,v:0.4}); tone(110,32,0.5,{v:0.4}); },
+  turn(){ N(440,0.1,0.14); setTimeout(()=>{ if(ready()) N(660,0.1,0.14); },100); setTimeout(()=>{ if(ready()) N(880,0.16,0.14); },200); },
+  tp(){ tone(300,1200,0.2,{type:"sine",v:0.12}); noise(0.2,{ft:"bandpass",f0:800,f1:3000,q:2,v:0.1}); },
+  revive(){ tone(392,784,0.4,{v:0.14,a:0.05}); tone(784,1175,0.4,{v:0.1,d:0.15}); },
+  summon(){ tone(200,500,0.4,{type:"sawtooth",v:0.1,lp:900}); noise(0.35,{ft:"bandpass",f0:500,f1:1500,q:3,v:0.12}); },
+  phase(){ tone(130,50,0.9,{type:"sawtooth",v:0.26,lp:500}); noise(0.7,{ft:"lowpass",f0:500,f1:100,v:0.3}); tone(65,40,0.9,{v:0.3}); },
+  victory(){ [523,659,784,1047].forEach((f,i)=>tone(f,f,i===3?0.5:0.22,{type:"triangle",v:0.2,d:i*0.17,a:0.02})); tone(523,523,0.9,{v:0.08,d:0.5}); },
+  defeat(){ [440,330,220,147].forEach((f,i)=>tone(f,f*0.97,i===3?0.7:0.3,{type:"triangle",v:0.2,d:i*0.26,a:0.02})); }
+};
+function play(name){
+  try{
+    const c=cfg(); if(!c.on||!ctx||!ready()) return false; const f=SND[name]; if(!f) return false;
+    const t=performance.now(); if(last[name]&&t-last[name]<(name==="hit"||name==="crit"?45:30)) return false; last[name]=t;
+    master.gain.value=0.22*c.vol*2.2; f(); return true;
+  }catch(e){ return false; }
+}
+/* musica a 8-bit procedurale (opzionale, spenta di default, nasce solo dopo un gesto dell'utente) */
+let mTmr=0, mStep=0, mNext=0, mGain=null;
+const SCALE=[0,2,3,5,7,8,10], PROG=[[57,0],[53,0],[48,0],[55,0]];
+function mnote(m,t,d,type,v){ const os=ctx.createOscillator(); os.type=type; os.frequency.value=440*Math.pow(2,(m-69)/12); const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v,t+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+d); os.connect(g); g.connect(mGain); os.start(t); os.stop(t+d+0.05); }
+function mtick(){ if(!ctx||ctx.state!=="running"||!mGain){ return; } const sp=0.19; while(mNext<ctx.currentTime+0.35){ const bar=(mStep>>4)&3, st=mStep&15, root=PROG[bar][0]; const rn=[0,4,7,12];
+    if(st%4===0) mnote(root-12,mNext,sp*3.5,"triangle",0.5);
+    if(st%2===0) mnote(root+[0,7,12,7][(st>>1)&3]+(bar===1?0:0),mNext,sp*1.6,"square",0.09);
+    const h=((mStep*2654435761)>>>0)%100; if(st%4===2||h<22){ const deg=SCALE[((mStep>>1)+bar*2+(h%3))%7]; mnote(root+12+deg,mNext,sp*2,"triangle",0.16); }
+    mNext+=sp; mStep++; } }
+function music(on){ try{ if(!on){ if(mTmr){ clearInterval(mTmr); mTmr=0; } if(mGain){ try{ mGain.gain.value=0; }catch(e){} } return; } if(!ctx||ctx.state!=="running") return; const c=cfg(); const t=(STATE.rpg&&STATE.rpg.tfx)||{}; if(!c.on||t.music!==true) return;
+  if(!mGain){ mGain=ctx.createGain(); mGain.connect(ctx.destination); } mGain.gain.value=0.045*(c.vol*1.4+0.1); if(mTmr) return; mNext=ctx.currentTime+0.05; mStep=0; mTmr=setInterval(mtick,120); }catch(e){} }
+return {play,music,unlock,ready,has(){ return !!ctx; },names:Object.keys(SND),cfg,level(){ return master?master.gain.value:null; }};
+})();
+
+var MRTAC=(function(){
+"use strict";
+const C=MRTAC_CORE, R0=MRTAC_R, DIRN=["N","E","S","O"], DIRARW=["↗","↘","↙","↖"], DIRDXY=[[1,-1],[1,1],[-1,1],[-1,-1]];
+let M=null;                         // battaglia attiva (controller)
+const CSS=`
+.tac-root{position:fixed;inset:0;z-index:600;background:#070504;color:#e9dcc2;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:48px 54px minmax(0,1fr) auto auto;font-family:"Work Sans",system-ui,sans-serif;font-size:14px;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0);box-sizing:border-box}
+.tac-root *{box-sizing:border-box}
+.view:has(>.tac-root){animation:none!important;transform:none!important}
+.tac-top{display:flex;align-items:center;gap:6px;padding:0 6px;background:linear-gradient(#1a0f0b,#0e0807);border-bottom:2px solid #8a6638;min-height:48px}
+.tac-top h2{flex:1;margin:0;font:700 15px/1.15 Cinzel,serif;color:#e0b46a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tac-top small{display:block;font:500 11px "Work Sans",sans-serif;color:#b8a888;letter-spacing:0}
+.tac-ib{min-width:44px;height:44px;border:2px solid #8a6638;background:#1a100c;color:#e9dcc2;font:600 15px "Work Sans",sans-serif;border-radius:3px;cursor:pointer;padding:0 8px}
+.tac-ib:active,.tac-btn:active{transform:translateY(1px);filter:brightness(1.25)}
+.tac-ct{display:flex;align-items:center;gap:4px;padding:4px 6px;background:#0d0807;border-bottom:1px solid #3a1c14;overflow:hidden}
+.tac-ctu{color:#e9dcc2;font-family:inherit;position:relative;width:44px;height:44px;flex:0 0 44px;border:2px solid #8a6638;background:#120a08;border-radius:2px;overflow:hidden;cursor:pointer;padding:0}
+.tac-ctu.e{border-color:#a8321f}.tac-ctu.first{width:48px;height:48px;flex-basis:48px;box-shadow:0 0 0 2px #ffd36a;z-index:2}
+.tac-ctu canvas{width:100%;height:100%;image-rendering:auto;display:block}
+.tac-ctu i{position:absolute;left:0;bottom:0;height:3px;background:#7fd06a}
+.tac-ctu b{position:absolute;right:1px;top:0;font:700 10px "Work Sans";color:#D9BC7E;text-shadow:0 0 2px #000,0 0 3px #000;background:rgba(9,10,13,.72);padding:0 3px;border-radius:0 0 0 4px}
+.tac-stage{position:relative;min-height:0;overflow:hidden;background:#070504;touch-action:none}
+.tac-stage canvas{position:absolute}
+.tac-ov{pointer-events:none}
+.tac-float{position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:6px;z-index:3}.tac-float .tac-ib{background:rgba(26,16,12,.82);width:44px;padding:0}.tac-float .tac-ib[aria-pressed="true"]{border-color:#ffd36a;box-shadow:0 0 0 1px #ffd36a}
+.tac-info{padding:6px 8px;background:linear-gradient(#150c09,#0c0706);border-top:2px solid #8a6638;min-height:64px;display:flex;gap:8px;align-items:center}
+.tac-pt{width:44px;height:44px;flex:0 0 44px;border:2px solid #8a6638;background:#120a08;image-rendering:pixelated}
+.tac-pt canvas{width:100%;height:100%;image-rendering:auto;display:block}
+.tac-ii{flex:1;min-width:0;line-height:1.25}
+.tac-ii .n{font:700 14px Cinzel,serif;color:#e9dcc2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tac-ii .s{font-size:12px;color:#b8a888}
+.tac-bar{height:9px;background:#2a130e;border:1px solid #000;margin-top:3px;position:relative;overflow:hidden}
+.tac-bar i{position:absolute;left:0;top:0;bottom:0;background:#7fd06a}.tac-bar u{position:absolute;top:0;bottom:0;background:rgba(255,80,50,.75)}
+.tac-prev{font-size:12.5px;color:#e9dcc2}
+.tac-prev .big{font:700 15px "Work Sans",sans-serif;color:#ffd36a}
+.tac-prev .tag{display:inline-block;margin:1px 3px 0 0;padding:0 5px;border:1px solid #8a6638;border-radius:2px;font-size:11px;color:#e9dcc2;background:#2a160f}
+.tac-prev .tag.g{color:#9be8a8;border-color:#3d7a4a}.tac-prev .tag.r{color:#ff9a86;border-color:#a8321f}
+.tac-cmd{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 8px 8px;background:#0c0706}
+.tac-btn{min-height:56px;border:2px solid #8a6638;border-radius:3px;background:linear-gradient(#3a1710,#220d09);color:#f1e4c6;font:700 14px Cinzel,serif;letter-spacing:.03em;cursor:pointer;padding:4px 6px;box-shadow:inset 0 0 0 1px #000,inset 0 1px 0 #b98a52}
+.tac-btn[disabled]{opacity:.38;cursor:default;filter:grayscale(.6)}
+.tac-btn.ok{background:linear-gradient(#a8421f,#6a2410);border-color:#e0b46a;grid-column:span 2}
+.tac-btn.cx{background:linear-gradient(#2a2420,#171210)}
+.tac-btn.on{outline:3px solid #ffd36a;outline-offset:-5px}
+.tac-btn span{display:block;font:500 11px "Work Sans",sans-serif;color:#d8c8a0;letter-spacing:0}
+.tac-msg{grid-column:1/-1;text-align:center;font-size:12.5px;color:#d8c8a0;min-height:18px;line-height:1.3}
+.tac-modal{position:absolute;inset:0;background:rgba(5,3,2,.86);display:flex;align-items:center;justify-content:center;z-index:20;padding:12px}
+.tac-card{width:min(440px,100%);max-height:100%;overflow:auto;background:#150c09;border:3px double #b98a52;border-radius:3px;padding:12px 14px;color:#e9dcc2}
+.tac-card h3{margin:0 0 8px;font:700 17px Cinzel,serif;color:#e0b46a}
+.tac-card table{width:100%;border-collapse:collapse;font-size:13px}.tac-card td{padding:3px 4px;border-bottom:1px solid #2e1a12}.tac-card td:last-child{text-align:right;font-weight:600}
+.tac-card .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.tac-card .row .tac-btn{flex:1;min-width:120px}
+.tac-card p{margin:6px 0;line-height:1.4;font-size:13px;color:#d8c8a0}
+.tac-left,.tac-right{display:none}
+@media (min-width:900px){
+ .tac-root{grid-template-columns:230px minmax(0,1fr) 320px;grid-template-rows:48px minmax(0,1fr) auto;grid-template-areas:"top top top" "left stage right" "left cmd right"}
+ .tac-top{grid-area:top}.tac-stage{grid-area:stage}.tac-cmd{grid-area:cmd}
+ .tac-ct{display:none}.tac-info{display:none}
+ .tac-left{display:flex;grid-area:left;flex-direction:column;gap:4px;padding:8px;background:#0d0807;border-right:2px solid #8a6638;overflow:auto}
+ .tac-right{display:flex;grid-area:right;flex-direction:column;gap:8px;padding:8px;background:#0d0807;border-left:2px solid #8a6638;overflow:auto}
+ .tac-left .tac-ctu{width:100%;height:46px;flex-basis:46px;display:flex;align-items:center;gap:8px;padding:2px 6px 2px 2px}
+ .tac-left .tac-ctu canvas{width:40px;height:40px;flex:0 0 40px}.tac-left .tac-ctu span{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+ .tac-left .tac-ctu.first{width:100%;height:50px}
+ .tac-right .tac-info{display:flex;border:2px solid #8a6638;border-radius:3px}
+ .tac-log{font-size:12px;color:#b8a888;line-height:1.5;overflow:auto;flex:1;border-top:1px solid #3a1c14;padding-top:6px}
+}
+@media (max-height:520px) and (orientation:landscape){
+ .tac-root{grid-template-columns:minmax(0,1fr) 270px;grid-template-rows:44px minmax(0,1fr);grid-template-areas:"top top" "stage side"}
+ .tac-ct{display:none}.tac-info{display:none}
+ .tac-top{grid-area:top;min-height:44px}.tac-stage{grid-area:stage}
+ .tac-right{display:flex;grid-area:side;flex-direction:column;gap:6px;padding:6px;background:#0d0807;border-left:2px solid #8a6638;overflow:auto}
+ .tac-right .tac-info{display:flex;border:2px solid #8a6638}.tac-cmd{grid-area:auto;display:grid;padding:0}
+ .tac-btn{min-height:46px;font-size:13px}
+}
+.tac-toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(20,10,8,.95);border:2px solid #b98a52;color:#f1e4c6;padding:6px 12px;border-radius:3px;font-size:13px;z-index:15;max-width:90%;text-align:center;pointer-events:none}
+.tac-cmd{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:6px 6px 8px}
+.tac-cmd .tac-btn{font-size:12.5px;letter-spacing:0;padding:3px 1px;min-height:56px}
+.tac-cmd .tac-btn span{font-size:10px;line-height:1.15;margin-top:1px}
+.tac-btn.ok{grid-column:span 3}
+.tac-btn.cx.wide{grid-column:span 2}
+.tac-vol{margin:10px 0 0;display:flex;flex-direction:column;gap:2px;font-size:13px;color:#d8c8a0}.tac-vol input{width:100%;height:44px;accent-color:#e0b46a}
+.tac-msg b{color:#ffd36a}
+.tac-res{display:flex;gap:10px;font:600 13px "Work Sans",sans-serif;margin-top:2px}
+.tac-res .pm{color:#8fb8ff}.tac-res .pt{color:#ffd36a}
+.tac-chips{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
+.tac-chip{font:600 11px/16px "Work Sans",sans-serif;padding:0 6px;border:1px solid #a8321f;color:#ffb0a0;border-radius:8px;background:#2a0f0c}
+.tac-chip.g{border-color:#3d7a4a;color:#9be8a8;background:#0f2415}
+.tac-sks{grid-column:1/-1;display:flex;flex-direction:column;gap:5px;max-height:calc(100dvh - 220px);max-height:min(46vh,calc(100dvh - 220px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.tac-sk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 8px;align-items:center;text-align:left;min-height:56px;padding:5px 9px;border:2px solid #8a6638;border-radius:3px;background:linear-gradient(#3a1710,#220d09);color:#f1e4c6;font:600 13.5px "Work Sans",sans-serif;cursor:pointer;width:100%}
+.tac-sk b{font:700 14px Cinzel,serif;color:#f1e4c6}
+.tac-sk .c{font:700 12px "Work Sans",sans-serif;color:#ffd36a;text-align:right;white-space:nowrap}
+.tac-sk .d{grid-column:1/-1;font:500 12.5px/1.3 "Work Sans",sans-serif;color:#d8c8a0}
+.tac-sk .w{grid-column:1/-1;font:600 11.5px "Work Sans",sans-serif;color:#ff9a86}
+.tac-sk[disabled]{opacity:.5;cursor:default;filter:grayscale(.5)}
+.tac-sk .k{font:700 10px "Work Sans";color:#9bd0ff;margin-left:6px;border:1px solid #3d5a7a;border-radius:3px;padding:0 4px}
+.tac-tabs{display:flex;gap:4px;margin:0 0 8px}
+.tac-tab{flex:1;min-height:44px;border:2px solid #8a6638;border-radius:3px;background:#1a100c;color:#d8c8a0;font:700 12.5px "Work Sans",sans-serif;cursor:pointer;padding:0 2px}
+.tac-tab.on{background:linear-gradient(#a8421f,#6a2410);color:#fff;border-color:#e0b46a}
+
+.tb-btn{min-height:48px;border:2px solid #8a6638;border-radius:3px;background:linear-gradient(#a8421f,#6a2410);color:#f1e4c6;font:700 14px Cinzel,serif;cursor:pointer;padding:4px 12px;flex:1}
+.tb-btn.cx{background:linear-gradient(#2a2420,#171210)}
+.tb-wrap{margin:8px 0 14px;color:#e9dcc2}
+.tb-rank{border:2px solid #8a6638;background:#150c09;border-radius:3px;padding:8px 10px;margin-bottom:8px}
+.tb-rt{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font:700 15px Cinzel,serif;color:#e0b46a}.tb-rt span{font:600 12.5px "Work Sans",sans-serif;color:#d8c8a0}
+.tb-bar{height:10px;background:#2a1a12;border:1px solid #6a4a2a;margin:6px 0 3px}.tb-bar i{display:block;height:100%;background:linear-gradient(#e0b46a,#a8741f)}
+.tb-rank small,.tb-note{color:#b8a888;font-size:12px}
+.tb-card{position:relative;display:flex;gap:10px;width:100%;min-height:84px;text-align:left;border:2px solid #8a6638;background:linear-gradient(#1a0f0b,#120a08);color:#e9dcc2;border-radius:3px;padding:8px;margin-bottom:8px;cursor:pointer;font-family:"Work Sans",sans-serif}
+.tb-card.lock{opacity:.55;filter:grayscale(.6)}
+.tb-th{flex:0 0 auto;max-width:112px;max-height:112px;width:auto;height:auto;align-self:center;border:2px solid #3a2a1a;image-rendering:pixelated}
+.tb-body{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.tb-t{font:700 15px Cinzel,serif;color:#e0b46a}.tb-cl{font-size:12px;color:#b8a888}
+.tb-chips{display:flex;flex-wrap:wrap;gap:4px}.tb-chips i{font-style:normal;font-size:11.5px;border:1px solid #6a4a2a;background:#241510;padding:2px 6px;border-radius:10px;color:#d8c8a0}
+.tb-rw{font-size:12.5px;color:#f1e4c6;font-weight:600}
+.tb-med{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:3px double;border-radius:50%;font:700 17px Cinzel,serif;background:#150c09;flex:0 0 auto;align-self:flex-start}
+.tb-med.big{width:64px;height:64px;font-size:34px}
+.tb-modal{position:fixed;inset:0;background:rgba(5,3,2,.86);display:flex;align-items:center;justify-content:center;z-index:9999;padding:12px}
+.tb-brief{width:min(460px,100%);max-height:100%;overflow:auto;background:#150c09;border:3px double #b98a52;border-radius:3px;padding:12px 14px;color:#e9dcc2}
+.tb-brief h3{margin:0 0 4px;font:700 18px Cinzel,serif;color:#e0b46a}.tb-brief p{margin:6px 0;line-height:1.42;font-size:13.5px}.tb-tip{color:#9bd0ff}
+.tb-row{display:flex;gap:8px;margin-top:10px}
+.tb-sum{margin:8px 0;border:2px solid #8a6638;background:#150c09;border-radius:3px;padding:8px 10px;color:#e9dcc2}
+.tb-sum table{width:100%;border-collapse:collapse;font-size:13.5px}.tb-sum td{padding:5px 3px;border-bottom:1px solid #2e1a12}.tb-sum td:first-child{text-align:left}.tb-sum td:last-child{text-align:right;font-weight:600}
+.tb-gr{display:flex;align-items:center;gap:12px;font:700 17px Cinzel,serif;color:#e0b46a;margin-bottom:6px}
+.tb-up{margin-top:8px;padding:8px;text-align:center;border:1px solid #ffd860;color:#ffd860;font:700 14px Cinzel,serif}
+.tac-sk .w.seal{color:#ffd860}.tac-sk.seal{border-color:#b98a52}
+.tac-dep{grid-column:1/-1;font-size:13px;line-height:1.35;color:#d8c8a0;padding:2px 4px}
+.tac-ib.law{position:relative}.tac-ib .bd{position:absolute;right:-4px;top:-4px;min-width:18px;height:18px;border-radius:9px;background:#c84b4b;color:#fff;font:700 11px "Work Sans";line-height:18px;text-align:center}
+
+.tac-card ul{margin:4px 0;padding:0;list-style:none}.tac-card li{padding:5px 0;border-bottom:1px solid #2e1a12;font-size:13px;line-height:1.35}
+.tac-card li b{color:#e0b46a}.tac-card li small{display:block;color:#b8a888;font-size:11.5px}
+.tac-prev .row2{display:block;margin-top:2px}
+.tac-co{position:relative;min-height:100%;color:#e9dcc2;font-family:"Work Sans",system-ui,sans-serif}
+.tac-co h3{font:700 17px Cinzel,serif;color:#e0b46a;margin:10px 0 6px}
+.tac-co .card{border:2px solid #8a6638;background:linear-gradient(#1a0f0b,#120a08);border-radius:3px;padding:10px;margin-bottom:8px}
+.tac-co .head{display:flex;gap:10px;align-items:center}
+.tac-co .head canvas{width:44px;height:44px;image-rendering:auto;border:2px solid #8a6638;background:#120a08;flex:0 0 44px}
+.tac-co .head .t{flex:1;min-width:0}.tac-co .head .n{font:700 15px Cinzel,serif}.tac-co .head .s{font-size:12px;color:#b8a888}
+.tac-co .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tac-co .b{flex:1;min-width:92px;min-height:44px;border:2px solid #8a6638;border-radius:3px;background:linear-gradient(#3a1710,#220d09);color:#f1e4c6;font:700 13px "Work Sans",sans-serif;cursor:pointer;padding:4px 8px}
+.tac-co .b[disabled]{opacity:.4;cursor:default}.tac-co .b.on{outline:3px solid #ffd36a;outline-offset:-5px}.tac-co .b.g{background:linear-gradient(#1f4a2a,#12301a);border-color:#6ac07a}
+.tac-co .sl{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tac-co .sl .b{text-align:left;font-weight:600;font-size:12.5px;min-width:30%}
+.tac-co .sl .b small{display:block;color:#d8c8a0;font-weight:500;font-size:11px}
+.tac-co .jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.tac-co .muted{color:#b8a888;font-size:12.5px}
+.tac-co .bar{height:7px;background:#2a130e;border:1px solid #000;margin-top:4px}.tac-co .bar i{display:block;height:100%;background:#7fd06a}
+.tac-co .bar.x i{background:#6aa0e8}
+.tac-tabs{flex-wrap:wrap}.tac-tab{flex:1 1 30%}
+.tac-co .tg{font:700 10px "Work Sans";color:#9bd0ff;border:1px solid #3d5a7a;border-radius:3px;padding:0 4px;margin-left:4px;vertical-align:middle}
+.tac-co .eqh{display:flex;flex-direction:column;gap:1px}.tac-co .eqh .sn{font:700 11px "Work Sans";letter-spacing:.06em;text-transform:uppercase;color:#b8a888}
+.tac-co .tps{margin-top:6px;display:flex;flex-direction:column;gap:5px}
+.tac-co .tp{border-left:3px solid #6aa0e8;padding:2px 0 2px 8px;font-size:12.5px;line-height:1.35}.tac-co .tp.ok{border-left-color:#6ac07a;opacity:.8}
+.tac-co .tp .c{font:700 11.5px "Work Sans";color:#ffd36a;margin-left:4px}.tac-co .tp .d{color:#d8c8a0;font-size:12px}
+.tac-sk .w2{grid-column:1/-1;display:flex;flex-direction:column;gap:5px;margin-top:2px}
+@media(min-width:900px){.tac-co .cols{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
+.tac-co .card::before,.tac-co .card::after{display:none!important}
+.tac-co .pickw{margin:0 0 6px}.tac-co .pickn{font:700 12px "Work Sans";letter-spacing:.05em;color:#b8a888;margin-bottom:4px}
+.tac-co .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}.tac-co .chips::-webkit-scrollbar{display:none}
+.tac-co .chips .b{flex:0 0 auto;min-width:108px;min-height:48px;display:flex;align-items:center;gap:6px;padding:4px 10px;text-align:left;scroll-snap-align:start}
+.tac-co .chips .b span{display:flex;flex-direction:column;font-size:13px;line-height:1.15}.tac-co .chips .b small{font:500 11px "Work Sans";color:#d8c8a0}
+.tac-co .chips .b.on{outline:0;border-color:#ffd36a;box-shadow:inset 0 0 0 2px #ffd36a}
+.tac-co .sg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin-bottom:6px}.tac-co .sg b{display:block;font:700 20px Cinzel,serif;color:#ffd36a}.tac-co .sg span{font:600 11px/1.15 "Work Sans";color:#d8c8a0}
+.tac-co .tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.tac-co .pa{margin-left:auto;font:700 14px "Work Sans";color:#ffd36a}
+.tac-co .bd{font:700 11px "Work Sans";border-radius:3px;padding:1px 6px;margin-left:auto;border:1px solid}.tac-co .bd.new{color:#9be8a8;border-color:#3d7a4a;background:#0f2415}.tac-co .bd.run{color:#ffd36a;border-color:#8a6638;background:#2a1c0c}.tac-co .bd.ok{color:#b8a888;border-color:#5a4a38}
+.tac-co .tb{height:6px;background:#2a130e;border:1px solid #000;margin-top:4px}.tac-co .tb i{display:block;height:100%;background:#e0b46a}
+.tac-co details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font:700 13px "Work Sans";color:#9bd0ff;list-style:none}.tac-co details>summary::-webkit-details-marker{display:none}
+.tac-co details>summary::before{content:"▸ ";margin-right:4px}.tac-co details[open]>summary::before{content:"▾ "}
+.tac-co details.acc{border:2px solid #8a6638;background:#120a08;padding:0 10px;margin-bottom:8px}.tac-co details.acc>summary{font:700 15px Cinzel,serif;color:#e0b46a}
+.tac-co .jr{padding:6px 0;border-top:1px solid #2e1a12}
+.tac-co .tp .d,.tac-co .card>details .d{display:block;color:#d8c8a0;font-size:13px;line-height:1.4;padding-bottom:8px}
+.tac-co .sg span{display:block;line-height:1.15;margin-top:2px}.tac-co details>summary{line-height:1.2}
+
+.tac-act{display:flex;gap:5px;margin-top:3px}
+.tac-act span{font:700 11px/16px "Work Sans",sans-serif;padding:0 7px;border-radius:4px}
+.tac-act .rd{background:#244632;color:#91d4a5}
+.tac-act .sp{background:#393431;color:#898078;text-decoration:line-through}
+
+/* v1.178 skin design system */
+.tac-root{background:#090A0D;font-family:Manrope,system-ui,sans-serif}
+.tac-root .tac-top{background:#14161B;border-bottom:1px solid rgba(182,154,98,.25)}
+.tac-root .tac-top h2{color:#D9BC7E;font-family:Cinzel,serif}.tac-root .tac-top small{color:#A7A195;font-family:Manrope,sans-serif}
+.tac-root .tac-ib{border:1px solid rgba(182,154,98,.35);background:#22252C;border-radius:10px;color:#D8CFBD}
+.tac-root .tac-ct{background:#14161B;border-bottom:1px solid rgba(182,154,98,.2)}
+.tac-root .tac-ctu{width:42px;height:52px;flex-basis:42px;border:1px solid #96918A;border-radius:8px;background:#22252C}
+.tac-root .tac-ctu.e{border-color:#9E4149}
+.tac-root .tac-ctu.first{width:42px;height:52px;flex-basis:42px;border:2px solid #D9BC7E;box-shadow:0 0 8px rgba(217,188,126,.35)}
+.tac-root .tac-ctu i{background:#C45C54}
+.tac-root .tac-info{background:#14161B;border-top:1px solid rgba(182,154,98,.25)}
+.tac-root .tac-pt{border:1px solid rgba(182,154,98,.45);border-radius:8px;background:#22252C}
+.tac-root .tac-ii .n{color:#D8CFBD}.tac-root .tac-ii .s{color:#A7A195}
+.tac-root .tac-bar{height:5px;border:0;border-radius:99px;background:#353943}.tac-root .tac-bar i{background:#C45C54;border-radius:inherit}
+.tac-root .tac-cmd{background:#14161B;border-top:1px solid rgba(182,154,98,.2);gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+.tac-root .tac-btn{--c:#D9BC7E;min-height:56px;border:1px solid var(--c);border-radius:10px;background:color-mix(in srgb,var(--c) 13%,#14161B);color:var(--c);font:700 12px Manrope,sans-serif;letter-spacing:.02em;transition:background .18s,transform .18s}
+.tac-root .tac-btn span{font:600 9px Manrope,sans-serif;color:#A7A195}
+.tac-root .tac-cmd .tac-btn:nth-child(1){--c:#7194B5}.tac-root .tac-cmd .tac-btn:nth-child(2){--c:#C16B37}.tac-root .tac-cmd .tac-btn:nth-child(3){--c:#A78BCB}.tac-root .tac-cmd .tac-btn:nth-child(4){--c:#6D9876}.tac-root .tac-cmd .tac-btn:nth-child(5){--c:#96918A}.tac-root .tac-cmd .tac-btn:nth-child(6){--c:#D9BC7E}.tac-root .tac-cmd{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.tac-root .tac-cmd .tac-btn{font-size:11px;padding:2px}.tac-root .tac-cmd .tac-btn span{font-size:8.5px}
+.tac-root .tac-btn.ok{--c:#B69A62;background:linear-gradient(#D9BC7E,#B69A62);color:#090A0D}
+.tac-root .tac-btn.cx{--c:#96918A}
+.tac-root .tac-btn.on{outline:2px solid #D9BC7E;outline-offset:-4px}
+`;
+function ensureCss(){ if(document.getElementById("mr-tac-css")) return; const s=document.createElement("style"); s.id="mr-tac-css"; s.textContent=CSS; document.head.appendChild(s); }
+const $=(tag,cls,html)=>{const e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e;};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* ---------- impostazioni e integrazione con lo stato esistente ---------- */
+function settings(){ const r=STATE.rpg; if(!r.tsettings) r.tsettings={enabled:true,speed:1}; return r.tsettings; }
+function enabled(){ const r=STATE&&STATE.rpg; return !r||!r.tsettings||r.tsettings.enabled!==false; }
+function setEnabled(v){ settings().enabled=!!v; persist(); }
+/* ===================== Tappa 4: Incarichi e Leggi ===================== */
+const MAPS_BY_DUNGEON={crypt:["cripta_01","cimitero_06"],grove:["bosco_02","santuario_08"],sewers:["fogne_03"],mines:["miniere_04"],frost:["gelo_05"],fortress:["fortezza_07","ponte_09"],"void":["trono_10"],brokenpact:["ponte_09","fortezza_07"],ashen:["miniere_04"],basilisklair:["santuario_08"],madwizard:["cimitero_06"],godsdungeon:["trono_10"]};
+function mapFor(dungeonId,depth,seed){ const l=MAPS_BY_DUNGEON[dungeonId]; if(l) return l[((depth|0)+(seed|0))%l.length]; const ids=Object.keys(C.TAC_MAPS); return ids[((depth|0)+(dungeonId||"x").length)%ids.length]; }
+const NAMES_G=["Brenno","Ilda","Osric","Mara","Tobia","Sira"];
+function tms(){ const r=STATE.rpg; if(!r.tmissions||typeof r.tmissions!=="object") r.tmissions={v:1,cleared:{},rep:0}; if(!r.tmissions.cleared) r.tmissions.cleared={}; if(typeof r.tmissions.rep!=="number") r.tmissions.rep=0; return r.tmissions; }
+function buildAllies(derived,hero,seed,lv,members){
+  sweepEq(); const allies=[C.tacHeroOpts(derived,hero.tac,C.tacEquippedItems(hero,rpgInv()))];
+  members.forEach(m=>allies.push(C.tacMemberOpts(m,rpgInv())));
+  /* 1.148.6: niente compagni automatici, in battaglia vanno solo l'eroe e chi hai assunto tu */
+  return allies;
+}
+function randomLaw(seed){ const ids=C.TAC_LAW_IDS.filter(id=>id!=="passo_misurato"); return ids[(seed>>>3)%ids.length]; }
+
+function startFromDungeon(key, enemy){
+  migrate();
+  const r=STATE.rpg, hero=rpgHero(), dg=rpgDungeon(hero.dungeonId), derived=rpgDerivedHero(hero,rpgInv()), map=r.dungeonMap;
+  const depth=hero.depth||1, seed=(Math.random()*4294967296)>>>0, mapId=mapFor(hero.dungeonId,depth,seed>>>5), slots=C.TAC_MAPS[mapId].e.length;
+  const members=deployed(), nAl=Math.max(3,1+members.length);
+  const keys=[key], list=[enemy];
+  if(map&&map.monsters&&!enemy.boss){
+    const [tx,ty]=key.split(",").map(Number);
+    Object.keys(map.monsters).forEach(k=>{ if(k===key||list.length>=slots-1||(hero.level<=3&&list.length>=2)) return; const m=map.monsters[k]; if(!m||m.boss||!m.alert) return; const [x,y]=k.split(",").map(Number); if(Math.abs(x-tx)+Math.abs(y-ty)<=3){ keys.push(k); list.push(m); } });
+  }
+  const early=(hero.level<=3&&!enemy.boss); const want=Math.min(slots,early?Math.max(2,nAl-1):nAl+((depth>=3&&!enemy.boss)?1:0));
+  const pool=(dg&&dg.pool&&dg.pool.length)?dg.pool:["Goblin"];
+  while(list.length<want){ const nm=pool[Math.floor(Math.random()*pool.length)]; const e=rpgScaleMonster(rpgMonsterData(nm),depth,dg,false); list.push(e); }
+  const lv=hero.level, rank=Math.max(1,Math.min(10,Math.ceil(depth/2)));
+  const allies=buildAllies(derived,hero,seed,lv,members);
+  const enemies=list.map(e=>e.boss?C.tacBossOpts("guardiano",lv,rank,Object.assign({},e,{bossObj:true})):C.tacEnemyOpts(e,rpgMonsterData(e.baseName||e.name),lv,depth));
+  enemies.sort((a,b)=>(a.bossObj?-1:b.bossObj?1:0)||((a.kind==="melee"?0:1)-(b.kind==="melee"?0:1)));
+  const laws=(depth>=4&&Math.random()<0.25)?[randomLaw(seed)]:[];
+  const st=C.tacCreateBattle({seed,mapId,allies,enemies,depth,meta:null,deploy:true,laws,obj:enemy.boss?{k:"boss"}:{k:"annienta"},potions:Math.min(3,hero.potions||0)});
+  C.tacDeployAuto(st);
+  r.tbattle={v:1,st:clone(st),meta:{id:uid(),keys:keys.slice(0,list.length),killedKeys:keys,dungeonId:hero.dungeonId,depth,startedAt:Date.now(),mission:null,L:lv}};
+  M=null;
+  rpgLog((enemy.boss?"Il guardiano ":"Un ")+enemy.name+" ti sbarra la strada: la battaglia ha inizio."+(laws.length?" I Custodi impongono una legge: "+C.TAC_LAWS[laws[0]].name+".":""));
+  if(enemy.boss) rpgSfxPlay("rpg-boss");
+  rpgGo("combat");
+}
+function startMission(id){
+  migrate();
+  const r=STATE.rpg, hero=rpgHero(); if(r.tbattle) return false;
+  const mi=C.TAC_MISSIONS.findIndex(m=>m.id===id), M0=C.TAC_MAPS[id]; if(mi<0||!M0) return false;
+  if(!C.tacMissionUnlocked(tms(),mi)) { gtoast("Incarico ancora bloccato."); return false; }
+  const derived=rpgDerivedHero(hero,rpgInv()); if(hero.hp<Math.max(1,derived.maxHp*0.3)){ gtoast("Sei troppo ferito: riposa prima di partire."); return false; }
+  const L=hero.level, rank=mi+1, seed=(Math.random()*4294967296)>>>0, members=deployed(), nAl=Math.max(L<=3?2:3,1+members.length);
+  const allies=buildAllies(derived,hero,seed,L,members);
+  const enemies=C.tacMissionEnemies(id,L,rank,nAl).map(it=>{ let o; if(it.boss) o=C.tacBossOpts(it.boss,L+(it.dl|0),rank,{bossObj:M0.obj&&M0.obj.k==="boss"}); else o=C.tacEnemyOpts(it.enemy,it.mon,L+(it.dl|0),it.depth); o.slot=it.slot; return o; });
+  const reinf=[]; if(M0.obj&&M0.obj.k==="sopravvivi"){ const base=enemies.filter(o=>!o.boss), at=M0.e.slice(0,2).map(c=>[c[0],c[1]]); [3,6].forEach(rr=>{ const o=base.slice(0,2).map(x=>{ const c=clone(x); delete c.slot; return c; }); if(o.length) reinf.push({r:rr,o,at}); }); }
+  const st=C.tacCreateBattle({seed,mapId:id,allies,enemies,depth:rank,meta:null,deploy:true,reinf,potions:Math.min(3,hero.potions||0),vipName:"Superstite"});
+  C.tacDeployAuto(st);
+  r.tbattle={v:1,st:clone(st),meta:{id:uid(),keys:[],killedKeys:[],dungeonId:null,depth:rank,startedAt:Date.now(),mission:id,L,rank}};
+  M=null; rpgLog("Incarico accettato: "+C.TAC_MISSIONS[mi].title+".");
+  rpgGo("combat"); return true;
+}
+/* ---------- migrazione 1.145.0 -> 1.148.0 (idempotente, con copia di sicurezza) ---------- */
+function charNeeds(h){ return !!(h&&!(h.tac&&h.tac.v===C.TAC_VERSION&&h.tac.pv===C.TAC_PV)); }
+function coNeeds(h){ return !!(h&&h.company&&(h.company.m||[]).some(m=>charNeeds(m))); }
+function needsMigration(r){ return !!(r&&(charNeeds(r.hero)||coNeeds(r.hero)||(r.roster||[]).some(s=>s&&(charNeeds(s.hero)||coNeeds(s.hero)))||(r.hero&&!r.hero.company)||!r.tmissions||(r.tbattle&&r.tbattle.st&&r.tbattle.st.v<3))); }
+function migrate(){
+  const r=(typeof STATE!=="undefined")&&STATE&&STATE.rpg; if(!r||!needsMigration(r)) return false;
+  try{ const sk=(typeof SAVEKEY!=="undefined"?SAVEKEY:"grimorio_dnd_v1"); const k=sk+((r.hero&&r.hero.tac)?"_pretac147":"_pretac"); if(!localStorage.getItem(k)) localStorage.setItem(k,JSON.stringify(r)); if(!r.tmissions&&!localStorage.getItem(sk+"_pre148")) localStorage.setItem(sk+"_pre148",JSON.stringify(r)); }catch(e){}
+  const heroes=[r.hero].concat((r.roster||[]).map(s=>s&&s.hero)).filter(Boolean), snap=heroes.map(h=>JSON.stringify({tac:h.tac,company:h.company,eq:h.eq}));
+  const mig=h=>{ C.tacMigrateChar(h); if(!h.company) h.company={m:[],dep:[]}; (h.company.m||[]).forEach(m=>C.tacMigrateChar(m)); };
+  try{ heroes.forEach(mig); }catch(e){ console.error("[Mythrender] migrazione padronanza annullata",e); heroes.forEach((h,i)=>{ const o=JSON.parse(snap[i]); if(o.tac===undefined) delete h.tac; else h.tac=o.tac; if(o.company===undefined) delete h.company; else h.company=o.company; if(o.eq===undefined) delete h.eq; else h.eq=o.eq; }); return false; }
+  if(r.tbattle&&r.tbattle.st&&r.tbattle.st.v<3){ try{ C.tacPatchBattle(r.tbattle.st); if(r.tbattle.meta&&!r.tbattle.meta.id) r.tbattle.meta.id=uid(); }catch(e){ r.tbattle=null; } }
+  tms();
+  try{ persist(); }catch(e){}
+  return true;
+}
+
+/* ---------- vista ---------- */
+function view(){
+  ensureCss(); migrate();
+  const tb=STATE.rpg.tbattle; if(!tb) return $("div");
+  if(!M || M.tb!==tb) build(tb);
+  return M.root;
+}
+function build(tb){
+  if(M) teardown();
+  const st=clone(tb.st); M={tb,st,meta:tb.meta,mode:"idle",sel:null,pend:null,toastT:0,speed:settings().speed||1,savedTurn:-1,aiBusy:false,portraits:{},ended:false};
+  const root=$("div","tac-root"); M.root=root;
+  root.setAttribute("role","application"); root.setAttribute("aria-label","Battaglia Tattica");
+  const top=$("div","tac-top"); M.title=$("h2"); top.append(btn("☰","Menu",openMenu,"tac-ib"),M.title);
+  M.bSpeed=btn("1×","Velocità",cycleSpeed,"tac-ib"); M.bZoom=btn("🔍","Zoom",()=>{M.R.cycleZoom();M.R.centerOn(...actorXY());},"tac-ib"); M.bSkip=btn("⏩","Salta animazioni",()=>M.R.skip(),"tac-ib");
+  M.ct=$("div","tac-ct"); M.ct.setAttribute("aria-label","Ordine dei turni");
+  M.stage=$("div","tac-stage"); M.stage.tabIndex=0;
+  M.info=$("div","tac-info"); M.cmd=$("div","tac-cmd");
+  M.left=$("div","tac-left"); M.right=$("div","tac-right"); M.info2=$("div","tac-info"); M.log=$("div","tac-log"); M.right.append(M.info2,M.log);
+  root.append(top,M.ct,M.stage,M.info,M.cmd,M.left,M.right);
+  const R=R0.create(M.stage,{onArt:()=>{ try{ M.portraits={}; refresh(); }catch(e){} },sfx:n=>MRTAC_SFX.play(n),haptic:ms=>{ try{ if(STATE.settings&&STATE.settings.haptics===false) return; if(typeof mrHaptic==="function") mrHaptic(ms); else if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} },fx:(STATE.rpg.tfx&&STATE.rpg.tfx.fx)||"full"}); M.R=R; try{ if(settings().showZ){ R.setShowZ(true); setTimeout(()=>{ if(M&&M.bZ) M.bZ.setAttribute("aria-pressed","true"); },0); } }catch(e){} root.addEventListener("pointerdown",()=>MRTAC_SFX.unlock(),true); root.addEventListener("keydown",()=>MRTAC_SFX.unlock(),true); M.fl=$("div","tac-float"); M.bLaw=btn("⚖","Obiettivo e leggi",openLaws,"tac-ib law"); M.wd=setInterval(()=>{ try{ if(M&&!M.ended&&M.st&&M.st.over&&!M.st.deploying){ M._ow=(M._ow||0)+1; if(M._ow>=3){ M.ended=true; try{ M.R.skip&&M.R.skip(); }catch(e){} setTimeout(finish,50); } return; } if(M&&M.R&&M.R.busy()&&!M.ended){ M._bw=(M._bw||0)+1; if(M._bw>=6){ M._bw=0; try{ M.R.skip&&M.R.skip(); }catch(e){} setTimeout(()=>{ try{ if(M&&!M.ended&&!M.R.busy()) pump(); }catch(e){} },0); } } else if(M){ M._bw=0; }
+  if(!M||M.ended||!M.R||M.aiBusy||M.R.busy()) return; const st=M.st; if(!st||st.over||st.deploying) return; const a=actor(); if(a&&(!a.ally||autoOn())){ const sig=st.turnNo+':'+st.active+':'+a.hp; if(M._wsig===sig){ M._wn=(M._wn||0)+1; } else { M._wsig=sig; M._wn=0; } if(M._wn>=2){ M._wn=0; pump(); } } else { M._wn=0; if(a&&a.ally&&!st.over&&!M.R.busy()&&M.cmd&&!M.cmd.querySelector('.tac-btn:not(.cx)')&&!(M.mode==='face')){ pump(); } } }catch(e){} },1200); M.bAuto=btn("🤖","Auto play: l'IA gioca i tuoi personaggi (tocca per riprendere il controllo)",toggleAuto,"tac-ib"); M.fl.append(M.bAuto,M.bSpeed,M.bZoom,M.bZ=btn("⇅","Mostra le quote di ogni cella (arancio = sopra l'unità attiva, azzurro = sotto)",()=>{ const v=!M.R.getShowZ(); M.R.setShowZ(v); M.bZ.style.borderColor=v?"#ffd36a":""; M.bZ.setAttribute("aria-pressed",v?"true":"false"); try{ STATE.rpg.tsettings=STATE.rpg.tsettings||{}; STATE.rpg.tsettings.showZ=v; persist(); }catch(e){} },"tac-ib"),btn("⟲","Ruota la vista a sinistra (Q)",()=>{M.R.rotate(-1);},"tac-ib"),btn("⟳","Ruota la vista a destra (E)",()=>{M.R.rotate(1);},"tac-ib"),btn("◎","Centra",()=>{M.R.fit();},"tac-ib"),M.bSkip,M.bLaw); M.stage.appendChild(M.fl); R.setSpeed(M.speed); R.onRot=()=>{ if(M&&M.mode==="face"){ setMode("face"); } }; R.setBattle(st); R.setIdle(()=>pump());
+  window.MRTAC_SPR_READY=1;
+  bindInput(); sizeNow(); updateMarks(); { const mi=M.meta&&M.meta.mission&&C.TAC_MISSIONS.find(m=>m.id===M.meta.mission), o=C.TAC_OBJS[(st.obj||{k:"annienta"}).k]; R.intro(mi?mi.title:(M.meta&&M.meta.depth>=1&&st.obj&&st.obj.k==="boss"?"Il guardiano":"Battaglia"),o?o.name:""); }
+  if(typeof ResizeObserver!=="undefined"){ M.ro=new ResizeObserver(()=>sizeNow()); M.ro.observe(M.stage); }
+  M.kd=e=>onKey(e); document.addEventListener("keydown",M.kd);
+  M.vis=()=>{ if(document.hidden) {} };
+  setTimeout(()=>{ sizeNow(); R.fit(); pump(); },30);
+  refresh();
+}
+function teardown(){ if(!M) return; try{ if(M.wd) clearInterval(M.wd); }catch(e){} try{ M.ro&&M.ro.disconnect(); document.removeEventListener("keydown",M.kd); M.R.destroy(); M.root.remove(); }catch(e){} M=null; try{ MRTAC_SFX.music(false); }catch(e){} }
+function sizeNow(){ if(!M) return; const r=M.stage.getBoundingClientRect(); if(r.width>50&&r.height>50) M.R.size(r.width,r.height); }
+function btn(t,label,fn,cls){ const b=$("button",cls||"tac-btn",t); b.type="button"; if(label) b.setAttribute("aria-label",label); b.onclick=function(e){ MRTAC_SFX.unlock(); MRTAC_SFX.play("ui"); try{ MRTAC_SFX.music(!!M); }catch(_){} return fn.call(this,e); }; return b; }
+function actor(){ return C.tacUnit(M.st,M.st.active); }
+function actorXY(){ const a=actor(); return a?[a.x,a.y]:[0,0]; }
+function isMine(){ const a=actor(); return a&&a.ally&&!M.st.over; }
+function toast(t){ const e=$("div","tac-toast",esc(t)); M.stage.appendChild(e); clearTimeout(M.toastT); M.toastT=setTimeout(()=>e.remove(),1800); setTimeout(()=>e.remove(),1800); }
+function cycleSpeed(){ M.speed=M.speed===1?2:1; settings().speed=M.speed; M.R.setSpeed(M.speed); M.bSpeed.textContent=M.speed+"×"; persist(); }
+
+/* ---------- coordinatore di turno ---------- */
+function exec(cmd){
+  if(M.R.busy()||M.ended) return false;
+  const r=C.tacDispatch(M.st,cmd);
+  if(!r.ok){ toast(r.err||"Azione non valida"); return false; }
+  M.R.play(r.events); sfxFor(r.events);
+  M.mode="idle"; M.combo=false; M.pend=null; M.sk=null; clearHL(); M.sel=null;
+  r.events.forEach(logEv);
+  refresh(); M.R.wake();
+  if(!M.R.busy()) setTimeout(pump,0);
+  return true;
+}
+function sfxFor(ev){ /* suoni e vibrazione sono ora sincronizzati con le animazioni nel renderer */ }
+function nameOf(id){ const u=C.tacUnit(M.st,id); return u?u.name:"?"; }
+function logEv(e){
+  let t=null;
+  if(e.t==="attack"&&e.combo){ t=nameOf(e.id)+" COMBO x"+e.am+" ("+e.ch+" cariche)"+(e.brutal?" CRITICO BRUTALE x5":"")+" su "+nameOf(e.target)+": "+e.dmg+" danni"; if(M) toast("COMBO"+(e.brutal?" BRUTALE":"")+": "+e.dmg+" danni"); }
+  else if(e.t==="attack"){ t=nameOf(e.id)+" attacca "+nameOf(e.target)+": "+(e.hit?(e.crit?"CRITICO ":"")+e.dmg+" danni"+(e.facing==="retro"?" (alle spalle)":e.facing==="fianco"?" (di fianco)":""):"mancato"); }
+  else if(e.t==="cast") t=nameOf(e.id)+" usa "+e.name+".";
+  else if(e.t==="dmg"&&!e.chain) t="  "+nameOf(e.target)+": "+(e.hit?(e.crit?"CRITICO ":"")+e.dmg+" danni":(e.dodged?"schivato":"mancato"));
+  else if(e.t==="dmg") t="  Il fulmine salta su "+nameOf(e.target)+": "+e.dmg+" danni";
+  else if(e.t==="heal") t="  "+nameOf(e.target)+" recupera "+e.amt+" PF";
+  else if(e.t==="dot") t="  "+nameOf(e.id)+" subisce "+e.dmg+" danni ("+e.src+")";
+  else if(e.t==="status"&&e.on) t="  "+nameOf(e.id)+": "+e.name;
+  else if(e.t==="react") t="  Reazione di "+nameOf(e.id)+": "+e.name;
+  else if(e.t==="skip") t="  "+nameOf(e.id)+" salta il turno ("+e.why+")";
+  else if(e.t==="ko") t=nameOf(e.id)+(e.crystal?" cade (cristallo: rianimabile per 3 attivazioni).":" cade.");
+  else if(e.t==="turn") t="Turno di "+nameOf(e.id);
+  else if(e.t==="amm"){ const L=C.TAC_LAWS[e.law]||{name:e.law}; t="⚖ "+nameOf(e.id)+": Ammonizione "+e.n+"/3 ("+L.name+")"; if(M) toast("Ammonizione a "+nameOf(e.id)+": "+L.name); }
+  else if(e.t==="condanna"){ t="⚖ "+nameOf(e.id)+" è condannato: salta tre attivazioni."; if(M) toast("Condanna per "+nameOf(e.id)); }
+  else if(e.t==="phase"){ t="☠ "+nameOf(e.id)+": "+e.name+(e.say?". «"+e.say+"»":""); if(M){ toast(e.name+(e.say?": "+e.say:"")); M.R.kick(5); MRTAC_SFX.play("phase"); } }
+  else if(e.t==="law"){ const L=C.TAC_LAWS[e.law]||{name:e.law}; t="⚖ Nuova legge: "+L.name+". "+(L.rule||""); if(M) toast("Nuova legge: "+L.name); }
+  else if(e.t==="reinf"){ t="Rinforzi nemici in arrivo."; if(M) toast("Rinforzi nemici!"); }
+  else if(e.t==="potion") t=nameOf(e.id)+" beve una pozione.";
+  else if(e.t==="flee") t=nameOf(e.id)+" fugge dal campo.";
+  else if(e.t==="round"&&M&&M.st.obj&&M.st.obj.k==="sopravvivi") t="Giro "+e.n+" di "+M.st.obj.n+".";
+  if(t){ M.logs=(M.logs||[]); M.logs.unshift(t); if(M.logs.length>40) M.logs.length=40; }
+}
+function pump(){
+  if(!M||M.ended) return;
+  if(M.R.busy()) return;
+  const st=M.st;
+  if(st.deploying){ refresh(); return; }
+  if(st.over){ M.ended=true; setTimeout(finish,250); return; }
+  const a=actor(); if(!a) return;
+  if(!a.ally||autoOn()){
+    if(M.aiBusy) return; M.aiBusy=true;
+    let ev; try{ ev=C.tacRunAiTurn(st); }catch(err){ console.error('[Mythrender] turno IA interrotto, si passa il turno',err); ev=[]; try{ const w=C.tacDispatch(st,{c:'wait'}); if(w&&w.events) ev=w.events; }catch(e2){ try{ st.units.forEach(u=>{ if(u.id===st.active) u.ct=0; }); }catch(e3){} } }
+    ev.forEach(logEv); M.R.play(ev); sfxFor(ev); M.aiBusy=false; refresh(); M.R.wake(); setTimeout(()=>{ if(!M.R.busy()) pump(); },0); return;
+  }
+  if(M.savedTurn!==st.turnNo){ M.savedTurn=st.turnNo; snapshot(); if(!M.firstTurn){ M.firstTurn=1; } }
+  if(M.mode==="busy") M.mode="idle";
+  refresh();
+  if(M.stage) { const need=[...document.querySelectorAll(".tac-root")]; }
+}
+function autoOn(){ return !!(STATE.rpg&&STATE.rpg.tacAuto); }
+function toggleAuto(){ STATE.rpg.tacAuto=!STATE.rpg.tacAuto; persist(); if(M){ closeModal(); M.mode="idle"; M.pend=null; clearHL(); refresh(); toast(STATE.rpg.tacAuto?"Auto play attivo: l'IA gioca i tuoi personaggi.":"Controllo manuale ripreso."); setTimeout(()=>{ if(M&&!M.R.busy()){ M.aiBusy=false; pump(); } },0); setTimeout(()=>{ if(M&&!M.R.busy()) pump(); },700); } }
+function snapshot(){ STATE.rpg.tbattle={v:1,st:clone(M.st),meta:M.meta}; M.tb=STATE.rpg.tbattle; try{persist();}catch(e){} }
+function auto(){ if(!isMine()||M.R.busy()) return; const ev=C.tacRunAiTurn(M.st); ev.forEach(logEv); M.R.play(ev); sfxFor(ev); M.mode="idle"; M.pend=null; clearHL(); refresh(); M.R.wake(); }
+
+/* ---------- modalita' di comando ---------- */
+function moveInfo(p,tail){ try{ const a=actor(), pv=C.tacMovePreview(M.st,a,M.area,p.x,p.y); if(pv.ok) return esc(C.tacMovePreviewText(pv))+(tail?" · "+esc(tail):""); }catch(e){} return tail||"Percorso mostrato"; }
+function rangeInfo(a,sk){ try{ return C.tacRangeText(a,sk); }catch(e){ return ""; } }
+function hoverMove(h){ try{ if(!M||M.mode!=="move"||M.pend||!M.area||M.R.busy()) return; const a=actor(); if(!a) return; const k=h?h.x+","+h.y:""; if(M.hvK===k) return; M.hvK=k;
+  const pv=h&&M.area.stops.has(k)&&k!==C.tacKey(a.x,a.y)?C.tacMovePreview(M.st,a,M.area,h.x,h.y):null; const n=document.querySelector(".tac-msg");
+  if(pv&&pv.ok){ M.R.setPath([[a.x,a.y]].concat(pv.path)); if(n) n.innerHTML=esc(C.tacMovePreviewText(pv)); } else { M.R.setPath(null); if(n) n.textContent="Tocca una cella azzurra per muoverti"; } }catch(e){} }
+function clearHL(){ M.R.setHL(null); M.R.setPath(null); M.R.setCursor(null); M.R.setFacingArrows(null); }
+function setMode(m){
+  M.mode=m; M.pend=null; M.pv=null; M.hvK=null; if(m!=="skill") M.sk=null; clearHL(); const a=actor(), R=M.R;
+  if(m==="move"&&a){ const area=C.tacMoveArea(M.st,a), hl=new Map(); area.stops.forEach((c,k)=>{ if(k!==C.tacKey(a.x,a.y)) hl.set(k,1); }); M.area=area; R.setHL(hl); R.centerOn(a.x,a.y); }
+  else if(m==="attack"&&a){ const hl=new Map(), map=C.tacMapOf(M.st.mapId); for(let y=0;y<map.h;y++)for(let x=0;x<map.w;x++){ const info=C.tacAttackInfo(M.st,a,{alive:true,team:"?",x,y}); if(info.ok&&!(x===a.x&&y===a.y)) hl.set(x+","+y,2); }
+    C.tacAlive(M.st,"e").forEach(d=>{ if(C.tacAttackInfo(M.st,a,d).ok) hl.set(d.x+","+d.y,3); }); M.tgts=C.tacTargetsFrom(M.st,a,a.x,a.y).map(d=>d.id); R.setHL(hl); }
+  else if(m==="skill"&&a&&M.sk){ const sk=M.sk, hostile=C.tacIsHostile(sk), hl=new Map(), cells=C.tacRangeCells(M.st,a,sk); M.tcells=new Map();
+    cells.forEach(c=>{ const k=c[0]+","+c[1], ck=C.tacSkillCheck(M.st,a,sk,c[0],c[1]); M.tcells.set(k,ck); hl.set(k,ck.ok?(hostile?3:7):2); });
+    R.setHL(hl); R.centerOn(a.x,a.y);
+    if(sk.range.k==="se"){ const ck=M.tcells.get(a.x+","+a.y); if(ck&&ck.ok){ M.pend={x:a.x,y:a.y}; showArea(); } } }
+  else if(m==="face"&&a){ M.sugg=suggestFace(a); const rt=(R.getRot&&R.getRot())|0; const arr=[0,1,2,3].map(f=>({x:a.x,y:a.y,dx:DIRDXY[(f+rt)%4][0],dy:DIRDXY[(f+rt)%4][1],on:M.sugg===f})); R.setFacingArrows(arr); }
+  refresh();
+}
+function cancelMode(){ if(M.mode==="idle") return; setMode("idle"); }
+function onTap(h){
+  if(!M||M.ended||M.R.busy()) return;
+  if(M.st.deploying){ deployTap(h); return; }
+  const a=actor();
+  if(M.mode==="face"&&isMine()&&h){ if(h.x===a.x&&h.y===a.y) exec({c:"wait",f:M.sugg==null?a.f:M.sugg}); else exec({c:"wait",f:C.tacDirTo(a.x,a.y,h.x,h.y)}); return; }
+  if(M.mode==="move"&&isMine()&&h){
+    const k=h.x+","+h.y; if(!M.area||!M.area.stops.has(k)||k===C.tacKey(a.x,a.y)){ toast("Cella non raggiungibile"); return; }
+    if(M.pend&&M.pend.x===h.x&&M.pend.y===h.y){ exec({c:"move",x:h.x,y:h.y}); return; }
+    M.pend={x:h.x,y:h.y}; const path=C.tacPathTo(M.area,a,h.x,h.y); M.R.setPath([[a.x,a.y]].concat(path)); M.R.setCursor(h); refresh(); return;
+  }
+  if(M.mode==="skill"&&isMine()&&h){
+    const k=h.x+","+h.y, ck=M.tcells&&M.tcells.get(k);
+    if(!ck){ toast("Fuori portata"); return; } if(!ck.ok){ toast(ck.reason||"Bersaglio non valido"); return; }
+    if(M.pend&&M.pend.x===h.x&&M.pend.y===h.y){ confirm(); return; }
+    M.pend={x:h.x,y:h.y}; showArea(); refresh(); return;
+  }
+  if(M.mode==="attack"&&isMine()){
+    const d=h&&h.unit; if(!d||d.team===a.team){ if(h) toast("Scegli un nemico"); return; }
+    const c=C.tacCalc(M.st,a,d); if(!c.ok){ toast(c.reason); return; }
+    if(M.pend&&M.pend.id===d.id){ exec({c:"attack",target:d.id}); return; }
+    M.pend={id:d.id}; M.R.setCursor({x:d.x,y:d.y}); refresh(); return;
+  }
+  /* ispezione */
+  M.sel=h&&h.unit?h.unit.id:null; clearHL();
+  if(h&&h.unit){ const u=h.unit, area=C.tacMoveArea(M.st,u), hl=new Map(); area.stops.forEach((c,k)=>hl.set(k,u.ally?1:5)); M.R.setHL(hl); M.R.setCursor({x:u.x,y:u.y}); }
+  refresh();
+}
+function onKey(e){
+  if(!M||e.ctrlKey||e.metaKey||e.altKey) return; if(M.st.deploying&&!M.modal) return; if(M.modal) { if(e.key==="Escape") closeModal(); return; }
+  const k=e.key; const mine=isMine()&&!M.R.busy();
+  if(k==="Escape"){ cancelMode(); return; }
+  if(!mine) return;
+  if(M.mode==="skills"&&/^[1-9]$/.test(k)){ const sk=skillList(actor())[+k-1]; if(sk) pickSkill(sk); return; }
+  if(k==="1"){ doMove(); } else if(k==="2"){ doAttack(); } else if(k==="3"){ doSkills(); } else if(k==="4"){ doWait(); } else if(k==="5"){ openStatus(); }
+  else if(k==="Enter"||k===" "){ e.preventDefault(); confirm(); }
+  else if(k==="q"||k==="Q"||k==="e"||k==="E"){ M.R.rotate(k.toLowerCase()==="e"?1:-1); }
+  else if(k.startsWith("Arrow")||"wasdWASD".includes(k)){ e.preventDefault(); moveCursor(k); }
+  else if(k==="Tab"){ e.preventDefault(); const l=C.tacAlive(M.st); const i=l.findIndex(u=>u.id===M.sel); M.sel=l[(i+1)%l.length].id; M.R.centerOn(C.tacUnit(M.st,M.sel).x,C.tacUnit(M.st,M.sel).y); refresh(); }
+}
+function keyDelta(k){ const m0={ArrowUp:[0,-1],w:[0,-1],W:[0,-1],ArrowDown:[0,1],s:[0,1],S:[0,1],ArrowLeft:[-1,0],a:[-1,0],A:[-1,0],ArrowRight:[1,0],d:[1,0],D:[1,0]}[k]; if(!m0) return null; const r=(M.R.getRot&&M.R.getRot())|0, X=m0[0], Y=m0[1];
+  return r===0?[X,Y]:r===1?[Y,-X]:r===2?[-X,-Y]:[-Y,X]; }
+function moveCursor(k){
+  const a=actor(); const cur=M.kcur||{x:a.x,y:a.y}; const m=keyDelta(k); if(!m) return;
+  if(M.mode==="face"){ const f=m[1]<0?0:m[0]>0?1:m[1]>0?2:3; exec({c:"wait",f}); return; }
+  const map=C.tacMapOf(M.st.mapId), nx=Math.max(0,Math.min(map.w-1,cur.x+m[0])), ny=Math.max(0,Math.min(map.h-1,cur.y+m[1])); M.kcur={x:nx,y:ny};
+  M.R.setCursor(M.kcur); M.R.centerOn(nx,ny); onTap({x:nx,y:ny,unit:C.tacAt(M.st,nx,ny)});
+}
+function confirm(){
+  if(M.mode==="face"&&isMine()){ exec({c:"wait",f:M.sugg==null?actor().f:M.sugg}); return; }
+  if(M.mode==="move"&&M.pend) exec({c:"move",x:M.pend.x,y:M.pend.y});
+  else if(M.mode==="attack"&&M.pend) exec({c:"attack",target:M.pend.id,combo:!!M.combo});
+  else if(M.mode==="skill"&&M.pend&&M.sk) exec({c:"skill",id:M.sk.id,x:M.pend.x,y:M.pend.y});
+}
+function suggestFace(a){ let best=null,bd=1e9; C.tacAlive(M.st,a.team==="a"?"e":"a").forEach(e=>{ const d=Math.abs(e.x-a.x)+Math.abs(e.y-a.y); if(d<bd){ bd=d; best=e; } }); return best?C.tacDirTo(a.x,a.y,best.x,best.y):a.f; }
+function doWait(){ if(!isMine()) return; if(M.mode==="face"){ exec({c:"wait",f:M.sugg}); return; } setMode("face"); }
+function faceGlyph(f){ const r=(M.R.getRot&&M.R.getRot())|0; return DIRARW[(f+r)%4]; }
+function doMove(){ const a=actor(); if(!isMine()) return; if(M.st.turn.moved&&!M.st.turn.acted){ exec({c:"undo"}); return; } if(M.st.turn.moved){ toast("Hai già mosso"); return; } setMode("move"); }
+function doCombo(){ if(!isMine()) return; if(M.st.turn.acted){ toast("Hai già agito"); return; } if(!(actor().combo>0)){ toast("Servono uccisioni per caricare la combo"); return; } M.combo=true; setMode("attack"); }
+function doAttack(){ M.combo=false; if(!isMine()) return; if(M.st.turn.acted){ toast("Hai già agito"); return; } lawGate(C.tacLawsFor(M.st,actor(),C.tacBasicSkill(actor())),()=>setMode("attack")); }
+
+/* ---------- abilita': elenco, testo, anteprima ---------- */
+const STNAME=id=>{ const d=C.TAC_STATUS[id]; return d?d.name:id; };
+function skillList(u){ const L=[]; (u.skills||[]).forEach(id=>{ const sk=C.TAC_SKILL_BY_ID[id]||C.TAC_MON_SKILL_BY_ID[id]; if(sk) L.push(sk); }); return L; }
+function rangeText(sk){ const r=sk.range; if(r.k==="se") return "su di sé"; if(r.k==="mischia"||r.k==="dir") return "contatto"; return "portata "+(r.min||1)+"-"+r.max; }
+function areaText(sk){ const a=sk.area||{}; const n=({cerchio:"cerchio",croce:"croce",cono:"cono",linea:"linea"})[a.k]; return n?"area "+n+" "+a.r:""; }
+function costText(u,sk){ const c=C.tacSkillCost(u,sk); const t=[]; if(c.pt) t.push("PT "+c.pt); if(c.pm) t.push("PM "+c.pm); return t.length?t.join(" · "):"gratis"; }
+function skillRow(u,sk,idx,why,onpick){
+  const b=$("button","tac-sk"); b.type="button"; if(why) b.disabled=true; b.setAttribute("aria-label",sk.name+", "+costText(u,sk)+", "+rangeText(sk));
+  b.innerHTML='<b>'+esc(sk.name)+(idx!=null?'<span class="k">'+(idx+1)+'</span>':'')+'</b><span class="c">'+esc(costText(u,sk))+'</span><span class="d">'+esc([rangeText(sk),areaText(sk)].filter(Boolean).join(" · "))+" · "+esc(sk.desc||"")+'</span>'+(why?'<span class="w">'+esc(why)+'</span>':"");
+  b.onclick=onpick; return b;
+}
+function skillPanel(a){
+  const sk=M.sk; let h='<div class="n">'+esc(sk.name)+'</div><div class="s">'+esc(costText(a,sk))+" · "+esc([rangeText(sk),areaText(sk)].filter(Boolean).join(" · "))+'</div>';
+  if(!M.pend) return h+'<div class="tac-prev s">'+esc(M.tcells&&[...M.tcells.values()].some(c=>c.ok)?"Tocca una cella evidenziata.":"Nessun bersaglio a portata: muoviti o scegli un'altra abilità.")+'</div>';
+  const pv=M.pv; if(!pv||!pv.ok) return h+'<div class="tac-prev">'+esc(pv&&pv.reason||"Bersaglio non valido")+'</div>';
+  h+='<div class="tac-prev">';
+  const rows=pv.rows||[]; rows.slice(0,4).forEach(r=>{ const c=r.calc, u=r.unit; let t='<span class="row2"><b>'+esc(u.name)+'</b> ';
+    if(c.heal) t+='cura <span class="big">'+c.min+'-'+c.max+'</span>';
+    else if(sk.pow>0){ t+='<span class="big">'+c.hit+'%</span> · danno <span class="big">'+c.min+'-'+c.max+'</span>'+(c.lethal?' · <b style="color:#ff7a5c">sconfitto</b>':c.mayKill?' · <b style="color:#e8b84a">forse letale</b>':""); if(c.aff!=null&&c.aff!==1) t+=' · <span style="color:'+(c.aff>1?"#9be8a8":"#ff9a86")+'">elem. x'+c.aff+'</span>'; if(c.facing==="retro") t+=' · spalle'; else if(c.facing==="fianco") t+=' · fianco'; }
+    if(c.statusId&&sk.pow>0) t+=' · '+esc(STNAME(c.statusId))+' '+c.statusChance+'%'; else if(c.statusId) t+=esc(STNAME(c.statusId))+(c.statusChance<100?' '+c.statusChance+'%':"");
+    if(!c.heal&&sk.pow===0&&!c.statusId) t+=esc(sk.desc||"effetto"); h+=t+'</span>'; });
+  if(rows.length>4) h+='<span class="row2 s">… e altri '+(rows.length-4)+'</span>';
+  if(!rows.length&&pv.dest) h+='<span class="row2">Destinazione: cella scelta</span>';
+  return h+'<span class="row2 s">Tocca ancora la cella o CONFERMA</span></div>';
+}
+function showArea(){
+  const a=actor(), sk=M.sk; if(!M.pend||!sk) return;
+  const pv=C.tacPreviewSkill(M.st,a,sk,M.pend.x,M.pend.y); M.pv=pv; const hostile=C.tacIsHostile(sk), hl=new Map();
+  M.tcells.forEach((ck,k)=>hl.set(k,ck.ok?(hostile?3:7):2));
+  if(pv.ok){ (pv.cells||[]).forEach(c=>hl.set(c[0]+","+c[1],hostile?4:7)); (pv.rows||[]).forEach(r=>hl.set(r.unit.x+","+r.unit.y,3)); }
+  M.R.setHL(hl); M.R.setCursor({x:M.pend.x,y:M.pend.y});
+}
+function pickSkill(sk){ const a=actor(); const why=C.tacSkillUsable(M.st,a,sk); if(why){ toast(why); return; } lawGate(C.tacLawsFor(M.st,a,sk),()=>{ M.sk=sk; setMode("skill"); }); }
+function lawGate(lw,go){
+  if(!lw){ go(); return; } const L=C.TAC_LAWS[lw], card=$("div","tac-card");
+  card.innerHTML="<h3>⚖ "+esc(L.name)+"</h3><p>"+esc(L.rule)+"</p><p>Se procedi, chi agisce riceve un'Ammonizione. Con tre Ammonizioni scatta la Condanna: salta tre attivazioni e il grado dell'incarico cala.</p>";
+  const row=$("div","row"); row.append(btn("Annulla","Annulla",closeModal,"tac-btn cx"),btn("Procedi comunque","Procedi",()=>{ closeModal(); go(); },"tac-btn")); card.appendChild(row); openModal(card);
+}
+function doSkills(){ if(!isMine()) return; if(M.st.turn.acted){ toast("Hai già agito"); return; } if(!skillList(actor()).length&&!(M.st.potions>0)){ toast("Nessuna abilità equipaggiata"); return; } setMode("skills"); }
+
+/* ---------- terreno e stato ---------- */
+function terrainLines(st,x,y){
+  const c=C.tacCell(C.tacMapOf(st.mapId),x,y), t=C.tacTer(st,x,y); if(!c||!t) return null; const L=[];
+  L.push("Costo di movimento: "+(t.block?"invalicabile":t.cost)); L.push("Quota: "+c.z);
+  if(t.cover==="light") L.push("Copertura leggera: -10% di precisione ai colpi a distanza.");
+  if(t.cover==="full") L.push("Copertura totale: blocca la linea di tiro.");
+  if(t.evaMod) L.push("Schivata "+(t.evaMod>0?"+":"")+t.evaMod+" per chi vi sta sopra.");
+  if(t.conductive) L.push("Conduttore: i fulmini fanno +25% e saltano agli adiacenti.");
+  if(t.flammable) L.push("Infiammabile: il fuoco lo incendia.");
+  if(t.fire) L.push("In fiamme: 5% PF massimi a fine attivazione.");
+  if(t.slide) L.push("Ghiaccio: si scivola di una cella in più.");
+  if(t.burn&&!t.fire) L.push("Brucia: "+Math.round(t.burn*100)+"% PF massimi a fine attivazione.");
+  if(t.trap) L.push("Trappola: 10% PF e Immobilizzato la prima volta.");
+  if(t.gas) L.push("Gas di palude: esplode al fuoco.");
+  return {name:t.name,lines:L};
+}
+function openTerrain(x,y){
+  const info=terrainLines(M.st,x,y); if(!info) return; const card=$("div","tac-card"); card.innerHTML="<h3>"+esc(info.name)+"</h3><ul>"+info.lines.map(l=>"<li>"+esc(l)+"</li>").join("")+"</ul>";
+  const row=$("div","row"); row.append(btn("Chiudi","Chiudi",closeModal,"tac-btn cx")); card.appendChild(row); openModal(card);
+}
+function chipsOf(u){
+  const out=[]; for(const k in (u.status||{})){ const d=C.TAC_STATUS[k]; out.push('<span class="tac-chip'+(d&&d.good?" g":"")+'">'+esc(d?d.name:k)+" "+u.status[k].dur+"</span>"); }
+  if(u.shield>0) out.push('<span class="tac-chip g">Scudo '+u.shield+"</span>"); (u.buffs||[]).forEach(b=>out.push('<span class="tac-chip g">'+esc(b.name||"Potenziamento")+" "+b.dur+"</span>"));
+  if(u.furia) out.push('<span class="tac-chip g">Furia</span>'); if(u.immune>0) out.push('<span class="tac-chip">Immune '+u.immune+"</span>");
+  return out.length?'<div class="tac-chips">'+out.join("")+"</div>":"";
+}
+function openStatus(tab){
+  const st=M.st, u=C.tacUnit(st,M.sel||st.active); tab=tab||M.tab||"stato"; M.tab=tab; const card=$("div","tac-card");
+  const E=C.tacEff(st,u);
+  const tabs=$("div","tac-tabs"); [["stato","Stato"],["abil","Abilità"],["eff","Effetti"],["terr","Terreno"]].forEach(([k,t])=>{ const b=btn(t,t,()=>openStatus(k),"tac-tab"+(k===tab?" on":"")); tabs.appendChild(b); });
+  let body="";
+  if(tab==="stato"){
+    body='<table>'+[["PF",u.hp+"/"+u.maxHp],["PM / PT",u.pm+"/"+u.maxPm+" · "+u.pt+"/"+u.maxPt],["Attacco",Math.round(E.atk)],["Magia",Math.round(E.mat)],["Difesa",Math.round(E.def)],["Resistenza",Math.round(E.rsd)],["Velocità",u.spd],["Movimento / Salto",u.mov+" / "+u.jmp],["Critico",Math.round(u.crit)+"%"],["Arma",u.kind==="melee"?"mischia":"portata "+u.rmin+"-"+(u.rmax+(u.rangeAdd||0))],["Famiglia",u.family],["Carica (CT)",Math.round(u.ct)+"/100"]].map(r=>"<tr><td>"+r[0]+"</td><td>"+r[1]+"</td></tr>").join("")+"</table>";
+  } else if(tab==="abil"){
+    const L=skillList(u); body="<ul>"+L.map(sk=>"<li><b>"+esc(sk.name)+"</b> · "+esc(costText(u,sk))+"<small>"+esc([rangeText(sk),areaText(sk)].filter(Boolean).join(" · "))+" · "+esc(sk.desc||"")+"</small></li>").join("");
+    const rea=u.rea&&C.TAC_REA_BY_ID[u.rea]; if(rea) body+="<li><b>Reazione: "+esc(rea.name)+"</b><small>"+esc(rea.desc||"")+"</small></li>";
+    (u.pas||[]).forEach(id=>{ const p=C.TAC_PAS_BY_ID[id]; if(p) body+="<li><b>Passiva: "+esc(p.name)+"</b><small>"+esc(p.desc||"")+"</small></li>"; });
+    body+="</ul>"; if(!L.length&&!rea) body="<p>Nessuna abilità equipaggiata.</p>";
+  } else if(tab==="eff"){
+    const ks=Object.keys(u.status||{}); body=ks.length||u.shield>0||(u.buffs||[]).length?"<ul>"+ks.map(k=>{ const d=C.TAC_STATUS[k]||{}; return "<li><b>"+esc(d.name||k)+"</b> · "+u.status[k].dur+" attivazioni<small>"+esc(statusDesc(k))+"</small></li>"; }).join("")+(u.shield>0?"<li><b>Scudo</b> · "+u.shield+" PF assorbiti</li>":"")+(u.buffs||[]).map(b=>"<li><b>"+esc(b.name||"Potenziamento")+"</b> · "+b.dur+" attivazioni</li>").join("")+"</ul>":"<p>Nessun effetto attivo.</p>";
+  } else {
+    const info=terrainLines(st,u.x,u.y); body=info?"<p><b>"+esc(info.name)+"</b></p><ul>"+info.lines.map(l=>"<li>"+esc(l)+"</li>").join("")+"</ul>":"<p>-</p>";
+  }
+  card.innerHTML='<h3>'+esc(u.name)+'</h3><p>'+esc(jobName(u))+" · Liv. "+u.level+(u.alive?"":" · KO")+'</p>';
+  card.appendChild(tabs); const bd=$("div",null,body); card.appendChild(bd);
+  const row=$("div","row"); row.append(btn("Chiudi","Chiudi",closeModal,"tac-btn cx")); card.appendChild(row); openModal(card);
+}
+function statusDesc(k){ return ({bruciatura:"5% PF massimi a fine attivazione.",veleno:"4% PF massimi a fine attivazione.",sanguinamento:"5% PF massimi dopo ogni movimento.",congelamento:"Salta l'attivazione, poi 2 attivazioni di immunità.",paralisi:"50% di fallire l'azione.",cecita:"-20 precisione.",silenzio:"Niente magie (costo PM).",paura:"Non può avvicinarsi ai nemici.",prono:"Si rialza all'inizio dell'attivazione; -20 schivata.",rallentato:"-3 velocità.",debolezza:"-25% attacco.",fragilita:"-20% difesa.",immobile:"Non può muoversi.",marchio:"+20% danni subiti.",provocato:"Deve attaccare chi lo ha provocato.",rigenerazione:"+5% PF massimi a ogni attivazione.",benedizione:"+15% a danni e cure."})[k]||""; }
+
+/* ---------- aggiornamento interfaccia ---------- */
+function bars(u,pred){ const f=Math.max(0,u.hp/u.maxHp); let h='<div class="tac-bar"><i style="width:'+Math.round(f*100)+'%"></i>'; if(pred!=null){ const nf=Math.max(0,(u.hp-pred)/u.maxHp); h='<div class="tac-bar"><i style="width:'+Math.round(nf*100)+'%"></i><u style="left:'+Math.round(nf*100)+'%;width:'+Math.round((f-nf)*100)+'%"></u>'; } return h+"</div>"; }
+function jobName(u){ return u.ally?((C.TAC_JOBS[u.job]||{}).name||u.job):(u.boss?"Guardiano":u.elite?"Elite":u.family); }
+function actChips(u){ const st=M.st; if(!st||st.active!==u.id||!st.turn) return ""; const T=st.turn; return '<div class="tac-act"><span class="'+(T.moved?"sp":"rd")+'">'+(T.moved?"✕ Mov. usato":"✓ Mov. libero")+'</span><span class="'+(T.acted?"sp":"rd")+'">'+(T.acted?"✕ Azione usata":"✓ Azione libera")+'</span></div>'; }
+function unitCard(u,extra){
+  const a=actor(); const p=$("div","tac-pt"); p.appendChild(portraitOf(u));
+  const ii=$("div","tac-ii"); ii.innerHTML='<div class="n">'+esc(u.name)+'</div><div class="s">'+esc(jobName(u))+" · Liv. "+u.level+(u.alive?"":" · KO")+" · "+DIRN[u.f]+"</div>"+bars(u)+'<div class="s">PF '+u.hp+"/"+u.maxHp+(extra||"")+'</div><div class="tac-res"><span class="pm">PM '+u.pm+"/"+u.maxPm+'</span><span class="pt">PT '+u.pt+"/"+u.maxPt+"</span></div>"+actChips(u)+chipsOf(u);
+  return [p,ii];
+}
+function portraitOf(u){ const c=document.createElement("canvas"); c.width=40; c.height=40; const g=c.getContext("2d"); g.imageSmoothingEnabled=false; const p=M.portraits[u.id]||(M.portraits[u.id]=MRTAC_SPR.portrait(u,40)); c.width=c.height=p.width; g.imageSmoothingEnabled=true; g.drawImage(p,0,0); return c; }
+function previewHtml(a,d,c){
+  const tags=[]; if(c.facing==="retro") tags.push('<span class="tag g">Alle spalle +25% danno, +20 prec.</span>'); else if(c.facing==="fianco") tags.push('<span class="tag g">Fianco +10 prec.</span>');
+  if(c.hh.hit) tags.push('<span class="tag g">Quota +'+c.hh.hit+'%</span>'); if(c.cover) tags.push('<span class="tag r">Copertura '+c.cover+'</span>'); if(c.aff!=null&&c.aff!==1) tags.push('<span class="tag '+(c.aff>1?"g":"r")+'">Elemento x'+c.aff+'</span>');
+  return '<div class="tac-prev"><span class="big">Colpisci '+c.hit+'%</span> · Danno <span class="big">'+c.min+"-"+c.max+"</span>"+(c.lethal?' · <b style="color:#ff7a5c">Sconfitto!</b>':c.mayKill?' · <b style="color:#e8b84a">Forse letale</b>':"")+'<br><span class="s" style="color:#b8a888">Critico '+c.crit+"% ("+c.critMin+"-"+c.critMax+")</span><br>"+tags.join("")+"</div>";
+}
+function badgeList(){
+  const st=M.st, a=actor(); if(!a||!isMine()||st.over||st.deploying) return null; const out=[];
+  const tagOf=c=>c.facing==="retro"?{t:"ALLE SPALLE",c:"#D9BC7E"}:c.facing==="fianco"?{t:"FIANCO",c:"#7194B5"}:(c.hh&&c.hh.hit?{t:"DALL'ALTO",c:"#7194B5"}:null);
+  const mkB=(d,c,sel)=>{ const tg=tagOf(c); return {id:d.id,pct:c.hit,l1:c.hit+"%"+(c.lethal?" ☠":""),l2:c.min+"-"+c.max,l3:tg?tg.t:(c.lethal?"LETALE":(c.mayKill?"FORSE LETALE":"")),tagCol:tg?tg.c:"#C45C54",lethal:!!c.lethal,sel:!!sel}; };
+  if(M.mode==="attack"&&M.tgts){ M.tgts.forEach(id=>{ const d=C.tacUnit(st,id); if(!d||!d.alive) return; const c=C.tacCalc(st,a,d); if(c.ok) out.push(mkB(d,c,M.pend&&M.pend.id===id)); }); }
+  else if(M.mode==="skill"&&M.sk&&M.pv&&M.pv.ok&&M.pend){ (M.pv.rows||[]).forEach(r=>{ const c=r.calc; if(!c) return; if(c.heal) out.push({id:r.unit.id,kind:"heal",l1:"+"+c.min+"-"+c.max,l2:"",l3:"",sel:true}); else if(M.sk.pow>0) out.push(mkB(r.unit,c,true)); }); }
+  return out.length?out:null;
+}
+function updateBadges(){ try{ M.R.setBadges&&M.R.setBadges(badgeList()); }catch(e){} }
+function ctTicks(st,n){ try{ const c=C.tacAlive(st).map(u=>({id:u.id,ct:u.id===st.active?u.ct-100:u.ct,spd:u.spd,cAgi:u.cAgi,ally:u.ally,ref:u})); const out=[]; let T=0; for(let i=0;i<n;i++){ const probe=c[0], c0=probe.ct; const a=C.tacNextActor(c); T+=(probe.ct-c0)/(probe.spd||1); out.push(Math.max(0,Math.round(T))); a.ct-=100; } return out; }catch(e){ return []; } }
+function refresh(){ 
+  if(!M) return; const st=M.st, a=actor(), mine=isMine(), busy=M.R.busy();
+  const map=C.TAC_MAPS[st.mapId];
+  M.title.innerHTML=(M.meta&&M.meta.mission?"Incarico":"Battaglia Tattica")+"<small>"+esc(map.name)+" · "+(st.deploying?"Schieramento":"Giro "+((st.round||0)+1))+" · "+esc(C.tacObjText(st))+((st.ammTot)?" · Ammonizioni "+st.ammTot:"")+"</small>";
+  if(M.bLaw){ const bd=M.bLaw.querySelector(".bd"); if(st.ammTot){ if(bd) bd.textContent=st.ammTot; else M.bLaw.appendChild($("span","bd",String(st.ammTot))); } else if(bd) bd.remove(); }
+  M.bSpeed.textContent=M.speed+"×"; if(M.bAuto){ M.bAuto.classList.toggle("on",autoOn()); M.bAuto.setAttribute("aria-pressed",autoOn()?"true":"false"); M.bAuto.style.outline=autoOn()?"2px solid #ffd36a":""; M.bAuto.style.background=autoOn()?"rgba(255,211,106,.28)":""; }
+  /* barra CT */
+  const fc=C.tacForecast(C.tacAlive(st).map(u=>Object.assign({},u,{ct:u.id===st.active?u.ct-100:u.ct})),7);
+  const seq=a?[a].concat(fc.map(x=>C.tacUnit(st,x.id))):fc.map(x=>C.tacUnit(st,x.id));
+  M.ct.innerHTML=""; M.left.innerHTML="";
+  const tk=ctTicks(st,seq.length); const off=a?1:0;
+  seq.forEach((u,i)=>{ if(!u) return; const mk=()=>{ const b=$("button","tac-ctu"+(u.ally?"":" e")+(i===0?" first":"")); b.type="button"; const dl=(a&&i===0)?"ora":("tra "+(tk[i-off]|0)+" tick"); b.setAttribute("aria-label",u.name+" "+u.hp+"/"+u.maxHp+", "+dl); b.title=u.name+" · "+dl+" · CT "+Math.max(0,Math.min(99,Math.floor(u.ct))); b.appendChild(portraitOf(u)); if(!st.deploying) b.appendChild($("b",null,(a&&i===0)?"▶":"+"+(tk[i-off]|0))); const bar=$("i"); bar.style.width=Math.round(100*u.hp/u.maxHp)+"%"; b.appendChild(bar); b.onclick=()=>{ M.sel=u.id; M.R.centerOn(u.x,u.y); refresh(); }; return b; };
+    M.ct.appendChild(mk()); const l=mk(); const sp=$("span",null,esc(u.name)); l.appendChild(sp); M.left.appendChild(l); });
+  /* pannello unita' / anteprima */
+  const hv=(!M.sel&&!M.pend&&M.hoverU&&!busy)?C.tacUnit(st,M.hoverU):null;
+  const target=M.sel?C.tacUnit(st,M.sel):((hv&&hv.alive&&M.mode!=="skill")?hv:a);
+  const mk=()=>{ if(M.mode==="skill"&&M.sk&&a){ const x=unitCard(a); x[1].innerHTML=skillPanel(a); return x; }
+    if(M.mode==="attack"&&M.pend&&a){ const d=C.tacUnit(st,M.pend.id), c=C.tacCalc(st,a,d), x=unitCard(d); x[1].innerHTML='<div class="n">'+esc(d.name)+"</div>"+bars(d,c.lethal?d.hp:Math.round((c.min+c.max)/2))+previewHtml(a,d,c); return x; }
+    if(M.mode==="attack"&&!M.pend&&a&&hv&&hv.alive&&hv.team!==a.team){ const c=C.tacCalc(st,a,hv); if(c.ok){ const x=unitCard(hv); x[1].innerHTML='<div class="n">'+esc(hv.name)+"</div>"+bars(hv,c.lethal?hv.hp:Math.round((c.min+c.max)/2))+previewHtml(a,hv,c); return x; } }
+    return target?unitCard(target,target.id===st.active&&st.turn&&(st.turn.moved||st.turn.acted)?(" · "+(st.turn.moved?"mosso ":"")+(st.turn.acted?"agito":"")):""):[]; };
+  [M.info,M.info2].forEach(i=>{ i.innerHTML=""; i.append(...mk()); });
+  M.log.innerHTML=(M.logs||[]).map(esc).join("<br>");
+  /* comandi */
+  updateBadges();
+  const cm=M.cmd; cm.innerHTML=""; const T=st.turn;
+  const B=(t,sub,fn,o)=>{ const b=btn(t+(sub?"<span>"+sub+"</span>":""),t.replace(/<[^>]+>/g,""),fn,"tac-btn"+(o&&o.cls?" "+o.cls:"")); if(o&&o.dis) b.disabled=true; if(o&&o.on) b.classList.add("on"); cm.appendChild(b); return b; };
+  if(st.deploying){ deployCmd(cm,B); }
+  else if(st.over){ const m=$("div","tac-msg",st.over==="victory"?"Vittoria!":"Sconfitta..."); cm.appendChild(m); }
+  else if(!mine||busy){ cm.appendChild($("div","tac-msg",busy?"…":(a&&!a.ally?"Turno nemico: "+esc(a.name):"…"))); const b=btn("Salta","Salta",()=>M.R.skip(),"tac-btn cx"); b.style.gridColumn="1/-1"; b.style.minHeight="44px"; if(!busy) b.style.display="none"; cm.appendChild(b); }
+  else if(M.mode==="face"){
+    cm.appendChild($("div","tac-msg","Dove guarda "+esc(a.name)+"? Fianco e spalle subiscono di più. ★ = verso il nemico più vicino (Invio)"));
+    [0,1,2,3].forEach(f=>{ const b=B(faceGlyph(f),DIRN[f]+(M.sugg===f?" ★":""),()=>exec({c:"wait",f}),{on:M.sugg===f}); b.style.minHeight="56px"; b.style.fontSize="22px"; });
+    B("Annulla","",()=>setMode("idle"),{cls:"cx"});
+  }
+  else if(M.mode==="skills"){
+    cm.appendChild($("div","tac-msg","Scegli un'abilità (tasti 1-3)")); const box=$("div","tac-sks"); const L=skillList(a);
+    L.forEach((sk,i)=>{ const why=C.tacSkillUsable(st,a,sk), row=skillRow(a,sk,i,why,()=>pickSkill(sk)), lw=C.tacLawsFor(st,a,sk); if(lw){ row.classList.add("seal"); row.insertAdjacentHTML("beforeend",'<span class="w seal">⚖ '+esc(C.TAC_LAWS[lw].seal)+': Ammonizione</span>'); } box.appendChild(row); });
+    if(st.potions>0){ const pr=$("button","tac-sk"); pr.type="button"; const lw=C.tacLawsFor(st,a,{potion:true,fam:"supp",pow:0}); pr.disabled=a.hp>=a.maxHp; pr.innerHTML='<b>Pozione ('+st.potions+')</b><span class="c">gratis</span><span class="d">Cura il 35% dei PF massimi di chi la usa. Conta come azione.</span>'+(lw?'<span class="w seal">⚖ '+esc(C.TAC_LAWS[lw].seal)+': Ammonizione</span>':""); if(lw) pr.classList.add("seal"); pr.onclick=()=>lawGate(lw,()=>exec({c:"potion"})); box.appendChild(pr); }
+    cm.appendChild(box);
+    const c=B("Indietro","",()=>setMode("idle"),{cls:"cx"}); c.style.gridColumn="1/-1"; c.style.minHeight="48px";
+  }
+  else if(M.mode==="skill"){
+    const mg=$("div","tac-msg"); mg.innerHTML=M.pend?"<b>"+esc(M.sk.name)+"</b>: conferma o scegli un'altra cella · "+esc(rangeInfo(a,M.sk)):"<b>"+esc(M.sk.name)+"</b>: tocca una cella evidenziata · "+esc(rangeInfo(a,M.sk)); cm.appendChild(mg);
+    B("Indietro","",()=>setMode("skills"),{cls:"cx wide"}); B("CONFERMA","",()=>confirm(),{cls:"ok",dis:!M.pend});
+  }
+  else if(M.mode==="move"||M.mode==="attack"){
+    const msg=M.mode==="move"?(M.pend?moveInfo(M.pend,"Conferma o scegli un'altra cella"):"Tocca una cella azzurra per muoverti"):(M.pend?(M.combo?"Conferma la COMBO o scegli un altro bersaglio":"Conferma l'attacco o scegli un altro bersaglio"):(M.tgts&&M.tgts.length?"Tocca un nemico evidenziato":"Nessun nemico a portata: muoviti o attendi"));
+    cm.appendChild($("div","tac-msg",msg));
+    B("Annulla","",()=>setMode("idle"),{cls:"cx wide"}); B("CONFERMA","",()=>confirm(),{cls:"ok",dis:!M.pend});
+  }
+  else {
+    const canUndo=T.moved&&!T.acted;
+    B(canUndo?"↩ Annulla":"Muovi",canUndo?"movimento":"MOV "+a.mov+" · SAL "+a.jmp,doMove,{dis:T.moved&&T.acted||(T.moved&&!canUndo)});
+    B("Attacca",a.kind==="melee"?"mischia":"portata "+(a.rmin)+"-"+(a.rmax+(a.rangeAdd||0)),doAttack,{dis:T.acted});
+    const nu=skillList(a).filter(sk=>!C.tacSkillUsable(st,a,sk)).length;
+    B("Abilità",T.acted?"":(nu+"/"+skillList(a).length+" usabili"+(st.potions>0?" · 🧪"+st.potions:"")),doSkills,{dis:T.acted||(!skillList(a).length&&!(st.potions>0))});
+    { const ci=C.tacComboInfo(st,a); B("Combo",ci.ch+"/10 · x"+ci.mult+(ci.brutal?" BRUTALE":""),doCombo,{dis:T.acted||!ci.ch,on:ci.brutal}); }
+    B("Attendi","scegli direzione"+((!T.moved&&!T.acted)?" · +PT/PM":""),doWait);
+    B("Stato","",()=>openStatus(),{cls:"cx"});
+    if(T.moved&&T.acted){ /* tutto fatto: invita a scegliere la direzione */ cm.children[3].classList.add("on"); }
+  }
+}
+
+/* ---------- schieramento, obiettivo e leggi ---------- */
+function updateMarks(){ if(!M) return; const m=new Map(), st=M.st, o=st.obj||{}; C.tacObjCells(o).forEach(c=>m.set(c[0]+","+c[1],o.k==="conquista"?8:9)); if(st.deploying) C.tacDeployCells(st).forEach(c=>m.set(c[0]+","+c[1],10)); M.R.setMarks(m); }
+function syncAll(){ M.st.units.forEach(u=>M.R.syncUnit(u)); M.R.wake(); }
+function deployTap(h){
+  if(!h) return; const st=M.st, cells=C.tacDeployCells(st), inDep=(x,y)=>cells.some(c=>c[0]===x&&c[1]===y);
+  const u=h.unit;
+  if(u&&u.team==="a"&&!u.vip){
+    if(M.dsel&&M.dsel!==u.id&&inDep(u.x,u.y)){ if(C.tacDeployMove(st,M.dsel,u.x,u.y)){ syncAll(); snapshot(); } M.dsel=null; M.sel=null; clearHL(); refresh(); return; }
+    M.dsel=(M.dsel===u.id)?null:u.id; M.sel=M.dsel; M.R.setCursor(M.dsel?{x:u.x,y:u.y}:null); refresh(); return; }
+  if(u){ M.sel=u.id; refresh(); return; }
+  if(M.dsel){ if(!inDep(h.x,h.y)){ toast("Scegli una cella evidenziata di blu"); return; } if(C.tacDeployMove(st,M.dsel,h.x,h.y)){ syncAll(); snapshot(); M.R.setCursor({x:h.x,y:h.y}); } M.dsel=null; refresh(); return; }
+  toast("Tocca prima uno dei tuoi personaggi");
+}
+function deployCmd(cm,B){
+  const mg=$("div","tac-dep","<b>Schieramento.</b> Tocca un tuo personaggio e poi una cella blu per spostarlo; tocca due alleati per scambiarli. Le celle blu sono la zona di schieramento.<br><b>Obiettivo:</b> "+esc(C.TAC_OBJS[(M.st.obj||{k:"annienta"}).k].name)+". <b>Leggi:</b> "+((M.st.laws||[]).length?(M.st.laws||[]).map(id=>esc(C.TAC_LAWS[id].name+" ("+C.TAC_LAWS[id].seal+")")).join(", "):"nessuna")+".");
+  cm.appendChild(mg);
+  B("Schiera in auto","",()=>{ C.tacDeployAuto(M.st); M.dsel=null; syncAll(); snapshot(); refresh(); },{cls:"cx"});
+  B("Obiettivo e leggi","",()=>openLaws(),{cls:"cx"});
+  B("Ritirata","",()=>{ if(!window.confirm("Rinunci alla battaglia?")) return; retreat(); },{cls:"cx"});
+  B("INIZIA","",()=>{ const ev=C.tacDeployEnd(M.st); M.dsel=null; M.sel=null; clearHL(); updateMarks(); syncAll(); ev.forEach(logEv); M.R.play(ev); snapshot(); refresh(); M.R.wake(); setTimeout(pump,0); },{cls:"ok"});
+}
+function openLaws(){
+  if(!M) return; const st=M.st, o=st.obj||{k:"annienta"}, D0=C.TAC_OBJS[o.k]||C.TAC_OBJS.annienta, card=$("div","tac-card");
+  let h="<h3>"+D0.icon+" "+esc(D0.name)+"</h3><p>"+esc(D0.long)+"</p><p><b>"+esc(C.tacObjText(st))+"</b></p><h3>Leggi dei Custodi</h3>";
+  const laws=st.laws||[];
+  if(!laws.length) h+="<p>Nessuna legge in vigore.</p>"; else h+="<ul>"+laws.map(id=>{ const L=C.TAC_LAWS[id]||{name:id,rule:"",why:""}; return "<li><b>⚖ "+esc(L.name)+"</b>"+((st.lawViol&&st.lawViol[id])?" (violata)":"")+"<small>"+esc(L.rule)+" "+esc(L.why)+"</small></li>"; }).join("")+"</ul>";
+  h+="<p>Violare una legge dà un'Ammonizione a chi agisce. Con tre Ammonizioni scatta la Condanna: l'unità salta tre attivazioni e il grado cala. Ogni legge rispettata dà fino al 5% di premi in più (massimo 20%). Con un'Ammonizione i PE calano del 10%, con due l'oro del 25%.</p>";
+  const am=st.units.filter(u=>u.team==="a"&&!u.vip&&(u.amm||u.cond)); if(am.length) h+="<ul>"+am.map(u=>"<li>"+esc(u.name)+": Ammonizioni "+(u.amm||0)+"/3"+(u.cond?" · condannato per "+u.cond+" attivazioni":"")+"</li>").join("")+"</ul>";
+  card.innerHTML=h; const row=$("div","row"); row.appendChild(btn("Chiudi","Chiudi",closeModal,"tac-btn")); card.appendChild(row); openModal(card);
+}
+
+/* ---------- finestre ---------- */
+function openModal(card){ closeModal(); const m=$("div","tac-modal"); m.appendChild(card); m.addEventListener("pointerdown",e=>{ if(e.target===m) closeModal(); }); M.root.appendChild(m); M.modal=m; }
+function closeModal(){ if(M&&M.modal){ M.modal.remove(); M.modal=null; } }
+function openMenu(){
+  const card=$("div","tac-card"); card.innerHTML="<h3>Battaglia Tattica</h3><p>Muovi (1), Attacca (2), Abilità (3), Attendi (4), Stato (5). Tieni premuto su una cella per leggere il terreno. Dai fianchi +10 precisione, alle spalle +25% danno e +20 precisione, dall'alto fino a +15%. Tocca due volte la stessa cella o usa CONFERMA. Rotella/pizzica per lo zoom, trascina per spostare la vista.</p>";
+  const row=$("div","row");
+  row.append(btn("Auto (questa unità)","Auto",()=>{closeModal();auto();},"tac-btn cx"),
+    btn(rpgSfxOn()?"Audio: sì":"Audio: no","Audio",()=>{ STATE.rpg.sfxOn=!rpgSfxOn(); persist(); closeModal(); },"tac-btn cx"),
+    btn((STATE.rpg.tfx&&STATE.rpg.tfx.fx==="low")?"Effetti: ridotti":"Effetti: pieni","Effetti",()=>{ const t=tfxS(); t.fx=t.fx==="low"?"full":"low"; M.R.setFx(t.fx); persist(); closeModal(); },"tac-btn cx"),
+    btn((STATE.rpg.tfx&&STATE.rpg.tfx.music===true)?"Musica: sì":"Musica: no","Musica",()=>{ const t=tfxS(); t.music=!t.music; persist(); try{ MRTAC_SFX.music(!!t.music); }catch(e){} closeModal(); },"tac-btn cx"),
+    btn("Obiettivo e leggi","Obiettivo",()=>{ closeModal(); openLaws(); },"tac-btn cx"),
+    btn("Ritirata","Ritirata",()=>{ if(!window.confirm("Ti ritiri dalla battaglia? Perdi il 10% dell'oro e nessuna ricompensa."+(M.meta&&M.meta.mission?" L'incarico resta disponibile.":" I nemici restano sulla mappa."))) return; retreat(); },"tac-btn cx"),
+    btn("Continua","Continua",closeModal,"tac-btn"));
+  const vr=$("div","tac-vol"); const lab=$("label",null,"Volume degli effetti"); const rg=$("input"); rg.type="range"; rg.min="0"; rg.max="100"; rg.step="5"; rg.value=String(Math.round(((STATE.rpg.tfx&&typeof STATE.rpg.tfx.vol==="number")?STATE.rpg.tfx.vol:0.7)*100)); rg.setAttribute("aria-label","Volume degli effetti sonori");
+  rg.oninput=()=>{ tfxS().vol=(+rg.value)/100; }; rg.onchange=()=>{ tfxS().vol=(+rg.value)/100; persist(); MRTAC_SFX.unlock(); MRTAC_SFX.play("hit"); };
+  vr.append(lab,rg); card.appendChild(vr); card.appendChild(row); openModal(card);
+}
+function tfxS(){ const r=STATE.rpg; if(!r.tfx||typeof r.tfx!=="object") r.tfx={sfx:true,vol:0.7,fx:"full"}; return r.tfx; }
+
+/* ---------- input (Pointer Events) ---------- */
+function bindInput(){
+  const el=M.stage, P=new Map(); let down=null, pan=false, lp=0, pinch=0;
+  const rel=e=>{ const r=el.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top}; };
+  el.addEventListener("pointerdown",e=>{ if(M.modal) return; el.setPointerCapture&&el.setPointerCapture(e.pointerId); P.set(e.pointerId,rel(e)); if(P.size===1){ down={p:rel(e),t:Date.now(),moved:false}; pan=false; clearTimeout(lp); lp=setTimeout(()=>{ if(down&&!down.moved){ down.long=true; const h=M.R.hit(down.p.x,down.p.y); if(h&&h.unit){ M.sel=h.unit.id; refresh(); openStatus(); } else if(h){ openTerrain(h.x,h.y); } } },450); } else if(P.size===2){ const v=[...P.values()]; pinch=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y); down=null; clearTimeout(lp); } });
+  el.addEventListener("pointermove",e=>{ const p=rel(e); if(!P.has(e.pointerId)){ if(e.pointerType==="mouse"&&M&&!M.R.busy()){ const h=M.R.hit(p.x,p.y); if(h){ M.hover=h; if(M.mode==="idle"&&!M.pend) M.R.setCursor({x:h.x,y:h.y}); if(M.mode==="move") hoverMove(h); if(M.hoverU!==(h.unit&&h.unit.id)){ M.hoverU=h.unit&&h.unit.id; if(!M.modal&&!M.st.deploying) refresh(); } } } return; }
+    const prev=P.get(e.pointerId); P.set(e.pointerId,p);
+    if(P.size===2&&pinch){ const v=[...P.values()], d=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y); if(d/pinch>1.35){ pinch=d; M.R.setZoom(Math.min(3,M.R.getS()+1)); } else if(d/pinch<0.74){ pinch=d; M.R.setZoom(Math.max(1,M.R.getS()-1)); } return; }
+    if(down){ const dx=p.x-down.p.x, dy=p.y-down.p.y; if(!pan&&Math.hypot(dx,dy)>8){ pan=true; down.moved=true; clearTimeout(lp); } if(pan){ M.R.panBy(p.x-prev.x,p.y-prev.y); } } });
+  const up=e=>{ const had=P.has(e.pointerId); P.delete(e.pointerId); clearTimeout(lp); if(!had) return; if(P.size===0){ pinch=0; if(down&&!down.moved&&!down.long&&e.type==="pointerup"){ const h=M.R.hit(down.p.x,down.p.y); onTap(h); } down=null; pan=false; } };
+  el.addEventListener("pointerup",up); el.addEventListener("pointercancel",up);
+  el.addEventListener("wheel",e=>{ e.preventDefault(); if(e.deltaY<0) M.R.setZoom(Math.min(3,M.R.getS()+1)); else M.R.setZoom(Math.max(1,M.R.getS()-1)); },{passive:false});
+  el.addEventListener("contextmenu",e=>e.preventDefault());
+  el.addEventListener("pointerleave",e=>{ if(e.pointerType==="mouse"&&M&&M.hoverU){ M.hoverU=null; if(!M.modal) refresh(); } });
+}
+
+/* ---------- Compagnia, Mestieri, Reclute (schermata «company») ---------- */
+const gtoast=t=>{ try{ if(typeof window.toast==="function") window.toast(t); }catch(e){} };
+let coTab="compagnia", coSel="hero", coPick=null, coRoot=null, coTimer=0;
+function comp(){ const h=rpgHero(); if(!h.company) h.company={m:[],dep:[]}; return h.company; }
+function deployed(){ const c=comp(); return (c.dep||[]).map(id=>c.m.find(m=>m.id===id)).filter(m=>m&&!(m.away>Date.now())).slice(0,5); }
+function charOf(id){ if(id==="hero") return rpgHero(); return comp().m.find(m=>m.id===id)||null; }
+function jobOfChar(ch){ return (ch.tac&&ch.tac.job)||C.TAC_CLASS_TO_JOB[ch.klass]||"guerriero"; }
+function jobLvOf(ch){ return (ch.tac&&ch.tac.jobLv&&ch.tac.jobLv[jobOfChar(ch)])||1; }
+function recruitCost(n,lv){ const base=C.TAC_RECRUIT_COSTS[Math.min(n,C.TAC_RECRUIT_COSTS.length-1)]; return Math.round(base*(1+Math.max(0,lv-1)*0.04)); }
+function recruitPool(){
+  const h=rpgHero(), now=Date.now(); let p=h.recruits; const ms=(typeof RPG_SHOP_RESTOCK_MS!=="undefined")?RPG_SHOP_RESTOCK_MS:15*60*1000;
+  if(!p||!p.list||!p.list.length||now-p.ts>=ms){ const seed=(Math.random()*4294967296)>>>0; p={ts:now,seed,list:[0,1,2].map(i=>C.tacGenRecruit(seed+i*7919,Math.max(1,h.level-1),null))}; h.recruits=p; try{persist();}catch(e){} }
+  return p;
+}
+function healCompany(){ try{ const c=rpgHero().company; if(c) c.m.forEach(m=>{ m.hp=0; }); }catch(e){} }
+function portraitFor(ch){ try{ return MRTAC_SPR.portrait({sprite:"hero",klass:ch.klass,race:ch.race,name:ch.name,gregario:false},44); }catch(e){ return document.createElement("canvas"); } }
+function abName(id){ const a=C.tacAbility(id); return a?a.name:id; }
+function coBtn(t,fn,cls,dis){ const b=$("button","b"+(cls?" "+cls:""),t); b.type="button"; if(dis) b.disabled=true; b.onclick=fn; return b; }
+function coRedraw(){ if(!coRoot) return; const keep=coRoot.parentNode&&coRoot.parentNode.scrollTop; coRoot.innerHTML=""; coBuild(coRoot); }
+function coHead(ch,sub){ const hd=$("div","head"); hd.appendChild(portraitFor(ch)); const t=$("div","t"); t.innerHTML='<div class="n">'+esc(ch.name)+'</div><div class="s">'+esc(sub)+'</div>'; hd.appendChild(t); return hd; }
+function xpBar(cur,need,cls){ const b=$("div","bar"+(cls?" "+cls:"")); const i=$("i"); i.style.width=Math.max(2,Math.min(100,Math.round(100*cur/Math.max(1,need))))+"%"; b.appendChild(i); return b; }
+function coTabs(root){
+  const t=$("div","tac-tabs"); [["compagnia","Compagnia"],["mestieri","Mestieri"],["padronanza","Padronanza"],["equip","Equipaggio"],["spedizioni","Spedizioni"],["emporio","Emporio"],["reclute","Reclute"]].forEach(([k,n])=>{ const b=$("button","tac-tab"+(k===coTab?" on":""),n); b.type="button"; b.onclick=()=>{ coTab=k; coPick=null; coRedraw(); }; t.appendChild(b); }); root.appendChild(t);
+}
+function coCompagnia(root){
+  const h=rpgHero(), c=comp(), jn=j=>C.TAC_JOBS[j].name;
+  root.appendChild($("h3",null,"Il tuo eroe"));
+  { const card=$("div","card"); card.appendChild(coHead(h,jn(jobOfChar(h))+" liv. "+jobLvOf(h)+" · Liv. "+h.level+" · "+C.TAC_JOBS[jobOfChar(h)].role));
+    const tac=h.tac; if(tac){ const j=jobOfChar(h), lv=jobLvOf(h), x0=C.tacJobXpToReach(lv), x1=C.tacJobXpToReach(lv+1); const p=$("div","muted","Mestiere: "+(lv>=20?"massimo":(((tac.jobXp[j]||0)-x0)+"/"+(x1-x0)+" PA"))); card.appendChild(p); if(lv<20) card.appendChild(xpBar((tac.jobXp[j]||0)-x0,x1-x0,"x")); }
+    const a=$("div","acts"); a.appendChild(coBtn("Mestiere e abilità",()=>{ coSel="hero"; coTab="mestieri"; coPick=null; coRedraw(); })); card.appendChild(a); root.appendChild(card); }
+  root.appendChild($("h3",null,"Reclute ("+c.m.length+"/"+C.TAC_COMPANY_MAX+")"));
+  root.appendChild($("p","muted","In battaglia scendono l'eroe e fino a 3 reclute schierate. Se sono meno di 3 unità, i Gregari del villaggio completano la squadra."));
+  if(!c.m.length) root.appendChild($("div","card muted","Nessuna recluta. In Locanda trovi nuovi candidati ogni 15 minuti."));
+  c.m.forEach(m=>{ const on=c.dep.indexOf(m.id)>=0, card=$("div","card"); card.appendChild(coHead(m,jn(jobOfChar(m))+" liv. "+jobLvOf(m)+" · Liv. "+m.level+" · "+(C.TAC_JOBS[jobOfChar(m)].role)));
+    const hp=m.hp>0?Math.round(m.hp*100):100; card.appendChild($("div","muted","PF "+hp+"%"+(on?" · schierata":" · a riposo")));
+    const x0=C.tacMemberXpForLevel(m.level), x1=C.tacMemberXpForLevel(m.level+1); card.appendChild(xpBar(hp,100)); card.appendChild($("div","muted","PE "+Math.max(0,(m.xp||0)-x0)+"/"+(x1-x0))); card.appendChild(xpBar((m.xp||0)-x0,x1-x0,"x"));
+    const a=$("div","acts");
+    a.appendChild(coBtn(on?"Schierata (tocca per riposo)":"Schiera in battaglia",()=>{ if(on) c.dep=c.dep.filter(x=>x!==m.id); else if(c.dep.length<5) c.dep.push(m.id); else { gtoast("Puoi schierare al massimo 5 reclute."); return; } try{persist();}catch(e){} coRedraw(); },on?"g on":""));
+    a.appendChild(coBtn("Mestiere e abilità",()=>{ coSel=m.id; coTab="mestieri"; coPick=null; coRedraw(); }));
+    a.appendChild(coBtn("Congeda",()=>{ if(!window.confirm("Congedare "+m.name+"? Non potrai riaverla se non assumendola di nuovo.")) return; c.m=c.m.filter(x=>x!==m); c.dep=c.dep.filter(x=>x!==m.id); try{persist();}catch(e){} coRedraw(); }));
+    card.appendChild(a); root.appendChild(card); });
+}
+function coMestieri(root){
+  const h=rpgHero(), c=comp(), all=[["hero",h]].concat(c.m.map(m=>[m.id,m]));
+  if(!all.some(x=>x[0]===coSel)) coSel="hero"; const ch=charOf(coSel), tac=ch.tac;
+  const pick=$("div","sl"); all.forEach(([id,x])=>{ const b=coBtn(x.name,()=>{ coSel=id; coPick=null; coRedraw(); },id===coSel?"on":""); b.style.minWidth="30%"; pick.appendChild(b); }); root.appendChild(pick);
+  const job=jobOfChar(ch); root.appendChild($("h3",null,"Mestiere di "+ch.name));
+  const g=$("div","jobs"); Object.keys(C.TAC_JOBS).forEach(j=>{ const J=C.TAC_JOBS[j]; if(!J.from) return; const card=$("div","card"); card.style.margin="0";
+    const lk=!C.tacJobUnlocked(tac,j); card.innerHTML='<div class="n" style="font:700 14px Cinzel,serif">'+esc(J.name)+(J.adv?' <small>(avanzato)</small>':'')+'</div><div class="muted">'+esc(J.role)+'<br>Liv. mestiere '+((tac.jobLv&&tac.jobLv[j])||0)+' · MOV '+J.mov+' SAL '+J.jmp+(J.adv?'<br>'+(lk?'Richiede liv. 3 in: ':'Sbloccato (')+J.adv.map(b=>C.TAC_JOBS[b].name).join(' e ')+(lk?'':')'):'')+'</div>';
+    if(lk) card.style.opacity=".55";
+    const a=$("div","acts"); a.appendChild(coBtn(lk?"Bloccato":(j===job?"In uso":"Scegli"),()=>{ C.tacSetJob(tac,j); try{persist();}catch(e){} coPick=null; coRedraw(); },j===job?"g on":"",j===job||lk)); card.appendChild(a); g.appendChild(card); }); root.appendChild(g);
+  tac.lvl=ch.level; const sl=C.tacCleanSlots(tac,ch.level); root.appendChild($("h3",null,"Abilità equipaggiate"));
+  [["act","Azioni"],["rea","Reazioni"],["pas","Passive"]].forEach(([k,label])=>{ const n=C.tacSlotMax(k,ch.level), nx=C.tacSlotNextLv(k,ch.level); root.appendChild($("div","muted",label+" ("+n+(nx?" · altro slot al livello "+nx:"")+")")); const row=$("div","sl");
+    for(let i=0;i<n;i++){ const id=sl[k][i], b=coBtn("",()=>{ coPick=(coPick&&coPick.k===k&&coPick.i===i)?null:{k,i}; coRedraw(); },(coPick&&coPick.k===k&&coPick.i===i)?"on":""); const a=id&&C.tacAbility(id); b.innerHTML=id?(esc(a?a.name:id)+"<small>"+esc(k==="act"?costLabel(a):(a&&a.desc)||"")+"</small>"):"<small>vuoto</small>"; row.appendChild(b); }
+    root.appendChild(row); });
+  if(coPick){ const k=coPick.k; const opts=tac.mastered.filter(id=>C.tacAbilityKind(id)===k); root.appendChild($("h3",null,"Scegli per lo slot"));
+    const box=$("div","tac-sks"); box.style.maxHeight="none";
+    opts.forEach(id=>{ const a=C.tacAbility(id), b=$("button","tac-sk"); b.type="button"; const eq=sl[k].indexOf(id)>=0;
+      b.innerHTML="<b>"+esc(a.name)+"</b><span class='c'>"+esc(k==="act"?costLabel(a):(eq?"equipaggiata":""))+"</span><span class='d'>"+esc(k==="act"?[rangeText(a),areaText(a)].filter(Boolean).join(" · ")+" · "+(a.desc||""):(a.desc||""))+"</span>";
+      b.onclick=()=>{ C.tacSetSlot(tac,k,coPick.i,id,ch.level); coPick=null; try{persist();}catch(e){} coRedraw(); }; box.appendChild(b); });
+    if(sl[k][coPick.i]){ const b=$("button","tac-sk"); b.type="button"; b.innerHTML="<b>Svuota lo slot</b>"; b.onclick=()=>{ C.tacSetSlot(tac,k,coPick.i,null,ch.level); coPick=null; try{persist();}catch(e){} coRedraw(); }; box.appendChild(b); }
+    if(!opts.length) box.appendChild($("div","muted","Nessuna abilità di questo tipo ancora padroneggiata."));
+    root.appendChild(box); }
+  /* abilita' del mestiere corrente */
+  root.appendChild($("h3",null,"Abilità di "+C.TAC_JOBS[job].name));
+  const lst=$("ul"); lst.style.cssText="margin:0;padding:0;list-style:none";
+  const U=C.TAC_JOBLV_UNLOCK; C.tacJobSkills(job).forEach((sk,i)=>{ const ok=tac.mastered.indexOf(sk.id)>=0, li=$("li"); li.style.cssText="padding:6px 0;border-bottom:1px solid #2e1a12;font-size:13px"; li.innerHTML="<b style='color:"+(ok?"#9be8a8":"#b8a888")+"'>"+esc(sk.name)+"</b> · "+(ok?"padroneggiata":"mestiere liv. "+U[i])+"<br><span class='muted'>"+esc(costLabel(sk))+" · "+esc([rangeText(sk),areaText(sk)].filter(Boolean).join(" · "))+" · "+esc(sk.desc||"")+"</span>"; lst.appendChild(li); });
+  const rea=C.TAC_REACTIONS.find(x=>x.job===job), pas=C.TAC_PASSIVES.find(x=>x.job===job);
+  [[rea,C.TAC_JOBLV_REA,"Reazione"],[pas,C.TAC_JOBLV_PAS,"Passiva"]].forEach(([a,lv,t])=>{ if(!a) return; const ok=tac.mastered.indexOf(a.id)>=0, li=$("li"); li.style.cssText="padding:6px 0;border-bottom:1px solid #2e1a12;font-size:13px"; li.innerHTML="<b style='color:"+(ok?"#9be8a8":"#b8a888")+"'>"+t+": "+esc(a.name)+"</b> · "+(ok?"padroneggiata":"mestiere liv. "+lv)+"<br><span class='muted'>"+esc(a.desc||"")+"</span>"; lst.appendChild(li); });
+  root.appendChild(lst);
+}
+function costLabel(a){ if(!a) return ""; const c=a.cost||{}, t=[]; if(c.pt) t.push("PT "+c.pt); if(c.pm) t.push("PM "+c.pm); return t.length?t.join(" · "):"gratis"; }
+function coReclute(root){
+  const h=rpgHero(), c=comp(), p=recruitPool(), ms=(typeof RPG_SHOP_RESTOCK_MS!=="undefined")?RPG_SHOP_RESTOCK_MS:15*60*1000;
+  root.appendChild($("h3",null,"Locanda: candidati"));
+  const left=Math.max(0,ms-(Date.now()-p.ts)); root.appendChild($("p","muted","Oro: "+h.gold+" · Compagnia "+c.m.length+"/"+C.TAC_COMPANY_MAX+" · nuovi candidati tra "+Math.ceil(left/60000)+" min."));
+  const cost=recruitCost(c.m.length,h.level);
+  if(!p.list.length) root.appendChild($("div","card muted","Per ora nessun candidato: torna fra poco."));
+  p.list.forEach(r=>{ const card=$("div","card"); card.appendChild(coHead(r,C.TAC_JOBS[jobOfChar(r)].name+" · Liv. "+r.level+" · "+(C.TAC_JOBS[jobOfChar(r)].role)));
+    card.appendChild($("div","muted","FOR "+r.str+" DES "+r.dex+" COS "+r.con+" INT "+r.int+" SAG "+r.wis+" CAR "+r.cha));
+    const a=$("div","acts"); const full=c.m.length>=C.TAC_COMPANY_MAX, poor=h.gold<cost;
+    a.appendChild(coBtn(full?"Compagnia al completo":("Assumi · "+cost+" oro"),()=>{ hire(r,cost); },"",full||poor)); card.appendChild(a);
+    if(!full&&poor) card.appendChild($("div","muted","Servono altre "+(cost-h.gold)+" monete.")); root.appendChild(card); });
+  const a=$("div","acts"); a.appendChild(coBtn("Fai riposare la Compagnia",()=>{ healCompany(); try{persist();}catch(e){} gtoast("La Compagnia è riposata."); coRedraw(); })); root.appendChild(a);
+}
+function hire(r,cost){
+  const h=rpgHero(), c=comp(), p=h.recruits; if(c.m.length>=C.TAC_COMPANY_MAX||h.gold<cost) return;
+  const i=p.list.indexOf(r); if(i<0) return; p.list.splice(i,1); h.gold-=cost; r.hired=Date.now(); r.hp=0; c.m.push(r); if(c.dep.length<5) c.dep.push(r.id);
+  try{ rpgLog(r.name+" si unisce alla Compagnia."); persist(); }catch(e){} gtoast(r.name+" si unisce alla Compagnia."); coRedraw();
+}
+/* ---------- Tappa 3: Padronanza, Equipaggio, Emporio ---------- */
+const SLOT_LABEL={weapon:"Arma",armor:"Armatura",helm:"Elmo",gloves:"Guanti",boots:"Stivali",accessory:"Accessorio"};
+const KIND_LABEL={act:"Azione",rea:"Reazione",pas:"Passiva"};
+function inv(){ return STATE.rpg.inventory||[]; }
+function itemRarity(it){ const t=it.dt!=null?it.dt:it.tier|0; return ["common","common","uncommon","uncommon","rare","epic","legendary"][Math.max(0,Math.min(6,t))]; }
+function itemColor(it){ try{ return (RPG_RARITY[it.rarity||itemRarity(it)]||RPG_RARITY.common).color; }catch(e){ return "#e9dcc2"; } }
+function sweepEq(){                                 // un oggetto indossato dall'eroe non può stare anche addosso a una recluta, né oggetti spariti
+  try{ const h=rpgHero(), c=comp(), ids=new Set(inv().map(i=>i.id)), taken=new Set(); Object.keys(h.equipment||{}).forEach(s=>{ if(h.equipment[s]) taken.add(h.equipment[s]); });
+    c.m.forEach(m=>{ if(!m.eq) m.eq={}; Object.keys(m.eq).forEach(s=>{ const id=m.eq[s]; if(!id||!ids.has(id)||taken.has(id)){ m.eq[s]=null; } else taken.add(id); }); }); }catch(e){}
+}
+function ownerOf(id){ const h=rpgHero(); if(h.equipment&&Object.keys(h.equipment).some(s=>h.equipment[s]===id)) return "hero"; const m=comp().m.find(m=>m.eq&&Object.keys(m.eq).some(s=>m.eq[s]===id)); return m?m.id:null; }
+function itemsOf(ch){ return C.tacEquippedItems(ch,inv()); }
+function itemTeachLine(it){ try{ const t=C.tacTeachesOf(it); if(!t.length) return ""; return "📖 Insegna: "+t.map(x=>abName(x.id)).join(", ")+" ("+t[0].ap+" PA)"; }catch(e){ return ""; } }
+function abilityBlurb(id){ const a=C.tacAbility(id); if(!a) return ""; const k=C.tacAbilityKind(id); return k==="act"?([costLabel(a),rangeText(a),areaText(a)].filter(Boolean).join(" · ")+" · "+(a.desc||"")):(a.desc||""); }
+function teachPreview(ch,it){                       // righe HTML: cosa insegna l'oggetto a questo personaggio e a che punto è
+  const tac=ch.tac, out=[]; C.tacTeachesOf(it).forEach(t=>{ const a=C.tacAbility(t.id); if(!a) return; const k=C.tacAbilityKind(t.id), ok=tac.mastered.indexOf(t.id)>=0, cur=Math.min(t.ap,(tac.ap&&tac.ap[t.id])||0);
+    const bd=ok?"<span class='bd ok'>✓ PADRONEGGIATA</span>":(cur>0?"<span class='bd run'>IN CORSO</span>":"<span class='bd new'>📖 NUOVA</span>");
+    out.push("<div class='tp"+(ok?" ok":"")+"'><div class='tr'><b>"+esc(a.name)+"</b> <span class='tg'>"+KIND_LABEL[k]+"</span>"+bd+"</div>"+(ok?"":"<div class='tb'><i style='width:"+Math.max(3,Math.round(100*cur/t.ap))+"%'></i></div><span class='c'>"+cur+"/"+t.ap+" PA</span>")+"<details><summary>Dettagli</summary><span class='d'>"+esc(abilityBlurb(t.id))+"</span></details></div>"); });
+  return out.join("");
+}
+function battlesLeft(need,cur,rate){ const pa=Math.max(1,C.tacBattlePa({enemies:4,kills:1,acted:true})*rate); return Math.max(1,Math.ceil((need-cur)/pa)); }
+function charPick(root){ const c=comp(), all=[["hero",rrpg()]].concat(c.m.map(m=>[m.id,m])); if(!all.some(x=>x[0]===coSel)) coSel="hero";
+  const wrap=$("div","pickw"); wrap.appendChild($("div","pickn",(all.findIndex(x=>x[0]===coSel)+1)+"/"+all.length+" · "+esc(charOf(coSel).name)));
+  const pick=$("div","chips"); pick.setAttribute("role","tablist"); all.forEach(([id,x])=>{ const b=coBtn("",()=>{ coSel=id; coPick=null; coRedraw(); },id===coSel?"on":""); b.setAttribute("aria-pressed",id===coSel?"true":"false");
+    const cv=portraitFor(x); cv.style.cssText="width:32px;height:32px;flex:0 0 32px"; b.appendChild(cv); const sp=$("span",null,esc(x.name.split(" ")[0])+"<small>Liv. "+x.level+"</small>"); b.appendChild(sp); pick.appendChild(b); });
+  wrap.appendChild(pick); root.appendChild(wrap); const on=pick.querySelector(".on"); if(on) setTimeout(()=>{ try{ pick.scrollLeft=Math.max(0,on.offsetLeft-12); }catch(e){} },0); return charOf(coSel); }
+function rrpg(){ return rpgHero(); }
+function coPadronanza(root){
+  sweepEq(); const ch=charPick(root), tac=ch.tac, job=jobOfChar(ch); tac.lvl=ch.level; if(!tac.ap) tac.ap={};
+  const stone=inv().find(i=>i.stone), stoneN=stone?(stone.qty||1):0, items=itemsOf(ch), L=C.tacLearning(tac,items,job);
+  const typ=C.tacBattlePa({enemies:4,kills:1,acted:true});
+  root.appendChild($("h3",null,"Padronanza di "+ch.name));
+  { const card=$("div","card sum"); const n=C.tacMasteredJobs(tac);
+    card.innerHTML="<div class='sg'><div><b>"+typ+"</b><span>PA a battaglia</span></div><div><b>"+L.length+"</b><span>in apprendimento</span></div><div><b>"+stoneN+"</b><span>Pietre di Studio</span></div><div><b>"+n+"/"+Object.keys(C.TAC_JOBS).length+"</b><span>mestieri maestri</span></div></div>"+
+      "<div class='muted'>"+esc(C.TAC_JOBS[job].name)+" liv. "+jobLvOf(ch)+" · Liv. "+ch.level+(n?" · maestria +"+Math.min(3,n)*3+"% PF e attacco":"")+"</div>"; root.appendChild(card); }
+  root.appendChild($("h3",null,"In apprendimento ("+L.length+")"));
+  if(!L.length) root.appendChild($("div","card muted","Niente in apprendimento. Equipaggia oggetti che insegnano abilità dalla scheda Equipaggio o compra qualcosa all'Emporio."));
+  L.sort((a,b)=>(b.rate-a.rate)||((b.need-(tac.ap[b.id]||0))-(a.need-(tac.ap[a.id]||0))));
+  L.forEach(l=>{ const a=C.tacAbility(l.id), k=C.tacAbilityKind(l.id), cur=Math.min(l.need,tac.ap[l.id]||0), card=$("div","card");
+    card.innerHTML="<div class='tr'><b style='font:700 16px Cinzel,serif'>"+esc(a.name)+"</b> <span class='tg'>"+KIND_LABEL[k]+"</span><span class='pa'>"+cur+"/"+l.need+" PA</span></div>";
+    card.appendChild(xpBar(cur,l.need)); card.appendChild($("div","muted","📖 "+(l.src==="oggetto"?"da "+esc(l.from):"dal mestiere, a metà velocità")+" · circa "+battlesLeft(l.need,cur,l.rate)+" battaglie"));
+    card.appendChild($("details",null,"<summary>Dettagli</summary><span class='d'>"+esc(abilityBlurb(l.id))+"</span>"));
+    if(stoneN){ const ac=$("div","acts"); ac.appendChild(coBtn("Usa Pietra di Studio (+"+C.TAC_STONE_AP+" PA)",()=>{ const r=C.tacApplyStone(tac,l.id,items,ch.level); if(!r) return; stone.qty=(stone.qty||1)-1; if(stone.qty<=0) STATE.rpg.inventory=inv().filter(i=>i!==stone);
+      try{persist();}catch(e){} gtoast(r.learned?(a.name+" padroneggiata!"):(a.name+": "+r.ap+"/"+r.need+" PA")); coRedraw(); })); card.appendChild(ac); } root.appendChild(card); });
+  const dj=$("details","acc"); dj.appendChild($("summary",null,"Mestieri e maestria"));
+  Object.keys(C.TAC_JOBS).forEach(j=>{ const J=C.TAC_JOBS[j]; if(!J.from) return; const ids=C.tacJobSkills(j).map(s=>s.id).concat(C.TAC_REACTIONS.filter(r=>r.job===j).map(r=>r.id),C.TAC_PASSIVES.filter(p=>p.job===j).map(p=>p.id));
+    const got=ids.filter(id=>tac.mastered.indexOf(id)>=0).length, lv=(tac.jobLv&&tac.jobLv[j])||0, x0=C.tacJobXpToReach(Math.max(1,lv)), x1=C.tacJobXpToReach(lv+1), row=$("div","jr");
+    row.innerHTML="<div style='display:flex;justify-content:space-between;gap:8px'><b>"+esc(J.name)+(j===job?" · in uso":"")+"</b><span class='muted'>"+got+"/"+ids.length+(got===ids.length?" · Maestro":"")+"</span></div><div class='muted'>"+(lv?("Livello mestiere "+lv+(lv>=20?" (massimo)":" · "+Math.max(0,(tac.jobXp[j]||0)-x0)+"/"+(x1-x0))):"Mai esercitato")+"</div>";
+    row.appendChild(xpBar(got,ids.length)); dj.appendChild(row); }); root.appendChild(dj);
+  const ds=$("details","acc"); ds.appendChild($("summary",null,"Slot di abilità")); [["act","Azioni"],["rea","Reazioni"],["pas","Passive"]].forEach(([k,n])=>{ const mx=C.tacSlotMax(k,ch.level), nx=C.tacSlotNextLv(k,ch.level); ds.appendChild($("div","muted","<b>"+n+"</b>: "+mx+" slot"+(nx?" · il prossimo al livello "+nx:" · al massimo"))); }); root.appendChild(ds);
+}
+function coEquip(root){
+  sweepEq(); const ch=charPick(root), isHero=coSel==="hero", map=isHero?(ch.equipment||(ch.equipment={})):(ch.eq=ch.eq||{});
+  root.appendChild($("h3",null,"Equipaggio di "+ch.name));
+  root.appendChild($("p","muted","Combatti con l'oggetto indosso per imparare le sue abilità: una volta padroneggiate restano tue."));
+  const slots=["weapon","armor","helm","gloves","boots","accessory"];
+  slots.forEach(s=>{ const it=map[s]&&inv().find(i=>i.id===map[s]), card=$("div","card"), open=coPick&&coPick.eq===s;
+    const head=$("div","eqh"); head.innerHTML="<span class='sn'>"+SLOT_LABEL[s]+"</span><b style='color:"+(it?itemColor(it):"#8a7a60")+"'>"+(it?esc(it.name):"vuoto")+"</b>"; card.appendChild(head);
+    if(it){ const st=(typeof rpgItemStatLine==="function")?rpgItemStatLine(it).replace(/\s*·?\s*📖[^·]*$/,"").replace(/\s*·\s*$/,""):""; if(st) card.appendChild($("div","muted",esc(st))); const tp=teachPreview(ch,it); if(tp) card.appendChild($("div","tps",tp)); else card.appendChild($("div","muted","Non insegna nulla.")); }
+    const a=$("div","acts"); a.appendChild(coBtn(open?"Chiudi elenco":(it?"Cambia":"Scegli oggetto"),()=>{ coPick=open?null:{eq:s}; coRedraw(); },open?"on":""));
+    if(it) a.appendChild(coBtn("Togli",()=>{ map[s]=null; try{persist();}catch(e){} coPick=null; coRedraw(); })); card.appendChild(a);
+    if(open){ const cands=inv().filter(i=>i.slot===s&&i!==it&&!i.stone).sort((a,b)=>((b.didactic?1:0)-(a.didactic?1:0))||((b.tier|0)-(a.tier|0)));
+      const box=$("div","tac-sks"); box.style.maxHeight="none"; box.style.marginTop="8px";
+      if(!cands.length) box.appendChild($("div","muted","Nessun oggetto adatto nello zaino. Ne trovi in battaglia e all'Emporio."));
+      cands.forEach(c=>{ const o=ownerOf(c.id), b=$("button","tac-sk"); b.type="button"; const stl=(typeof rpgItemStatLine==="function")?rpgItemStatLine(c).replace(/\s*·?\s*📖[^·]*$/,"").replace(/\s*·\s*$/,""):"";
+        b.innerHTML="<b style='color:"+itemColor(c)+"'>"+esc(c.name)+"</b><span class='c'>"+(o&&o!==coSel?"in uso a "+esc(o==="hero"?rpgHero().name:(charOf(o)||{name:"?"}).name):"")+"</span>"+(stl?"<span class='d'>"+esc(stl)+"</span>":"")+"<span class='w2'>"+(teachPreview(ch,c)||"<span class='d'>Non insegna nulla.</span>")+"</span>";
+        b.onclick=()=>{ const prev=ownerOf(c.id); if(prev==="hero"){ const h=rpgHero(); Object.keys(h.equipment).forEach(k=>{ if(h.equipment[k]===c.id) h.equipment[k]=null; }); } else if(prev){ const pm=charOf(prev); Object.keys(pm.eq).forEach(k=>{ if(pm.eq[k]===c.id) pm.eq[k]=null; }); }
+          map[s]=c.id; coPick=null; try{persist();}catch(e){} coRedraw(); }; box.appendChild(b); }); card.appendChild(box); }
+    root.appendChild(card); });
+}
+function stockSeed(){ const ms=(typeof RPG_SHOP_RESTOCK_MS!=="undefined")?RPG_SHOP_RESTOCK_MS:900000; return Math.floor(Date.now()/ms)*2654435761+C.tacHashStr(rpgHero().name||"x"); }
+function makeItem(tpl){
+  const o=C.tacItemTemplate(tpl); o.id="d"+(++RPG_LOOT_SEQ)+uid(); o.dt=tpl.t; o.rarity=itemRarity({dt:tpl.t});
+  if(o.slot==="weapon"){ o.tier=Math.max(0,tpl.t-1); const w=RPG_SHOP_WEAPONS[Math.min(o.tier,RPG_SHOP_WEAPONS.length-1)]; o.dmg=w.die; o.icon="sword"; } else o.icon=o.slot==="armor"?"shield":(o.slot==="accessory"?"charm":o.slot);
+  return o;
+}
+function giveStone(n){ let s=inv().find(i=>i.stone); if(!s){ s={id:"st"+(++RPG_LOOT_SEQ)+uid(),kind:"relic",slot:"relic",name:"Pietra di Studio",stone:true,rarity:"rare",value:60,qty:0,plus:0,tier:0,ac:0,atk:0,icon:"relic",stackable:true,lore:"Una pietra incisa di formule: dona "+C.TAC_STONE_AP+" PA a un'abilità in apprendimento."}; STATE.rpg.inventory.push(s); } s.qty=(s.qty||0)+n; }
+function coEmporio(root){
+  const h=rpgHero(), ms=(typeof RPG_SHOP_RESTOCK_MS!=="undefined")?RPG_SHOP_RESTOCK_MS:900000, left=Math.max(0,ms-(Date.now()%ms));
+  root.appendChild($("h3",null,"Emporio del Sapere"));
+  root.appendChild($("p","muted","Oro: "+h.gold+" · l'assortimento cambia fra "+Math.ceil(left/60000)+" min. Gli oggetti più rari compaiono con il livello."));
+  { const card=$("div","card"); card.innerHTML="<b style='font:700 14px Cinzel,serif'>Pietra di Studio</b><div class='muted'>+"+C.TAC_STONE_AP+" PA a un'abilità in apprendimento. In zaino: "+((inv().find(i=>i.stone)||{}).qty||0)+"</div>";
+    const a=$("div","acts"); a.appendChild(coBtn("Compra · 150 oro",()=>{ if(h.gold<150) return; h.gold-=150; giveStone(1); try{persist();}catch(e){} gtoast("Pietra di Studio acquistata."); coRedraw(); },"",h.gold<150)); card.appendChild(a); root.appendChild(card); }
+  const ch=charOf(coSel)||h;
+  C.tacShopStock(stockSeed(),h.level,8).forEach(tpl=>{ const price=C.tacItemPrice(tpl.t), card=$("div","card"), it=makeItem(tpl);
+    card.innerHTML="<b style='color:"+itemColor(it)+";font-size:16px;line-height:1.25'>"+esc(tpl.n)+"</b><div class='muted'>"+esc(SLOT_LABEL[tpl.s])+" · "+C.TAC_RARITY_NAME[tpl.t]+"</div>";
+    const st=(typeof rpgItemStatLine==="function")?rpgItemStatLine(it).replace(/\s*·?\s*📖[^·]*$/,"").replace(/\s*·\s*$/,""):""; if(st) card.appendChild($("div","muted",esc(st))); card.appendChild($("div","tps",teachPreview(h,it)));
+    const a=$("div","acts"); a.appendChild(coBtn("Compra · "+price+" oro",()=>{ if(h.gold<price) return; h.gold-=price; STATE.rpg.inventory.push(makeItem(tpl)); try{persist();}catch(e){} gtoast(tpl.n+" nello zaino."); coRedraw(); },"",h.gold<price)); card.appendChild(a); root.appendChild(card); });
+}
+
+
+/* ---------- 1.172.0: Spedizioni (missioni a tempo per le reclute, come le commissioni di Final Fantasy Tactics) ---------- */
+const EXP_DEFS=[
+  {id:"pattuglia",n:"Pattuglia dei sentieri",d:1,min:10,txt:"Una ronda attorno al villaggio contro banditi e lupi."},
+  {id:"scorta",n:"Scorta della carovana",d:2,min:30,txt:"Accompagna un mercante fino al passo di montagna."},
+  {id:"ricognizione",n:"Ricognizione della cripta",d:2,min:45,txt:"Mappa i corridoi esterni e conta i non morti."},
+  {id:"caccia",n:"Caccia alla bestia",d:3,min:60,txt:"Una belva razzia le fattorie: va fermata prima del raccolto."},
+  {id:"reliquia",n:"Recupero della reliquia",d:4,min:90,txt:"Un santuario crollato custodisce un oggetto sacro."},
+  {id:"covo",n:"Assedio del covo",d:5,min:120,txt:"Il covo dei razziatori è al limite: serve una squadra scelta."}
+];
+function expState(){ const t=tms(); if(!t.exp||typeof t.exp!=="object") t.exp={act:[],n:0,ok:0}; if(!Array.isArray(t.exp.act)) t.exp.act=[]; return t.exp; }
+function expLevel(def){ return Math.max(1,Math.round(rpgHero().level*0.85+def.d*2-1)); }
+function expChance(def,members){ if(!members.length) return 0; const L=expLevel(def), avg=members.reduce((a,m)=>a+(m.level||1)+Math.floor(jobLvOf(m)/4),0)/members.length; return Math.max(0.15,Math.min(0.95,0.5+(avg-L)*0.04+0.08*(members.length-1))); }
+function expFmt(ms){ const m=Math.max(0,Math.ceil(ms/60000)); return m>=60?Math.floor(m/60)+" h "+(m%60?(m%60)+" min":""):m+" min"; }
+function expCollect(a){ const E=expState(), def=EXP_DEFS.find(d=>d.id===a.def), c=comp(), h=rpgHero(), mem=a.m.map(id=>c.m.find(x=>x.id===id)).filter(Boolean);
+  const roll=((C.tacHashStr(a.def+"|"+a.start+"|"+a.m.join(","))%1000)/1000), win=roll<a.ch, L=expLevel(def);
+  const gold=Math.round((24+L*10)*def.d*(win?1:0.25)); h.gold+=gold;
+  mem.forEach(m=>{ delete m.away; if(!win) m.hp=0.4; if(m.tac){ const j=jobOfChar(m); m.tac.jobXp[j]=(m.tac.jobXp[j]||0)+(win?18:6)*def.d; } });
+  let extra=""; if(win&&def.d>=3){ try{ giveStone(1); extra=" e una Pietra di Studio"; }catch(e){} }
+  E.act=E.act.filter(x=>x!==a); E.n++; if(win) E.ok++; try{persist();}catch(e){}
+  gtoast((win?"Spedizione riuscita: ":"Spedizione fallita: ")+def.n+" · +"+gold+" oro"+extra+".");
+}
+function coSpedizioni(root){
+  const E=expState(), c=comp(), now=Date.now();
+  E.act.filter(a=>a.end<=now).forEach(expCollect);
+  root.appendChild($("h3",null,"Spedizioni"));
+  root.appendChild($("p","muted","Manda da 1 a 3 reclute in missione a tempo: tornano con oro, punti abilità e, nelle imprese difficili, una Pietra di Studio. Mentre sono via non scendono in battaglia. Riuscite "+E.ok+" su "+E.n+"."));
+  if(E.act.length){ root.appendChild($("h3",null,"In corso")); E.act.forEach(a=>{ const def=EXP_DEFS.find(d=>d.id===a.def), card=$("div","card"), names=a.m.map(id=>{ const m=c.m.find(x=>x.id===id); return m?m.name:"?"; }).join(", ");
+    card.innerHTML="<b style='font:700 14px Cinzel,serif'>"+esc(def.n)+"</b><div class='muted'>"+esc(names)+" · rientro fra "+expFmt(a.end-now)+" · successo stimato "+Math.round(a.ch*100)+"%</div>"; card.appendChild(xpBar(now-a.start,a.end-a.start,"x"));
+    const ac=$("div","acts"); ac.appendChild(coBtn("Richiama (fallisce)",()=>{ a.end=Date.now(); a.ch=0; coRedraw(); })); card.appendChild(ac); root.appendChild(card); });
+    if(E.act.some(a=>a.end>now)) setTimeout(()=>{ if(coRoot===root&&coTab==="spedizioni") coRedraw(); },30000); }
+  const free=c.m.filter(m=>!(m.away>now));
+  root.appendChild($("h3",null,"Disponibili"));
+  if(!c.m.length){ root.appendChild($("div","card muted","Servono reclute: assumile in Locanda.")); return; }
+  if(window.__expSel==null||!Array.isArray(window.__expSel)) window.__expSel=[]; window.__expSel=window.__expSel.filter(id=>free.some(m=>m.id===id));
+  const pick=$("div","sl"); free.forEach(m=>{ const on=window.__expSel.indexOf(m.id)>=0, b=coBtn(m.name+" · "+(jobLvOf(m)),()=>{ const i=window.__expSel.indexOf(m.id); if(i>=0) window.__expSel.splice(i,1); else if(window.__expSel.length<3) window.__expSel.push(m.id); coRedraw(); },on?"on":""); b.style.minWidth="30%"; pick.appendChild(b); }); root.appendChild(pick);
+  const sel=window.__expSel.map(id=>c.m.find(m=>m.id===id)).filter(Boolean);
+  EXP_DEFS.forEach(def=>{ const ch=expChance(def,sel), L=expLevel(def), card=$("div","card");
+    card.innerHTML="<b style='font:700 14px Cinzel,serif'>"+esc(def.n)+"</b> <small>(liv. "+L+" · difficoltà "+def.d+")</small><div class='muted'>"+esc(def.txt)+"<br>Durata "+expFmt(def.min*60000)+" · ricompensa circa "+((24+L*10)*def.d)+" oro"+(def.d>=3?" + Pietra di Studio":"")+(sel.length?" · successo "+Math.round(ch*100)+"%":"")+"</div>";
+    const ac=$("div","acts"); ac.appendChild(coBtn(sel.length?"Invia ("+sel.length+")":"Scegli le reclute",()=>{ const t=Date.now(); sel.forEach(m=>{ m.away=t+def.min*60000; c.dep=c.dep.filter(x=>x!==m.id); }); E.act.push({def:def.id,start:t,end:t+def.min*60000,m:sel.map(m=>m.id),ch:ch}); window.__expSel=[]; try{persist();}catch(e){} coRedraw(); },"",!sel.length)); card.appendChild(ac); root.appendChild(card); });
+}
+function coBuild(root){ coTabs(root); sweepEq(); if(coTab==="mestieri") coMestieri(root); else if(coTab==="padronanza") coPadronanza(root); else if(coTab==="equip") coEquip(root); else if(coTab==="spedizioni") coSpedizioni(root); else if(coTab==="emporio") coEmporio(root); else if(coTab==="reclute") coReclute(root); else coCompagnia(root); }
+function companyView(tab){ ensureCss(); migrate(); if(tab) coTab=tab; coPick=null; const root=$("div","tac-co"); coRoot=root; coBuild(root); return root; }
+function setCompanyTab(t){ coTab=t; }
+
+/* ---------- fine battaglia ---------- */
+function frac(){ const h=C.tacAlive(M.st).concat(M.st.units).find(u=>u.main); return h?Math.max(0,h.hp/h.maxHp):0; }
+function payPotions(hero,st){ hero.potions=Math.max(0,(hero.potions||0)-(st.potUsed||0)); st.potUsed=0; }
+function finish(){
+  if(!M) return; const st=M.st, r=STATE.rpg, hero=r.hero; if(!hero||!r.tbattle){ teardown(); return; }
+  const meta=M.meta, hu=st.units.find(u=>u.main), fr=hu?hu.hp/hu.maxHp:0;
+  hero.atkBonus=0; hero.acBonus=0; payPotions(hero,st);
+  if(st.over==="victory") (meta&&meta.mission?applyMissionVictory:applyVictory)(hero,meta,fr);
+  else applyDefeat(hero,meta);
+}
+function grantPa(ch,u,again,boss,elite,nFoes,notes,mul,extra){
+  if(again||!ch.tac) return; const acted=(u.acts||0)>0, jx=boss?50:elite?35:25, tac=ch.tac; tac.lvl=ch.level;
+  const g=C.tacGainJobXp(tac,jx+(acted?5:0)); if(g.up) notes.push(ch.name+": mestiere al livello "+g.lv);
+  const nm=ids=>ids.map(id=>{const a=C.tacAbility(id);return a?a.name:id;}).join(", ");
+  if(g.added&&g.added.length) notes.push(ch.name+" padroneggia: "+nm(g.added));
+  const pa=C.tacBattlePa({enemies:nFoes,kills:u.kills||0,boss,elite,acted,mul:mul})+(acted?(extra||0):0), r=C.tacGainAp(tac,pa,C.tacEquippedItems(ch,STATE.rpg.inventory||[]),ch.level);
+  notes.push(ch.name+" guadagna "+pa+" PA"+(r.learned.length?" e padroneggia: "+nm(r.learned):""));
+  return pa;
+}
+function applyVictory(hero,meta,fr){
+  const r=STATE.rpg, dungeon=rpgDungeon(hero.dungeonId), foes=M.st.units.filter(u=>!u.ally);
+  const tot={xp:0,gold:0,herbs:0,ore:0,loot:[]}; let boss=false,elite=false;
+  r._tdone=r._tdone||[]; const again=!!(meta&&meta.id&&r._tdone.indexOf(meta.id)>=0);   // premi idempotenti: un solo pagamento per battaglia
+  const mul=C.tacBattleMuls(M.st);
+  foes.forEach(u=>{ if(u.summoned||u.fled||u.reinf) return; const en=u.ref||{xp:10,name:u.name}; const rw=rpgVictoryRewards(hero,en,dungeon); tot.xp+=rw.xp;tot.gold+=rw.gold;tot.herbs+=rw.herbs;tot.ore+=rw.ore;tot.loot.push(...rw.loot);
+    if(en.boss) boss=true; if(en.elite) elite=true; hero.kills=(hero.kills||0)+1;
+    const baseName=en.baseName||en.name; const c=r.codex[baseName]||{creature:baseName,family:(rpgMonsterData(baseName).family),kills:0,encounters:0,first_depth:hero.depth}; c.kills++;c.encounters++; r.codex[baseName]=c;
+    rpgHeroQuests(hero).forEach(q=>{ if(q.target===baseName&&q.count<q.needed) q.count++; }); });
+  tot.xp=Math.round(tot.xp*mul.xp); tot.gold=Math.round(tot.gold*mul.gold);
+  if(again){ tot.xp=0;tot.gold=0;tot.herbs=0;tot.ore=0;tot.loot=[]; }
+  else { try{ const dr=C.tacDropItem(Math.random,hero.depth||1,boss,elite); if(dr) tot.loot.push(makeItem(dr)); if(boss&&Math.random()<0.5){ giveStone(1); } }catch(e){} }
+  hero.xp+=tot.xp; hero.gold+=tot.gold; hero.herbs+=tot.herbs; hero.ore+=tot.ore;
+  if(boss){ hero.bossesSlain=(hero.bossesSlain||0)+1; if(hero.dungeonId==="godsdungeon") hero.godsDungeonCleared=true; }
+  tot.loot.forEach(it=>r.inventory.push(it));
+  const dm=rpgDerivedHero(hero,rpgInv()); hero.hp=Math.max(1,Math.round(fr*dm.maxHp));
+  const notes=[], co=comp(); sweepEq(); const al=M.st.units.filter(u=>u.ally&&!u.summoned), dmul=C.tacDiffMul(foes.reduce((a,f)=>a+(f.level||1),0)/Math.max(1,foes.length), al.reduce((a,f)=>a+(f.level||1),0)/Math.max(1,al.length));
+  const nF=foes.filter(f=>!f.summoned&&!f.fled).length;
+  M.st.units.filter(u=>u.ally&&!u.summoned&&!u.vip).forEach(u=>{
+    const acted=(u.acts||0)>0;
+    if(u.main){ grantPa(hero,u,again,boss,elite,nF,notes,dmul); return; }
+    const m=u.member&&co.m.find(x=>x.id===u.member); if(!m) return;
+    m.hp=u.alive?Math.max(0.05,Math.min(1,u.hp/u.maxHp)):0.05;
+    if(again) return;
+    m.xp=(m.xp||0)+Math.round(tot.xp*(acted?0.9:0.5)); const up=C.tacMemberLevelUp(m); if(up>0) notes.push(m.name+" sale al livello "+m.level);
+    grantPa(m,u,again,boss,elite,nF,notes,dmul);
+  });
+  if(meta&&meta.id){ r._tdone.push(meta.id); if(r._tdone.length>20) r._tdone.shift(); }
+  r.battleLog.unshift({battle_key:uid(),enemy:foes[0].name+(foes.length>1?" +"+(foes.length-1):""),boss,elite,depth:hero.depth,outcome:"win",xp:tot.xp,gold:tot.gold,loot:tot.loot.map(l=>l.name),ts:Date.now(),tactical:true});
+  if(r.battleLog.length>200) r.battleLog.length=200;
+  if(r.dungeonMap) (meta.keys||[]).forEach(k=>{ delete r.dungeonMap.monsters[k]; });
+  r._combatCellKey=null; r.combat=null; r.tbattle=null; tot.notes=notes; tot.summary=battleSummary(M.st,null,again?null:mul); r._spoils=tot;
+  const leveled=rpgApplyLevelUps(hero);
+  rpgSfxPlay(tot.gold>0?"rpg-coin":"rpg-victory"); if(leveled>0) setTimeout(()=>rpgSfxPlay("rpg-levelup"),450);
+  r._pendingLevelUp=leveled>0; rpgLog("Battaglia vinta contro "+foes.map(u=>u.name).join(", ")+"."); notes.forEach(n=>rpgLog(n));
+  teardown(); rpgGo("spoils");
+}
+function battleSummary(st,mi,mul){
+  const ko=st.units.filter(u=>u.team==="a"&&!u.summoned&&!u.vip&&!u.alive).length, ids=(st.laws0||st.laws||[]);
+  return {rounds:st.round||0,ko,amm:st.ammTot||0,condanne:st.condanne||0,laws:ids.map(id=>({id,name:(C.TAC_LAWS[id]||{}).name||id,ok:!(st.lawViol&&st.lawViol[id])})),bonus:mul?Math.round(mul.bonus*100):0,potions:st.potUsed||0};
+}
+function applyMissionVictory(hero,meta,fr){
+  const r=STATE.rpg, st=M.st, id=meta.mission, mi=C.TAC_MISSIONS.findIndex(m=>m.id===id), MP=C.TAC_MAPS[id], tm=tms();
+  r._tdone=r._tdone||[]; const again=!!(meta.id&&r._tdone.indexOf(meta.id)>=0);
+  const first=!tm.cleared[id], grade=C.tacGradeOf(st), L=meta.L||hero.level, rank=meta.rank||(mi+1), mul=C.tacBattleMuls(st), rw=C.tacMissionReward(L,rank,grade,first);
+  const tot={xp:again?0:Math.round(rw.xp*mul.xp),gold:again?0:Math.round(rw.gold*mul.gold),herbs:0,ore:0,loot:[]}; const pa=again?0:rw.pa, rep=again?0:rw.rep;
+  const boss=!!(MP.obj&&MP.obj.k==="boss"), foes=st.units.filter(u=>!u.ally&&!u.summoned&&!u.fled&&!u.reinf);
+  foes.forEach(u=>{ hero.kills=(hero.kills||0)+1; });
+  if(!again){ try{ const dr=C.tacDropItem(Math.random,Math.max(1,rank),boss,rank>=6||grade>=2); if(dr) tot.loot.push(makeItem(dr)); if(boss&&first) giveStone(1); }catch(e){} }
+  hero.xp+=tot.xp; hero.gold+=tot.gold; tot.loot.forEach(it=>r.inventory.push(it));
+  const dm=rpgDerivedHero(hero,rpgInv()); hero.hp=Math.max(1,Math.round(fr*dm.maxHp));
+  const rk0=C.tacRankOf(tm.rep).i; if(!again){ const c0=tm.cleared[id]; tm.cleared[id]={grade:Math.max(grade,c0?c0.grade:0),best:Math.min(st.round||99,c0&&c0.best?c0.best:99),n:(c0?c0.n:0)+1,rounds:st.round||0}; tm.rep+=rep; }
+  const rk1=C.tacRankOf(tm.rep);
+  const notes=[], co=comp(); sweepEq(); const al=st.units.filter(u=>u.ally&&!u.summoned&&!u.vip), nF=st.units.filter(u=>!u.ally&&!u.summoned).length;
+  al.forEach(u=>{ const acted=(u.acts||0)>0;
+    if(u.main){ grantPa(hero,u,again,boss,false,nF,notes,1,pa); return; }
+    const m=u.member&&co.m.find(x=>x.id===u.member); if(!m) return;
+    m.hp=u.alive?Math.max(0.05,Math.min(1,u.hp/u.maxHp)):0.05; if(again) return;
+    m.xp=(m.xp||0)+Math.round(tot.xp*(acted?0.9:0.5)); const up=C.tacMemberLevelUp(m); if(up>0) notes.push(m.name+" sale al livello "+m.level);
+    grantPa(m,u,again,boss,false,nF,notes,1,pa); });
+  if(meta.id){ r._tdone.push(meta.id); if(r._tdone.length>20) r._tdone.shift(); }
+  r.battleLog.unshift({battle_key:uid(),enemy:C.TAC_MISSIONS[mi].title,boss,elite:false,depth:rank,outcome:"win",xp:tot.xp,gold:tot.gold,loot:tot.loot.map(l=>l.name),ts:Date.now(),tactical:true,mission:id});
+  if(r.battleLog.length>200) r.battleLog.length=200;
+  r._combatCellKey=null; r.combat=null; r.tbattle=null; tot.notes=notes;
+  tot.summary=Object.assign(battleSummary(st,mi,mul),{mission:id,title:C.TAC_MISSIONS[mi].title,grade,par:MP.par||0,pa,rep,first,rank:rk1.rank.n,rankUp:rk1.i>rk0,rankTitle:rk1.rank.t,why:st.why,objName:(C.TAC_OBJS[(MP.obj||{}).k]||{}).name||""});
+  r._spoils=tot;
+  const leveled=rpgApplyLevelUps(hero);
+  rpgSfxPlay(tot.gold>0?"rpg-coin":"rpg-victory"); if(leveled>0) setTimeout(()=>rpgSfxPlay("rpg-levelup"),450);
+  r._pendingLevelUp=leveled>0; rpgLog("Incarico compiuto: "+C.TAC_MISSIONS[mi].title+" (grado "+C.TAC_GRADES[grade]+")."); notes.forEach(n=>rpgLog(n));
+  teardown(); rpgGo("spoils");
+}
+function applyDefeat(hero,meta){
+  const r=STATE.rpg; const dn=rpgDungeon(hero.dungeonId), depthNow=hero.depth;
+  if(meta&&meta.mission){
+    const lost=Math.floor((hero.gold||0)*0.1); hero.gold-=lost; hero.hp=Math.max(1,Math.floor(rpgDerivedHero(hero,rpgInv()).maxHp*0.4));
+    r.tbattle=null; r.combat=null; r._combatCellKey=null; teardown(); rpgSfxPlay("rpg-defeat");
+    rpgLog("L'incarico è fallito. I Custodi ti riportano alla Gilda"+(lost?" e trattengono 🪙"+lost+" per le spese.":".")); rpgGo("guild"); return;
+  }
+  hero.deaths=(hero.deaths||0)+1;
+  r.tbattle=null; r.combat=null; r._combatCellKey=null; teardown();
+  if(dn&&dn.lethal){ hero.depth=1; hero._floorStack=[]; hero.hp=1; r.dungeonMap=null; rpgSfxPlay("rpg-defeat"); rpgLog("Il Dungeon delle Divinità non perdona: la discesa finisce qui. Torni a Hollowmark."); rpgGo("dead"); return; }
+  hero.depth=hero.checkpointDepth||1; hero.hp=Math.max(1,Math.floor(rpgDerivedHero(hero,rpgInv()).maxHp*0.5)); r.dungeonMap=null; hero._floorStack=[];
+  rpgSfxPlay("rpg-defeat"); const cost=20+depthNow*4;
+  if(hero.gold>=cost){ hero.gold-=cost; rpgLog("Sei caduto nell'oscurità. Il Tempio ti richiama in vita per 🪙"+cost+"; ti risvegli al checkpoint."); } else rpgLog("Sei caduto nell'oscurità. Ti risvegli a Hollowmark, al checkpoint.");
+  rpgGo("dead");
+}
+function retreat(){
+  const r=STATE.rpg, hero=r.hero, st=M.st, meta=M.meta, hu=st.units.find(u=>u.main), fr=hu?hu.hp/hu.maxHp:1;
+  hero.atkBonus=0; hero.acBonus=0; payPotions(hero,st); hero.hp=Math.max(1,Math.round(fr*rpgDerivedHero(hero,rpgInv()).maxHp));
+  const lost=Math.floor((hero.gold||0)*0.1); hero.gold-=lost;
+  r.tbattle=null; r.combat=null; r._combatCellKey=null; teardown();
+  rpgLog("Ti ritiri dalla battaglia"+(lost?" e lasci 🪙"+lost+" per coprire la fuga.":".")); rpgGo(meta&&meta.mission?"guild":"dungeon");
+}
+function abort(){ if(M) teardown(); }
+/* ---------- bacheca degli Incarichi (Gilda) e riepilogo ---------- */
+const TB_TCOL={s:"#6a6670",g:"#4f6a3a",a:"#2f6670",r:"#7c7468",f:"#2f5a30",w:"#245059",d:"#17323f",p:"#4b5436",i:"#7aa4b5",b:"#a8441e",l:"#d4501a",t:"#8a2a1c",c:"#9a917f",v:"#07060b"};
+function thumbOf(id){
+  const M0=C.TAC_MAPS[id], S=7, cv=document.createElement("canvas"); cv.width=M0.w*S; cv.height=M0.h*S; cv.className="tb-th"; const g=cv.getContext("2d");
+  for(let y=0;y<M0.h;y++)for(let x=0;x<M0.w;x++){ const ch=M0.t[y][x], z=+M0.z[y][x]||0; g.fillStyle=TB_TCOL[ch]||"#6a6670"; g.fillRect(x*S,y*S,S,S); if(ch!=="v"){ g.fillStyle="rgba(255,255,255,"+(z*0.07)+")"; g.fillRect(x*S,y*S,S,S); } }
+  const dot=(c,col)=>{ g.fillStyle=col; g.fillRect(c[0]*S+1,c[1]*S+1,S-2,S-2); };
+  (M0.d||M0.a||[]).forEach(c=>dot(c,"#6aa0ff")); M0.e.forEach(c=>dot(c,"#e0463c"));
+  const o=M0.obj||{}; C.tacObjCells(o).forEach(c=>dot(c,o.k==="conquista"?"#ffd860":"#7dffb0")); if(o.vip) dot(o.vip,"#fff");
+  cv.setAttribute("role","img"); cv.setAttribute("aria-label","Mappa: "+M0.name); return cv;
+}
+const GRADE_COL=["#8a8a8a","#6aa0ff","#7dffb0","#ffd860"];
+function medal(g,big){ const m=$("span","tb-med"+(big?" big":""),C.TAC_GRADES[g]); m.style.borderColor=GRADE_COL[g]; m.style.color=GRADE_COL[g]; m.setAttribute("aria-label","Grado "+C.TAC_GRADES[g]); return m; }
+function briefing(mi){
+  const T=C.TAC_MISSIONS[mi], M0=C.TAC_MAPS[T.id], tm=tms(), cl=tm.cleared[T.id], hero=rpgHero(), L=hero.level, rank=mi+1, ob=C.TAC_OBJS[(M0.obj||{}).k||"annienta"], law=M0.law&&C.TAC_LAWS[M0.law];
+  const rw=C.tacMissionReward(L,rank,cl?Math.min(3,cl.grade+1):0,!cl);
+  const card=$("div","tb-brief"); card.setAttribute("role","dialog"); card.setAttribute("aria-label",T.title);
+  card.innerHTML='<h3>'+esc(T.title)+'</h3><div class="tb-cl">'+esc(T.client)+'</div><p>'+esc(T.brief)+'</p>'
+    +'<p><b>'+ob.icon+' '+esc(ob.name)+'.</b> '+esc(ob.long)+'</p>'
+    +(law?'<p><b>⚖ '+esc(law.name)+'.</b> '+esc(law.rule)+' <i>'+esc(law.why)+'</i></p>':'<p>Nessuna legge in vigore all\'inizio dello scontro.</p>')
+    +'<p class="tb-tip">Consiglio: '+esc(T.tip)+'</p>'
+    +'<p>Ricompensa'+(cl?' (ripetizione)':' (prima volta)')+': <b>'+rw.xp+' PE</b>, <b>🪙 '+rw.gold+'</b>, <b>'+rw.pa+' PA</b>, <b>'+rw.rep+' reputazione</b>. Un grado alto e il rispetto delle leggi aumentano i premi.</p>';
+  const row=$("div","tb-row"); const go=btn("Accetta l'incarico","Accetta",()=>{ closeBoardModal(); if(!startMission(T.id)) {} },"tb-btn"); const no=btn("Chiudi","Chiudi",closeBoardModal,"tb-btn cx");
+  row.append(no,go); card.appendChild(row); return card;
+}
+let boardModal=null;
+function closeBoardModal(){ if(boardModal){ boardModal.remove(); boardModal=null; } }
+function openBoardModal(card){ closeBoardModal(); const m=$("div","tb-modal"); m.appendChild(card); m.addEventListener("pointerdown",e=>{ if(e.target===m) closeBoardModal(); }); document.body.appendChild(m); boardModal=m; }
+function guildBoard(){
+  ensureCss(); migrate(); const tm=tms(), rk=C.tacRankOf(tm.rep), root=$("div","tb-wrap");
+  const pct=rk.next?Math.round(100*(tm.rep-rk.rank.rep)/(rk.next.rep-rk.rank.rep)):100;
+  root.appendChild($("div","tb-rank",'<div class="tb-rt"><b>⚖ Incarichi dei Custodi</b><span>Rango: '+esc(rk.rank.n)+' · '+esc(rk.rank.t)+'</span></div><div class="tb-bar"><i style="width:'+pct+'%"></i></div><small>Reputazione '+tm.rep+(rk.next?' / '+rk.next.rep+' per «'+esc(rk.next.n)+'»':' (rango massimo)')+'</small>'));
+  if(!enabled()){ root.appendChild($("p","tb-note","La Battaglia Tattica è spenta: attivala da Dungeon per accettare gli incarichi.")); return root; }
+  if(STATE.rpg.tbattle){ const b=btn("Riprendi la battaglia in corso","Riprendi",()=>rpgGo("combat"),"tb-btn"); b.style.margin="6px 0"; root.appendChild(b); }
+  const hero=rpgHero(), L=hero.level;
+  C.TAC_MISSIONS.forEach((T,mi)=>{
+    const M0=C.TAC_MAPS[T.id], open=C.tacMissionUnlocked(tm,mi), cl=tm.cleared[T.id], ob=C.TAC_OBJS[(M0.obj||{}).k||"annienta"], law=M0.law&&C.TAC_LAWS[M0.law], rw=C.tacMissionReward(L,mi+1,0,!cl);
+    const card=$("button","tb-card"+(open?"":" lock")); card.type="button"; card.setAttribute("aria-label",T.title+(open?"":" (bloccato)"));
+    card.appendChild(thumbOf(T.id));
+    const body=$("div","tb-body"); body.innerHTML='<b class="tb-t">'+(open?"":"🔒 ")+esc(T.title)+'</b><span class="tb-cl">'+esc(T.client)+'</span>'
+      +'<span class="tb-chips"><i>'+ob.icon+' '+esc(ob.name)+'</i>'+(law?'<i>⚖ '+esc(law.name)+'</i>':'')+'<i>'+"★".repeat(Math.min(5,Math.ceil((mi+1)/2)))+'</i></span>'
+      +'<span class="tb-rw">'+(open?rw.xp+' PE · 🪙 '+rw.gold+' · '+rw.pa+' PA':'Completa «'+esc(C.TAC_MISSIONS[mi-1].title)+'»')+'</span>';
+    card.appendChild(body); if(cl) card.appendChild(medal(cl.grade));
+    card.onclick=()=>{ if(!open){ gtoast("Completa prima l'incarico precedente."); return; } openBoardModal(briefing(mi)); };
+    root.appendChild(card);
+  });
+  return root;
+}
+function summaryNode(sp){
+  const s=sp.summary; if(!s) return null; const box=$("div","tb-sum");
+  const rows=[]; if(s.mission) rows.push(["Obiettivo",s.objName||"Compiuto"]);
+  rows.push(["Giri",String(Math.max(1,s.rounds))+(s.par?" (limite per il grado: "+s.par+")":"")],["Caduti",String(s.ko)],["Ammonizioni",String(s.amm)+(s.condanne?" · "+s.condanne+" condanne":"")]);
+  if(s.laws&&s.laws.length){ rows.push(["Leggi rispettate",s.laws.filter(l=>l.ok).length+"/"+s.laws.length+(s.bonus?" · premi +"+s.bonus+"%":"")]); const bad=s.laws.filter(l=>!l.ok); if(bad.length) rows.push(["Leggi violate",bad.map(l=>l.name).join(", ")]); }
+  if(s.potions) rows.push(["Pozioni usate",String(s.potions)]);
+  if(s.mission){ rows.push(["Punti Abilità","+"+s.pa+" a chi ha combattuto"],["Reputazione","+"+s.rep+" · "+s.rank]); }
+  if(s.mission){ const h=$("div","tb-gr"); h.appendChild(medal(s.grade,true)); h.appendChild($("span",null,"Grado "+C.TAC_GRADES[s.grade]+(s.first?" · prima volta":""))); box.appendChild(h); }
+  const tb=$("table"); rows.forEach(r=>{ const tr=$("tr"); tr.appendChild($("td",null,esc(r[0]))); tr.appendChild($("td",null,esc(r[1]))); tb.appendChild(tr); }); box.appendChild(tb);
+  if(s.rankUp) box.appendChild($("div","tb-up","Nuovo rango nella Gilda: "+esc(s.rank)+" · «"+esc(s.rankTitle)+"»"));
+  return box;
+}
+
+
+function toggleCard(){ const on=enabled(); return el("div",{class:"pixel-stat-box",style:"padding:12px;margin-bottom:10px;border:1px solid var(--rpg-bronze)"},
+  el("div",{class:"rpg-dungeon-name"},"⚔ Battaglia Tattica: "+(on?"attiva":"spenta")),
+  el("div",{class:"muted small"},"Combattimento a griglia isometrica con Charge Time, direzione, quote, mestieri e abilità. Con la tua Compagnia di reclute (e i Gregari se serve) scendi in 3 o 4. Spegnila per tornare al combattimento classico 1 contro 1."),
+  el("button",{class:"pixel-btn"+(on?" ghost":""),style:"margin-top:8px",onclick:()=>{setEnabled(!on);rpgGo("dungeonSelect");}},on?"Passa al combattimento classico":"Attiva la Battaglia Tattica")); }
+return {__pkg:1,startMission,guildBoard,summaryNode,itemTeachLine:itemTeachLine,giveStone,makeItem,sweepEq,view,startFromDungeon,enabled,setEnabled,abort,settings,toggleCard,companyView,setCompanyTab,migrate,healCompany,deployed,needsMigration,
+  get M(){return M;}, dbg:{auto:()=>M&&auto(),clone,exec:c=>M&&exec(c),pump:()=>pump(),setMode:m=>M&&setMode(m),tap:(x,y)=>M&&onTap({x,y,unit:C.tacAt(M.st,x,y)}),finish:()=>finish(),confirm:()=>confirm()}};
+})();
+
