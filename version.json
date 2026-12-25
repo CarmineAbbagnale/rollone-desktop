@@ -1,10 +1,10 @@
 {
-  "version": "1.179.7",
+  "version": "1.179.9",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "5a4327eb7c5191d353bb82a7d1ed9a24d2e5265a3f8fc28484576c7237589247",
+  "sha256": "f5f1303e08734acbfb2bae215eba1fd1f372972806d832a23341b6c5697a47fe",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.179.7: nella creazione del personaggio, scegliendo «Femmina» l'anteprima della specie mostra il ritratto femminile. Torna visibile il pulsante «Nuovo Personaggio» su telefono e le illustrazioni di Zombie, Bandito, Cultista, Viverna, Vampiro e Idra nel Dungeon della Discesa. Salvataggi invariati."
+    "notice": "Novità 1.179.9: la scheda Eroe mostra l'equipaggiamento in carte compatte che non escono più dallo schermo, con rarità e bonus leggibili. il download delle risorse da 216 MB parte da solo solo con Wi-Fi riconosciuto, altrimenti chiede conferma con la dimensione. I nuovi eroi partono con 100 monete invece di 5000 (gli eroi già creati non cambiano). Indicatore delle risorse più piccolo, messaggi brevi in alto, titolo della home e luna del Dungeon della Discesa sistemati, barra di navigazione centrata su desktop, testi in italiano più chiari. Salvataggi invariati."
   }
 }
