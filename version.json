@@ -1,10 +1,10 @@
 {
-  "version": "1.179.2",
+  "version": "1.179.3",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "cc2e96045dd7635d9cff82a66837b25eba0fc8824a77f1754da18c7fe1eea011",
+  "sha256": "8c98cd23eeb34e7303a94583b7530a43c1b77a75b5168d80119084dedd814941",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.179.2 (beta): download automatico delle risorse all'avvio (illustrazioni, suoni e modelli 3D) con la quantità di dati sempre visibile in MB o GB, pausa e ripresa, e conferma solo se sei su rete mobile. Nuova intro con emblema, scritta e sito mythrender.it. Salvataggi invariati."
+    "notice": "Novità 1.179.3 (beta): download automatico delle risorse all'avvio (illustrazioni, suoni e modelli 3D) con la quantità di dati sempre visibile in MB o GB, pausa e ripresa, e conferma solo se sei su rete mobile. Nuova intro con emblema, scritta e sito mythrender.it. Salvataggi invariati."
   }
 }

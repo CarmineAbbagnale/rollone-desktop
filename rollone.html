@@ -7116,7 +7116,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.179.2"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.179.3"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -36743,11 +36743,22 @@ function webSw(){ try{ const h=location.hostname, okHost=(h==="mythrender.it"||h
 function idbOk(){ try{ return typeof indexedDB!=="undefined"&&typeof MRART!=="undefined"&&!!MRART.put&&typeof crypto!=="undefined"&&!!crypto.subtle; }catch(e){ return false; } }
 function supported(){ kind=webSw()?"cache":idbOk()?"idb":""; return !!kind; }
 /* archivio: "cache" = Cache Storage servita dal service worker (web); "idb" = IndexedDB (app Android/desktop, senza service worker) */
+let adoptP=null, adoptStop=false;
+/* Illustrazioni salvate dal vecchio sistema offline (chiave = URL): se dimensione e SHA-256 coincidono col manifest
+   scrivo solo il marcatore «URL#sha». I blob originali non vengono mai modificati né cancellati. */
+async function adoptLegacy(){ if(kind!=="idb"||!man||!MRART.get||!(crypto&&crypto.subtle)) return; adoptStop=false;
+  const cand=[]; man.packs.forEach(p=>p.files.forEach(f=>{ if(idx[f[0]]!==f[2]&&/^(art|monsters_splash|portraits)\//.test(f[0])) cand.push(f); }));
+  if(!cand.length){ const L=lsGet(); L.legacyDone=1; lsSet(L); return; }
+  let n=0, ok=0, interrupted=false;
+  for(const f of cand){ if(adoptStop){ interrupted=true; break; }
+    try{ let b=await MRART.get(BASE+f[0]); if(b&&b.size===f[1]){ const h=await sha256(new Uint8Array(await b.arrayBuffer())); if(h===f[2]){ await MRART.put(BASE+f[0]+"#"+f[2],new Blob(["1"])); idx[f[0]]=f[2]; ok++; } } b=null; }catch(e){}
+    if(++n%20===0){ if(ok&&n%100===0){ S.msg="Riconosco le risorse già salvate: "+ok+" su "+cand.length+"…"; recount(); emit(); } await new Promise(r=>setTimeout(r,0)); } }
+  recount(); if(!interrupted){ const L=lsGet(); L.legacyDone=1; lsSet(L); S.msg=ok?("Ho riconosciuto "+ok+" risorse già salvate: non le riscarico."):""; } emit(); }
 const store={
   async init(){ if(kind==="cache"){ try{ idx=(await metaGet(KIDX))||{}; }catch(e){ idx={}; }
     /* riconciliazione: toglie dall'indice i file che il browser ha sfrattato o che non sono arrivati nella cache */
     try{ const c=await caches.open(CF); const have=new Set((await c.keys()).map(r=>r.url)); let ch=false; Object.keys(idx).forEach(k=>{ if(!have.has(BASE+k)){ delete idx[k]; ch=true; } }); if(ch) await metaPut(KIDX,idx); }catch(e){} } else idx={}; },
-  async scan(){ if(kind!=="idb"||!man) return; const n={}; for(const p of man.packs) for(const f of p.files){ if(await MRART.has(BASE+f[0]+"#"+f[2])) n[f[0]]=f[2]; } idx=n; },
+  async scan(){ if(kind!=="idb"||!man) return; const n={}; for(const p of man.packs) for(const f of p.files){ if(await MRART.has(BASE+f[0]+"#"+f[2])) n[f[0]]=f[2]; } idx=n; if(!adoptP&&!lsGet().legacyDone) adoptP=adoptLegacy().catch(()=>{}).then(()=>{ adoptP=null; }); },
   async put(f,buf){ if(kind==="cache"){ const c=await caches.open(CF); await c.put(BASE+f.path,new Response(buf,{headers:{"Content-Type":mime(f.path)}})); } else { const r1=await MRART.put(BASE+f.path,new Blob([buf],{type:mime(f.path)})); if(r1===null||r1===undefined) throw new Error("archivio del dispositivo non disponibile"); await MRART.put(BASE+f.path+"#"+f.sha,new Blob(["1"])); } },
   async save(){ if(kind==="cache") await metaPut(KIDX,idx); },
   async del(path){ if(kind==="cache"){ const c=await caches.open(CF); await c.delete(BASE+path); } },
@@ -36780,7 +36791,7 @@ async function one(f,sig){ let lastErr=null;
       await store.put(f,buf); return true;
     }catch(e){ if(e&&e.name==="AbortError") throw e; lastErr=e; await new Promise(r=>setTimeout(r,600*(a+1)+(String(e&&e.message).indexOf("429")>=0?4000:0))); } }
   throw lastErr||new Error("errore"); }
-async function run(tier){ if(busy||!man) return false; const q=missing(tier); if(!q.length){ S.status=allDone()?"done":"idle"; emit(); return true; }
+async function run(tier){ if(busy||!man) return false; if(adoptP) await adoptP; if(busy||!man) return false; const q=missing(tier); if(!q.length){ S.status=allDone()?"done":"idle"; emit(); return true; }
   await storage(); const need=q.reduce((a,f)=>a+f.size,0);
   if(S.quota&&S.quota-S.usage<need*1.15+20971520){ if(tier==="all"){ const qe=missing("essential"); const ne=qe.reduce((a,f)=>a+f.size,0); if(ne&&S.quota-S.usage>=ne*1.15+20971520){ S.msg="Spazio insufficiente per tutte le risorse ("+fmt(need)+"): scarico solo quelle essenziali."; return run("essential"); } }
     S.status="error"; S.err="spazio"; S.msg="Spazio insufficiente: servono circa "+fmt(Math.round(need*1.15+20971520))+" (con un margine di sicurezza), liberi "+fmt(Math.max(0,S.quota-S.usage))+"."; emit(); return false; }
@@ -36798,10 +36809,10 @@ async function run(tier){ if(busy||!man) return false; const q=missing(tier); if
   else { S.status=allDone()?"done":"idle"; S.msg=""; S.reqDone=S.reqSize; }
   emit(); return !fatal&&!paused; }
 function allDone(){ return !!man&&S.haveCount>=S.allCount; }
-function pause(){ if(!busy) return; paused=true; try{ ctl.abort(); }catch(e){} }
+function pause(){ adoptStop=true; if(!busy) return; paused=true; try{ ctl.abort(); }catch(e){} }
 function resume(){ if(busy) return; return run(sessionTiers==="essential"&&!optionalWanted()?"essential":"all"); }
 function optionalWanted(){ const L=lsGet(); return L.consent==="yes"||(S.mode==="auto"&&S.metered===false)||(S.mode==="wifi"&&S.metered===false); }
-async function decide(){ if(!man||busy) return; S.metered=isMetered(); const L=lsGet(); S.mode=L.mode||"auto"; S.consent=L.consent||null; recount();
+async function decide(){ if(!man||busy) return; if(adoptP) await adoptP; if(!man||busy) return; S.metered=isMetered(); const L=lsGet(); S.mode=L.mode||"auto"; S.consent=L.consent||null; recount();
   const me=missing("essential"), ma=missing("all"); const sizeE=me.reduce((a,f)=>a+f.size,0), sizeA=ma.reduce((a,f)=>a+f.size,0);
   S.needConsent=false;
   if(!ma.length){ S.status="done"; S.msg=""; emit(); return; }
@@ -36823,7 +36834,7 @@ async function boot(){ S.supported=supported(); S.mode=lsGet().mode||"auto"; if(
   try{ const c=navigator.connection; if(c&&c.addEventListener) c.addEventListener("change",()=>{ if(!busy&&(S.status==="waiting"||S.status==="idle")) decide(); }); }catch(e){} }
 function setMode(m){ const L=lsGet(); L.mode=m; lsSet(L); S.mode=m; if(m!=="manual"&&man&&!busy) decide(); else emit(); }
 function answer(a){ const L=lsGet(); L.consent=a; lsSet(L); S.consent=a; S.needConsent=false; if(a==="wifi"){ L.mode="wifi"; L.consent=null; lsSet(L); S.mode="wifi"; S.consent=null; } if(man&&!busy) decide(); else emit(); }
-async function clearAll(){ pause(); try{ await store.clear(); }catch(e){} idx={}; man=null; recount(); S.status="idle"; S.msg="Risorse scaricate eliminate. L'app le scarica dalla rete quando servono."; S.packs=[]; S.haveSize=0; S.haveCount=0; emit(); }
+async function clearAll(){ pause(); try{ const L0=lsGet(); delete L0.legacyDone; lsSet(L0); }catch(e){} try{ await store.clear(); }catch(e){} idx={}; man=null; recount(); S.status="idle"; S.msg="Risorse scaricate eliminate. L'app le scarica dalla rete quando servono."; S.packs=[]; S.haveSize=0; S.haveCount=0; emit(); }
 /* ---- interfaccia ---- */
 function eta(s){ if(!s) return ""; if(s<60) return "meno di 1 minuto"; if(s<3600) return "circa "+Math.round(s/60)+" min"; return "circa "+(s/3600).toFixed(1).replace(".",",")+" h"; }
 function bar(p){ return el("div",{style:"height:10px;background:#2a1512;border:1px solid #8a6638;margin:8px 0;border-radius:3px;overflow:hidden"},el("div",{style:"height:100%;width:"+Math.min(100,Math.max(0,p))+"%;background:linear-gradient(90deg,#c9722d,#e0a83c)"})); }
@@ -54806,7 +54817,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.179.2";
+var ROLLONE_CONTENT_VERSION = "1.179.3";
 // ROLLONE_CONTENT_VERSION = "1.109.12"; // v1.109.12 (28/11): +176 mostri con illustrazione dedicata (934 su 960), tra cui Aclazotz, Purphoros, Rakdos, Sheoldred, Sorin, Teferi, Ugin, Valgavoth, Vraska, Xenagos
 // ROLLONE_CONTENT_VERSION = "1.109.11"; // v1.109.11 (28/11): +109 mostri con illustrazione dedicata (758 su 960), tra cui Akroma Angelo dell'Ira, Arcidiavolo della Disperazione, Behemoth delle Rune Nere, Colosso di ferro dimenticato, Rhonas il Signore Selvaggio, Primordiale Sepolcrale e molti altri. Lotto rilasciato su richiesta di Carmine.
 // // v1.109.3 (11/11): corretti 14 nomi di mostri SRD con categoria incollata al nome senza separatore (es. MummieMummia ora Mummia, ScheletriScheletro ora Scheletro, MaghiMago ora Mago); i salvataggi con i vecchi nomi continuano a funzionare tramite LEGACY_MONSTER_NAMES/monLegacyName.
