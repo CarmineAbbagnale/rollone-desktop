@@ -4281,6 +4281,10 @@ html body .topbar .crumb,html body #crumb{font:600 21px/1.2 Cinzel,Georgia,serif
 @media(min-width:1041px){.mr-place{height:230px}.mr-place img{object-position:50% 16%}}
 @media(max-width:899px){.rpg-stage-bot .rpg-dpad{display:none!important}}
 body:has(.rpg-stage) #mrSaveInd:not(.err),body:has(.tac-root) #mrSaveInd:not(.err){display:none}
+
+.rpg-root .rpg-hero-header{flex-wrap:wrap}.rpg-root .rpg-hero-header>.mr-hp{flex:1 1 300px}.rpg-root .rpg-hero-header>.rpg-hero-header-actions{flex:1 1 270px}
+@media(max-width:899px){.rpg-root .rpg-hero-header>.mr-hp,.rpg-root .rpg-hero-header>.rpg-hero-header-actions{flex-basis:100%}}
+body:has(.mr-vtt25) .modal-back{z-index:99995!important}body:has(.mr-vtt25) .toast{z-index:99996!important}
 </style>
 </head>
 <body>
@@ -7381,7 +7385,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.180.1"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.180.2"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   // Pathfinder 2e: sistema separato dal D&D 5e qui sopra, con i propri personaggi
   // (pfCharacters), la propria progressione di creazione (pfWizard) e la propria sezione
@@ -39110,7 +39114,7 @@ function openTable25DView(c,map,tokens,opts){
   const hidden=(r,k)=>fogOn&&!(map.fog.revealed[r]&&map.fog.revealed[r][k]);
   const elev=mrElevStore(map); const E=(r,k)=>elev[r+"_"+k]||0; const props=mrPropStore(map);
   const canCtl=t=>isDm||(t.controlled_by&&t.controlled_by===MP_USER_ID);
-  const host=el("div",{style:"position:fixed;inset:0;z-index:99990;background:radial-gradient(ellipse at 50% 42%,#1d1610 0%,#0d0a08 62%,#050403 100%);display:flex;flex-direction:column"});
+  const host=el("div",{class:"mr-vtt25",style:"position:fixed;inset:0;z-index:99990;background:radial-gradient(ellipse at 50% 42%,#1d1610 0%,#0d0a08 62%,#050403 100%);display:flex;flex-direction:column"});
   const bar=el("div",{style:"display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid #B69A6255;background:#14161B;flex-wrap:wrap"});
   const cv=el("canvas",{style:"flex:1;width:100%;touch-action:none;display:block"}); host.append(bar,cv);
   const info=el("div",{style:"padding:6px 10px;font-size:12px;color:#D8CFBD;background:#14161B;border-top:1px solid #B69A6233",role:"status"},"Tocca una pedina per sceglierla, poi una cella per muoverla. Trascina per spostare la vista.");
@@ -51186,7 +51190,7 @@ function bootApp(){
   showBootSplash();
   try{ musicLoadState(); }catch(e){}
   initNavHistory();
-  Promise.all([authGate(),MR_LIBS.ready(1200)]).then(render); /* 1.180.1: aspetta le librerie già salvate sul dispositivo, mai la rete */
+  Promise.all([authGate(),MR_LIBS.ready(1200)]).then(render); /* 1.180.2: aspetta le librerie già salvate sul dispositivo, mai la rete */
   // Se il dispositivo era offline al primissimo avvio (nessun login mai completato) ed è stato
   // scelto "continua offline", ritenta un accesso silenzioso appena torna la connessione: se una
   // sessione risulta valida (es. login completato da un altro dispositivo con lo stesso account,
@@ -55183,7 +55187,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.180.1";
+var ROLLONE_CONTENT_VERSION = "1.180.2";
 // ROLLONE_CONTENT_VERSION = "1.179.10"; // rifiniture del mondo vivente
 // ROLLONE_CONTENT_VERSION = "1.179.9"; // scheda Eroe compatta, download risorse solo con Wi-Fi, 100 monete iniziali
 // ROLLONE_CONTENT_VERSION = "1.109.12"; // v1.109.12 (28/11): +176 mostri con illustrazione dedicata (934 su 960), tra cui Aclazotz, Purphoros, Rakdos, Sheoldred, Sorin, Teferi, Ugin, Valgavoth, Vraska, Xenagos
