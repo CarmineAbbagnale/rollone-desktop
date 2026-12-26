@@ -1,10 +1,10 @@
 {
-  "version": "1.180.0",
+  "version": "1.180.1",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "7819ce749bebbf4bfb3d471a3c4801dd5865223815f936221e38710f2de2a481",
+  "sha256": "c9ed78a7b43b06b82b5a43087adaef8246c9e85768141f871a9007a3993281be",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.180.0: il dungeon è rifatto. Luci e ombre vere, torce, colonne, barili e casse che si spingono, forzieri, altari e mostri visibili a distanza, scena quasi a tutto schermo. L'ingresso è una stanza sicura: dopo una ritirata i mostri perdono le tue tracce. L'esperienza della raccolta arriva a tutta la Compagnia e i talenti in sospeso si scelgono da ogni schermata. Nella scheda Eroe c'è «Ottimizza personaggio». Il vecchio combattimento uno contro uno è stato tolto. Zaino ed equipaggiamento veloci anche con centinaia di oggetti. Nuova grafica per città, zaino, botteghe e scheda. Salvataggi invariati."
+    "notice": "Novità 1.180.1: 265 illustrazioni nuove. Ogni tesoro e ogni oggetto del compendio ora ha la sua immagine, Hollowmark ha una nuova veduta notturna e ogni dungeon la sua copertina. In battaglia il campo si vede intero sul telefono, con i comandi in una riga sotto. Dalla 1.180.0: dungeon rifatto con luci, ombre, oggetti e mostri visibili, stanza sicura, esperienza a tutta la Compagnia, talenti da ogni schermata, «Ottimizza personaggio». Salvataggi invariati."
   }
 }
