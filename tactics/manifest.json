@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.11.2",
+ "version": "1.12.0",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1017753,
-   "sha256": "46652865731f5a87a7cf817d904aeef12d09026029394e0c209afea450c72a57"
+   "size": 1030411,
+   "sha256": "a4f468215247a2eb740c5f4ac9110e7d7a442a042b87889a91ab596133018274"
   }
  ],
- "totalSize": 1017753,
+ "totalSize": 1030411,
  "publishedAt": "2026-12-26",
- "releaseNotes": "Le torce in battaglia non coprono più i personaggi vicini. Battaglia: arena intera sullo schermo del telefono, comandi in una riga sotto il campo. Motore grafico del dungeon.",
+ "releaseNotes": "In battaglia i PF sono quelli della scheda, arene del posto giusto, scontri iniziali più brevi, «Concludi in automatico», ritirata chiara, nuove illustrazioni. Primi piani più abbordabili, si riprende fiato dopo ogni vittoria, sconfitta senza spese ai primi livelli. Le torce in battaglia non coprono più i personaggi vicini. Battaglia: arena intera sullo schermo del telefono, comandi in una riga sotto il campo. Motore grafico del dungeon.",
  "integrityAlgorithm": "sha256"
 }
