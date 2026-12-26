@@ -1,0 +1,21 @@
+{
+ "schemaVersion": 1,
+ "package": "mythrender-modules",
+ "modules": [
+  {
+   "id": "community",
+   "name": "Community",
+   "version": "1.0.0",
+   "api": 1,
+   "global": "MR_COMMUNITY",
+   "file": "community.js",
+   "size": 219469,
+   "sha256": "36bf2eddf43dd0ed1176935fce30275c91d8c59efcb9515320bcd7aed7f6f6ab",
+   "minAppVersion": "1.183.0",
+   "maxAppVersion": null,
+   "publishedAt": "2026-12-26",
+   "releaseNotes": "Community nuova: chat a tutto schermo con vocali, foto e video, bozze, ricerca e tempo reale. Home, Esplora e profilo ridisegnati.",
+   "blocked": []
+  }
+ ]
+}
