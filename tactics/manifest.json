@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.11.0",
+ "version": "1.11.1",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1016767,
-   "sha256": "b7952b7ef321ae3b7c5e967c8786ad7f06ddee64a0e514302530bc78a5a9f6f3"
+   "size": 1017754,
+   "sha256": "989faa5c7a1152163972932c1baa7b19370fc98c6bb179cb3c2e890e0fbcf707"
   }
  ],
- "totalSize": 1016767,
- "publishedAt": "2026-12-25",
- "releaseNotes": "Esperienza anche a chi è in riserva, reclute esperte con la barra PE corretta, meno scontri a catena nel dungeon, elenchi di equipaggiamento veloci, restituzione dell'anticipo se la bottega è chiusa per lutto.",
+ "totalSize": 1017754,
+ "publishedAt": "2026-12-26",
+ "releaseNotes": "Battaglia: arena intera sullo schermo del telefono, comandi in una riga sotto il campo. Motore grafico del dungeon.",
  "integrityAlgorithm": "sha256"
 }
