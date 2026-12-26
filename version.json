@@ -1,10 +1,10 @@
 {
-  "version": "1.180.1",
+  "version": "1.180.2",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "c9ed78a7b43b06b82b5a43087adaef8246c9e85768141f871a9007a3993281be",
+  "sha256": "08e7aec126bd131f2910f4cf2d3c05b58780658a1b5d6fac2e0318e50d2a64ca",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.180.1: 265 illustrazioni nuove. Ogni tesoro e ogni oggetto del compendio ora ha la sua immagine, Hollowmark ha una nuova veduta notturna e ogni dungeon la sua copertina. In battaglia il campo si vede intero sul telefono, con i comandi in una riga sotto. Dalla 1.180.0: dungeon rifatto con luci, ombre, oggetti e mostri visibili, stanza sicura, esperienza a tutta la Compagnia, talenti da ogni schermata, «Ottimizza personaggio». Salvataggi invariati."
+    "notice": "Novità 1.180.2: la scheda Eroe si legge bene su tutti i telefoni, la finestra dei danni non finisce più dietro al tavolo 2.5D, le torce in battaglia non coprono i personaggi. Dalla 1.180.1: 265 illustrazioni nuove. Ogni tesoro e ogni oggetto del compendio ora ha la sua immagine, Hollowmark ha una nuova veduta notturna e ogni dungeon la sua copertina. Nello schieramento il campo di battaglia si vede intero sul telefono, con i comandi in una riga sotto. Dalla 1.180.0: dungeon rifatto con luci, ombre, oggetti e mostri visibili, stanza sicura, esperienza a tutta la Compagnia, talenti da ogni schermata, «Ottimizza personaggio». Salvataggi invariati."
   }
 }
