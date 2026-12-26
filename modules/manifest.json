@@ -5,16 +5,16 @@
   {
    "id": "community",
    "name": "Community",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "api": 1,
    "global": "MR_COMMUNITY",
    "file": "community.js",
-   "size": 219469,
-   "sha256": "36bf2eddf43dd0ed1176935fce30275c91d8c59efcb9515320bcd7aed7f6f6ab",
+   "size": 267667,
+   "sha256": "f7665a69c996887b935f03550c51e256c73d924abbd6fa53060aeaa78ce3936a",
    "minAppVersion": "1.183.0",
    "maxAppVersion": null,
    "publishedAt": "2026-12-26",
-   "releaseNotes": "Community nuova: chat a tutto schermo con vocali, foto e video, bozze, ricerca e tempo reale. Home, Esplora e profilo ridisegnati.",
+   "releaseNotes": "Nuova area Amministrazione per lo staff: persone, contenuti segnalati, ruoli, inviti e registro. Distintivi accanto al nome di chi fa parte dello staff. Reel e storie video attivi.",
    "blocked": []
   }
  ]
