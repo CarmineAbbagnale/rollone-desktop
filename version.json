@@ -1,10 +1,11 @@
 {
-  "version": "1.180.2",
+  "version": "1.183.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "08e7aec126bd131f2910f4cf2d3c05b58780658a1b5d6fac2e0318e50d2a64ca",
+  "sha256": "191b3aa04333061e068b963b068dcddf34282c0e186ddea76349fc1db5ffb014",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.180.2: la scheda Eroe si legge bene su tutti i telefoni, la finestra dei danni non finisce più dietro al tavolo 2.5D, le torce in battaglia non coprono i personaggi. Dalla 1.180.1: 265 illustrazioni nuove. Ogni tesoro e ogni oggetto del compendio ora ha la sua immagine, Hollowmark ha una nuova veduta notturna e ogni dungeon la sua copertina. Nello schieramento il campo di battaglia si vede intero sul telefono, con i comandi in una riga sotto. Dalla 1.180.0: dungeon rifatto con luci, ombre, oggetti e mostri visibili, stanza sicura, esperienza a tutta la Compagnia, talenti da ogni schermata, «Ottimizza personaggio». Salvataggi invariati."
-  }
+    "notice": "Novità 1.183.0: si parte con una compagnia di cinque (un difensore, due da danno, due curatori), equipaggiamento completo, pozioni ed erbe. Chi ha già un eroe ai primi livelli trova i «Rinforzi da Hollowmark». Riposo gratuito e immediato fino al livello 10, scontri iniziali più brevi, punti ferita uguali a quelli della scheda, luoghi di battaglia coerenti col dungeon. Community nuova, con chat a tutto schermo e vocali. 146 illustrazioni nuove. L'app pesa un terzo in meno e nelle Impostazioni c'è «Contenuti e aggiornamenti», con ogni pacchetto, il suo peso e le novità. Salvataggi invariati."
+  },
+  "size": 6014044
 }
