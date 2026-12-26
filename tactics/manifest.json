@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.11.1",
+ "version": "1.11.2",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1017754,
-   "sha256": "989faa5c7a1152163972932c1baa7b19370fc98c6bb179cb3c2e890e0fbcf707"
+   "size": 1017753,
+   "sha256": "46652865731f5a87a7cf817d904aeef12d09026029394e0c209afea450c72a57"
   }
  ],
- "totalSize": 1017754,
+ "totalSize": 1017753,
  "publishedAt": "2026-12-26",
- "releaseNotes": "Battaglia: arena intera sullo schermo del telefono, comandi in una riga sotto il campo. Motore grafico del dungeon.",
+ "releaseNotes": "Le torce in battaglia non coprono più i personaggi vicini. Battaglia: arena intera sullo schermo del telefono, comandi in una riga sotto il campo. Motore grafico del dungeon.",
  "integrityAlgorithm": "sha256"
 }
