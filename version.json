@@ -1,11 +1,11 @@
 {
-  "version": "1.187.0",
+  "version": "1.188.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "093dff85779ae79bc92e5a7047b19319181d5e5c16f0495881145aabb76f08c6",
+  "sha256": "17d0e5b7c7403f25262e7d6b839bd52c4758fe4c7c4da40244885b1b506e71b8",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.187.0: Forgia pubblica. Condividi le tue creazioni, aggiungi quelle degli altri e mandale agli amici. Serve un account."
+    "notice": "Novità 1.188.0: inventario più chiaro. Monete in un solo riquadro, pulsanti grandi per equipaggiare e contare, dettagli sotto ogni oggetto."
   },
-  "size": 6403760
+  "size": 6404692
 }
