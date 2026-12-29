@@ -1,11 +1,11 @@
 {
-  "version": "1.191.0",
+  "version": "1.192.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "8fe57972c7253bdcc4ca333a62540169407244220288fd251d924303a51513fb",
+  "sha256": "f7ae6fab5eaebf7f3c5b3a95730d39bfc15991ca632433e057f39f0bc2db3612",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.191.0: nella Forgia il testo incollato mantiene la formattazione, e armi, armature e oggetti hanno danni, bonus ed effetti aggiuntivi."
+    "notice": "Novità 1.192.0: nella Forgia anche incantesimi e talenti mantengono la formattazione e hanno danni, bonus ed effetti aggiuntivi."
   },
-  "size": 6428938
+  "size": 6429712
 }
