@@ -1,11 +1,11 @@
 {
-  "version": "1.186.0",
+  "version": "1.187.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "5d3eb5d51642b2200b49e475f07a9a588ab18cf7d0db44d15e0da8858e85b59d",
+  "sha256": "093dff85779ae79bc92e5a7047b19319181d5e5c16f0495881145aabb76f08c6",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.186.0: Forgia riordinata sul telefono e immagine per ogni creazione, con anteprima a tutto schermo. Salvataggi invariati."
+    "notice": "Novità 1.187.0: Forgia pubblica. Condividi le tue creazioni, aggiungi quelle degli altri e mandale agli amici. Serve un account."
   },
-  "size": 6402303
+  "size": 6403760
 }
