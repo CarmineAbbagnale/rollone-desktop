@@ -7529,7 +7529,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.193.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.194.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -9108,6 +9108,7 @@ function artThumb(slug){
 }
 function speciesClassArtUrl(specieIt,classeIt,gender){
   const suffix=(gender==="F")?"|F":"";
+  if(specieIt==="Aasimar") return SPECIES_CLASS_ART_BASE+"sp_aasimar"+(gender==="F"?"_f":"")+".jpg";
   // 1) riuso diretto dei 72 ritratti del mini-gioco quando specie E classe hanno un equivalente
   const raceEn=ITALIAN_SPECIES_TO_MINIGAME_RACE[specieIt], clsEn=ITALIAN_CLASS_TO_MINIGAME_CLASS[classeIt];
   if(raceEn&&clsEn){
@@ -9124,7 +9125,7 @@ function speciesClassArtUrl(specieIt,classeIt,gender){
   if(gender==="F"&&raceEn){ const cl=["Fighter","Cleric","Ranger","Rogue","Wizard","Barbarian"]; for(let i=0;i<cl.length;i++){ const k=raceEn+"|"+cl[i]+"|F"; if(RPG_PORTRAIT_ART[k]) return RPG_PORTRAIT_ART[k]; } }
   return null; // nessun ritratto: chi chiama ricade sulla sagoma SVG di sempre
 }
-const SPECIES_ONLY_ART={"Ridestato": "ridestato", "Goliath": "goliath", "Orco": "orco", "Tabaxi": "tabaxi", "Aarakocra": "aarakocra", "Goblin": "goblin", "Firbolg": "firbolg", "Uomo lucertola": "uomo_lucertola", "Tortle": "tortle", "Kenku": "kenku", "Changeling": "changeling", "Forgiato": "forgiato", "Triton": "triton", "Satiro": "satiro", "Fata": "fata", "Harengon": "harengon", "Owlin": "owlin", "Kobold": "kobold", "Bugbear": "bugbear", "Hobgoblin": "hobgoblin", "Centauro": "centauro", "Minotauro": "minotauro", "Leonino": "leonino", "Loxodon": "loxodon", "Sangue-serpente": "yuan_ti", "Shifter": "shifter", "Anima Onirica": "kalashtar", "Nomade Astrale": "githyanki", "Asceta del Limbo": "githzerai", "Gnomo Profondo": "svirfneblin", "Genasi dell'aria": "genasi_dell_aria", "Genasi della terra": "genasi_della_terra", "Genasi del fuoco": "genasi_del_fuoco", "Genasi dell'acqua": "genasi_dell_acqua", "Redivivo": "redivivo", "Dhampir": "dhampir", "Lupin": "lupin", "Antico Sotterraneo": "deep_imaskari", "Elfo-ragno": "drider", "Mente Tentacolata": "illithidkin", "Abissale Squamoso": "kuo_toa", "Fungoide": "miconide", "Stirpe di Corallo (Anteprima homebrew)": "stirpe_di_corallo", "Figli della Brace (Anteprima homebrew)": "figli_della_brace", "Cantore di Pietra (Anteprima homebrew)": "cantore_di_pietra", "Popolo della Bruma (Anteprima homebrew)": "popolo_della_bruma", "Radicati (Anteprima homebrew)": "radicati", "Segnati dal Baratro (Anteprima homebrew)": "segnati_dal_baratro"};
+const SPECIES_ONLY_ART={"Aasimar": "aasimar", "Halfling": "halfling", "Tiefling": "tiefling", "Ridestato": "ridestato", "Goliath": "goliath", "Orco": "orco", "Tabaxi": "tabaxi", "Aarakocra": "aarakocra", "Goblin": "goblin", "Firbolg": "firbolg", "Uomo lucertola": "uomo_lucertola", "Tortle": "tortle", "Kenku": "kenku", "Changeling": "changeling", "Forgiato": "forgiato", "Triton": "triton", "Satiro": "satiro", "Fata": "fata", "Harengon": "harengon", "Owlin": "owlin", "Kobold": "kobold", "Bugbear": "bugbear", "Hobgoblin": "hobgoblin", "Centauro": "centauro", "Minotauro": "minotauro", "Leonino": "leonino", "Loxodon": "loxodon", "Sangue-serpente": "yuan_ti", "Shifter": "shifter", "Anima Onirica": "kalashtar", "Nomade Astrale": "githyanki", "Asceta del Limbo": "githzerai", "Gnomo Profondo": "svirfneblin", "Genasi dell'aria": "genasi_dell_aria", "Genasi della terra": "genasi_della_terra", "Genasi del fuoco": "genasi_del_fuoco", "Genasi dell'acqua": "genasi_dell_acqua", "Redivivo": "redivivo", "Dhampir": "dhampir", "Lupin": "lupin", "Antico Sotterraneo": "deep_imaskari", "Elfo-ragno": "drider", "Mente Tentacolata": "illithidkin", "Abissale Squamoso": "kuo_toa", "Fungoide": "miconide", "Stirpe di Corallo (Anteprima homebrew)": "stirpe_di_corallo", "Figli della Brace (Anteprima homebrew)": "figli_della_brace", "Cantore di Pietra (Anteprima homebrew)": "cantore_di_pietra", "Popolo della Bruma (Anteprima homebrew)": "popolo_della_bruma", "Radicati (Anteprima homebrew)": "radicati", "Segnati dal Baratro (Anteprima homebrew)": "segnati_dal_baratro"};
 
 /* =========================================================================
    MYTHRENDER RPG — motore di gioco (equip derivato, combattimento, bottino)
@@ -10251,8 +10252,8 @@ function rpgViewCreate(){
       el("h3",{},st.name||"Il tuo eroe"),
       el("label",{class:"rpg-label"},"Aspetto"),
       el("div",{class:"rpg-pill-row"},
-        el("button",{class:"rpg-pill"+(st.gender==="M"?" active":""), onclick:()=>{st.gender="M"; render();}}, "Maschio"),
-        el("button",{class:"rpg-pill"+(st.gender==="F"?" active":""), onclick:()=>{st.gender="F"; render();}}, "Femmina")),
+        el("button",{class:"rpg-pill mr-sesso"+(st.gender==="M"?" active":""),"aria-pressed":String(st.gender==="M"),onclick:()=>{st.gender="M"; render();}}, "Maschio"),
+        el("button",{class:"rpg-pill mr-sesso"+(st.gender==="F"?" active":""),"aria-pressed":String(st.gender==="F"),onclick:()=>{st.gender="F"; render();}}, "Femmina")),
       el("div",{class:"rpg-portrait-preview"}, rpgPortraitSvg(st.race, st.klass, 96, st.gender)),
       el("div",{style:"display:flex;gap:8px;margin-top:12px"},
         el("button",{class:"pixel-btn ghost", onclick:()=>goStep(3)}, "← Indietro"),
@@ -15389,7 +15390,7 @@ const MRX=(function(){
   }
   return {campi,riepilogo,tiri,dado};
 })();
-document.head.appendChild(Object.assign(document.createElement("style"),{id:"rt-css",textContent:".mr-campo{display:flex;flex-direction:column;gap:6px;min-width:0}.mr-bar{display:flex;gap:6px;flex-wrap:wrap}.mr-bar .btn{min-width:44px;min-height:44px!important}.mr-ed{min-height:110px;max-height:45vh;overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#0d0e11;font-size:16px;line-height:1.55}.mr-ed:focus{outline:2px solid var(--gold2);outline-offset:-2px}.mr-ed:empty::before{content:attr(data-ph);opacity:.55}.mr-rt{overflow-wrap:anywhere}.mr-rt.pre{white-space:pre-wrap}.mr-rt p{margin:0 0 4px}.mr-rt h4{margin:10px 0 4px;color:var(--gold2);font-size:1.05em}.mr-rt ul,.mr-rt ol{margin:4px 0;padding-left:22px}.mr-rt a{color:var(--gold2);text-decoration:underline}.mr-rt table{border-collapse:collapse;max-width:100%;margin:6px 0}.mr-rt td{border:1px solid var(--line);padding:4px 8px;vertical-align:top}.mr-extra-form,.mr-gruppo,.mr-righe,.mr-ce,.mr-riga{display:flex;flex-direction:column;gap:8px}.mr-extra-form{margin:12px 0;gap:16px}.mr-riga{border:1px solid var(--line);border-radius:10px;padding:8px}.mr-gruppo>.btn{align-self:flex-start;min-height:44px!important}.mr-via{align-self:flex-end;min-height:44px!important}.mr-cl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.mr-cl>*{min-width:0;width:100%;min-height:44px}.mr-extra{display:flex;flex-direction:column;gap:6px;margin:8px 0}.mr-x{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.mr-x small{color:var(--muted,#a8a39a)}.cb-x{min-height:44px!important}.mr-tiri{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}html body .statblock.statblock h4,.statblock .mr-rt a{color:#7a1a12!important;-webkit-text-fill-color:#7a1a12!important;text-shadow:none!important}.statblock .mr-rt td,.statblock .mr-tiri .btn{border-color:#7a5a1a}.statblock .mr-x small{color:#5a3a1a}.statblock .mr-tiri .btn{color:#5a1a12}.comb .cb-atk.cb-atk{flex-wrap:wrap}"}));
+document.head.appendChild(Object.assign(document.createElement("style"),{id:"rt-css",textContent:".mr-campo{display:flex;flex-direction:column;gap:6px;min-width:0}.mr-bar{display:flex;gap:6px;flex-wrap:wrap}.mr-bar .btn{min-width:44px;min-height:44px!important}.mr-ed{min-height:110px;max-height:45vh;overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#0d0e11;font-size:16px;line-height:1.55}.mr-ed:focus{outline:2px solid var(--gold2);outline-offset:-2px}.mr-ed:empty::before{content:attr(data-ph);opacity:.55}.mr-rt{overflow-wrap:anywhere}.mr-rt.pre{white-space:pre-wrap}.mr-rt p{margin:0 0 4px}.mr-rt h4{margin:10px 0 4px;color:var(--gold2);font-size:1.05em}.mr-rt ul,.mr-rt ol{margin:4px 0;padding-left:22px}.mr-rt a{color:var(--gold2);text-decoration:underline}.mr-rt table{border-collapse:collapse;max-width:100%;margin:6px 0}.mr-rt td{border:1px solid var(--line);padding:4px 8px;vertical-align:top}.mr-extra-form,.mr-gruppo,.mr-righe,.mr-ce,.mr-riga{display:flex;flex-direction:column;gap:8px}.mr-extra-form{margin:12px 0;gap:16px}.mr-riga{border:1px solid var(--line);border-radius:10px;padding:8px}.mr-gruppo>.btn{align-self:flex-start;min-height:44px!important}.mr-via{align-self:flex-end;min-height:44px!important}.mr-cl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.mr-cl>*{min-width:0;width:100%;min-height:44px}.mr-extra{display:flex;flex-direction:column;gap:6px;margin:8px 0}.mr-x{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.mr-x small{color:var(--muted,#a8a39a)}.cb-x{min-height:44px!important}html:not(#x):not(#y) .mr-sesso.mr-sesso{min-height:44px!important;min-width:110px;opacity:.75}html:not(#x):not(#y) .mr-sesso.mr-sesso[aria-pressed=true]{opacity:1;background:#C7A45C!important;background-image:none!important;border:2px solid #FFE7AD!important;color:#14100b!important;-webkit-text-fill-color:#14100b!important;text-shadow:none!important;font-weight:800}.mr-sesso[aria-pressed=true]::before{content:'✓ '}.mr-tiri{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}html body .statblock.statblock h4,.statblock .mr-rt a{color:#7a1a12!important;-webkit-text-fill-color:#7a1a12!important;text-shadow:none!important}.statblock .mr-rt td,.statblock .mr-tiri .btn{border-color:#7a5a1a}.statblock .mr-x small{color:#5a3a1a}.statblock .mr-tiri .btn{color:#5a1a12}.comb .cb-atk.cb-atk{flex-wrap:wrap}"}));
 function mrSenzaEffetti(i){const d=String((i&&i.d)||""),e=String((i&&i.effects)||"");return e&&d.endsWith(e)?d.slice(0,d.length-e.length).trim():d;}
 function impThumb(rec){ return rec&&rec.img?el("img",{src:rec.img,alt:"Anteprima",class:"fg-thumb",onclick:e=>{e.stopPropagation();e.preventDefault();FIMG.view(rec,rec.name||rec.n||"");}}):""; }
 function impBigImg(src){ return el("img",{src,alt:"",style:"display:block;width:100%;max-width:320px;border-radius:10px;margin:8px auto;border:1px solid #7a5a1a"}); }
@@ -27145,8 +27146,8 @@ const WIZ_STEP=[
     if(w.c.gender==null) w.c.gender="M";
     box.append(el("div",{style:"display:flex;align-items:center;gap:10px;margin:2px 0 14px;flex-wrap:wrap"},
       el("span",{class:"muted",style:"font-size:12px;letter-spacing:.06em;text-transform:uppercase"},"Aspetto"),
-      el("button",{class:"btn sm"+(w.c.gender==="M"?"":" ghost"),type:"button",onclick:()=>{w.c.gender="M";render();}},"Maschio"),
-      el("button",{class:"btn sm"+(w.c.gender==="F"?"":" ghost"),type:"button",onclick:()=>{w.c.gender="F";render();}},"Femmina"),
+      el("button",{class:"btn sm ghost mr-sesso","aria-pressed":String(w.c.gender==="M"),type:"button",onclick:()=>{w.c.gender="M";render();}},"Maschio"),
+      el("button",{class:"btn sm ghost mr-sesso","aria-pressed":String(w.c.gender==="F"),type:"button",onclick:()=>{w.c.gender="F";render();}},"Femmina"),
       el("span",{class:"muted",style:"font-size:12px"},"Solo per il ritratto, nessun effetto di regole.")));
     box.append(el("div",{class:"section-title"},"Specie",el("span",{class:"ln"})));
     // Prima qui c'era una griglia con TUTTE le ~47 specie come schede cliccabili, con una casella
@@ -27175,7 +27176,7 @@ const WIZ_STEP=[
       const r=SPECIES[w.c.race];
       const detail=el("div",{class:"card",style:"margin-top:14px;padding:16px"});
       { const _su=(typeof speciesClassArtUrl==="function")?speciesClassArtUrl(w.c.race,null,w.c.gender):null;
-        if(_su&&w.c.gender==="F") detail.append(el("img",{src:_su,alt:w.c.race+" femmina",style:"display:block;margin:0 auto 12px;width:200px;max-width:100%;border-radius:10px;border:1px solid var(--line)"}));
+        if(_su&&(w.c.gender==="F"||_su.includes("/portraits/sp_"))) detail.append(el("img",{src:_su,alt:w.c.race+(w.c.gender==="F"?" femmina":" maschio"),style:"display:block;margin:0 auto 12px;width:200px;max-width:100%;border-radius:10px;border:1px solid var(--line)"}));
         else { const _pi=artImg(artSlug("specie",w.c.race),200,"margin:0 auto 12px;max-width:100%"); if(_pi) detail.append(_pi); } }
       detail.append(el("div",{style:"display:flex;align-items:center;gap:10px;margin-bottom:8px"},
         el("span",{style:"font-size:22px"},r.icon||""),
@@ -27233,8 +27234,8 @@ const WIZ_STEP=[
       if(w.c.gender==null) w.c.gender="M";
       const artUrl=speciesClassArtUrl(w.c.race,w.c.cls,w.c.gender);
       const genderRow=el("div",{style:"display:flex;align-items:center;gap:10px;margin-top:14px"},
-        el("button",{class:"btn sm"+(w.c.gender==="M"?"":" ghost"),onclick:()=>{w.c.gender="M";render();}},"Maschio"),
-        el("button",{class:"btn sm"+(w.c.gender==="F"?"":" ghost"),onclick:()=>{w.c.gender="F";render();}},"Femmina"),
+        el("button",{class:"btn sm ghost mr-sesso","aria-pressed":String(w.c.gender==="M"),type:"button",onclick:()=>{w.c.gender="M";render();}},"Maschio"),
+        el("button",{class:"btn sm ghost mr-sesso","aria-pressed":String(w.c.gender==="F"),type:"button",onclick:()=>{w.c.gender="F";render();}},"Femmina"),
         el("span",{class:"muted",style:"font-size:12px"},"Solo per il ritratto, nessun effetto di regole."));
       box.append(genderRow);
       { const _wi=artImg(artSlug("classe",w.c.cls),140,"margin-top:10px"); if(_wi) box.append(_wi); }
@@ -38208,7 +38209,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.193.0";
+var ROLLONE_CONTENT_VERSION = "1.194.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
@@ -39782,7 +39783,7 @@ const D20_GIRO="data:image/webp;base64,UklGRjgXBwBXRUJQVlA4WAoAAAASAAAAPwEAPwEAQ
 function porta(){
  const w=$1("#modeGateRoot .mode-gate-wrap");if(!w||$1(".mf-gate",w))return;const cs=$n(".mode-choice",w);if(cs.length!==2)return;w.style.backgroundImage="";let ult=null;try{ult=localStorage.getItem("mr-ultima-modalita");}catch(e){}
  const p=(b,k,t,s,d)=>el("button",{type:"button",class:"mf-porta"+(ult===k?" ult":""),onclick:()=>{try{localStorage.setItem("mr-ultima-modalita",k);}catch(e){}b.click();}},el("span",{class:"mf-sig"},svg(d,1.7)),el("span",{},el("b",{},t),el("small",{},s)),el("span",{class:"fr","aria-hidden":"true"},"›"));
- const dado=el("div",{class:"mf-dado mf-d20","aria-hidden":"true"},el("img",{src:MQ.matches||liv()==="essenziale"?D20_FERMO:D20_GIRO,alt:"",width:320,height:320,draggable:"false"}));
+ const dado=el("div",{class:"mf-dado mf-d20","aria-hidden":"true"},el("img",{src:MQ.matches||P.q==="essenziale"?D20_FERMO:D20_GIRO,alt:"",width:320,height:320,draggable:"false"}));
  const nuovo=el("div",{class:"mf-gate mf-entra"},dado,el("h1",{},"Mythrender"),el("p",{},"Da che parte del tavolo ti siedi? Puoi cambiare quando vuoi dalle Impostazioni."),el("div",{class:"mf-porte"},
   p(cs[0],"player","Giocatore","Il tuo eroe, la scheda che fa i conti, incantesimi, dadi e compagni di tavolo.",'<path d="M19 3 9.5 12.5M19 3h-4L7.5 10.5l3 3L19 7V3zM6 10l6 6M8.5 14.5 4 19M5 17l2 2"/>'),
   p(cs[1],"dm","Dungeon Master","Scontri, iniziativa, mappe, campagne e tutto ciò che i giocatori non devono vedere.",'<path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/><path d="M12 2v1.5M5 4l1 1.3M19 4l-1 1.3"/>')));
