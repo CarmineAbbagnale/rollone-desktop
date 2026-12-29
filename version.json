@@ -1,11 +1,11 @@
 {
-  "version": "1.190.0",
+  "version": "1.191.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "c8cae021ac5f2f6b8e9e7d3669116c9b27888c579eff53257589f6bcb799c693",
+  "sha256": "8fe57972c7253bdcc4ca333a62540169407244220288fd251d924303a51513fb",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.190.0: combattimento più comodo. Punti ferita in primo piano, tasti grandi per danni e cure, condizioni e attacchi a portata di tocco."
+    "notice": "Novità 1.191.0: nella Forgia il testo incollato mantiene la formattazione, e armi, armature e oggetti hanno danni, bonus ed effetti aggiuntivi."
   },
-  "size": 6411254
+  "size": 6428938
 }
