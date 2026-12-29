@@ -1,11 +1,11 @@
 {
-  "version": "1.192.0",
+  "version": "1.193.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "f7ae6fab5eaebf7f3c5b3a95730d39bfc15991ca632433e057f39f0bc2db3612",
+  "sha256": "2144072b19c33005c9586a5477840a143f428aa2db8772abb42748e9e1867fce",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.192.0: nella Forgia anche incantesimi e talenti mantengono la formattazione e hanno danni, bonus ed effetti aggiuntivi."
+    "notice": "Novità 1.193.0: nella Forgia i mostri hanno una descrizione formattata e danni, bonus ed effetti aggiuntivi. Corretto un difetto per cui modificando un mostro o una classe alcuni testi si perdevano."
   },
-  "size": 6429712
+  "size": 6431043
 }
