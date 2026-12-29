@@ -1,11 +1,11 @@
 {
-  "version": "1.185.0",
+  "version": "1.185.1",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "8e318fc16c858179bf779372fbb71462dfe36e33066dae64725ad9b32e90d4c2",
+  "sha256": "df81bd3567e049736ad6753b2626fe2ea85fdbf6a5f150796b67fca287fc391f",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.185.0: nuova grafica di schermate e menu. Scheda personaggio a linguette, impostazioni con ricerca, menu «Altro» tutto a portata, filtri più chiari. Salvataggi invariati."
+    "notice": "Novità 1.185.1: il dado della schermata iniziale non si blocca più alle aperture successive. Salvataggi invariati."
   },
-  "size": 5756532
+  "size": 6393107
 }
