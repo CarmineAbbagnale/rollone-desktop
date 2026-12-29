@@ -1,11 +1,11 @@
 {
-  "version": "1.189.0",
+  "version": "1.190.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "4a829bd6bece777f17ecfb5af839a54940677af910d1139bb9433bb860c2d381",
+  "sha256": "c8cae021ac5f2f6b8e9e7d3669116c9b27888c579eff53257589f6bcb799c693",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.189.0: combattimento più comodo. Punti ferita in primo piano, tasti grandi per danni e cure, condizioni e attacchi a portata di tocco."
+    "notice": "Novità 1.190.0: combattimento più comodo. Punti ferita in primo piano, tasti grandi per danni e cure, condizioni e attacchi a portata di tocco."
   },
-  "size": 6408256
+  "size": 6411254
 }
