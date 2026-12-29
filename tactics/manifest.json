@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.14.0",
+ "version": "1.15.0",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1230458,
-   "sha256": "f8f72934546fb5f858c7b00eabf3d8d556736633a9db03855b1d96865e066bde"
+   "size": 1232759,
+   "sha256": "4e1826831a3be9efe00ba1f4612d5750e2374e168fc678238245fe4f2d9160f9"
   }
  ],
- "totalSize": 1230458,
+ "totalSize": 1232759,
  "publishedAt": "2026-12-29",
- "releaseNotes": "Regole D&D 2024, prima parte: si tira un d20 contro la Classe Armatura, con vantaggio, svantaggio e critico. Fianco, spalle, altura e critico x1,5 restano regole tattiche di Mythrender. Danni e salvataggi non cambiano.",
+ "releaseNotes": "Regole D&D 2024, seconda parte: gli stati si evitano con un tiro salvezza (d20 contro CD) e le condizioni danno vantaggio o svantaggio al tiro per colpire. Le formule restano quelle tattiche di Mythrender.",
  "integrityAlgorithm": "sha256"
 }
