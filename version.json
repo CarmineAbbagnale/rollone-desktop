@@ -1,11 +1,11 @@
 {
-  "version": "1.194.0",
+  "version": "1.195.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "4f7daa791ba3e323fd1387ebed6f8f33749d9fb182ef1ed68b58847016956757",
+  "sha256": "d7817f25545412c361b64827afc8e27d46344017b83a9ff291bb4220241591c3",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.194.0: ritratti maschili per aasimar, halfling e tiefling, scelta Maschio/Femmina ben visibile e dado d'ingresso di nuovo in movimento."
+    "notice": "Novità 1.195.0: nella Forgia i privilegi di classi e sottoclassi mantengono la formattazione, si possono modificare e accettano danni, bonus ed effetti aggiuntivi."
   },
-  "size": 6431914
+  "size": 6432644
 }

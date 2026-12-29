@@ -7529,7 +7529,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.194.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.195.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -28209,7 +28209,7 @@ const forgeVai=()=>setTimeout(()=>{const c=document.querySelector(".fg-modulo");
    precompila il modulo con i dati esistenti e il pulsante finale sovrascrive invece di aggiungere. */
 let FORGE_EDIT=null; // {type:'weapon'|'armor'|'item'|'spell'|'monster'|'subclass'|'class'|'feat', index}
 function forgeStartEdit(type,tab,index){ FORGE_EDIT={type,index}; FORGE_TAB=tab; render(); }
-function forgeCancelEdit(){ FORGE_EDIT=null; render(); }
+function forgeCancelEdit(){ FORGE_SUB_FEATS=[];FORGE_CLASS_FEATS=[];FORGE_CLASS_EQUIP=[];FORGE_EDIT=null; render(); }
 
 /* ================= BOTTEGA: crafting unificato (v1.172.0) =================
    Regole: PHB 2014, 2014 + Xanathar, 2024. Le ricette non cambiano, cambia il profilo.
@@ -28614,6 +28614,44 @@ function forgeMonster(){
   return box;
 }
 let FORGE_SUB_FEATS=[];
+function forgeFeatList(arr,defLvl,ph,vuoto){
+  const list=el("div",{}),form=el("div",{class:"mr-priv"});let cur=-1,campi=null;
+  const draw=()=>{list.innerHTML="";
+    arr.forEach((f,i)=>list.append(el("div",{class:"list-line"},
+      el("span",{},`Liv. ${f.lvl}: `,el("b",{},f.name)),
+      el("div",{style:"display:flex;gap:6px"},
+        el("button",{type:"button",class:"btn ghost sm","aria-label":"Modifica "+f.name,onclick:()=>{build(i);form.scrollIntoView({block:"nearest"});}},"✎"),
+        el("button",{type:"button",class:"btn red sm","aria-label":"Rimuovi "+f.name,onclick:()=>{arr.splice(i,1);if(cur===i)build(-1);else if(cur>i)cur--;draw();}},"✕")))));
+    if(!arr.length)list.append(el("div",{class:"muted",style:"font-size:13px"},vuoto));
+  };
+  function build(i){
+    cur=i;const f=i>=0?arr[i]:{};
+    const lv=el("input",{type:"number",min:"1",max:"20",value:String(f.lvl||defLvl),style:"width:70px"});
+    const fn=el("input",{placeholder:"Nome privilegio",value:f.name||""});
+    const desc=MRRT.campo(f.desc||"",f.rich&&f.rich.desc,ph,"Descrizione del privilegio"),extra=MRX.campi(f);
+    campi={fn,desc};
+    const salva=()=>{
+      const nome=fn.value.trim(),n=Number(lv.value);
+      if(!nome){toast("Nome privilegio mancante");return;}
+      if(!Number.isInteger(n)||n<1||n>20){toast("Il livello va da 1 a 20");return;}
+      const d=desc.read(),x=extra.read();if(!d||!x)return;
+      const r=Object.assign({},f);delete r.rich;delete r.extraDamage;delete r.extraBonus;delete r.extraEffects;
+      Object.assign(r,{lvl:n,name:nome,desc:d.text},x,d.rich?{rich:{desc:d.rich}}:{});
+      if(cur>=0)arr[cur]=r;else arr.push(r);
+      arr.sort((a,b)=>a.lvl-b.lvl);build(-1);draw();
+    };
+    form.innerHTML="";
+    form.append(el("div",{class:"row",style:"margin-top:10px;align-items:flex-end"},
+        el("label",{class:"fld",style:"flex:0 0 80px"},el("span",{},"Livello"),lv),
+        el("label",{class:"fld",style:"flex:2"},el("span",{},"Privilegio"),fn)),
+      el("div",{class:"fld"},el("span",{},"Descrizione"),desc.node),extra.node,
+      el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"},
+        el("button",{type:"button",class:"btn ghost sm",onclick:salva},i>=0?"💾 Salva privilegio":"＋ Aggiungi privilegio"),
+        i>=0?el("button",{type:"button",class:"btn ghost sm",onclick:()=>build(-1)},"Annulla"):""));
+  }
+  build(-1);draw();
+  return {node:el("div",{},list,form),sospeso:()=>cur>=0||!!campi.fn.value.trim()||!!campi.desc.node.querySelector(".mr-ed").textContent.trim()};
+}
 function forgeSubclass(){
   const box=el("div",{});
   const editing=FORGE_EDIT&&FORGE_EDIT.type==="subclass"?STATE.customSubclasses[FORGE_EDIT.index]:null;
@@ -28623,33 +28661,13 @@ function forgeSubclass(){
   const clsSel=styleSelect(el("select",{},...Object.keys(CLASSES).sort((a,b)=>a.localeCompare(b,"it")).map(cn=>el("option",{selected:editing&&editing.cls===cn?"selected":null},cn))));
   box.append(el("div",{class:"twocol"},fld("Nome sottoclasse",name),fld("Classe",clsSel)));
   box.append(el("div",{class:"section-title",style:"margin-top:8px;font-size:14px"},"Privilegi",el("span",{class:"ln"})));
-  const list=el("div",{});
-  const draw=()=>{ list.innerHTML="";
-    FORGE_SUB_FEATS.forEach((f,i)=>{
-      list.append(el("div",{class:"list-line"},
-        el("span",{},`Liv. ${f.lvl}: `,el("b",{},f.name)),
-        el("button",{class:"btn red sm",onclick:()=>{FORGE_SUB_FEATS.splice(i,1);draw();}},"✕")));
-    });
-    if(!FORGE_SUB_FEATS.length)list.append(el("div",{class:"muted",style:"font-size:13px"},"Nessun privilegio aggiunto."));
-  };
-  draw();
-  const lv=el("input",{type:"number",value:"3",style:"width:70px"});
-  const fn=el("input",{placeholder:"Nome privilegio"});
-  const fd=el("textarea",{rows:"2",placeholder:"Descrizione"});
-  box.append(list,
-    el("div",{class:"row",style:"margin-top:10px;align-items:flex-end"},
-      el("label",{class:"fld",style:"flex:0 0 80px"},el("span",{},"Livello"),lv),
-      el("label",{class:"fld",style:"flex:2"},el("span",{},"Privilegio"),fn)),
-    fld("Descrizione",fd),
-    el("button",{class:"btn ghost sm",onclick:()=>{
-      if(!fn.value.trim()){toast("Nome privilegio mancante");return;}
-      FORGE_SUB_FEATS.push({lvl:parseInt(lv.value)||3,name:fn.value.trim(),desc:fd.value.trim()});
-      FORGE_SUB_FEATS.sort((a,b)=>a.lvl-b.lvl); fn.value="";fd.value="";draw();
-    }},"＋ Aggiungi privilegio"));
+  const priv=forgeFeatList(FORGE_SUB_FEATS,3,"Cosa fa il privilegio. Puoi incollare il testo già formattato.","Nessun privilegio aggiunto.");
+  box.append(priv.node);
   const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("div",{style:"margin-top:16px"},
     el("button",{class:"btn",onclick:()=>{
       if(!name.value.trim()){toast("Inserisci un nome");return;}
+      if(priv.sospeso()){toast("C'è un privilegio non salvato: salvalo o annulla");return;}
       if(!FORGE_SUB_FEATS.length){toast("Aggiungi almeno un privilegio");return;}
       const rec={name:name.value.trim(),cls:clsSel.value,feats:[...FORGE_SUB_FEATS],_forge:true};
     const _i=imm.read(); if(!_i)return; Object.assign(rec,_i);
@@ -28706,29 +28724,8 @@ function forgeClass(){
   box.append(el("div",{class:"twocol"},fld("Tipo incantatore",casterType),fld("Caratteristica da incantatore",casterAbil)));
 
   box.append(el("div",{class:"section-title",style:"margin-top:8px;font-size:14px"},"Privilegi di classe",el("span",{class:"ln"})));
-  const featList=el("div",{});
-  const drawFeats=()=>{ featList.innerHTML="";
-    FORGE_CLASS_FEATS.forEach((f,i)=>{
-      featList.append(el("div",{class:"list-line"},
-        el("span",{},`Liv. ${f.lvl}: `,el("b",{},f.name)),
-        el("button",{class:"btn red sm",onclick:()=>{FORGE_CLASS_FEATS.splice(i,1);drawFeats();}},"✕")));
-    });
-    if(!FORGE_CLASS_FEATS.length)featList.append(el("div",{class:"muted",style:"font-size:13px"},"Nessun privilegio aggiunto. Aggiungine almeno uno al 1° livello."));
-  };
-  drawFeats();
-  const flv=el("input",{type:"number",value:"1",style:"width:70px"});
-  const ffn=el("input",{placeholder:"Nome privilegio"});
-  const ffd=el("textarea",{rows:"2",placeholder:"Descrizione (2-4 frasi, spiega anche il perché non solo il come)"});
-  box.append(featList,
-    el("div",{class:"row",style:"margin-top:10px;align-items:flex-end"},
-      el("label",{class:"fld",style:"flex:0 0 80px"},el("span",{},"Livello"),flv),
-      el("label",{class:"fld",style:"flex:2"},el("span",{},"Privilegio"),ffn)),
-    fld("Descrizione",ffd),
-    el("button",{class:"btn ghost sm",onclick:()=>{
-      if(!ffn.value.trim()){toast("Nome privilegio mancante");return;}
-      FORGE_CLASS_FEATS.push({lvl:parseInt(flv.value)||1,name:ffn.value.trim(),desc:ffd.value.trim()});
-      FORGE_CLASS_FEATS.sort((a,b)=>a.lvl-b.lvl); ffn.value="";ffd.value="";drawFeats();
-    }},"＋ Aggiungi privilegio"));
+  const priv=forgeFeatList(FORGE_CLASS_FEATS,1,"2-4 frasi: cosa fa e perché. Puoi incollare il testo già formattato.","Nessun privilegio aggiunto. Aggiungine almeno uno al 1° livello.");
+  box.append(priv.node);
 
   box.append(el("div",{class:"section-title",style:"margin-top:8px;font-size:14px"},"Equipaggiamento iniziale",el("span",{class:"ln"})));
   const equipList=el("div",{});
@@ -28769,6 +28766,7 @@ function forgeClass(){
       const nm=name.value.trim();
       if(!nm){toast("Inserisci un nome per la classe");return;}
       if(CLASSES[nm]&&!(editing&&editing.name===nm)){toast("Esiste già una classe con questo nome");return;}
+      if(priv.sospeso()){toast("C'è un privilegio non salvato: salvalo o annulla");return;}
       if(!FORGE_CLASS_FEATS.length){toast("Aggiungi almeno un privilegio di classe");return;}
       const primary=ABIL.filter(a=>primaryBoxes[a.k].checked).map(a=>a.k);
       const saves=ABIL.filter(a=>saveBoxes[a.k].checked).map(a=>a.k);
@@ -28817,7 +28815,7 @@ function applyCustomClassRecord(rec){
   CLASSES[rec.name]={icon:"✦", hd:rec.hd, primary:rec.primary, saves:rec.saves, armor:rec.armor, weapons:rec.weapons,
     skillN:rec.skillN, skillList:rec.skillList, caster:rec.caster||null, casterAbil:rec.casterAbil||null,
     asiLevels:[4,8,12,16,19], features:rec.features};
-  CLASS_DETAIL[rec.name]={base:(rec.feats||[]).map(f=>[f.lvl,f.name,f.desc||f.name]), subclasses:{}};
+  CLASS_DETAIL[rec.name]={base:(rec.feats||[]).map(f=>[f.lvl,f.name,f.desc||f.name,f]), subclasses:{}};
   CLASS_GUIDE[rec.name]=rec.guide;
   STARTING_EQUIP[rec.name]=[{fixed:(rec.equip||[]).map(e=>SE(e.k,e.n,e.q))}];
   if(typeof HOMEBREW_CLASSES!=="undefined" && !HOMEBREW_CLASSES.includes(rec.name)) HOMEBREW_CLASSES.push(rec.name);
@@ -30211,7 +30209,7 @@ function viewCompendium(){
     const allPriv=[];
     Object.keys(CLASS_DETAIL).forEach(cn=>{
       const cd=CLASS_DETAIL[cn]; const isHb=HOMEBREW_CLASSES.includes(cn);
-      (cd.base||[]).forEach(([lvl,name,desc])=>allPriv.push({lvl,name,desc,cls:cn,sub:null,isHb}));
+      (cd.base||[]).forEach(([lvl,name,desc,ex])=>allPriv.push({lvl,name,desc,ex,cls:cn,sub:null,isHb}));
       Object.entries(cd.subclasses||{}).forEach(([subName,arr])=>{
         arr.forEach(([lvl,name,desc])=>allPriv.push({lvl,name,desc,cls:cn,sub:subName,isHb}));
       });
@@ -30232,7 +30230,7 @@ function viewCompendium(){
       res.forEach(p=>{
         const icon=el("span",{class:"priv-icon"}); icon.textContent=(CLASSES[p.cls]&&CLASSES[p.cls].icon)||"📖";
         list.append(el("div",{class:"list-line",style:"cursor:pointer",
-          onclick:()=>showFeatureModal({lvl:p.lvl,name:p.name,desc:p.desc},p.cls,!!p.sub,p.sub)},
+          onclick:()=>showFeatureModal({lvl:p.lvl,name:p.name,desc:p.desc,ex:p.ex},p.cls,!!p.sub,p.sub)},
           el("span",{style:"display:flex;align-items:center;gap:8px"},icon,`Liv. ${p.lvl} · ${p.name}`,p.isHb?el("span",{class:"pill",style:"margin-left:6px;font-size:12px"},"🌿"):""),
           el("span",{class:"muted",style:"font-size:12px"},p.cls+(p.sub?" · "+p.sub:" · Base"))));
       });};
@@ -34069,7 +34067,7 @@ function dataMenu(){
 /* =========================================================================
    CLASSI & SOTTOCLASSI, dettaglio privilegi per livello
    ========================================================================= */
-function baseFeats(clsName){ return (CLASS_DETAIL[clsName]?.base||[]).map(a=>({lvl:a[0],name:a[1],desc:a[2]})); }
+function baseFeats(clsName){ return (CLASS_DETAIL[clsName]?.base||[]).map(a=>({lvl:a[0],name:a[1],desc:a[2],ex:a[3]})); }
 function srdSubFeats(clsName){ return (CLASS_DETAIL[clsName]?.sub||[]).map(a=>({lvl:a[0],name:a[1],desc:a[2]})); }
 function subclassName(clsName){ const cd=CLASS_DETAIL[clsName]; return cd?.subclass||(cd?.subclasses?Object.keys(cd.subclasses)[0]:"")||""; }
 // elenco delle sottoclassi ufficiali di una classe
@@ -34087,7 +34085,7 @@ function subclassFeatsFor(clsName,subName){
   if(cd?.subclasses&&cd.subclasses[subName]) return cd.subclasses[subName].map(a=>({lvl:a[0],name:a[1],desc:a[2]}));
   if(cd?.subclass&&subName===cd.subclass) return srdSubFeats(clsName);
   const cs=(STATE.customSubclasses||[]).find(s=>s.cls===clsName&&s.name===subName);
-  return cs?(cs.feats||[]).map(f=>({lvl:f.lvl,name:f.name,desc:f.desc})):[];
+  return cs?(cs.feats||[]).map(f=>({lvl:f.lvl,name:f.name,desc:f.desc,ex:f})):[];
 }
 function featsUpTo(clsName,level,which,subName){
   const arr=which==="sub"?subclassFeatsFor(clsName,subName):baseFeats(clsName);
@@ -34098,7 +34096,7 @@ function showFeatureModal(f,cls,isSub,subLabel){
   modal(f.name, el("div",{},
     el("p",{},el("span",{class:"pill"},"Livello "+f.lvl),
       isSub?el("span",{class:"pill",style:"margin-left:6px"},"Sottoclasse: "+(subLabel||subclassName(cls))):""),
-    el("p",{style:"margin-top:10px;line-height:1.5"},f.desc)));
+    f.ex?el("div",{style:"margin-top:10px;line-height:1.5"},MRRT.view({desc:f.desc,rich:f.ex.rich},"desc"),MRX.riepilogo(f.ex)):el("p",{style:"margin-top:10px;line-height:1.5"},f.desc)));
 }
 /* ---- Talenti ---- */
 function findFeat(name){ if(!name)return null; name=mrFeatName(name); const base=name.replace(/\s*\([^)]*\)\s*/,"").trim();
@@ -34587,10 +34585,10 @@ function classProgressionNode(cn){
     box.append(el("div",{style:"font-family:'Cinzel',serif;color:var(--amber-d);letter-spacing:.05em;margin-bottom:8px"},"📖 Guida rapida: come si gioca"),
       el("p",{style:"margin:4px 0"},el("b",{},"Ruolo: "),g.ruolo),
       el("p",{style:"margin:4px 0"},el("b",{},"Caratteristica principale: "),g.car),
-      el("p",{style:"margin:4px 0"},el("b",{},"Come si gioca: "),g.stile),
-      el("p",{style:"margin:4px 0"},el("b",{},"Punti di forza: "),g.forze),
-      el("p",{style:"margin:4px 0"},el("b",{},"Difficoltà: "),g.difficolta),
-      el("p",{style:"margin:4px 0;color:var(--amber-d)"},el("b",{},"💡 Consiglio: "),g.consiglio));
+      el("p",{style:"white-space:pre-line;margin:4px 0"},el("b",{},"Come si gioca: "),g.stile),
+      el("p",{style:"white-space:pre-line;margin:4px 0"},el("b",{},"Punti di forza: "),g.forze),
+      el("p",{style:"white-space:pre-line;margin:4px 0"},el("b",{},"Difficoltà: "),g.difficolta),
+      el("p",{style:"white-space:pre-line;margin:4px 0;color:var(--amber-d)"},el("b",{},"💡 Consiglio: "),g.consiglio));
     card.append(box);
   }
   // base features grouped by level
@@ -38209,7 +38207,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.194.0";
+var ROLLONE_CONTENT_VERSION = "1.195.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
