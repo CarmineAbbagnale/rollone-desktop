@@ -1,11 +1,11 @@
 {
-  "version": "1.184.1",
+  "version": "1.185.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "264a0d056f40e4859473eb83506ed8a427d9f7d4246b8128fa6bbe89397f254c",
+  "sha256": "8e318fc16c858179bf779372fbb71462dfe36e33066dae64725ad9b32e90d4c2",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.184.1: la raccolta automatica rende molto meno e matura per 8 ore al massimo, così il guadagno vero torna dal giocare. Con sette o otto in campo i nemici dal piano 4 sono un po' più forti. Salvataggi invariati."
+    "notice": "Novità 1.185.0: nuova grafica di schermate e menu. Scheda personaggio a linguette, impostazioni con ricerca, menu «Altro» tutto a portata, filtri più chiari. Salvataggi invariati."
   },
-  "size": 5565039
+  "size": 5756532
 }
