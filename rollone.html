@@ -7528,7 +7528,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.188.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.189.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -25008,24 +25008,19 @@ function viewSheet(){
   wrap.append(abilCard);
 
   // Stat combattimento
-  const stats=el("div",{class:"card"});
+  const stats=el("div",{class:"card comb"});
   stats.append(el("div",{class:"section-title"},"Combattimento",el("span",{class:"ln"})));
-  const sg=el("div",{style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px"});
-  const stat=(lbl,val)=>el("div",{class:"statbox"},el("div",{class:"big"},String(val)),el("div",{class:"lbl"},lbl));
-  sg.append(stat("Classe Armatura",d.ac),stat("Iniziativa",sign(d.initiative)),
-    stat("Velocità",d.speed+"m"),stat("Bonus Comp.",sign(d.prof)),
-    stat("Perc. Passiva",d.passivePerc),stat("Dado Vita",`${c.level}d${CLASSES[c.cls]?.hd}`));
-  stats.append(sg);
-  // HP manager
+  const sez=(cls,titolo,...figli)=>el("div",{class:"cb-sez "+cls},titolo?el("div",{class:"cb-tit"},titolo):"",...figli);
+  // Punti ferita
   const hpPct=Math.max(0,Math.min(100,Math.round(c.hpCur/d.hpMax*100)));
-  const hpNum=el("div",{style:"font-size:22px;color:var(--gold2);font-weight:bold;text-align:center"},
-    `${c.hpCur} / ${d.hpMax}`+(c.hpTemp?` (+${c.hpTemp} temp)`:""));
+  const hpNum=el("div",{class:"cb-pf","aria-live":"polite"});
   const hpBarI=el("i",{style:`width:${hpPct}%`});
-  const hpInput=el("input",{type:"number",value:"0",min:"0",style:"width:80px"});
+  const hpInput=el("input",{type:"number",value:"0",min:"0",inputmode:"numeric","aria-label":"Quantità di danno, cura o punti ferita temporanei"});
   const updateHP=()=>{
-    hpNum.textContent=`${c.hpCur} / ${d.hpMax}`+(c.hpTemp?` (+${c.hpTemp} temp)`:"");
+    hpNum.textContent="";
+    hpNum.append(el("b",{},String(c.hpCur)),el("span",{}," / "+d.hpMax+" PF"),c.hpTemp?el("small",{},"+"+c.hpTemp+" temporanei"):"");
     hpBarI.style.width=Math.max(0,Math.min(100,Math.round(c.hpCur/(d.hpMax||1)*100)))+"%";
-    { const rt=d.hpMax>0?c.hpCur/d.hpMax:0; hpBarI.parentNode.setAttribute("data-state",rt<0.10?"critical":rt<0.25?"bleeding":"normal"); }
+    if(hpBarI.parentNode){ const rt=d.hpMax>0?c.hpCur/d.hpMax:0; hpBarI.parentNode.setAttribute("data-state",rt<0.10?"critical":rt<0.25?"bleeding":"normal"); }
   };
   const applyHP=(delta)=>{
     let v=Math.abs(parseInt(hpInput.value)||0); if(!v)return;
@@ -25042,29 +25037,65 @@ function viewSheet(){
     }else{ if(window.MR_STORE) MR_STORE.dispatch({type:"heal",target:c,amount:v,max:d.hpMax}); else c.hpCur=Math.min(d.hpMax,c.hpCur+v); }
     hpInput.value="0"; save(); updateHP();
   };
-  stats.append(el("div",{style:"margin-top:16px"},
-    el("div",{class:"hpbar","data-state":(d.hpMax>0&&c.hpCur/d.hpMax<0.10)?"critical":(d.hpMax>0&&c.hpCur/d.hpMax<0.25)?"bleeding":"normal",style:"height:14px;margin-bottom:8px"},hpBarI),
-    hpNum,
-    el("div",{class:"row",style:"margin-top:10px;align-items:flex-end;gap:6px;flex-wrap:wrap"},
-      el("div",{style:"flex:0 0 auto"},hpInput),
-      el("button",{class:"btn red sm",onclick:()=>applyHP(-1)},"− Danno"),
-      el("button",{class:"btn green sm",onclick:()=>applyHP(1)},"＋ Cura"),
-      el("button",{class:"btn ghost sm",onclick:()=>{c.hpTemp=Math.abs(parseInt(hpInput.value)||0);hpInput.value="0";save();updateHP();}},"PF Temp"))));
-  try{ if(window.MR_STATES) stats.append(MR_STATES.panel(c)); }catch(e){}
-  try{ if(window.MR_RES) stats.append(MR_RES.panel(c)); }catch(e){}
-  // riposo
-  stats.append(el("div",{style:"display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center"},
-    el("button",{class:"btn ghost sm",onclick:()=>shortRest(c)},"☾ Riposo Breve"),
-    el("button",{class:"btn ghost sm",onclick:()=>(window.MR_REST&&MR_REST.askLong?MR_REST.askLong(c):longRest(c))},"☀ Riposo Lungo"),
-    (window.MR_REST&&MR_REST.label(c))?el("button",{class:"btn ghost sm",title:"Ripristina lo stato di prima dell'ultimo riposo",onclick:()=>MR_REST.undo(c)},MR_REST.label(c)):"",
-    el("button",{class:"btn ghost sm",title:"Il DM assegna o revoca un punto Ispirazione",onclick:()=>{c.inspiration=!c.inspiration;save();refreshSheet();}},
-      (c.inspiration?"★":"☆")+" Assegna Ispirazione")));
-  // Ispirazione Eroica (D&D 2024): pulsante grande e luminoso, attivo solo se il personaggio ha un
-  // punto Ispirazione disponibile. Consuma il punto e concede Vantaggio automatico al prossimo tiro
-  // d20 fatto dai pulsanti della scheda (caratteristiche, TS, abilità, attacchi) — vedi rollForChar().
-  stats.append(el("button",{class:"inspire-btn",disabled:!c.inspiration||c.pendingAdvantage?"disabled":null,
-    onclick:()=>{ c.inspiration=false; c.pendingAdvantage=true; save(); refreshSheet(); toast("✨ Ispirazione Eroica spesa: il prossimo tiro d20 avrà Vantaggio."); }},
-    c.pendingAdvantage?"✨ Vantaggio pronto per il prossimo tiro…":"✨ Ispirazione Eroica"));
+  const passo=(n)=>el("button",{type:"button",class:"btn ghost cb-passo",onclick:()=>{hpInput.value=String(Math.max(0,(parseInt(hpInput.value)||0)+n));}},(n>0?"+":"−")+Math.abs(n));
+  const barraPF=el("div",{class:"hpbar","data-state":(d.hpMax>0&&c.hpCur/d.hpMax<0.10)?"critical":(d.hpMax>0&&c.hpCur/d.hpMax<0.25)?"bleeding":"normal"},hpBarI);
+  updateHP();
+  stats.append(sez("cb-hp",null,hpNum,barraPF,
+    el("div",{class:"cb-quanto"},passo(-1),hpInput,passo(1),passo(5)),
+    el("div",{class:"cb-tre"},
+      el("button",{type:"button",class:"btn red",onclick:()=>applyHP(-1)},"− Danno"),
+      el("button",{type:"button",class:"btn green",onclick:()=>applyHP(1)},"＋ Cura"),
+      el("button",{type:"button",class:"btn ghost",title:"Imposta i punti ferita temporanei alla quantità indicata",onclick:()=>{c.hpTemp=Math.abs(parseInt(hpInput.value)||0);hpInput.value="0";save();updateHP();}},"PF temp"))));
+  // CA, iniziativa, velocità e bonus di competenza stanno già nella testata
+  const stat=(lbl,val)=>el("div",{class:"statbox"},el("div",{class:"big"},String(val)),el("div",{class:"lbl"},lbl));
+  stats.append(sez("cb-val",null,stat("Percezione passiva",d.passivePerc),stat("Dado vita",`${c.level}d${CLASSES[c.cls]?.hd}`)));
+  // Stati e condizioni
+  const condWrap=el("div",{class:"cb-gettoni"});
+  const renderConds=()=>{condWrap.innerHTML="";
+    (c.conditions||[]).forEach(cn=>condWrap.append(el("button",{type:"button",class:"cond","aria-label":"Rimuovi la condizione "+cn,
+      onclick:()=>{c.conditions=c.conditions.filter(x=>x!==cn);save();renderConds();}},cn+" ✕")));
+    if(!(c.conditions||[]).length) condWrap.append(el("span",{class:"muted"},"Nessuna condizione attiva"));};
+  renderConds();
+  const condSel=styleSelect(el("select",{"aria-label":"Aggiungi una condizione"},el("option",{value:""},"+ Aggiungi condizione…"),
+    ...COND.map(cn=>el("option",{value:cn},cn))));
+  condSel.onchange=()=>{if(condSel.value&&!(c.conditions||[]).includes(condSel.value)){(c.conditions=c.conditions||[]).push(condSel.value);save();renderConds();}condSel.value="";};
+  const stati=sez("cb-stati","Stati e condizioni",condWrap,condSel,
+    el("div",{class:"cb-due"},
+      el("button",{type:"button",class:"btn ghost sm",onclick:()=>mrRulesSearch()},"🔎 Regole"),
+      el("button",{type:"button",class:"btn ghost sm",onclick:showConditionGlossary},"📋 Glossario")));
+  try{ if(window.MR_STATES) stati.append(MR_STATES.panel(c)); }catch(e){}
+  stats.append(stati);
+  try{ if(window.MR_RES){ const p=MR_RES.panel(c); if(p) stats.append(sez("cb-ris",null,p)); } }catch(e){}
+  // richiamo attacchi (la gestione resta in Equipaggiamento)
+  if((c.weapons||[]).length){
+    const lista=(c.weapons||[]).map(w=>{
+      const wd=weaponData(w), atk=weaponAtkBonus(d,w,wd);
+      const pr=wd?String(wd.props||wd.properties||""):"", g=/(\d+(?:,\d+)?\/\d+(?:,\d+)?)\s*m/.exec(pr);
+      const portata=!wd?"":g?g[1]+" m":/portata/i.test(pr)?"3 m":"1,5 m";
+      return el("div",{class:"cb-atk"},
+        el("div",{class:"cb-atk-n"},el("b",{},w),el("small",{},[wd?weaponDamageLabel(wd):"",portata].filter(Boolean).join(" · "))),
+        el("button",{type:"button",class:"btn ghost sm","aria-label":"Tira per colpire con "+w,
+          onclick:()=>{rollForCharChoice(c,20,1,atk,"Attacco: "+w,r=>{toast(`${w}: colpo ${rollBreakdown(r)}`);renderRollHistory();});}},sign(atk)),
+        weaponDamageDice(wd,false)?el("button",{type:"button",class:"btn ghost sm","aria-label":"Tira i danni di "+w,
+          onclick:async()=>{const res=await rollWeaponDamage(c,d,w,false,false); if(!res)return;
+            toast(`${w}: danno ${res.dice.n}d${res.dice.d}${sign(res.r.modv)} = ${res.r.sum} (${res.r.rolls.join(" + ")}) ${res.type}`);renderRollHistory();}},"Danni"):"");
+    });
+    stats.append(sez("cb-attacchi","Attacchi",...lista));
+  }
+  // riposo e ispirazione
+  stats.append(sez("cb-riposo","Riposo",
+    el("div",{class:"cb-due"},
+      el("button",{type:"button",class:"btn ghost",onclick:()=>shortRest(c)},"☾ Riposo Breve"),
+      el("button",{type:"button",class:"btn ghost",onclick:()=>(window.MR_REST&&MR_REST.askLong?MR_REST.askLong(c):longRest(c))},"☀ Riposo Lungo")),
+    (window.MR_REST&&MR_REST.label(c))?el("button",{type:"button",class:"btn ghost sm",title:"Ripristina lo stato di prima dell'ultimo riposo",onclick:()=>MR_REST.undo(c)},MR_REST.label(c)):""));
+  // Ispirazione Eroica (D&D 2024): pulsante grande, attivo solo se il personaggio ha un punto
+  // Ispirazione. Lo consuma e dà Vantaggio al prossimo tiro d20 dalla scheda (vedi rollForChar()).
+  stats.append(sez("cb-isp",null,
+    el("button",{class:"inspire-btn",disabled:!c.inspiration||c.pendingAdvantage?"disabled":null,
+      onclick:()=>{ c.inspiration=false; c.pendingAdvantage=true; save(); refreshSheet(); toast("✨ Ispirazione Eroica spesa: il prossimo tiro d20 avrà Vantaggio."); }},
+      c.pendingAdvantage?"✨ Vantaggio pronto per il prossimo tiro…":"✨ Ispirazione Eroica"),
+    el("button",{type:"button",class:"btn ghost sm",title:"Il DM assegna o revoca un punto Ispirazione",onclick:()=>{c.inspiration=!c.inspiration;save();refreshSheet();}},
+      (c.inspiration?"★ Revoca Ispirazione":"☆ Assegna Ispirazione"))));
   wrap.append(stats);
 
   // Colonne: TS + Abilità + Feature
@@ -25230,22 +25261,12 @@ function viewSheet(){
     weaponMasteryCount(c)>0?el("button",{class:"btn ghost sm",onclick:()=>manageWeaponMastery(c)},
       `🗡 Padronanza armi (${(c.masteredWeapons||[]).length}/${weaponMasteryCount(c)})`):""));
   eq.append(eqCard);
-  // Condizioni + note
+  // Note (condizioni e regole stanno nel blocco Combattimento)
   const cnCard=el("div",{class:"card"});
-  cnCard.append(el("div",{class:"section-title"},"Condizioni & Note",el("span",{class:"ln"}),
-    el("button",{class:"btn ghost sm",onclick:()=>mrRulesSearch()},"🔎 Regole"),
-    el("button",{class:"btn ghost sm",onclick:showConditionGlossary},"📋 Glossario")));
-  const condWrap=el("div",{style:"margin-bottom:10px"});
-  const renderConds=()=>{condWrap.innerHTML="";
-    (c.conditions||[]).forEach(cn=>condWrap.append(el("span",{class:"cond",style:"margin:2px;cursor:pointer",
-      onclick:()=>{c.conditions=c.conditions.filter(x=>x!==cn);save();renderConds();}},cn+" ✕")));};
-  renderConds();
-  const condSel=styleSelect(el("select",{},el("option",{value:""},"+ Aggiungi condizione…"),
-    ...COND.map(cn=>el("option",{value:cn},cn))));
-  condSel.onchange=()=>{if(condSel.value&&!c.conditions.includes(condSel.value)){c.conditions.push(condSel.value);save();renderConds();}condSel.value="";};
-  const notes=el("textarea",{rows:"5",placeholder:"Appunti, background, obiettivi…"},c.notes||"");
+  cnCard.append(el("div",{class:"section-title"},"Note",el("span",{class:"ln"})));
+  const notes=el("textarea",{rows:"5",placeholder:"Appunti, background, obiettivi…","aria-label":"Note del personaggio"},c.notes||"");
   notes.oninput=()=>{c.notes=notes.value;save();};
-  cnCard.append(condWrap,condSel,el("div",{style:"height:10px"}),notes);
+  cnCard.append(notes);
   eq.append(cnCard);
   wrap.append(eq);
 
@@ -27823,6 +27844,7 @@ function mrCarryInfo(c){
   const str=(c.scores&&c.scores.for)||10; const cap=Math.max(0,Number(str)||10)*7.5;
   return {tot:Math.round(tot*10)/10, cap:cap, unk:unk, str:Number(str)||10};
 }
+document.head.appendChild(Object.assign(document.createElement("style"),{id:"comb-css",textContent:".comb .cb-sez{padding:14px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}.comb .cb-hp{border-top:0;padding-top:4px}.comb .cb-tit{font-family:'Cinzel',serif;font-size:13px;color:var(--gold2)}.comb .cb-pf{text-align:center;color:var(--gold2)}.comb .cb-pf b{font-size:44px;line-height:1.1}.comb .cb-pf span{font-size:18px}.comb .cb-pf small{display:block;font-size:13px;color:#8fc7ff}.comb .hpbar{height:14px!important;min-height:14px;flex:none;margin:0}.comb .cb-quanto{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.comb .cb-quanto input{width:100%!important;min-height:48px;text-align:center;font-size:20px}.comb .cb-tre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.comb .cb-due{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.comb .btn{min-height:44px!important;margin:0}.comb .cb-passo,.comb .cb-tre .btn{min-height:48px!important;padding-left:4px;padding-right:4px}.comb .cb-val{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.comb .cb-gettoni{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.comb .cb-gettoni .cond{min-height:44px;cursor:pointer;margin:0}.comb .cb-stati>div:not([class]),.comb .cb-ris>div{border:0!important;padding:0!important;margin:0!important}.comb .cb-atk{display:flex;gap:8px;align-items:center}.comb .cb-atk-n{flex:1;min-width:0;display:flex;flex-direction:column}.comb .cb-atk-n small{opacity:.75;font-size:12px}.comb .cb-atk .btn{min-width:64px}.comb .inspire-btn{margin:0}.comb .cb-stati>div:not([class])>div:first-child{display:none}"}));
 document.head.appendChild(Object.assign(document.createElement("style"),{id:"inv-css",textContent:".inv .section-title .btn{min-height:44px}.inv-monete{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 12px}@media(max-width:520px){.inv-monete{grid-template-columns:repeat(2,minmax(0,1fr))}}.inv-moneta{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);margin:0}.inv-moneta input{width:100%;min-width:0;min-height:44px;font-size:18px;font-weight:700;text-align:right;box-sizing:border-box}.inv-carico{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:14px}.inv-carico small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}.inv-barra{height:6px;border-radius:3px;background:var(--line);margin:6px 0;overflow:hidden}.inv-barra i{display:block;height:100%;background:var(--gold)}.inv-carico.troppo{border-color:#D9623A}.inv-carico.troppo .inv-barra i{background:#D9623A}.inv-cat{font-family:Cinzel,serif;font-size:14px;color:var(--gold2);margin:14px 0 6px}.inv-riga{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:6px}.inv-riga.su{border-color:var(--gold)}.inv .inv-nome{flex:1 1 180px;min-width:0;min-height:44px;text-align:left;background:none;border:0;box-shadow:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer;padding:2px 4px;overflow-wrap:anywhere}.inv-nome span,.inv-nome small{display:block}.inv-nome small{font-weight:400;font-size:12.5px;color:var(--muted)}.inv-azioni{display:flex;gap:8px;margin-left:auto;align-items:center}.inv .inv-riga .inv-usa{min-height:44px!important}.inv-qta{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px}.inv .inv-qta button{width:44px;height:44px;background:none;border:0;box-shadow:none;color:var(--ink);font-size:20px;cursor:pointer;padding:0}.inv-qta output{min-width:28px;text-align:center;font-weight:700}.inv-det{flex-basis:100%;border-top:1px solid var(--line);padding:10px 4px 2px;font-size:14px;line-height:1.5}.inv-det[hidden]{display:none}.inv-det .pill{margin-right:6px}"}));
 const INV_APERTI=new Set();
 function inventorySection(c){
@@ -37939,7 +37961,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.188.0";
+var ROLLONE_CONTENT_VERSION = "1.189.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
@@ -39519,7 +39541,7 @@ function porta(){
   p(cs[1],"dm","Dungeon Master","Scontri, iniziativa, mappe, campagne e tutto ciò che i giocatori non devono vedere.",'<path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/><path d="M12 2v1.5M5 4l1 1.3M19 4l-1 1.3"/>')));
  const c=$1(".mode-gate-card",w);c.hidden=true;c.style.display="none";w.append(nuovo);}
 /* ================= SCHEDA D&D ================= */
-const LING=[["pan","Panoramica",/^(Caratteristiche|Tiri Salvezza|Abilità$)/i],["com","Combattimento",/^(Combattimento|Condizioni)/i],["inc","Incantesimi",/^Incantesimi/i],["equ","Equipaggiamento",/^(Equipaggiamento|Inventario|Monete)/i],["pri","Privilegi",/^(Privilegi|Sottoclasse|Tratti|Talenti|Abilità uniche|Progressione|Scelte|Epic|Risorse)/i],["sto","Storia",/./]];
+const LING=[["pan","Panoramica",/^(Caratteristiche|Tiri Salvezza|Abilità$)/i],["com","Combattimento",/^(Combattimento|Condizioni|Note$)/i],["inc","Incantesimi",/^Incantesimi/i],["equ","Equipaggiamento",/^(Equipaggiamento|Inventario|Monete)/i],["pri","Privilegi",/^(Privilegi|Sottoclasse|Tratti|Talenti|Abilità uniche|Progressione|Scelte|Epic|Risorse)/i],["sto","Storia",/./]];
 const VISTA={};
 function scheda(v){
  const g=$1(".sheet-grid",v);if(!g)return;const testa=g.firstElementChild;if(!testa||!$1(".sheet-head",testa))return;const c=(STATE.characters||[]).find(x=>x.id===STATE.current);if(!c)return;testa.classList.add("mf-testa");pro(testa);
