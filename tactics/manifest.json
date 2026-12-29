@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.13.1",
+ "version": "1.13.2",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1226143,
-   "sha256": "4d436b73d394539e896839b91d48fea68b8b1d7129e4e1e14408bd1e24172622"
+   "size": 1227619,
+   "sha256": "0c9df0790bceff8bac791f80dfa499575262be76115e5d141a11bf6cb585f7a0"
   }
  ],
- "totalSize": 1226143,
+ "totalSize": 1227619,
  "publishedAt": "2026-12-29",
- "releaseNotes": "Con sette o otto in campo i nemici dal piano 4 sono un po' più forti.",
+ "releaseNotes": "Nel dungeon gli oggetti si toccano anche sul disegno, si possono riesaminare quando ci sei sopra e le casse col bottino si riconoscono.",
  "integrityAlgorithm": "sha256"
 }
