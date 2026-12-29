@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.15.0",
+ "version": "1.16.0",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1232759,
-   "sha256": "4e1826831a3be9efe00ba1f4612d5750e2374e168fc678238245fe4f2d9160f9"
+   "size": 1235437,
+   "sha256": "8ce0171dfb68a54924baade98702333979cdd5e9210363c45413f001fa575271"
   }
  ],
- "totalSize": 1232759,
+ "totalSize": 1235437,
  "publishedAt": "2026-12-29",
- "releaseNotes": "Regole D&D 2024, seconda parte: gli stati si evitano con un tiro salvezza (d20 contro CD) e le condizioni danno vantaggio o svantaggio al tiro per colpire. Le formule restano quelle tattiche di Mythrender.",
+ "releaseNotes": "Maestrie delle armi (adattate dalle regole 2024): spada, lancia e mazza fiaccano, l'ascia falcia, il martello spinge, il bastone atterra, l'arco rallenta, il pugnale scopre il punto debole. Valgono per eroe e compagni non magici, sull'attacco base.",
  "integrityAlgorithm": "sha256"
 }
