@@ -1,11 +1,11 @@
 {
-  "version": "1.196.0",
+  "version": "1.197.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "c20b26d23b4b4e90fb805c34f2c6e12debc97a5f329de47c2e375873440d0f19",
+  "sha256": "57425cf372950f44d8f9ecf9d072c782e1937713ce31da79f4436af7ddd3ba54",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.196.0: app più leggera. Il dado dell'ingresso in piena qualità arriva con i contenuti e intanto gira comunque."
+    "notice": "Novità 1.197.0: app ancora più leggera, con gli stessi mostri di prima, disponibili anche senza rete."
   },
-  "size": 5970649
+  "size": 5589556
 }
