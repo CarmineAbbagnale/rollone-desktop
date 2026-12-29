@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.13.2",
+ "version": "1.14.0",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1227619,
-   "sha256": "0c9df0790bceff8bac791f80dfa499575262be76115e5d141a11bf6cb585f7a0"
+   "size": 1230458,
+   "sha256": "f8f72934546fb5f858c7b00eabf3d8d556736633a9db03855b1d96865e066bde"
   }
  ],
- "totalSize": 1227619,
+ "totalSize": 1230458,
  "publishedAt": "2026-12-29",
- "releaseNotes": "Nel dungeon gli oggetti si toccano anche sul disegno, si possono riesaminare quando ci sei sopra e le casse col bottino si riconoscono.",
+ "releaseNotes": "Regole D&D 2024, prima parte: si tira un d20 contro la Classe Armatura, con vantaggio, svantaggio e critico. Fianco, spalle, altura e critico x1,5 restano regole tattiche di Mythrender. Danni e salvataggi non cambiano.",
  "integrityAlgorithm": "sha256"
 }
