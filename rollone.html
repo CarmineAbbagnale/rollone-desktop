@@ -7528,7 +7528,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.191.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.192.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -15343,8 +15343,8 @@ const MRX=(function(){
     f.forEach(x=>{riga(String(x.name||"Effetto").slice(0,60),quando(una(x.when,QUANDO),""));if(x.text)box.append(MRRT.view(x,"text"));});
     return box;
   }
-  function tiri(c,w){
-    return danni(weaponData(w)).map(x=>el("button",{type:"button",class:"btn ghost sm cb-x","aria-label":"Tira il danno extra "+x.type+" di "+w,
+  function tiri(c,w,rec){
+    return danni(rec||weaponData(w)).map(x=>el("button",{type:"button",class:"btn ghost sm cb-x","aria-label":"Tira il danno extra "+x.type+" di "+w,
       onclick:async()=>{const e=await doRoll(x.d.d,x.d.n,x.d.mod,0,undefined,"Danno extra: "+w);e.label="Danno extra "+w;
         toast(`${w}: danno extra ${x.type} ${x.d.t} = ${e.sum} (${e.rolls.join(" + ")})${x.when!=="Sempre"?", "+x.when.toLowerCase():""}`);renderRollHistory();}},"+"+x.d.t+" "+x.type));
   }
@@ -15388,7 +15388,7 @@ const MRX=(function(){
   }
   return {campi,riepilogo,tiri,dado};
 })();
-document.head.appendChild(Object.assign(document.createElement("style"),{id:"rt-css",textContent:".mr-campo{display:flex;flex-direction:column;gap:6px;min-width:0}.mr-bar{display:flex;gap:6px;flex-wrap:wrap}.mr-bar .btn{min-width:44px;min-height:44px!important}.mr-ed{min-height:110px;max-height:45vh;overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#0d0e11;font-size:16px;line-height:1.55}.mr-ed:focus{outline:2px solid var(--gold2);outline-offset:-2px}.mr-ed:empty::before{content:attr(data-ph);opacity:.55}.mr-rt{overflow-wrap:anywhere}.mr-rt.pre{white-space:pre-wrap}.mr-rt p{margin:0 0 4px}.mr-rt h4{margin:10px 0 4px;color:var(--gold2);font-size:1.05em}.mr-rt ul,.mr-rt ol{margin:4px 0;padding-left:22px}.mr-rt a{color:var(--gold2);text-decoration:underline}.mr-rt table{border-collapse:collapse;max-width:100%;margin:6px 0}.mr-rt td{border:1px solid var(--line);padding:4px 8px;vertical-align:top}.mr-extra-form,.mr-gruppo,.mr-righe,.mr-ce,.mr-riga{display:flex;flex-direction:column;gap:8px}.mr-extra-form{margin:12px 0;gap:16px}.mr-riga{border:1px solid var(--line);border-radius:10px;padding:8px}.mr-gruppo>.btn{align-self:flex-start;min-height:44px!important}.mr-via{align-self:flex-end;min-height:44px!important}.mr-cl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.mr-cl>*{min-width:0;width:100%;min-height:44px}.mr-extra{display:flex;flex-direction:column;gap:6px;margin:8px 0}.mr-x{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.mr-x small{color:var(--muted,#a8a39a)}.cb-x{min-height:44px}.comb .cb-atk.cb-atk{flex-wrap:wrap}"}));
+document.head.appendChild(Object.assign(document.createElement("style"),{id:"rt-css",textContent:".mr-campo{display:flex;flex-direction:column;gap:6px;min-width:0}.mr-bar{display:flex;gap:6px;flex-wrap:wrap}.mr-bar .btn{min-width:44px;min-height:44px!important}.mr-ed{min-height:110px;max-height:45vh;overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#0d0e11;font-size:16px;line-height:1.55}.mr-ed:focus{outline:2px solid var(--gold2);outline-offset:-2px}.mr-ed:empty::before{content:attr(data-ph);opacity:.55}.mr-rt{overflow-wrap:anywhere}.mr-rt.pre{white-space:pre-wrap}.mr-rt p{margin:0 0 4px}.mr-rt h4{margin:10px 0 4px;color:var(--gold2);font-size:1.05em}.mr-rt ul,.mr-rt ol{margin:4px 0;padding-left:22px}.mr-rt a{color:var(--gold2);text-decoration:underline}.mr-rt table{border-collapse:collapse;max-width:100%;margin:6px 0}.mr-rt td{border:1px solid var(--line);padding:4px 8px;vertical-align:top}.mr-extra-form,.mr-gruppo,.mr-righe,.mr-ce,.mr-riga{display:flex;flex-direction:column;gap:8px}.mr-extra-form{margin:12px 0;gap:16px}.mr-riga{border:1px solid var(--line);border-radius:10px;padding:8px}.mr-gruppo>.btn{align-self:flex-start;min-height:44px!important}.mr-via{align-self:flex-end;min-height:44px!important}.mr-cl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.mr-cl>*{min-width:0;width:100%;min-height:44px}.mr-extra{display:flex;flex-direction:column;gap:6px;margin:8px 0}.mr-x{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.mr-x small{color:var(--muted,#a8a39a)}.cb-x{min-height:44px!important}.mr-tiri{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.comb .cb-atk.cb-atk{flex-wrap:wrap}"}));
 function mrSenzaEffetti(i){const d=String((i&&i.d)||""),e=String((i&&i.effects)||"");return e&&d.endsWith(e)?d.slice(0,d.length-e.length).trim():d;}
 function impThumb(rec){ return rec&&rec.img?el("img",{src:rec.img,alt:"Anteprima",class:"fg-thumb",onclick:e=>{e.stopPropagation();e.preventDefault();FIMG.view(rec,rec.name||rec.n||"");}}):""; }
 function impBigImg(src){ return el("img",{src,alt:"",style:"display:block;width:100%;max-width:320px;border-radius:10px;margin:8px auto;border:1px solid #7a5a1a"}); }
@@ -26244,7 +26244,7 @@ function spellMaterialCost(sp){
 function showSpell(sp,clsName,c){
   const focusNote=materialFocusNote(sp,clsName);
   const matCost=spellMaterialCost(sp);
-  const spellSrcLbl = SPELLS_HOMEBREW_ONLY.has(sp.n) ? "🌿 Contenuto homebrew originale di Mythrender (esclusivo del Mago della Morte)."
+  const spellSrcLbl = sp._forge ? "⚒ Creato nella Forgia." : SPELLS_HOMEBREW_ONLY.has(sp.n) ? "🌿 Contenuto homebrew originale di Mythrender (esclusivo del Mago della Morte)."
     : NEUTRAL_SRC;
   const body=el("div",{},
     sp.img?impBigImg(sp.img):(artImg(artSlug("inc",sp.n),240,"margin:0 auto 12px;max-width:100%")||""),
@@ -26255,7 +26255,9 @@ function showSpell(sp,clsName,c){
     focusNote?el("p",{class:"muted",style:"font-size:12px"},"🌿 "+focusNote):"",
     matCost?el("p",{class:"muted",style:"font-size:12px"},"💰 Componente materiale del valore di "+matCost.value+" mo"+(matCost.consumed?" (viene CONSUMATA a ogni lancio)":" (posseduta/riutilizzabile, non si consuma)")):"",
     el("p",{},el("b",{},"Durata: "),sp.dur),
-    el("p",{style:"margin-top:10px"},sp.d),
+    el("div",{style:"margin-top:10px;line-height:1.6"},MRRT.view(sp,"d")),
+    MRX.riepilogo(sp),
+    c?el("div",{class:"mr-tiri"},...MRX.tiri(c,sp.n,sp)):"",
     sp.cls?el("p",{class:"muted",style:"font-size:12px"},"Classi: "+sp.cls.join(", ")):"",
     el("p",{class:"muted",style:"font-size:12px;margin-top:10px"},spellSrcLbl));
   const scrollBtn=el("button",{class:"btn ghost sm",onclick:()=>{
@@ -28493,16 +28495,17 @@ function forgeSpell(){
   const range=el("input",{value:editing?editing.range:"18m"});
   const comp=el("input",{value:editing?editing.comp:"V, S"});
   const dur=el("input",{value:editing?editing.dur:"Istantanea"});
-  const d=el("textarea",{rows:"4",placeholder:"Effetto dell'incantesimo…",value:editing?editing.d:""});
+  const d=MRRT.campo(editing?editing.d||"":"",editing&&editing.rich&&editing.rich.d,"Effetto dell'incantesimo…","Descrizione"), extra=MRX.campi(editing);
   box.append(el("div",{class:"twocol"},fld("Nome",n),fld("Livello",lv)),
     el("div",{class:"twocol"},fld("Scuola",sc),fld("Tempo di lancio",cast)),
     el("div",{class:"twocol"},fld("Gittata",range),fld("Componenti",comp)),
-    fld("Durata",dur),fld("Descrizione",d));
+    fld("Durata",dur),el("div",{class:"fld"},el("span",{},"Descrizione"),d.node),extra.node);
   const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("button",{class:"btn",onclick:()=>{
     if(!n.value.trim()){toast("Inserisci un nome");return;}
+    const _d=d.read(), _x=extra.read(); if(!_d||!_x)return;
     const rec={n:n.value.trim(),lv:parseInt(lv.value),sc:sc.value,cast:cast.value,
-      range:range.value,comp:comp.value,dur:dur.value,d:d.value.trim(),_forge:true};
+      range:range.value,comp:comp.value,dur:dur.value,d:_d.text,_forge:true,..._x,...(_d.rich?{rich:{d:_d.rich}}:{})};
     const _i=imm.read(); if(!_i)return; Object.assign(rec,_i);
     if(editing)STATE.customSpells[FORGE_EDIT.index]=rec; else STATE.customSpells.push(rec);
     FORGE_EDIT=null; save();toast(editing?"Incantesimo aggiornato":"Incantesimo forgiato");render();
@@ -28527,8 +28530,8 @@ function forgeFeat(){
   forgeEditNotice(box,"«"+(editing?editing.name:"")+"»");
   const name=el("input",{placeholder:"Es. Furia del Sangue Antico",value:editing?editing.name:""});
   const prereq=el("input",{placeholder:"Es. Livello 4+ (opzionale)",value:editing?editing.prereq:""});
-  const desc=el("textarea",{rows:"4",placeholder:"Descrizione completa del talento, in linguaggio naturale.",value:editing?editing.desc:""});
-  box.append(el("div",{class:"twocol"},fld("Nome",name),fld("Prerequisito (opz.)",prereq)),fld("Descrizione",desc));
+  const desc=MRRT.campo(editing?editing.desc||"":"",editing&&editing.rich&&editing.rich.desc,"Descrizione completa del talento, in linguaggio naturale.","Descrizione"), extra=MRX.campi(editing);
+  box.append(el("div",{class:"twocol"},fld("Nome",name),fld("Prerequisito (opz.)",prereq)),el("div",{class:"fld"},el("span",{},"Descrizione"),desc.node),extra.node);
   box.append(el("div",{class:"muted",style:"font-size:12px;margin:10px 0 4px"},"Effetto meccanico (opzionale, applicato automaticamente al personaggio quando prende il talento):"));
   const asi1=styleSelect(el("select",{},el("option",{value:""},"Nessuno"),...ABIL.map(a=>el("option",{value:a.k,selected:editing&&editing.asi&&Object.keys(editing.asi)[0]===a.k?"selected":null},"+1 "+a.name))));
   const asi2=styleSelect(el("select",{},el("option",{value:""},"Nessuno"),...ABIL.map(a=>el("option",{value:a.k,selected:editing&&editing.asi&&Object.keys(editing.asi)[1]===a.k?"selected":null},"+1 "+a.name))));
@@ -28544,7 +28547,8 @@ function forgeFeat(){
     if(!name.value.trim()){toast("Inserisci un nome");return;}
     const asi={}; if(asi1.value)asi[asi1.value]=(asi[asi1.value]||0)+1; if(asi2.value&&asi2.value!==asi1.value)asi[asi2.value]=(asi[asi2.value]||0)+1;
     const skills=Object.keys(skillBoxes).filter(k=>skillBoxes[k].checked);
-    const rec={name:name.value.trim(),cat:"Homebrew",prereq:prereq.value.trim(),desc:desc.value.trim(),
+    const _d=desc.read(), _x=extra.read(); if(!_d||!_x)return;
+    const rec={name:name.value.trim(),cat:"Homebrew",prereq:prereq.value.trim(),desc:_d.text,..._x,...(_d.rich?{rich:{desc:_d.rich}}:{}),
       asi:Object.keys(asi).length?asi:null, save:saveSel.value||null, skills:skills.length?skills:null,
       src:"Forgia",_forge:true};
     const _i=imm.read(); if(!_i)return; Object.assign(rec,_i);
@@ -34109,6 +34113,7 @@ function findFeatDb(name){
   const desc=rec.description_it+((rec.benefits||[]).length?"\n\n"+rec.benefits.map(b=>"• "+b).join("\n"):"");
   return {name:rec.name,cat:featCatLabel(rec.category),prereq:(rec.prerequisites&&rec.prerequisites.level)?"Livello "+rec.prerequisites.level+"+":"",desc};
 }
+function mrTalento(f){return (!f.rich&&(STATE.customFeats||[]).find(x=>x.name===f.name&&x.desc===f.desc))||f;}
 function showFeat(f,displayName){
   const srcLbl=f.src==="SRD 5.2.1"?NEUTRAL_SRC
     :f.src==="Homebrew"?"🌿 Contenuto homebrew originale di Mythrender."
@@ -34117,7 +34122,8 @@ function showFeat(f,displayName){
   modal(displayName||f.name, el("div",{},
     f.img?impBigImg(f.img):(artImg(artSlug("tal",f.name),240,"margin:0 auto 12px;max-width:100%")||""),
     el("p",{},el("span",{class:"pill"},f.cat),f.prereq?el("span",{class:"pill",style:"margin-left:6px"},"Prerequisito: "+f.prereq):""),
-    el("p",{style:"margin-top:10px;line-height:1.5;white-space:pre-line"},f.desc),
+    el("div",{style:"margin-top:10px;line-height:1.5"},MRRT.view(mrTalento(f),"desc")),
+    MRX.riepilogo(mrTalento(f)),
     srcLbl?el("p",{class:"muted",style:"font-size:12px;margin-top:10px"},srcLbl):null));
 }
 function showFeatByName(name){ const f=findFeat(name)||findFeatDb(name); if(f)showFeat(f,name);
@@ -38193,7 +38199,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.191.0";
+var ROLLONE_CONTENT_VERSION = "1.192.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
