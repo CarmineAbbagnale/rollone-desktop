@@ -1,11 +1,11 @@
 {
-  "version": "1.195.0",
+  "version": "1.196.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "d7817f25545412c361b64827afc8e27d46344017b83a9ff291bb4220241591c3",
+  "sha256": "c20b26d23b4b4e90fb805c34f2c6e12debc97a5f329de47c2e375873440d0f19",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.195.0: nella Forgia i privilegi di classi e sottoclassi mantengono la formattazione, si possono modificare e accettano danni, bonus ed effetti aggiuntivi."
+    "notice": "Novità 1.196.0: app più leggera. Il dado dell'ingresso in piena qualità arriva con i contenuti e intanto gira comunque."
   },
-  "size": 6432644
+  "size": 5970649
 }
