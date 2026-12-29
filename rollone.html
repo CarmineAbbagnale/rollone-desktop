@@ -7528,7 +7528,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.190.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.191.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -15174,6 +15174,222 @@ const FIMG=(function(){
   }
   return {ok,put,get,hash,view,campo};
 })();
+/* ================= FORGIA: testo formattato e campi extra =================
+   Campi solo aggiunti: rec.rich.effects (blocchi), rec.extraDamage, rec.extraBonus, rec.extraEffects.
+   rec.effects resta testo semplice. Mai HTML salvato: si creano solo nodi DOM. */
+const MRRT=(function(){
+  const MAX=20000,TIPI=["p","h","li","tr"];
+  const SALTA=/^(SCRIPT|STYLE|META|TITLE|HEAD|LINK|IMG|SVG|IFRAME|OBJECT|NOSCRIPT|TEMPLATE)$/i;
+  const BLOCCO=/^(P|DIV|H[1-6]|LI|UL|OL|TABLE|TBODY|THEAD|TR|BLOCKQUOTE|SECTION|ARTICLE|HEADER|FOOTER|PRE)$/;
+  const str=r=>typeof r==="string"?r:String((r&&r[0])||"");
+  function aggiungi(runs,s,f,h){
+    const u=runs[runs.length-1];
+    if(u!==undefined&&((u[1]&&typeof u!=="string"?u[1]:0)===f)&&((typeof u!=="string"&&u[2])||"")===(h||"")){
+      if(typeof u==="string")runs[runs.length-1]=u+s;else u[0]+=s;
+    }else runs.push(h?[s,f,h]:f?[s,f]:s);
+  }
+  function rifila(runs){
+    const set=(i,s)=>{if(typeof runs[i]==="string")runs[i]=s;else runs[i][0]=s;};
+    while(runs.length){const s=str(runs[0]).replace(/^ +/,"");if(s){set(0,s);break;}runs.shift();}
+    while(runs.length){const i=runs.length-1,s=str(runs[i]).replace(/ +$/,"").replace(/\n$/,"");if(s){set(i,s);break;}runs.pop();}
+    return runs;
+  }
+  function fromNode(root){
+    const out=[];let cur=null,tot=0;
+    const chiudi=()=>{if(!cur)return;const r=rifila(cur.r);
+      if(r.length||cur.br)out.push(cur.t==="li"?["li",r,cur.l,cur.o]:[cur.t,r]);cur=null;};
+    const testo=(s,st)=>{
+      if(!s||tot>MAX*2)return;tot+=s.length;
+      if(st.cella){aggiungi(st.cella,s,st.f,st.h);return;}
+      if(!cur){if(!s.trim())return;cur={t:"p",r:[]};}
+      aggiungi(cur.r,s,st.f,st.h);
+    };
+    function giro(n,st,prof){
+      if(out.length>600||prof>40)return;
+      if(n.nodeType===3){let s=n.nodeValue;if(!st.pre)s=s.replace(/[\t\r\n ]+/g," ");testo(s.replace(/\u00a0/g," "),st);return;}
+      if(n.nodeType!==1&&n.nodeType!==11)return;
+      const tag=String(n.nodeName).toUpperCase();if(SALTA.test(tag))return;
+      const css=(n.getAttribute&&n.getAttribute("style"))||"";
+      if(/mso-list:\s*ignore/i.test(css))return;
+      if(tag==="BR"){if(st.cella)testo("\n",st);else{if(!cur)cur={t:"p",r:[]};cur.br=true;aggiungi(cur.r,"\n",st.f,st.h);}return;}
+      const s=Object.assign({},st);
+      if(tag==="B"||tag==="STRONG")s.f|=1;if(tag==="I"||tag==="EM")s.f|=2;if(tag==="U")s.f|=4;
+      const w=/font-weight:\s*(bold|normal|\d+)/i.exec(css);if(w)s.f=/bold|[6-9]00/i.test(w[1])?s.f|1:s.f&~1;
+      const it=/font-style:\s*(italic|normal)/i.exec(css);if(it)s.f=/italic/i.test(it[1])?s.f|2:s.f&~2;
+      if(/text-decoration[^;]*underline/i.test(css))s.f|=4;
+      if(tag==="PRE"||/white-space:\s*pre/i.test(css))s.pre=true;
+      if(tag==="A"){const h=n.getAttribute("href")||"";if(/^https?:\/\//i.test(h))s.h=h.slice(0,500);}
+      const figli=()=>{for(const c of n.childNodes)giro(c,s,prof+1);};
+      if(st.cella){figli();return;}
+      if(tag==="UL"||tag==="OL"){chiudi();s.liv=(st.liv===undefined?0:st.liv+1);s.ord=tag==="OL"?1:0;s.inLi=false;figli();chiudi();return;}
+      const word=/MsoListParagraph/i.test((n.getAttribute&&n.getAttribute("class"))||"")||/mso-list:\s*l\d/i.test(css);
+      if(tag==="LI"||word){
+        chiudi();const lv=/level(\d)/i.exec(css);const segno=word?/^\s*\d+[.)]/.test(n.textContent):false;
+        cur={t:"li",r:[],l:Math.min(4,word?(lv?lv[1]-1:0):(st.liv||0)),o:word?(segno?1:0):(st.ord||0),br:true};
+        s.inLi=true;figli();chiudi();return;
+      }
+      if(tag==="TR"){chiudi();const celle=[];for(const td of n.children){if(!/^T[DH]$/.test(td.nodeName))continue;const c=[];for(const x of td.childNodes)giro(x,Object.assign({},s,{cella:c,f:td.nodeName==="TH"?s.f|1:s.f}),prof+1);celle.push(rifila(c));}if(celle.length)out.push(["tr",celle]);return;}
+      if(BLOCCO.test(tag)&&!st.inLi){chiudi();if(/^H[1-6]$/.test(tag)){cur={t:"h",r:[]};s.f&=~1;}else if(tag==="P"||tag==="DIV")cur={t:"p",r:[]};figli();chiudi();return;}
+      figli();
+    }
+    giro(root,{f:0,h:""},0);chiudi();
+    while(out.length&&out[out.length-1][0]==="p"&&!out[out.length-1][1].length)out.pop();
+    return out;
+  }
+  const fromHTML=h=>fromNode(new DOMParser().parseFromString(String(h).slice(0,400000),"text/html").body);
+  function fromText(t){
+    return String(t||"").replace(/\r\n?/g,"\n").split("\n").map(l=>{
+      const m=/^(\s*)[•\-·]\s+(.*)$/.exec(l);
+      return m?["li",[m[2]],Math.min(4,m[1].length>>1),0]:["p",l?[l]:[]];
+    });
+  }
+  function plain(b){
+    const n=[];
+    return b.map(x=>{
+      if(x[0]==="tr")return x[1].map(c=>c.map(str).join("")).join(" | ");
+      const s=x[1].map(str).join("");
+      if(x[0]!=="li"){n.length=0;return s;}
+      const l=x[2]|0;n.length=l+1;n[l]=(n[l]||0)+1;
+      return "  ".repeat(l)+(x[3]?n[l]+". ":"• ")+s;
+    }).join("\n").trim();
+  }
+  const valido=b=>{try{return Array.isArray(b)&&b.length>0&&b.length<=700&&b.every(x=>Array.isArray(x)&&TIPI.includes(x[0])&&Array.isArray(x[1]))&&plain(b).length<=MAX;}catch(e){return false;}};
+  const coincide=(rich,t)=>valido(rich)&&plain(rich)===String(t||"").trim();
+  const mk=t=>document.createElement(t);
+  function inline(dove,runs){
+    (runs||[]).forEach(r=>{
+      const f=typeof r==="string"?0:r[1]|0,h=typeof r==="string"?"":String(r[2]||"");
+      let box=dove;
+      if(/^https?:\/\//i.test(h)){const a=mk("a");a.href=h;a.target="_blank";a.rel="noopener noreferrer";box.append(a);box=a;}
+      [[1,"b"],[2,"i"],[4,"u"]].forEach(([bit,tag])=>{if(f&bit){const e=mk(tag);box.append(e);box=e;}});
+      str(r).split("\n").forEach((s,i)=>{if(i)box.append(mk("br"));if(s)box.append(document.createTextNode(s));});
+    });
+    return dove;
+  }
+  function render(b){
+    const root=mk("div");let pila=[],tab=null;
+    (b||[]).forEach(x=>{
+      if(!Array.isArray(x)||!Array.isArray(x[1]))return;
+      if(x[0]!=="li")pila=[];if(x[0]!=="tr")tab=null;
+      if(x[0]==="tr"){if(!tab){tab=mk("table");tab.append(mk("tbody"));root.append(tab);}
+        const tr=mk("tr");x[1].forEach(c=>tr.append(inline(mk("td"),Array.isArray(c)?c:[])));tab.firstChild.append(tr);return;}
+      if(x[0]==="li"){
+        const l=Math.max(0,Math.min(4,x[2]|0)),tag=x[3]?"ol":"ul";
+        while(pila.length>l+1)pila.pop();
+        if(pila.length===l+1&&pila[l].nodeName.toLowerCase()!==tag)pila.pop();
+        while(pila.length<l+1){const u=mk(tag),p=pila[pila.length-1];((p&&p.lastElementChild)||p||root).append(u);pila.push(u);}
+        pila[l].append(inline(mk("li"),x[1]));return;
+      }
+      const e=inline(mk(x[0]==="h"?"h4":"p"),x[1]);if(!x[1].length)e.append(mk("br"));root.append(e);
+    });
+    return root;
+  }
+  function view(rec,key){
+    key=key||"effects";const t=String((rec&&rec[key])||""),r=rec&&rec.rich&&rec.rich[key];
+    const ok=coincide(r,t),d=ok?render(r):mk("div");
+    d.className="mr-rt"+(ok?"":" pre");if(!ok)d.textContent=t;return d;
+  }
+  function campo(testo,rich,ph,etichetta){
+    const ed=el("div",{class:"mr-ed mr-rt",contenteditable:"true",role:"textbox","aria-multiline":"true","aria-label":etichetta||"Testo","data-ph":ph||""});
+    const integro=coincide(rich,testo);let toccato=false;
+    if(testo)ed.append(...render(integro?rich:fromText(testo)).childNodes);
+    const segna=()=>{toccato=true;};ed.addEventListener("input",segna);
+    const cmd=(c,v)=>{ed.focus();document.execCommand(c,false,v);segna();};
+    const tasto=(t,nome,f)=>el("button",{type:"button",class:"btn ghost sm","aria-label":nome,title:nome,onmousedown:e=>e.preventDefault(),onclick:f},t);
+    const titolo=()=>cmd("formatBlock",/h4/i.test(String(document.queryCommandValue("formatBlock")))?"p":"h4");
+    const barra=el("div",{class:"mr-bar",role:"toolbar","aria-label":"Formattazione"},
+      tasto(el("b",{},"G"),"Grassetto",()=>cmd("bold")),tasto(el("i",{},"C"),"Corsivo",()=>cmd("italic")),tasto(el("u",{},"S"),"Sottolineato",()=>cmd("underline")),
+      tasto("Titolo","Titolo",titolo),tasto("• Elenco","Elenco puntato",()=>cmd("insertUnorderedList")),tasto("1. Elenco","Elenco numerato",()=>cmd("insertOrderedList")),
+      tasto("Normale","Togli la formattazione",()=>{cmd("removeFormat");cmd("formatBlock","p");}));
+    ed.addEventListener("paste",e=>{
+      e.preventDefault();const cd=e.clipboardData;if(!cd)return;
+      const h=cd.getData("text/html"),t=cd.getData("text/plain");
+      let b=h?fromHTML(h):[];if(!b.length&&t)b=fromText(t);if(!b.length)return;
+      const box=render(b);
+      /* box contiene solo nodi creati qui sopra: nessun HTML incollato arriva nella pagina */
+      document.execCommand("insertHTML",false,b.length===1&&b[0][0]==="p"?box.firstChild.innerHTML:box.innerHTML);segna();
+    });
+    ed.addEventListener("drop",e=>e.preventDefault());
+    return {node:el("div",{class:"mr-campo"},barra,ed),read:()=>{
+      if(!toccato)return {text:String(testo||""),rich:integro?rich:null};
+      const b=fromNode(ed),t=plain(b);
+      if(t.length>MAX){toast("Testo troppo lungo: massimo 20.000 caratteri");return null;}
+      const ricco=b.some(x=>x[0]!=="p"||x[1].some(r=>typeof r!=="string"));
+      return {text:t,rich:ricco?b:null};
+    }};
+  }
+  return {view,campo,plain,fromHTML,fromText,fromNode,render,coincide};
+})();
+/* Danni, bonus ed effetti aggiuntivi: solo descrittivi, i danni si tirano a mano. */
+const MRX=(function(){
+  const TIPI=["tagliente","perforante","contundente","da fuoco","da freddo","da fulmine","da tuono","acido","veleno","radiante","necrotico","psichico","da forza"];
+  const QUANDO=["Sempre","Con un colpo critico","Quando attivato","Azione bonus","Reazione","Spendendo una carica","Contro un tipo di creatura"];
+  const SU=["Tiro per colpire","Danni","CA","Tiri salvezza","Prove di abilità","CD degli incantesimi","Attacco con incantesimo","Iniziativa","Velocità","PF massimi","Altro"];
+  const dado=s=>{const m=/^\s*(\d{1,2})\s*d\s*(4|6|8|10|12|20|100)\s*(?:([+\-])\s*(\d{1,2}))?\s*$/i.exec(String(s||""));
+    if(!m||+m[1]<1||+m[1]>40)return null;const mod=m[3]?(m[3]==="-"?-1:1)*+m[4]:0;
+    return {n:+m[1],d:+m[2],mod,t:m[1]+"d"+m[2]+(mod?sign(mod):"")};};
+  const lista=a=>Array.isArray(a)?a.slice(0,10).filter(x=>x&&typeof x==="object"):[];
+  const una=(v,arr)=>arr.includes(v)?v:arr[0];
+  const danni=rec=>lista(rec&&rec.extraDamage).map(x=>{const d=dado(x.dice);return d?{d,type:una(x.type,TIPI),when:una(x.when,QUANDO),note:String(x.note||"").slice(0,80)}:null;}).filter(Boolean);
+  const bonus=rec=>lista(rec&&rec.extraBonus).filter(x=>Number.isInteger(x.value)&&Math.abs(x.value)<=20&&x.value);
+  const effetti=rec=>lista(rec&&rec.extraEffects).filter(x=>x.name||x.text);
+  const quando=(w,n)=>[w!=="Sempre"?w.toLowerCase():"",n||""].filter(Boolean).join(", ");
+  function riepilogo(rec){
+    const d=danni(rec),b=bonus(rec),f=effetti(rec);if(!d.length&&!b.length&&!f.length)return "";
+    const box=el("div",{class:"mr-extra"});
+    const riga=(t,s)=>box.append(el("div",{class:"mr-x"},el("b",{},t),s?el("small",{},s):""));
+    d.forEach(x=>riga("+"+x.d.t+" "+x.type,quando(x.when,x.note)));
+    b.forEach(x=>riga(sign(x.value)+" "+una(x.on,SU),String(x.note||"").slice(0,80)));
+    f.forEach(x=>{riga(String(x.name||"Effetto").slice(0,60),quando(una(x.when,QUANDO),""));if(x.text)box.append(MRRT.view(x,"text"));});
+    return box;
+  }
+  function tiri(c,w){
+    return danni(weaponData(w)).map(x=>el("button",{type:"button",class:"btn ghost sm cb-x","aria-label":"Tira il danno extra "+x.type+" di "+w,
+      onclick:async()=>{const e=await doRoll(x.d.d,x.d.n,x.d.mod,0,undefined,"Danno extra: "+w);e.label="Danno extra "+w;
+        toast(`${w}: danno extra ${x.type} ${x.d.t} = ${e.sum} (${e.rolls.join(" + ")})${x.when!=="Sempre"?", "+x.when.toLowerCase():""}`);renderRollHistory();}},"+"+x.d.t+" "+x.type));
+  }
+  function campi(rec){
+    const scelta=(arr,v,nome)=>{const s=styleSelect(el("select",{},...arr.map(a=>el("option",{selected:a===v?"selected":null},a))));s.setAttribute("aria-label",nome);return s;};
+    const scritto=(v,ph,nome,max,extra)=>el("input",Object.assign({value:v==null?"":String(v),placeholder:ph,"aria-label":nome,maxlength:max},extra||{}));
+    function gruppo(titolo,che,iniziali,crea){
+      const righe=[],host=el("div",{class:"mr-righe"});
+      const piu=el("button",{type:"button",class:"btn ghost sm",onclick:()=>nuova({})},"+ "+che);
+      function nuova(v){
+        if(righe.length>=10){toast("Al massimo 10 per elenco");return;}
+        const r=crea(v),n=el("div",{class:"mr-riga"},r.node,el("button",{type:"button",class:"btn ghost sm mr-via","aria-label":"Rimuovi "+che.toLowerCase(),onclick:()=>{righe.splice(righe.indexOf(r),1);n.remove();}},"✕ Rimuovi"));
+        righe.push(r);host.append(n);
+      }
+      lista(iniziali).forEach(nuova);
+      return {node:el("div",{class:"mr-gruppo"},el("span",{class:"fg-tit"},titolo),host,piu),
+        read:()=>{const out=[];for(const r of righe){const v=r.read();if(v===null)return null;if(v)out.push(v);}return out;}};
+    }
+    const gd=gruppo("Danni aggiuntivi","Danno",rec&&rec.extraDamage,v=>{
+      const d=scritto(v.dice,"Es. 1d6","Dado",12),t=scelta(TIPI,v.type||"da fuoco","Tipo di danno"),w=scelta(QUANDO,v.when,"Quando"),n=scritto(v.note,"Nota (facoltativa)","Nota",80);
+      return {node:el("div",{class:"mr-cl"},d,t,w,n),read:()=>{if(!d.value.trim())return n.value.trim()?(toast("Manca il dado di un danno extra"),null):false;
+        const p=dado(d.value);if(!p){toast("Dado non valido: scrivi per esempio 2d6 oppure 1d8+2");return null;}
+        return {dice:p.t,type:t.value,when:w.value,note:n.value.trim()};}};
+    });
+    const gb=gruppo("Bonus aggiuntivi (descrittivi)","Bonus",rec&&rec.extraBonus,v=>{
+      const s=scelta(SU,v.on,"A cosa"),q=scritto(v.value,"+1","Valore",3,{type:"number",min:"-20",max:"20"}),n=scritto(v.note,"Nota (facoltativa)","Nota",80);
+      return {node:el("div",{class:"mr-cl"},s,q,n),read:()=>{const x=Number(q.value);if(!q.value.trim()&&!n.value.trim())return false;
+        if(!Number.isInteger(x)||!x||Math.abs(x)>20){toast("Il bonus deve essere un numero intero tra -20 e 20, diverso da 0");return null;}
+        return {on:s.value,value:x,note:n.value.trim()};}};
+    });
+    const ge=gruppo("Effetti aggiuntivi","Effetto",rec&&rec.extraEffects,v=>{
+      const nm=scritto(v.name,"Nome dell'effetto","Nome dell'effetto",60),w=scelta(QUANDO,v.when,"Quando"),t=MRRT.campo(v.text,v.rich&&v.rich.text,"Cosa fa",  "Testo dell'effetto");
+      return {node:el("div",{class:"mr-ce"},el("div",{class:"mr-cl"},nm,w),t.node),read:()=>{const r=t.read();if(!r)return null;
+        if(!nm.value.trim()&&!r.text)return false;
+        return Object.assign({name:nm.value.trim(),when:w.value,text:r.text},r.rich?{rich:{text:r.rich}}:{});}};
+    });
+    return {node:el("div",{class:"mr-extra-form"},gd.node,gb.node,ge.node),read:()=>{
+      const d=gd.read();if(!d)return null;const b=gb.read();if(!b)return null;const e=ge.read();if(!e)return null;
+      return Object.assign({},d.length?{extraDamage:d}:{},b.length?{extraBonus:b}:{},e.length?{extraEffects:e}:{});
+    }};
+  }
+  return {campi,riepilogo,tiri,dado};
+})();
+document.head.appendChild(Object.assign(document.createElement("style"),{id:"rt-css",textContent:".mr-campo{display:flex;flex-direction:column;gap:6px;min-width:0}.mr-bar{display:flex;gap:6px;flex-wrap:wrap}.mr-bar .btn{min-width:44px;min-height:44px!important}.mr-ed{min-height:110px;max-height:45vh;overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#0d0e11;font-size:16px;line-height:1.55}.mr-ed:focus{outline:2px solid var(--gold2);outline-offset:-2px}.mr-ed:empty::before{content:attr(data-ph);opacity:.55}.mr-rt{overflow-wrap:anywhere}.mr-rt.pre{white-space:pre-wrap}.mr-rt p{margin:0 0 4px}.mr-rt h4{margin:10px 0 4px;color:var(--gold2);font-size:1.05em}.mr-rt ul,.mr-rt ol{margin:4px 0;padding-left:22px}.mr-rt a{color:var(--gold2);text-decoration:underline}.mr-rt table{border-collapse:collapse;max-width:100%;margin:6px 0}.mr-rt td{border:1px solid var(--line);padding:4px 8px;vertical-align:top}.mr-extra-form,.mr-gruppo,.mr-righe,.mr-ce,.mr-riga{display:flex;flex-direction:column;gap:8px}.mr-extra-form{margin:12px 0;gap:16px}.mr-riga{border:1px solid var(--line);border-radius:10px;padding:8px}.mr-gruppo>.btn{align-self:flex-start;min-height:44px!important}.mr-via{align-self:flex-end;min-height:44px!important}.mr-cl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.mr-cl>*{min-width:0;width:100%;min-height:44px}.mr-extra{display:flex;flex-direction:column;gap:6px;margin:8px 0}.mr-x{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.mr-x small{color:var(--muted,#a8a39a)}.cb-x{min-height:44px}.comb .cb-atk.cb-atk{flex-wrap:wrap}"}));
+function mrSenzaEffetti(i){const d=String((i&&i.d)||""),e=String((i&&i.effects)||"");return e&&d.endsWith(e)?d.slice(0,d.length-e.length).trim():d;}
 function impThumb(rec){ return rec&&rec.img?el("img",{src:rec.img,alt:"Anteprima",class:"fg-thumb",onclick:e=>{e.stopPropagation();e.preventDefault();FIMG.view(rec,rec.name||rec.n||"");}}):""; }
 function impBigImg(src){ return el("img",{src,alt:"",style:"display:block;width:100%;max-width:320px;border-radius:10px;margin:8px auto;border:1px solid #7a5a1a"}); }
 /* Lettura locale senza IA: riconosce il tipo da parole chiave e ricava i campi con espressioni regolari. */
@@ -24181,7 +24397,7 @@ function diceWidget(){
           el("b",{},String(e.sum)), e.crit?" ★ SUCCESSO CRITICO":e.fumble?" ✖ FALLIMENTO CRITICO":""));
       } else {
         log.append(el("div",{class:"r "+cls},
-          `d${e.faces}${e.rolls.length>1?"×"+e.rolls.length:""}: [${e.rolls.join(", ")}]${e.modv?` ${sign(e.modv)}`:""} = `,
+          (e.label?e.label+" — ":"")+`d${e.faces}${e.rolls.length>1?"×"+e.rolls.length:""}: [${e.rolls.join(", ")}]${e.modv?` ${sign(e.modv)}`:""} = `,
           el("b",{},String(e.sum)), e.crit?" ★ CRITICO":e.fumble?" ✖ 1 naturale":""));
       }
     });
@@ -25078,7 +25294,7 @@ function viewSheet(){
           onclick:()=>{rollForCharChoice(c,20,1,atk,"Attacco: "+w,r=>{toast(`${w}: colpo ${rollBreakdown(r)}`);renderRollHistory();});}},sign(atk)),
         weaponDamageDice(wd,false)?el("button",{type:"button",class:"btn ghost sm","aria-label":"Tira i danni di "+w,
           onclick:async()=>{const res=await rollWeaponDamage(c,d,w,false,false); if(!res)return;
-            toast(`${w}: danno ${res.dice.n}d${res.dice.d}${sign(res.r.modv)} = ${res.r.sum} (${res.r.rolls.join(" + ")}) ${res.type}`);renderRollHistory();}},"Danni"):"");
+            toast(`${w}: danno ${res.dice.n}d${res.dice.d}${sign(res.r.modv)} = ${res.r.sum} (${res.r.rolls.join(" + ")}) ${res.type}`);renderRollHistory();}},"Danni"):"",...MRX.tiri(c,w));
     });
     stats.append(sez("cb-attacchi","Attacchi",...lista));
   }
@@ -27891,8 +28107,9 @@ function inventorySection(c){
     if(arch.props)d.append(el("p",{},el("b",{},"Proprietà: "),arch.props));
     if(arch.mastery)d.append(el("p",{},el("b",{},"Maestria: "),el("button",{type:"button",class:"btn ghost sm",onclick:()=>modal("Maestria: "+arch.mastery,el("p",{style:"line-height:1.5"},WEAPON_MASTERY[arch.mastery]||""))},arch.mastery)));
     if(arch.ac)d.append(el("p",{},el("b",{},"CA base: "),arch.ac));
-    if(arch.effects)d.append(el("p",{},el("b",{},"Effetti: "),arch.effects));
-    if(arch.d)d.append(el("p",{},arch.d));
+    if(arch.effects)d.append(el("div",{},el("b",{},"Effetti"),MRRT.view(arch)));
+    d.append(MRX.riepilogo(arch));
+    if(mrSenzaEffetti(arch))d.append(el("p",{style:"white-space:pre-wrap"},mrSenzaEffetti(arch)));
     d.append(el("button",{type:"button",class:"btn red sm",onclick:()=>togli(it)},"Rimuovi dall'inventario"));
     return d;
   };
@@ -28173,7 +28390,7 @@ function forgeWeapon(){
   const rarity=styleSelect(el("select",{},...["Comune","Non comune","Raro","Molto raro","Leggendario","Artefatto"].map(r=>el("option",{selected:editing&&editing.rarity===r?"selected":null},r))));
   addDivineOption(rarity);
   const attune=el("input",{type:"checkbox",checked:editing?editing.attune:false});
-  const effects=el("textarea",{rows:"3",placeholder:"Es. +2 ai tiri per colpire; 1d6 danni radianti extra contro i non morti.",value:editing?editing.effects:""});
+  const effects=MRRT.campo(editing?editing.effects||"":"",editing&&editing.rich&&editing.rich.effects,"Es. +2 ai tiri per colpire; 1d6 danni radianti extra contro i non morti.","Effetti magici / abilità"), extra=MRX.campi(editing);
   const dp=divineCostPanel();
   rarity.addEventListener("change",()=>dp.show(rarity.value==="Divino"));
   const mods=modsFieldset(editing&&editing.mods);
@@ -28181,15 +28398,16 @@ function forgeWeapon(){
     el("div",{class:"twocol"},fld("Tipo di danno",type),fld("Categoria",cat)),
     fld("Proprietà",props),
     el("div",{class:"twocol"},fld("Rarità",rarity),el("label",{class:"fld"},el("span",{},"Sintonia"),el("span",{},attune," Richiede sintonia"))),
-    fld("Effetti magici / abilità",effects), dp.node, mods.node);
+    el("div",{class:"fld"},el("span",{},"Effetti magici / abilità"),effects.node), extra.node, dp.node, mods.node);
   const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("button",{class:"btn",onclick:()=>{
     if(!name.value.trim()){toast("Inserisci un nome");return;}
     if(rarity.value==="Divino" && !dp.validate()) return;
     const _i=imm.read(); if(!_i)return;
-    saveForgeItem({..._i,name:name.value.trim(),kind:"Arma",cat:"Arma",dmg:dmg.value.trim(),type:type.value,
+    const _e=effects.read(), _x=extra.read(); if(!_e||!_x)return;
+    saveForgeItem({..._i,..._x,...(_e.rich?{rich:{effects:_e.rich}}:{}),name:name.value.trim(),kind:"Arma",cat:"Arma",dmg:dmg.value.trim(),type:type.value,
       weaponCat:cat.value,props:props.value.trim(),rarity:rarity.value,attune:attune.checked,
-      effects:effects.value.trim(),d:effects.value.trim()||`${cat.value} · ${dmg.value} ${type.value}. ${props.value}`,
+      effects:_e.text,d:_e.text||`${cat.value} · ${dmg.value} ${type.value}. ${props.value}`,
       mods:mods.read()}, editing?FORGE_EDIT.index:undefined);
     FORGE_EDIT=null;
   }},editing?"💾 Salva modifiche":"⚒ Forgia l'arma"));
@@ -28207,23 +28425,24 @@ function forgeArmor(){
   const str=el("input",{type:"number",value:editing?String(editing.strReq):"0"});
   const rarity=styleSelect(el("select",{},...["Comune","Non comune","Raro","Molto raro","Leggendario","Artefatto"].map(r=>el("option",{selected:editing&&editing.rarity===r?"selected":null},r))));
   addDivineOption(rarity);
-  const effects=el("textarea",{rows:"3",placeholder:"Es. Resistenza ai danni da fuoco; +1 ai TS contro incantesimi.",value:editing?editing.effects:""});
+  const effects=MRRT.campo(editing?editing.effects||"":"",editing&&editing.rich&&editing.rich.effects,"Es. Resistenza ai danni da fuoco; +1 ai TS contro incantesimi.","Effetti magici / abilità"), extra=MRX.campi(editing);
   const dp=divineCostPanel();
   rarity.addEventListener("change",()=>dp.show(rarity.value==="Divino"));
   const mods=modsFieldset(editing&&editing.mods);
   box.append(el("div",{class:"twocol"},fld("Nome",name),fld("CA base",base)),
     el("div",{class:"twocol"},fld("Tipo",atype),fld("Cap Destrezza (99 = illimitato)",dexCap)),
     el("div",{class:"twocol"},fld("Forza richiesta (0 = nessuna)",str),fld("Rarità",rarity)),
-    fld("Effetti magici / abilità",effects), dp.node, mods.node);
+    el("div",{class:"fld"},el("span",{},"Effetti magici / abilità"),effects.node), extra.node, dp.node, mods.node);
   const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("button",{class:"btn",onclick:()=>{
     if(!name.value.trim()){toast("Inserisci un nome");return;}
     if(rarity.value==="Divino" && !dp.validate()) return;
     const _i=imm.read(); if(!_i)return;
-    saveForgeItem({..._i,name:name.value.trim(),kind:"Armatura",cat:"Armatura",ac:parseInt(base.value)||10,
+    const _e=effects.read(), _x=extra.read(); if(!_e||!_x)return;
+    saveForgeItem({..._i,..._x,...(_e.rich?{rich:{effects:_e.rich}}:{}),name:name.value.trim(),kind:"Armatura",cat:"Armatura",ac:parseInt(base.value)||10,
       armorType:atype.value,dexCap:parseInt(dexCap.value)||99,strReq:parseInt(str.value)||0,
-      rarity:rarity.value,effects:effects.value.trim(),
-      d:`Armatura ${atype.value} · CA base ${base.value}. ${effects.value}`,
+      rarity:rarity.value,effects:_e.text,
+      d:`Armatura ${atype.value} · CA base ${base.value}. ${_e.text}`,
       mods:mods.read()}, editing?FORGE_EDIT.index:undefined);
     FORGE_EDIT=null;
   }},editing?"💾 Salva modifiche":"⚒ Forgia l'armatura"));
@@ -28240,22 +28459,23 @@ function forgeItem(){
   addDivineOption(rarity);
   const attune=el("input",{type:"checkbox",checked:editing?editing.attune:false});
   const charges=el("input",{placeholder:"Es. 7 cariche, recupera 1d6+1 all'alba",value:editing?editing.charges:""});
-  const effects=el("textarea",{rows:"4",placeholder:"Descrizione completa: poteri, cariche, maledizioni, abilità attivabili…",value:editing?editing.effects:""});
+  const effects=MRRT.campo(editing?editing.effects||"":"",editing&&editing.rich&&editing.rich.effects,"Descrizione completa: poteri, cariche, maledizioni, abilità attivabili…","Poteri / effetti / abilità"), extra=MRX.campi(editing);
   const dp=divineCostPanel();
   rarity.addEventListener("change",()=>dp.show(rarity.value==="Divino"));
   const mods=modsFieldset(editing&&editing.mods);
   box.append(fld("Nome",name),
     el("div",{class:"twocol"},fld("Categoria",catSel),fld("Rarità",rarity)),
     el("div",{class:"twocol"},el("label",{class:"fld"},el("span",{},"Sintonia"),el("span",{},attune," Richiede sintonia")),fld("Cariche (opz.)",charges)),
-    fld("Poteri / effetti / abilità",effects), dp.node, mods.node);
+    el("div",{class:"fld"},el("span",{},"Poteri / effetti / abilità"),effects.node), extra.node, dp.node, mods.node);
   const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("button",{class:"btn",onclick:()=>{
     if(!name.value.trim()){toast("Inserisci un nome");return;}
     if(rarity.value==="Divino" && !dp.validate()) return;
     const _i=imm.read(); if(!_i)return;
-    saveForgeItem({..._i,name:name.value.trim(),kind:catSel.value,cat:catSel.value,rarity:rarity.value,
-      attune:attune.checked,charges:charges.value.trim(),effects:effects.value.trim(),
-      d:(charges.value?charges.value+". ":"")+effects.value.trim(),
+    const _e=effects.read(), _x=extra.read(); if(!_e||!_x)return;
+    saveForgeItem({..._i,..._x,...(_e.rich?{rich:{effects:_e.rich}}:{}),name:name.value.trim(),kind:catSel.value,cat:catSel.value,rarity:rarity.value,
+      attune:attune.checked,charges:charges.value.trim(),effects:_e.text,
+      d:(charges.value?charges.value+". ":"")+_e.text,
       mods:mods.read()}, editing?FORGE_EDIT.index:undefined);
     FORGE_EDIT=null;
   }},editing?"💾 Salva modifiche":"⚒ Forgia l'oggetto"));
@@ -30065,8 +30285,9 @@ function showItemDetail(i){
     i.props?el("p",{style:"font-size:15px;margin:4px 0"},el("b",{style:"color:var(--gold2)"},"✦ Proprietà: "),i.props):"",
     i.mastery?el("p",{style:"font-size:15px;margin:4px 0"},el("b",{style:"color:var(--gold2)"},"✦ Maestria: "),i.mastery+": "+(WEAPON_MASTERY[i.mastery]||"")):"",
     i.ac?el("p",{style:"font-size:15px;margin:4px 0"},el("b",{style:"color:var(--gold2)"},"🛡 CA base: "),String(i.ac)):"",
-    i.effects?el("p",{style:"font-size:15px;margin:4px 0"},el("b",{style:"color:var(--gold2)"},"✨ Effetti: "),i.effects):"",
-    el("p",{style:"margin-top:10px;font-size:15px;line-height:1.6"},i.d||""));
+    i.effects?el("div",{style:"font-size:15px;margin:8px 0;line-height:1.6"},el("b",{style:"color:var(--gold2)"},"✨ Effetti"),MRRT.view(i)):"",
+    MRX.riepilogo(i),
+    el("p",{style:"margin-top:10px;font-size:15px;line-height:1.6;white-space:pre-wrap"},mrSenzaEffetti(i)));
   if(_oi) body.prepend(_oi);
   if(ci){
     const box=el("div",{style:"margin-top:14px;padding:12px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:10px"});
@@ -37972,7 +38193,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.190.0";
+var ROLLONE_CONTENT_VERSION = "1.191.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
