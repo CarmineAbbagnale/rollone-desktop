@@ -7032,7 +7032,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.184.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.184.1"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -9364,20 +9364,21 @@ function rpgDefaultState(){
    Un solo dungeon e un solo piano alla volta (hero.farm). Moltiplicatore piano: x1, x2, x4... ogni 5 piani
    (tetto x256) per il moltiplicatore del dungeon. Si raccoglie con il pulsante.
    ============================================================ */
-const RPG_FARM_BASE = {gold:0.2, xp:0.12, herbs:0.0015, ore:0.0012, relic:1/2400, equip:1/7200};
-function rpgFarmMult(depth){ return Math.min(256, Math.pow(2, Math.floor((Math.max(1,depth)-1)/5))); }
+const RPG_FARM_BASE = {gold:0.02, xp:0.006, herbs:0.0004, ore:0.0003, relic:1/4800, equip:1/14400};
+const RPG_FARM_MAX_S = 8*3600; /* 1.184.1: la raccolta matura al massimo per 8 ore */
+function rpgFarmMult(depth){ return Math.round(Math.min(8, Math.pow(1.25, Math.floor((Math.max(1,depth)-1)/5)))*100)/100; }
 function rpgFarmRates(f){
   const d = rpgDungeon(f.dungeonId), m = rpgFarmMult(f.depth)*(d.mult||1), dep = f.depth;
   return {m, gold:RPG_FARM_BASE.gold*(1+0.08*dep)*m, xp:RPG_FARM_BASE.xp*(1+0.1*dep)*m, herbs:RPG_FARM_BASE.herbs*m*(d.bias?d.bias.herb:1),
           ore:RPG_FARM_BASE.ore*m*(d.bias?d.bias.ore:1), relic:RPG_FARM_BASE.relic*m, equip:RPG_FARM_BASE.equip*m};
 }
-function rpgFarmElapsed(hero){ return hero&&hero.farm ? Math.max(0,(Date.now()-hero.farm.since)/1000) : 0; }
+function rpgFarmElapsed(hero){ return hero&&hero.farm ? Math.min(RPG_FARM_MAX_S,Math.max(0,(Date.now()-hero.farm.since)/1000)) : 0; }
 function rpgFarmPreview(hero){
   if(!hero||!hero.farm) return null; const f=hero.farm, r=rpgFarmRates(f), s=rpgFarmElapsed(hero), fr=f.frac||{}, o={};
   ["gold","xp","herbs","ore","relic","equip"].forEach(k=>{ o[k]=Math.floor((fr[k]||0)+r[k]*s); }); o.m=r.m; o.s=s; return o;
 }
 function rpgFarmCollect(hero){
-  if(!hero||!hero.farm) return null; const f=hero.farm, now=Date.now(), s=Math.max(0,(now-f.since)/1000); f.since=now;
+  if(!hero||!hero.farm) return null; const f=hero.farm, now=Date.now(), s=Math.min(RPG_FARM_MAX_S,Math.max(0,(now-f.since)/1000)); f.since=now;
   const r=rpgFarmRates(f); f.frac=f.frac||{}; const o={};
   ["gold","xp","herbs","ore","relic","equip"].forEach(k=>{ const v=(f.frac[k]||0)+r[k]*s; o[k]=Math.floor(v); f.frac[k]=v-o[k]; });
   hero.gold=(hero.gold||0)+o.gold; hero.herbs=(hero.herbs||0)+o.herbs; hero.ore=(hero.ore||0)+o.ore; hero.xp=(hero.xp||0)+o.xp;
@@ -9406,7 +9407,7 @@ function rpgFarmCardEl(){
   const h=STATE.rpg.hero; if(!h) return null;
   if(!h.farm) return el("div",{class:"pixel-stat-box",style:"padding:12px;margin-bottom:10px"},
     el("div",{class:"rpg-dungeon-name"},"🌾 Raccolta automatica"),
-    el("div",{class:"muted small"},"Quando hai ripulito un piano, dentro al dungeon premi «Raccolta automatica» per farlo rendere da solo: oro, PE, risorse e drop ogni secondo, anche a app chiusa, senza limite di accumulo. Un solo piano alla volta. Il bonus raddoppia ogni 5 piani."));
+    el("div",{class:"muted small"},"Quando hai ripulito un piano, dentro al dungeon premi «Raccolta automatica» per farlo rendere da solo: oro, PE, risorse e drop ogni secondo, anche a app chiusa, per 8 ore al massimo: poi conviene tornare a raccogliere. Un solo piano alla volta. Il bonus cresce di un quarto ogni 5 piani, fino a otto volte."));
   const p=rpgFarmPreview(h), d=rpgDungeon(h.farm.dungeonId);
   return el("div",{class:"pixel-stat-box",style:"padding:12px;margin-bottom:10px;border:1px solid #7cc26a"},
     el("div",{class:"rpg-dungeon-name"},"🌾 Raccolta automatica attiva · "+d.name+" · piano "+h.farm.depth+" · x"+p.m),
@@ -37347,7 +37348,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.184.0";
+var ROLLONE_CONTENT_VERSION = "1.184.1";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
