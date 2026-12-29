@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.17.0",
+ "version": "1.18.0",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1263802,
-   "sha256": "bf56cc7aa6f4880d01505c417bdb797e6bd3f7926ce362b3b36710b972c683f7"
+   "size": 1268007,
+   "sha256": "76884bf7f90e453053618290df0f232b5304e43cbb15e0b0c1c5e66cb088749d"
   }
  ],
- "totalSize": 1263802,
+ "totalSize": 1268007,
  "publishedAt": "2026-12-29",
- "releaseNotes": "Mappa del mondo illustrata: tocchi un luogo, vedi giorni e pericolo, poi parti. Tre città nuove (Porto Cinereo, Lanterna Alta, Vetrabruna) con quartieri, persone con cui parlare e voci di taverna.",
+ "releaseNotes": "Nove commissioni nuove a Porto Cinereo, Lanterna Alta e Vetrabruna.",
  "integrityAlgorithm": "sha256"
 }
