@@ -1,11 +1,11 @@
 {
-  "version": "1.188.0",
+  "version": "1.189.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "17d0e5b7c7403f25262e7d6b839bd52c4758fe4c7c4da40244885b1b506e71b8",
+  "sha256": "4a829bd6bece777f17ecfb5af839a54940677af910d1139bb9433bb860c2d381",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.188.0: inventario più chiaro. Monete in un solo riquadro, pulsanti grandi per equipaggiare e contare, dettagli sotto ogni oggetto."
+    "notice": "Novità 1.189.0: combattimento più comodo. Punti ferita in primo piano, tasti grandi per danni e cure, condizioni e attacchi a portata di tocco."
   },
-  "size": 6404692
+  "size": 6408256
 }
