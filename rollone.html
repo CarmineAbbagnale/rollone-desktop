@@ -7528,7 +7528,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.185.1"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.186.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -15102,7 +15102,78 @@ function impBuild(e,imgData,post){
   return {k:"customSubclasses",rec:Object.assign({name,cls:impOnlyClass(e.cls),feats,src},base)};
 }
 function impApplySpecies(rec){ try{ SPECIES[rec.name]={icon:rec.icon||"✦",size:rec.size||"Media",speed:Number(rec.speed)||9,traits:rec.traits||[]}; }catch(e){} }
-function impThumb(rec){ return rec&&rec.img?el("img",{src:rec.img,alt:"",style:"width:30px;height:30px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:6px"}):""; }
+/* ================= FORGIA: immagine delle creazioni =================
+   Miniatura piccola nel record (rec.img: viaggia con salvataggio, backup e sincronizzazione),
+   originale ridotto in IndexedDB (rec.imgId). Campi solo aggiunti: nessun dato esistente cambia. */
+document.head.appendChild(Object.assign(document.createElement("style"),{id:"fg-css",textContent:".view .forge-switch{height:auto!important;max-height:none!important;overflow:visible!important;padding:4px} .view .forge-switch__item{margin:0;min-height:44px} .fg-cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px} .fg-cat .fg-c{min-height:48px;width:100%;white-space:normal;line-height:1.25} .fg-cat .fg-c.on{outline:2px solid var(--gold2);outline-offset:-2px;color:var(--gold2)} @media (max-width:520px){  .view .forge-actions{gap:8px}  .view .forge-action-card{padding:12px;min-height:0;gap:8px}  .view .forge-action-card__icon,.view .forge-action-card p{display:none}  .view .forge-action-card h2{font-size:15px;margin:0 0 8px}  .fg-mod4{grid-template-columns:repeat(2,1fr)!important}  .fg-mod6{grid-template-columns:repeat(3,1fr)!important} } .fg-mod4>*,.fg-mod6>*{align-self:end;min-width:0}.fg-mod4 input,.fg-mod6 input{width:100%;min-width:0} .fg-img{display:flex;flex-direction:column;gap:8px;margin:12px 0} .fg-tit{font-size:12px;font-weight:700;color:var(--muted,#a8a39a)} .fg-mini{width:128px;height:128px;border-radius:12px;border:1px solid rgba(182,154,98,.35);background:#0d0e11;padding:0;overflow:hidden;color:inherit;display:grid;place-items:center;font-size:12px} .fg-mini:disabled{opacity:.7}.fg-mini img{width:100%;height:100%;object-fit:contain} .fg-az{display:flex;gap:8px;flex-wrap:wrap}.fg-az .btn{min-height:44px} .fg-thumb{width:44px;height:44px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:8px;cursor:zoom-in} .fg-scheda{display:block;max-width:100%;max-height:220px;margin:0 auto 12px;border-radius:12px;cursor:zoom-in} .fg-view{position:fixed;inset:0;z-index:100000;background:rgba(6,7,9,.97)} .fg-scroll{position:absolute;inset:0;overflow:auto;display:flex;touch-action:pan-x pan-y pinch-zoom} .fg-scroll img{margin:auto;max-width:100%;max-height:100%;object-fit:contain;touch-action:manipulation} .fg-view.zoom .fg-scroll img{max-width:none;max-height:none;width:240%;flex:none} .fg-x{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px;width:48px;height:48px;border-radius:12px;border:1px solid rgba(182,154,98,.4);background:#1b1e23;color:#eee;font-size:20px} "}));
+const FIMG=(function(){
+  const ok=u=>typeof u==="string"&&u.length<2000000&&/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(u);
+  const open=()=>new Promise((res,rej)=>{const r=indexedDB.open("mr_forge_img",1);r.onupgradeneeded=()=>r.result.createObjectStore("img");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+  const tx=async(mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction("img",mode),q=fn(t.objectStore("img"));t.oncomplete=()=>{d.close();res(q&&q.result);};t.onerror=t.onabort=()=>{d.close();rej(t.error);};});};
+  const put=(id,u)=>tx("readwrite",s=>s.put(u,id));
+  const get=id=>tx("readonly",s=>s.get(id)).catch(()=>null);
+  const hash=u=>{let a=2166136261,b=5381;for(let i=0;i<u.length;i++){const c=u.charCodeAt(i);a=Math.imul(a^c,16777619)>>>0;b=(Math.imul(b,33)+c)>>>0;}return "f"+a.toString(36)+b.toString(36)+u.length.toString(36);};
+  async function riduci(file,lato,kb){
+    const cv=await loadImageScaledToCanvas(file,lato);
+    for(const tipo of ["image/webp","image/jpeg"]){
+      let q=.88,u=cv.toDataURL(tipo,q);
+      while(u.length*.75>kb*1024&&q>.35){q-=.1;u=cv.toDataURL(tipo,q);}
+      if(u.indexOf("data:"+tipo)===0)return u;
+    }
+    throw new Error("formato");
+  }
+  function view(rec,nome){
+    if(!rec||!rec.img||document.querySelector(".fg-view"))return;
+    const im=el("img",{src:rec.img,alt:nome||"Immagine",draggable:"false"});
+    const chiudi=el("button",{type:"button",class:"fg-x","aria-label":"Chiudi"},"✕");
+    const ov=el("div",{class:"fg-view",role:"dialog","aria-modal":"true","aria-label":nome||"Immagine"},el("div",{class:"fg-scroll"},im),chiudi);
+    if(rec.imgId)get(rec.imgId).then(u=>{if(ok(u))im.src=u;});
+    let t=0;
+    im.addEventListener("click",e=>{e.stopPropagation();const n=Date.now();if(n-t<330){ov.classList.toggle("zoom");t=0;}else t=n;});
+    const via=()=>{ov.remove();removeEventListener("keydown",esc,true);};ov._via=via;
+    const fine=()=>{if(history.state&&history.state.fg)history.back();else via();};
+    const esc=e=>{if(e.key==="Escape"){e.stopPropagation();fine();}};
+    ov.addEventListener("click",fine);
+    try{history.pushState({rollone:true,view:STATE.view,fg:1},"",location.href);}catch(e){}
+    addEventListener("keydown",esc,true);
+    document.body.append(ov);chiudi.focus();
+  }
+  function campo(rec){
+    let img=(rec&&rec.img)||null,id=(rec&&rec.imgId)||null,grande=null,occupato=false;
+    const mini=el("button",{type:"button",class:"fg-mini","aria-label":"Anteprima dell'immagine"});
+    const carica=el("button",{type:"button",class:"btn ghost sm"});
+    const togli=el("button",{type:"button",class:"btn ghost sm"},"Rimuovi");
+    const file=el("input",{type:"file",accept:"image/png,image/jpeg,image/webp",style:"display:none"});
+    const stato=el("small",{class:"muted"});
+    const disegna=()=>{
+      mini.innerHTML="";
+      if(img)mini.append(el("img",{src:img,alt:""}));else mini.append(el("span",{},"Nessuna immagine"));
+      mini.disabled=!img;carica.textContent=img?"Sostituisci immagine":"Carica immagine";togli.style.display=img?"":"none";
+      stato.textContent=occupato?"Preparo l'immagine…":img?"Tocca l'immagine per ingrandirla. Ricorda di salvare.":"Facoltativa: PNG, JPG o WebP. L'immagine grande resta su questo dispositivo; nel backup va la miniatura.";
+    };
+    mini.onclick=()=>view({img,imgId:grande?null:id},"Anteprima");
+    mini.addEventListener("click",()=>{const v=document.querySelector(".fg-view img");if(v&&grande)v.src=grande;});
+    carica.onclick=()=>file.click();
+    togli.onclick=()=>{img=id=grande=null;disegna();};
+    file.onchange=async()=>{
+      const f=file.files[0];file.value="";if(!f)return;
+      if(!/^image\/(png|jpeg|webp)$/.test(f.type)||f.size>20*1024*1024){toast("Scegli un'immagine PNG, JPG o WebP sotto i 20 MB");return;}
+      occupato=true;disegna();
+      try{const g=await riduci(f,1024,250),m=await riduci(f,256,12);grande=g;img=m;id=hash(g);}
+      catch(e){toast("Non riesco a leggere questa immagine");}
+      occupato=false;disegna();
+    };
+    disegna();
+    const node=el("div",{class:"fg-img"},el("span",{class:"fg-tit"},"Illustrazione"),mini,el("div",{class:"fg-az"},carica,togli),stato,file);
+    return {node,read:()=>{
+      if(occupato){toast("Un momento, sto preparando l'immagine");return null;}
+      if(grande&&id)put(id,grande).catch(()=>toast("Spazio insufficiente: tengo solo la miniatura"));
+      return img?(id?{img,imgId:id}:{img}):{};
+    }};
+  }
+  return {ok,put,get,hash,view,campo};
+})();
+function impThumb(rec){ return rec&&rec.img?el("img",{src:rec.img,alt:"Anteprima",class:"fg-thumb",onclick:e=>{e.stopPropagation();e.preventDefault();FIMG.view(rec,rec.name||rec.n||"");}}):""; }
 function impBigImg(src){ return el("img",{src,alt:"",style:"display:block;width:100%;max-width:320px;border-radius:10px;margin:8px auto;border:1px solid #7a5a1a"}); }
 /* Lettura locale senza IA: riconosce il tipo da parole chiave e ricava i campi con espressioni regolari. */
 function impHeuristic(text,force){
@@ -24646,6 +24717,7 @@ function initNavHistory(){
   if(NAV_HISTORY_READY) return; NAV_HISTORY_READY=true;
   try{ history.replaceState({rollone:true,view:STATE.view||"home"},"",location.href); }catch(e){}
   window.addEventListener("popstate",(ev)=>{
+    const fgv=document.querySelector(".fg-view"); if(fgv){fgv._via();return;}
     const modalRoot=$("#modalRoot");
     const modalOpen=!!(modalRoot && modalRoot.innerHTML.trim());
     if(modalOpen){
@@ -27887,7 +27959,8 @@ function openArchivePicker(c){
 /* =========================================================================
    VISTA: FORGIA, crea oggetti e mostri custom
    ========================================================================= */
-let FORGE_TAB="Bottega";
+let FORGE_TAB=null;
+const forgeVai=()=>setTimeout(()=>{const c=document.querySelector(".fg-modulo");if(c)c.scrollIntoView({block:"start"});},60);
 /* ---- Modifica universale delle creazioni della Forgia (2026-09-24, richiesta esplicita) ----
    Prima ogni creazione (tranne gli oggetti, che si potevano già sovrascrivere per nome) restava
    fissa per sempre una volta forgiata: per cambiare anche un solo dettaglio bisognava cancellarla
@@ -28002,10 +28075,10 @@ function viewForge(){
   wrap.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"},
     el("h2",{style:"color:var(--gold2)"},"⚒ La Forgia"),
     el("span",{class:"muted"},"Crea armi, armature, artefatti, oggetti, incantesimi, talenti e mostri. Tutto finisce nell'archivio, ed è sempre modificabile in seguito.")));
-  const tabbar=el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"});
+  const tabbar=el("div",{class:"fg-cat",role:"group","aria-label":"Che cosa crei"});
   ["Bottega","Arma","Armatura","Artefatto/Oggetto","Incantesimo","Talento","Mostro/Boss","Sottoclasse","Classe","Importa PDF"].forEach(t=>{
-    tabbar.append(el("button",{class:"tabbtn"+(FORGE_TAB===t?" active":""),
-      onclick:()=>{FORGE_TAB=t;FORGE_EDIT=null;render();}},t));
+    tabbar.append(el("button",{type:"button",class:"btn ghost fg-c"+(FORGE_TAB===t?" on":""),"aria-pressed":FORGE_TAB===t?"true":"false",
+      onclick:()=>{FORGE_TAB=t;FORGE_EDIT=null;render();forgeVai();}},t));
   });
   const _isC=FORGE_TAB==="Mostro/Boss";
   const _sw=el("div",{class:"forge-switch"},
@@ -28014,14 +28087,15 @@ function viewForge(){
   const _acts=el("div",{class:"forge-actions"},
     el("article",{class:"forge-action-card"},el("span",{class:"forge-action-card__icon"},"✦"),el("h2",{},"Crea da zero"),
       el("p",{},"Definisci ogni dettaglio e crea un contenuto unico."),
-      el("button",{type:"button",class:"btn-primary",onclick:()=>{FORGE_TAB=_isC?"Mostro/Boss":"Artefatto/Oggetto";FORGE_EDIT=null;render();window.scrollTo(0,0);}},_isC?"＋ Nuova creatura":"＋ Nuovo oggetto")),
+      el("button",{type:"button",class:"btn-primary",onclick:()=>{FORGE_TAB=_isC?"Mostro/Boss":"Artefatto/Oggetto";FORGE_EDIT=null;render();forgeVai();}},_isC?"＋ Nuova creatura":"＋ Nuovo oggetto")),
     el("article",{class:"forge-action-card"},el("span",{class:"forge-action-card__icon"},"◈"),el("h2",{},"Parti da modello"),
       el("p",{},"Usa un contenuto esistente come base e personalizzalo."),
       el("button",{type:"button",class:"btn-secondary",onclick:()=>{ const t=document.querySelector(".forge-projects-title"); if(t)t.scrollIntoView({behavior:"smooth"}); else {FORGE_TAB="Bottega";render();} }},"Sfoglia modelli")));
   wrap.append(_sw,_acts);
   wrap.append(tabbar);
-  const card=el("div",{class:"card"});
-  if(FORGE_TAB==="Bottega")card.append(forgeCraft());
+  const card=el("div",{class:"card fg-modulo",style:FORGE_TAB?"scroll-margin-top:70px":"display:none"});
+  if(!FORGE_TAB){}
+  else if(FORGE_TAB==="Bottega")card.append(forgeCraft());
   else if(FORGE_TAB==="Arma")card.append(forgeWeapon());
   else if(FORGE_TAB==="Armatura")card.append(forgeArmor());
   else if(FORGE_TAB==="Artefatto/Oggetto")card.append(forgeItem());
@@ -28045,9 +28119,9 @@ function modsFieldset(existing){
   const m=Object.assign({ac:0,for:0,des:0,cos:0,int:0,sag:0,car:0,hpMax:0,initiative:0,speed:0},existing||{});
   const inp={};
   const mk=(k,ph)=>{ inp[k]=el("input",{type:"number",value:String(m[k]||0),placeholder:ph||"0"}); return inp[k]; };
-  const row1=el("div",{style:"display:grid;grid-template-columns:repeat(4,1fr);gap:6px"},
+  const row1=el("div",{class:"fg-mod4",style:"display:grid;grid-template-columns:repeat(4,1fr);gap:6px"},
     fld("CA",mk("ac")),fld("PF max",mk("hpMax")),fld("Iniziativa",mk("initiative")),fld("Velocità (m)",mk("speed")));
-  const row2=el("div",{style:"display:grid;grid-template-columns:repeat(6,1fr);gap:6px"},
+  const row2=el("div",{class:"fg-mod6",style:"display:grid;grid-template-columns:repeat(6,1fr);gap:6px"},
     ...ABIL.map(a=>fld(a.name.slice(0,3),mk(a.k))));
   const wrap=el("div",{style:"margin-top:6px"},
     el("div",{class:"muted",style:"font-size:12px;margin-bottom:4px"},"Modificatori automatici quando l'oggetto è equipaggiato (0 = nessun effetto su quel valore):"),
@@ -28089,10 +28163,12 @@ function forgeWeapon(){
     fld("Proprietà",props),
     el("div",{class:"twocol"},fld("Rarità",rarity),el("label",{class:"fld"},el("span",{},"Sintonia"),el("span",{},attune," Richiede sintonia"))),
     fld("Effetti magici / abilità",effects), dp.node, mods.node);
+  const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("button",{class:"btn",onclick:()=>{
     if(!name.value.trim()){toast("Inserisci un nome");return;}
     if(rarity.value==="Divino" && !dp.validate()) return;
-    saveForgeItem({name:name.value.trim(),kind:"Arma",cat:"Arma",dmg:dmg.value.trim(),type:type.value,
+    const _i=imm.read(); if(!_i)return;
+    saveForgeItem({..._i,name:name.value.trim(),kind:"Arma",cat:"Arma",dmg:dmg.value.trim(),type:type.value,
       weaponCat:cat.value,props:props.value.trim(),rarity:rarity.value,attune:attune.checked,
       effects:effects.value.trim(),d:effects.value.trim()||`${cat.value} · ${dmg.value} ${type.value}. ${props.value}`,
       mods:mods.read()}, editing?FORGE_EDIT.index:undefined);
@@ -28120,10 +28196,12 @@ function forgeArmor(){
     el("div",{class:"twocol"},fld("Tipo",atype),fld("Cap Destrezza (99 = illimitato)",dexCap)),
     el("div",{class:"twocol"},fld("Forza richiesta (0 = nessuna)",str),fld("Rarità",rarity)),
     fld("Effetti magici / abilità",effects), dp.node, mods.node);
+  const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("button",{class:"btn",onclick:()=>{
     if(!name.value.trim()){toast("Inserisci un nome");return;}
     if(rarity.value==="Divino" && !dp.validate()) return;
-    saveForgeItem({name:name.value.trim(),kind:"Armatura",cat:"Armatura",ac:parseInt(base.value)||10,
+    const _i=imm.read(); if(!_i)return;
+    saveForgeItem({..._i,name:name.value.trim(),kind:"Armatura",cat:"Armatura",ac:parseInt(base.value)||10,
       armorType:atype.value,dexCap:parseInt(dexCap.value)||99,strReq:parseInt(str.value)||0,
       rarity:rarity.value,effects:effects.value.trim(),
       d:`Armatura ${atype.value} · CA base ${base.value}. ${effects.value}`,
@@ -28151,10 +28229,12 @@ function forgeItem(){
     el("div",{class:"twocol"},fld("Categoria",catSel),fld("Rarità",rarity)),
     el("div",{class:"twocol"},el("label",{class:"fld"},el("span",{},"Sintonia"),el("span",{},attune," Richiede sintonia")),fld("Cariche (opz.)",charges)),
     fld("Poteri / effetti / abilità",effects), dp.node, mods.node);
+  const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("button",{class:"btn",onclick:()=>{
     if(!name.value.trim()){toast("Inserisci un nome");return;}
     if(rarity.value==="Divino" && !dp.validate()) return;
-    saveForgeItem({name:name.value.trim(),kind:catSel.value,cat:catSel.value,rarity:rarity.value,
+    const _i=imm.read(); if(!_i)return;
+    saveForgeItem({..._i,name:name.value.trim(),kind:catSel.value,cat:catSel.value,rarity:rarity.value,
       attune:attune.checked,charges:charges.value.trim(),effects:effects.value.trim(),
       d:(charges.value?charges.value+". ":"")+effects.value.trim(),
       mods:mods.read()}, editing?FORGE_EDIT.index:undefined);
@@ -28179,10 +28259,12 @@ function forgeSpell(){
     el("div",{class:"twocol"},fld("Scuola",sc),fld("Tempo di lancio",cast)),
     el("div",{class:"twocol"},fld("Gittata",range),fld("Componenti",comp)),
     fld("Durata",dur),fld("Descrizione",d));
+  const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("button",{class:"btn",onclick:()=>{
     if(!n.value.trim()){toast("Inserisci un nome");return;}
     const rec={n:n.value.trim(),lv:parseInt(lv.value),sc:sc.value,cast:cast.value,
       range:range.value,comp:comp.value,dur:dur.value,d:d.value.trim(),_forge:true};
+    const _i=imm.read(); if(!_i)return; Object.assign(rec,_i);
     if(editing)STATE.customSpells[FORGE_EDIT.index]=rec; else STATE.customSpells.push(rec);
     FORGE_EDIT=null; save();toast(editing?"Incantesimo aggiornato":"Incantesimo forgiato");render();
   }},editing?"💾 Salva modifiche":"⚒ Forgia l'incantesimo"));
@@ -28218,6 +28300,7 @@ function forgeFeat(){
   Object.keys(SKILLS).forEach(s=>{ const cb=el("input",{type:"checkbox",checked:editing&&editing.skills&&editing.skills.includes(s)}); skillBoxes[s]=cb;
     skillRow.append(el("label",{style:"display:flex;align-items:center;gap:4px;font-size:12px"},cb,s)); });
   box.append(fld("Competenze extra nelle abilità",skillRow));
+  const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("button",{class:"btn",onclick:()=>{
     if(!name.value.trim()){toast("Inserisci un nome");return;}
     const asi={}; if(asi1.value)asi[asi1.value]=(asi[asi1.value]||0)+1; if(asi2.value&&asi2.value!==asi1.value)asi[asi2.value]=(asi[asi2.value]||0)+1;
@@ -28225,6 +28308,7 @@ function forgeFeat(){
     const rec={name:name.value.trim(),cat:"Homebrew",prereq:prereq.value.trim(),desc:desc.value.trim(),
       asi:Object.keys(asi).length?asi:null, save:saveSel.value||null, skills:skills.length?skills:null,
       src:"Forgia",_forge:true};
+    const _i=imm.read(); if(!_i)return; Object.assign(rec,_i);
     STATE.customFeats=STATE.customFeats||[];
     if(editing)STATE.customFeats[FORGE_EDIT.index]=rec; else STATE.customFeats.push(rec);
     FORGE_EDIT=null; save();toast((editing?"Talento aggiornato: ":"Talento forgiato: ")+rec.name);render();
@@ -28260,6 +28344,7 @@ function forgeMonster(){
     el("label",{class:"fld"},el("span",{},"Caratteristiche"),abilRow),
     el("div",{class:"twocol"},fld("Abilità",skills),fld("Sensi",senses)),
     fld("Tratti",traits),fld("Azioni",actions),fld("Azioni Leggendarie",legend));
+  const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("button",{class:"btn",onclick:()=>{
     if(!n.value.trim()){toast("Inserisci un nome");return;}
     const parseLines=(t,withName)=>t.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{
@@ -28271,6 +28356,7 @@ function forgeMonster(){
       skills:skills.value,senses:senses.value,
       traits:parseLines(traits.value,true),actions:parseLines(actions.value,true),
       legendary:legend.value.trim()?parseLines(legend.value,true):null,_forge:true};
+    const _i=imm.read(); if(!_i)return; Object.assign(m,_i);
     if(editing)STATE.customMonsters[FORGE_EDIT.index]=m; else STATE.customMonsters.push(m);
     FORGE_EDIT=null; save();toast((editing?"Mostro aggiornato: ":"Mostro forgiato: ")+m.n);render();
   }},editing?"💾 Salva modifiche":"⚒ Forgia il mostro"));
@@ -28309,11 +28395,13 @@ function forgeSubclass(){
       FORGE_SUB_FEATS.push({lvl:parseInt(lv.value)||3,name:fn.value.trim(),desc:fd.value.trim()});
       FORGE_SUB_FEATS.sort((a,b)=>a.lvl-b.lvl); fn.value="";fd.value="";draw();
     }},"＋ Aggiungi privilegio"));
+  const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("div",{style:"margin-top:16px"},
     el("button",{class:"btn",onclick:()=>{
       if(!name.value.trim()){toast("Inserisci un nome");return;}
       if(!FORGE_SUB_FEATS.length){toast("Aggiungi almeno un privilegio");return;}
       const rec={name:name.value.trim(),cls:clsSel.value,feats:[...FORGE_SUB_FEATS],_forge:true};
+    const _i=imm.read(); if(!_i)return; Object.assign(rec,_i);
       if(editing)STATE.customSubclasses[FORGE_EDIT.index]=rec; else STATE.customSubclasses.push(rec);
       FORGE_SUB_FEATS=[]; FORGE_EDIT=null; save(); toast((editing?"Sottoclasse aggiornata: ":"Sottoclasse forgiata: ")+rec.name); render();
     }},editing?"💾 Salva modifiche":"⚒ Forgia la sottoclasse")));
@@ -28424,6 +28512,7 @@ function forgeClass(){
   const gCons=el("textarea",{rows:"2",placeholder:"Consiglio per un nuovo giocatore",value:g.consiglio||""});
   box.append(fld("Ruolo in party",gRuolo),fld("Stile di gioco",gStile),fld("Punti di forza",gForze),fld("Difficoltà",gDiff),fld("Consiglio",gCons));
 
+  const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("div",{style:"margin-top:16px"},
     el("button",{class:"btn",onclick:()=>{
       const nm=name.value.trim();
@@ -28452,6 +28541,7 @@ function forgeClass(){
         guide:{ruolo:gRuolo.value.trim()||"Classe homebrew creata in Forgia.",
           car:(primary.length?primary.map(k=>ABIL.find(a=>a.k===k).name).join("/"):""),
           stile:gStile.value.trim(), forze:gForze.value.trim(), difficolta:gDiff.value.trim(), consiglio:gCons.value.trim()}};
+    const _i=imm.read(); if(!_i)return; Object.assign(rec,_i);
       STATE.customClasses=STATE.customClasses||[];
       if(editing){
         // Se il nome è cambiato, ripulisce i registri globali della vecchia classe prima di
@@ -28482,6 +28572,8 @@ function applyCustomClassRecord(rec){
   if(typeof HOMEBREW_CLASSES!=="undefined" && !HOMEBREW_CLASSES.includes(rec.name)) HOMEBREW_CLASSES.push(rec.name);
   if(typeof HOMEBREW_CONCEPT!=="undefined") HOMEBREW_CONCEPT[rec.name]=rec.concept||"Creazione originale da Forgia";
 }
+(function(){const agg=r=>{if(!r||!r.img)return;const b=document.querySelector("#modalRoot .modal");if(!b||b.querySelector(".fg-scheda"))return;const h=b.querySelector(".modal-head");const im=el("img",{src:r.img,alt:r.n||r.name||"",class:"fg-scheda",onclick:()=>FIMG.view(r,r.n||r.name)});if(h)h.after(im);else b.prepend(im);if(r.imgId)FIMG.get(r.imgId).then(u=>{if(FIMG.ok(u))im.src=u;});};
+setTimeout(()=>{const c=showSpell;showSpell=function(sp){const x=c.apply(this,arguments);agg(sp);return x;};},0);})();
 function saveForgeItem(item,editIndex){
   // editIndex esplicito (modifica da "📚 Le tue creazioni"): sovrascrive quella precisa voce anche
   // se il nome è stato cambiato. Senza editIndex resta il comportamento storico (sovrascrivi se
@@ -28509,8 +28601,9 @@ function forgeFileSlug(name){
     .replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").toLowerCase().slice(0,60);
   return base||"creazione";
 }
-function exportForgeCreation(type,data){
+async function exportForgeCreation(type,data){
   const payload={_app:"Mythrender",_v:1,_forgeType:type,exported:new Date().toISOString(),data};
+  if(data.imgId){const g=await FIMG.get(data.imgId);if(FIMG.ok(g))payload.imgFull=g;}
   const bytes=new TextEncoder().encode(JSON.stringify(payload,null,2));
   const name=data.name||data.n||"creazione";
   saveBytesChoosingLocation(bytes,`forgia-${FORGE_TYPE_LABEL[type]||type}-${forgeFileSlug(name)}.json`,
@@ -28535,6 +28628,9 @@ function importForgeCreation(file){
     if(!type || !data || typeof data!=="object" || Array.isArray(data)){
       toast("File non valido: non sembra una creazione esportata dalla Forgia."); return;
     }
+    if(data.img&&!FIMG.ok(data.img))delete data.img;
+    delete data.imgId;
+    if(data.img&&FIMG.ok(payload.imgFull)){data.imgId=FIMG.hash(payload.imgFull);FIMG.put(data.imgId,payload.imgFull).catch(()=>{});}
     if(type==="item"){
       STATE.customItems=STATE.customItems||[]; forgeAvoidNameClash(STATE.customItems,"name",data);
       STATE.customItems.push(data);
@@ -37844,7 +37940,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.185.1";
+var ROLLONE_CONTENT_VERSION = "1.186.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
