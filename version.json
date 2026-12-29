@@ -1,11 +1,11 @@
 {
-  "version": "1.184.0",
+  "version": "1.184.1",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "d697991a8ed23e4d1e0596d7097d0ab91aefe752280e59eeb6345671a2a0e22f",
+  "sha256": "264a0d056f40e4859473eb83506ed8a427d9f7d4246b8128fa6bbe89397f254c",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.184.0: risolto il blocco dello scorrimento nell'equipaggiamento della Compagnia. «Ottimizza» per ogni compagno e per tutta la Compagnia, schieramento fino a otto, attacchi, animazioni e suoni legati all'arma impugnata. Il minigioco ora si chiama «Il richiamo dell'abisso». Salvataggi invariati."
+    "notice": "Novità 1.184.1: la raccolta automatica rende molto meno e matura per 8 ore al massimo, così il guadagno vero torna dal giocare. Con sette o otto in campo i nemici dal piano 4 sono un po' più forti. Salvataggi invariati."
   },
-  "size": 5564818
+  "size": 5565039
 }
