@@ -7528,7 +7528,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.186.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.187.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -15168,7 +15168,8 @@ const FIMG=(function(){
     return {node,read:()=>{
       if(occupato){toast("Un momento, sto preparando l'immagine");return null;}
       if(grande&&id)put(id,grande).catch(()=>toast("Spazio insufficiente: tengo solo la miniatura"));
-      return img?(id?{img,imgId:id}:{img}):{};
+      const tieni={}; if(rec&&rec.basedOn)tieni.basedOn=rec.basedOn; if(rec&&rec.pubKey)tieni.pubKey=rec.pubKey;
+      return Object.assign(tieni,img?(id?{img,imgId:id}:{img}):{});
     }};
   }
   return {ok,put,get,hash,view,campo};
@@ -28107,7 +28108,7 @@ function viewForge(){
   else card.append(forgeMonster());
   wrap.append(card);
   // elenco creazioni
-  if(FORGE_TAB!=="Bottega"){ wrap.append(el("h2",{class:"forge-projects-title",style:"margin-top:22px"},"I tuoi progetti")); wrap.append(forgeLibrary()); }
+  if(FORGE_TAB!=="Bottega"){ wrap.append(el("h2",{class:"forge-projects-title",style:"margin-top:22px"},"I tuoi progetti")); wrap.append(mrForgeLib()); }
   return wrap;
 }
 /* Campi dei modificatori strutturati applicati automaticamente quando l'oggetto è equipaggiato
@@ -28833,6 +28834,19 @@ function forgeImportPdf(){
   box.append(el("div",{class:"twocol"},fld("File PDF",file),
     el("label",{class:"fld"},el("span",{},"Bilanciamento"),el("span",{},adapt," Adatta automaticamente alle regole dell'app"))),
     go, status, results);
+  return box;
+}
+let FORGE_PUB=false, FORGE_OPEN=null;
+try{ const _f=new URLSearchParams(location.search).get("forgia"); if(_f&&/^[0-9a-f-]{36}$/.test(_f)){ FORGE_PUB=true; FORGE_OPEN=_f; setTimeout(()=>go("forge"),1500); } }catch(e){}
+function mrForgeLib(){
+  const sw=(t,v)=>el("button",{type:"button",class:"btn ghost fg-c"+(FORGE_PUB===v?" on":""),"aria-pressed":FORGE_PUB===v?"true":"false",onclick:()=>{FORGE_PUB=v;render();}},t);
+  const box=el("div",{},el("div",{class:"fg-cat",role:"group","aria-label":"Creazioni",style:"margin:14px 0"},sw("Le mie",false),sw("Pubbliche",true)));
+  if(!FORGE_PUB){ box.append(forgeLibrary()); return box; }
+  const host=el("div",{class:"card"}); box.append(host);
+  const ctx={el,sb:mpClient,uid:()=>MP_USER_ID,STATE,save,toast,modal,closeModal,view:FIMG.view,staff:()=>!!MR_STAFF.role,open:FORGE_OPEN,aperto:()=>{FORGE_OPEN=null;},
+    importa:(t,d)=>importForgeCreation(new File([JSON.stringify({_app:"Mythrender",_v:1,_forgeType:t,data:d})],"forgia.json",{type:"application/json"}))};
+  const monta=()=>MR_MODULES.mount("forgia",host,ctx);
+  if(!monta()){ host.append(el("p",{class:"muted"},"Scarico la Forgia pubblica… Serve la rete la prima volta.")); MR_MODULES.check(true); MR_MODULES.whenReady("forgia").then(()=>{ if(host.isConnected){ host.innerHTML=""; monta(); } }); }
   return box;
 }
 function forgeLibrary(){
@@ -37940,7 +37954,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.186.0";
+var ROLLONE_CONTENT_VERSION = "1.187.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
