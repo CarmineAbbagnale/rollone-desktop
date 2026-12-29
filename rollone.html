@@ -7528,7 +7528,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.187.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.188.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -27823,91 +27823,76 @@ function mrCarryInfo(c){
   const str=(c.scores&&c.scores.for)||10; const cap=Math.max(0,Number(str)||10)*7.5;
   return {tot:Math.round(tot*10)/10, cap:cap, unk:unk, str:Number(str)||10};
 }
+document.head.appendChild(Object.assign(document.createElement("style"),{id:"inv-css",textContent:".inv .section-title .btn{min-height:44px}.inv-monete{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 12px}@media(max-width:520px){.inv-monete{grid-template-columns:repeat(2,minmax(0,1fr))}}.inv-moneta{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);margin:0}.inv-moneta input{width:100%;min-width:0;min-height:44px;font-size:18px;font-weight:700;text-align:right;box-sizing:border-box}.inv-carico{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:14px}.inv-carico small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}.inv-barra{height:6px;border-radius:3px;background:var(--line);margin:6px 0;overflow:hidden}.inv-barra i{display:block;height:100%;background:var(--gold)}.inv-carico.troppo{border-color:#D9623A}.inv-carico.troppo .inv-barra i{background:#D9623A}.inv-cat{font-family:Cinzel,serif;font-size:14px;color:var(--gold2);margin:14px 0 6px}.inv-riga{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:6px}.inv-riga.su{border-color:var(--gold)}.inv .inv-nome{flex:1 1 180px;min-width:0;min-height:44px;text-align:left;background:none;border:0;box-shadow:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer;padding:2px 4px;overflow-wrap:anywhere}.inv-nome span,.inv-nome small{display:block}.inv-nome small{font-weight:400;font-size:12.5px;color:var(--muted)}.inv-azioni{display:flex;gap:8px;margin-left:auto;align-items:center}.inv .inv-riga .inv-usa{min-height:44px!important}.inv-qta{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px}.inv .inv-qta button{width:44px;height:44px;background:none;border:0;box-shadow:none;color:var(--ink);font-size:20px;cursor:pointer;padding:0}.inv-qta output{min-width:28px;text-align:center;font-weight:700}.inv-det{flex-basis:100%;border-top:1px solid var(--line);padding:10px 4px 2px;font-size:14px;line-height:1.5}.inv-det[hidden]{display:none}.inv-det .pill{margin-right:6px}"}));
+const INV_APERTI=new Set();
 function inventorySection(c){
-  const card=el("div",{class:"card"});
-  card.append(el("div",{class:"section-title"},"🎒 Inventario & Equipaggiamento",el("span",{class:"ln"}),
-    el("button",{class:"btn ghost sm",onclick:()=>openArchivePicker(c)},"＋ Aggiungi dall'archivio")));
-  card.append(el("p",{class:"muted",style:"font-size:12px;margin-top:0"},"Seleziona un oggetto per vedere danni, effetti e proprietà. Spunta ⚔/🛡 per equipaggiarlo."));
+  const card=el("div",{class:"card inv"});
+  card.append(el("div",{class:"section-title"},"Inventario",el("span",{class:"ln"}),
+    el("button",{class:"btn sm",onclick:()=>openArchivePicker(c)},"＋ Aggiungi")));
 
-  // monete (tutte le denominazioni ufficiali: platino, oro, argento, rame) — sempre visibili,
-  // anche a inventario vuoto (prima erano generate più sotto, quindi sparivano in quel caso).
-  card.append(el("div",{class:"section-title",style:"font-size:14px;margin-top:6px"},"Monete",el("span",{class:"ln"})));
-  const coinRow=el("div",{style:"display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px"});
-  const coinField=(label,key)=>{
-    const inp=el("input",{type:"number",value:String(c[key]||0),style:"width:90px",min:"0",
-      onchange:e=>{c[key]=Math.max(0,parseInt(e.target.value)||0);save();}});
-    return el("div",{style:"display:flex;flex-direction:column;gap:3px"},
-      el("span",{class:"muted",style:"font-size:12px"},label),inp);
-  };
-  coinRow.append(
-    coinField("Platino (mp)","coinsPlat"),
-    coinField("Oro (mo)","gold"),
-    coinField("Argento (ma)","coinsSilver"),
-    coinField("Rame (mr)","coinsCopper"));
-  card.append(coinRow);
-  try{ const ci=mrCarryInfo(c); const over=ci.tot>ci.cap;
-    card.append(el("div",{role:"status",style:"margin:0 0 10px;font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid "+(over?"#c9722d":"var(--line)")},
-      "Carico: ",el("b",{},String(ci.tot).replace(".",",")+" kg")," su "+String(ci.cap).replace(".",",")+" kg (Forza "+ci.str+" x 7,5)"+(over?" · oltre la capacità di carico: valuta le regole di ingombro del tavolo":"")+(ci.unk?" · "+ci.unk+" oggetti senza peso noto non contati":"")+" · monete incluse (100 = 1 kg circa)")); }catch(_e){}
+  const borsa=el("div",{class:"inv-monete",role:"group","aria-label":"Monete"});
+  [["mp","Platino","coinsPlat"],["mo","Oro","gold"],["ma","Argento","coinsSilver"],["mr","Rame","coinsCopper"]].forEach(([sigla,nome,key])=>{
+    borsa.append(el("label",{class:"inv-moneta "+sigla},el("span",{},el("b",{},sigla.toUpperCase())," "+nome),
+      el("input",{type:"number",inputmode:"numeric",min:"0",value:String(c[key]||0),"aria-label":nome+" ("+sigla+")",
+        onchange:e=>{c[key]=Math.max(0,parseInt(e.target.value)||0);save();refreshSheet();}})));
+  });
+  card.append(borsa);
+  try{ const ci=mrCarryInfo(c); const over=ci.tot>ci.cap, kg=n=>String(n).replace(".",",");
+    card.append(el("div",{class:"inv-carico"+(over?" troppo":""),role:"status"},
+      el("div",{},"Carico ",el("b",{},kg(ci.tot)+" kg")," su "+kg(ci.cap)+" kg"+(over?" · oltre la capacità":"")),
+      el("div",{class:"inv-barra","aria-hidden":"true"},el("i",{style:"width:"+Math.min(100,ci.cap?100*ci.tot/ci.cap:0)+"%"})),
+      el("small",{},"Forza "+ci.str+" x 7,5 · monete incluse (100 = 1 kg circa)"+(ci.unk?" · "+ci.unk+" oggetti senza peso noto non contati":"")+(over?" · valuta le regole di ingombro del tavolo":"")))); }catch(_e){}
 
   if(!(c.inventory||[]).length){
-    card.append(el("div",{class:"emptybox",style:"padding:24px"},"Inventario vuoto. Aggiungi armi, armature, artefatti e oggetti dall'archivio."));
+    card.append(el("div",{class:"emptybox",style:"padding:24px"},"Inventario vuoto. Tocca «Aggiungi» per scegliere armi, armature, artefatti e oggetti."));
     return card;
   }
-  // raggruppa per categoria
-  const layout=el("div",{class:"twocol"});
-  const listCol=el("div",{});
-  const detailCol=el("div",{class:"card",style:"background:var(--navhover);align-self:start;position:sticky;top:70px"});
-  detailCol.append(el("div",{class:"muted"},"Seleziona un oggetto per i dettagli."));
-  const showDetail=(it)=>{
+  const dettaglio=it=>{
     const arch=findItem(it.name)||it;
-    detailCol.innerHTML="";
-    detailCol.append(el("h3",{style:"color:var(--gold2)"},arch.name),
-      el("div",{style:"margin:6px 0"},el("span",{class:"pill"},arch.cat),
-        arch.rarity?el("span",{class:"pill",style:"margin-left:6px"},arch.rarity):"",
-        arch.attune?el("span",{class:"pill",style:"margin-left:6px"},"Sintonia"):"",
-        arch._homebrew?el("span",{class:"pill",style:"margin-left:6px;opacity:.75"},"🌿 Homebrew"):""));
-    if(arch.dmg)detailCol.append(el("p",{},el("b",{},"Danni: "),`${arch.dmg} ${arch.type||""}`));
-    if(arch.props)detailCol.append(el("p",{},el("b",{},"Proprietà: "),arch.props));
-    if(arch.mastery)detailCol.append(el("p",{},el("b",{},"Maestria: "),el("span",{style:"cursor:pointer;color:var(--gold2)",onclick:()=>modal("Maestria: "+arch.mastery,el("p",{style:"line-height:1.5"},WEAPON_MASTERY[arch.mastery]||""))},arch.mastery)));
-    if(arch.ac)detailCol.append(el("p",{},el("b",{},"CA base: "),arch.ac));
-    if(arch.effects)detailCol.append(el("p",{},el("b",{},"Effetti: "),arch.effects));
-    if(arch.d)detailCol.append(el("p",{style:"margin-top:8px"},arch.d));
-    const acts=el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"});
-    if(arch.cat==="Arma"||arch.cat==="Armatura"){
-      acts.append(el("button",{class:"btn ghost sm",onclick:()=>{toggleEquip(c,it);}},
-        it.equipped?"Rimuovi equip.":(arch.cat==="Arma"?"⚔ Equipaggia":"🛡 Equipaggia")));
-    }
-    acts.append(el("button",{class:"btn red sm",onclick:()=>{
-      c.inventory=c.inventory.filter(x=>x!==it);save();refreshSheet();}},"Rimuovi"));
-    detailCol.append(acts);
+    const d=el("div",{class:"inv-det"});
+    d.append(el("div",{},el("span",{class:"pill"},arch.cat),
+      arch.rarity?el("span",{class:"pill"},arch.rarity):"",
+      arch.attune?el("span",{class:"pill"},"Sintonia"):"",
+      arch._homebrew?el("span",{class:"pill"},"Homebrew"):""));
+    if(arch.dmg)d.append(el("p",{},el("b",{},"Danni: "),`${arch.dmg} ${arch.type||""}`));
+    if(arch.props)d.append(el("p",{},el("b",{},"Proprietà: "),arch.props));
+    if(arch.mastery)d.append(el("p",{},el("b",{},"Maestria: "),el("button",{type:"button",class:"btn ghost sm",onclick:()=>modal("Maestria: "+arch.mastery,el("p",{style:"line-height:1.5"},WEAPON_MASTERY[arch.mastery]||""))},arch.mastery)));
+    if(arch.ac)d.append(el("p",{},el("b",{},"CA base: "),arch.ac));
+    if(arch.effects)d.append(el("p",{},el("b",{},"Effetti: "),arch.effects));
+    if(arch.d)d.append(el("p",{},arch.d));
+    d.append(el("button",{type:"button",class:"btn red sm",onclick:()=>togli(it)},"Rimuovi dall'inventario"));
+    return d;
   };
-  ITEM_CATS.forEach(cat=>{
-    // BUG FIX (2026-09-01): dentro ogni categoria gli oggetti restavano
-    // nell'ordine in cui erano stati aggiunti all'inventario, non alfabetico.
+  const togli=it=>confirmModal("Rimuovere l'oggetto?","«"+it.name+"» viene tolto dall'inventario.",()=>{
+    c.inventory=c.inventory.filter(x=>x!==it);
+    if(it.equipped&&it.cat==="Arma")c.weapons=(c.weapons||[]).filter(n=>n!==it.name);
+    if(it.equipped&&it.cat==="Armatura"&&ARMOR[it.name]&&c.armor===it.name)c.armor="Nessuna";
+    save();refreshSheet();},"Rimuovi");
+  const cats=[...ITEM_CATS];(c.inventory||[]).forEach(i=>{if(!cats.includes(i.cat))cats.push(i.cat);});
+  cats.forEach(cat=>{
     const items=(c.inventory||[]).filter(i=>i.cat===cat).slice().sort((a,b)=>a.name.localeCompare(b.name,"it"));
     if(!items.length)return;
-    listCol.append(el("div",{class:"section-title",style:"font-size:14px;margin-top:6px"},cat+" ("+items.length+")",el("span",{class:"ln"})));
+    card.append(el("div",{class:"inv-cat"},(cat||"Altro")+" ("+items.length+")"));
     items.forEach(it=>{
-      const arch=findItem(it.name)||it;
-      // BUG FIX (2026-09-01): la descrizione dell'oggetto (arch.d) esisteva
-      // già nei dati ed era già mostrata nel pannello di dettaglio laterale,
-      // ma quel pannello si vede solo DOPO aver cliccato una riga (e su
-      // mobile può finire fuori dalla vista). Ora una versione breve della
-      // descrizione compare direttamente sotto il nome nella riga stessa.
-      const descShort=arch.d?(arch.d.length>110?arch.d.slice(0,107)+"…":arch.d):"";
-      listCol.append(el("div",{class:"list-line",style:"cursor:pointer;align-items:center",onclick:()=>showDetail(it)},
-        el("div",{style:"min-width:0"},
-          el("div",{},(it.equipped?"● ":"○ "),it.name,
-            it.qty>1?el("span",{class:"muted"},` ×${it.qty}`):"",
-            arch.dmg?el("span",{class:"muted",style:"font-size:12px"},` (${arch.dmg})`):""),
-          descShort?el("div",{class:"muted",style:"font-size:12px;margin-top:2px;line-height:1.35"},descShort):""),
-        el("span",{style:"display:flex;gap:6px;flex-shrink:0"},
-          el("button",{class:"btn ghost sm",style:"padding:2px 8px",onclick:e=>{e.stopPropagation();it.qty=(it.qty||1)+1;save();refreshSheet();}},"＋"),
-          el("button",{class:"btn ghost sm",style:"padding:2px 8px",onclick:e=>{e.stopPropagation();it.qty=(it.qty||1)-1;if(it.qty<=0)c.inventory=c.inventory.filter(x=>x!==it);save();refreshSheet();}},"−"))));
+      const arch=findItem(it.name)||it, k=c.id+"|"+it.name, q=it.qty||1;
+      const riga=el("div",{class:"inv-riga"+(it.equipped?" su":"")});
+      const det=dettaglio(it); det.hidden=!INV_APERTI.has(k);
+      const nome=el("button",{type:"button",class:"inv-nome","aria-expanded":String(!det.hidden),onclick:()=>{
+        det.hidden=!det.hidden; nome.setAttribute("aria-expanded",String(!det.hidden));
+        det.hidden?INV_APERTI.delete(k):INV_APERTI.add(k);}},
+        el("span",{},it.name),
+        el("small",{},[arch.dmg?arch.dmg+" "+(arch.type||""):"",arch.ac?"CA "+arch.ac:"",arch.rarity||"",it.equipped?"In uso":""].filter(Boolean).join(" · ")||"Dettagli"));
+      const azioni=el("div",{class:"inv-azioni"});
+      if(arch.cat==="Arma"||arch.cat==="Armatura")
+        azioni.append(el("button",{type:"button",class:"btn ghost sm inv-usa","aria-pressed":String(!!it.equipped),onclick:()=>toggleEquip(c,it)},it.equipped?"Riponi":"Equipaggia"));
+      azioni.append(el("div",{class:"inv-qta"},
+        el("button",{type:"button","aria-label":"Togli uno: "+it.name,onclick:()=>{if(q<=1)return togli(it);it.qty=q-1;save();refreshSheet();}},"−"),
+        el("output",{"aria-label":"Quantità"},String(q)),
+        el("button",{type:"button","aria-label":"Aggiungi uno: "+it.name,onclick:()=>{it.qty=q+1;save();refreshSheet();}},"＋")));
+      riga.append(nome,azioni,det);
+      card.append(riga);
     });
   });
-  layout.append(listCol,detailCol);
-  card.append(layout);
   return card;
 }
 function toggleEquip(c,it){
@@ -37954,7 +37939,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.187.0";
+var ROLLONE_CONTENT_VERSION = "1.188.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
