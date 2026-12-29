@@ -1,11 +1,11 @@
 {
-  "version": "1.183.0",
+  "version": "1.184.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "191b3aa04333061e068b963b068dcddf34282c0e186ddea76349fc1db5ffb014",
+  "sha256": "d697991a8ed23e4d1e0596d7097d0ab91aefe752280e59eeb6345671a2a0e22f",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.183.0: si parte con una compagnia di cinque (un difensore, due da danno, due curatori), equipaggiamento completo, pozioni ed erbe. Chi ha già un eroe ai primi livelli trova i «Rinforzi da Hollowmark». Riposo gratuito e immediato fino al livello 10, scontri iniziali più brevi, punti ferita uguali a quelli della scheda, luoghi di battaglia coerenti col dungeon. Community nuova, con chat a tutto schermo e vocali. 146 illustrazioni nuove. L'app pesa un terzo in meno e nelle Impostazioni c'è «Contenuti e aggiornamenti», con ogni pacchetto, il suo peso e le novità. Salvataggi invariati."
+    "notice": "Novità 1.184.0: risolto il blocco dello scorrimento nell'equipaggiamento della Compagnia. «Ottimizza» per ogni compagno e per tutta la Compagnia, schieramento fino a otto, attacchi, animazioni e suoni legati all'arma impugnata. Il minigioco ora si chiama «Il richiamo dell'abisso». Salvataggi invariati."
   },
-  "size": 6014044
+  "size": 5564818
 }
