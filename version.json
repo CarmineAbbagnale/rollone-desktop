@@ -1,11 +1,11 @@
 {
-  "version": "1.198.0",
+  "version": "1.199.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "9c9d21aafadca6cbffd638cff0af0f11a15318dd4f48c9e70e9ff5e0658f1936",
+  "sha256": "757639f9974af82c46b517351beedd8fb491029c5955c3153e283d2bfa4f7202",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.198.0: app ancora più leggera, con gli stessi incantesimi di prima, disponibili anche senza rete."
+    "notice": "Novità 1.199.0: app ancora più leggera, con gli stessi talenti di prima, disponibili anche senza rete."
   },
-  "size": 5304618
+  "size": 4978350
 }
