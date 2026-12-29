@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.16.0",
+ "version": "1.17.0",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1235437,
-   "sha256": "8ce0171dfb68a54924baade98702333979cdd5e9210363c45413f001fa575271"
+   "size": 1263802,
+   "sha256": "bf56cc7aa6f4880d01505c417bdb797e6bd3f7926ce362b3b36710b972c683f7"
   }
  ],
- "totalSize": 1235437,
+ "totalSize": 1263802,
  "publishedAt": "2026-12-29",
- "releaseNotes": "Maestrie delle armi (adattate dalle regole 2024): spada, lancia e mazza fiaccano, l'ascia falcia, il martello spinge, il bastone atterra, l'arco rallenta, il pugnale scopre il punto debole. Valgono per eroe e compagni non magici, sull'attacco base.",
+ "releaseNotes": "Mappa del mondo illustrata: tocchi un luogo, vedi giorni e pericolo, poi parti. Tre città nuove (Porto Cinereo, Lanterna Alta, Vetrabruna) con quartieri, persone con cui parlare e voci di taverna.",
  "integrityAlgorithm": "sha256"
 }
