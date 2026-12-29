@@ -4507,6 +4507,7 @@ const el = (tag,attrs={},...kids)=>{const n=document.createElement(tag);
     if(v===null||v===undefined||v===false)continue;
     if(k==="class")n.className=v;
     else if(k.startsWith("on")&&typeof v==="function")n.addEventListener(k.slice(2),v);
+    else if(k==="value"&&tag==="textarea")n.value=v;
     else n.setAttribute(k,v===true?"":v);}
   kids.flat().forEach(c=>n.append(c?.nodeType?c:document.createTextNode(c??"")));return n;};
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -7528,7 +7529,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.192.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.193.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -15388,7 +15389,7 @@ const MRX=(function(){
   }
   return {campi,riepilogo,tiri,dado};
 })();
-document.head.appendChild(Object.assign(document.createElement("style"),{id:"rt-css",textContent:".mr-campo{display:flex;flex-direction:column;gap:6px;min-width:0}.mr-bar{display:flex;gap:6px;flex-wrap:wrap}.mr-bar .btn{min-width:44px;min-height:44px!important}.mr-ed{min-height:110px;max-height:45vh;overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#0d0e11;font-size:16px;line-height:1.55}.mr-ed:focus{outline:2px solid var(--gold2);outline-offset:-2px}.mr-ed:empty::before{content:attr(data-ph);opacity:.55}.mr-rt{overflow-wrap:anywhere}.mr-rt.pre{white-space:pre-wrap}.mr-rt p{margin:0 0 4px}.mr-rt h4{margin:10px 0 4px;color:var(--gold2);font-size:1.05em}.mr-rt ul,.mr-rt ol{margin:4px 0;padding-left:22px}.mr-rt a{color:var(--gold2);text-decoration:underline}.mr-rt table{border-collapse:collapse;max-width:100%;margin:6px 0}.mr-rt td{border:1px solid var(--line);padding:4px 8px;vertical-align:top}.mr-extra-form,.mr-gruppo,.mr-righe,.mr-ce,.mr-riga{display:flex;flex-direction:column;gap:8px}.mr-extra-form{margin:12px 0;gap:16px}.mr-riga{border:1px solid var(--line);border-radius:10px;padding:8px}.mr-gruppo>.btn{align-self:flex-start;min-height:44px!important}.mr-via{align-self:flex-end;min-height:44px!important}.mr-cl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.mr-cl>*{min-width:0;width:100%;min-height:44px}.mr-extra{display:flex;flex-direction:column;gap:6px;margin:8px 0}.mr-x{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.mr-x small{color:var(--muted,#a8a39a)}.cb-x{min-height:44px!important}.mr-tiri{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.comb .cb-atk.cb-atk{flex-wrap:wrap}"}));
+document.head.appendChild(Object.assign(document.createElement("style"),{id:"rt-css",textContent:".mr-campo{display:flex;flex-direction:column;gap:6px;min-width:0}.mr-bar{display:flex;gap:6px;flex-wrap:wrap}.mr-bar .btn{min-width:44px;min-height:44px!important}.mr-ed{min-height:110px;max-height:45vh;overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#0d0e11;font-size:16px;line-height:1.55}.mr-ed:focus{outline:2px solid var(--gold2);outline-offset:-2px}.mr-ed:empty::before{content:attr(data-ph);opacity:.55}.mr-rt{overflow-wrap:anywhere}.mr-rt.pre{white-space:pre-wrap}.mr-rt p{margin:0 0 4px}.mr-rt h4{margin:10px 0 4px;color:var(--gold2);font-size:1.05em}.mr-rt ul,.mr-rt ol{margin:4px 0;padding-left:22px}.mr-rt a{color:var(--gold2);text-decoration:underline}.mr-rt table{border-collapse:collapse;max-width:100%;margin:6px 0}.mr-rt td{border:1px solid var(--line);padding:4px 8px;vertical-align:top}.mr-extra-form,.mr-gruppo,.mr-righe,.mr-ce,.mr-riga{display:flex;flex-direction:column;gap:8px}.mr-extra-form{margin:12px 0;gap:16px}.mr-riga{border:1px solid var(--line);border-radius:10px;padding:8px}.mr-gruppo>.btn{align-self:flex-start;min-height:44px!important}.mr-via{align-self:flex-end;min-height:44px!important}.mr-cl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.mr-cl>*{min-width:0;width:100%;min-height:44px}.mr-extra{display:flex;flex-direction:column;gap:6px;margin:8px 0}.mr-x{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.mr-x small{color:var(--muted,#a8a39a)}.cb-x{min-height:44px!important}.mr-tiri{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}html body .statblock.statblock h4,.statblock .mr-rt a{color:#7a1a12!important;-webkit-text-fill-color:#7a1a12!important;text-shadow:none!important}.statblock .mr-rt td,.statblock .mr-tiri .btn{border-color:#7a5a1a}.statblock .mr-x small{color:#5a3a1a}.statblock .mr-tiri .btn{color:#5a1a12}.comb .cb-atk.cb-atk{flex-wrap:wrap}"}));
 function mrSenzaEffetti(i){const d=String((i&&i.d)||""),e=String((i&&i.effects)||"");return e&&d.endsWith(e)?d.slice(0,d.length-e.length).trim():d;}
 function impThumb(rec){ return rec&&rec.img?el("img",{src:rec.img,alt:"Anteprima",class:"fg-thumb",onclick:e=>{e.stopPropagation();e.preventDefault();FIMG.view(rec,rec.name||rec.n||"");}}):""; }
 function impBigImg(src){ return el("img",{src,alt:"",style:"display:block;width:100%;max-width:320px;border-radius:10px;margin:8px auto;border:1px solid #7a5a1a"}); }
@@ -28580,13 +28581,14 @@ function forgeMonster(){
   const traits=el("textarea",{rows:"3",placeholder:"Tratti passivi, uno per riga. Es.\nResistenza Magica: vantaggio ai TS contro incantesimi.",value:editing?unparseLines(editing.traits):""});
   const actions=el("textarea",{rows:"4",placeholder:"Azioni, una per riga con nome: descrizione. Es.\nMultiattacco: due attacchi con artiglio.\nArtiglio: +8 al colpo, 2d6+4 taglienti.",value:editing?unparseLines(editing.actions):""});
   const legend=el("textarea",{rows:"2",placeholder:"Azioni leggendarie (opz.), una per riga.",value:editing?unparseLines(editing.legendary):""});
+  const desc=MRRT.campo(editing?editing.desc||"":"",editing&&editing.rich&&editing.rich.desc,"Aspetto, storia, comportamento…","Descrizione"), extra=MRX.campi(editing);
   box.append(fld("Nome",n),
     el("div",{class:"threecol"},fld("Tipo",type),fld("Taglia",size),fld("Grado Sfida",cr)),
     el("div",{class:"threecol"},fld("CA",ac),fld("PF",hp),fld("Dadi Vita",hd)),
     fld("Velocità",speed),
     el("label",{class:"fld"},el("span",{},"Caratteristiche"),abilRow),
     el("div",{class:"twocol"},fld("Abilità",skills),fld("Sensi",senses)),
-    fld("Tratti",traits),fld("Azioni",actions),fld("Azioni Leggendarie",legend));
+    fld("Tratti",traits),fld("Azioni",actions),fld("Azioni Leggendarie",legend),el("div",{class:"fld"},el("span",{},"Descrizione"),desc.node),extra.node);
   const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("button",{class:"btn",onclick:()=>{
     if(!n.value.trim()){toast("Inserisci un nome");return;}
@@ -28599,7 +28601,12 @@ function forgeMonster(){
       skills:skills.value,senses:senses.value,
       traits:parseLines(traits.value,true),actions:parseLines(actions.value,true),
       legendary:legend.value.trim()?parseLines(legend.value,true):null,_forge:true};
-    const _i=imm.read(); if(!_i)return; Object.assign(m,_i);
+    const _d=desc.read(), _x=extra.read(); if(!_d||!_x)return;
+    const _i=imm.read(); if(!_i)return;
+    /* in modifica restano i campi che la maschera non mostra (resistenze, reazioni, ecc.) */
+    const base=Object.assign({},editing);["img","imgId","basedOn","pubKey","extraDamage","extraBonus","extraEffects","desc","rich"].forEach(k=>delete base[k]);
+    const rich=Object.assign({},editing&&editing.rich);if(_d.rich)rich.desc=_d.rich;else delete rich.desc;
+    Object.assign(m,base,Object.assign({},m),_i,_x,_d.text?{desc:_d.text}:{},Object.keys(rich).length?{rich}:{});
     if(editing)STATE.customMonsters[FORGE_EDIT.index]=m; else STATE.customMonsters.push(m);
     FORGE_EDIT=null; save();toast((editing?"Mostro aggiornato: ":"Mostro forgiato: ")+m.n);render();
   }},editing?"💾 Salva modifiche":"⚒ Forgia il mostro"));
@@ -29234,6 +29241,8 @@ function showStatblock(m){
   entries(m.bonus,"Azioni Bonus");
   entries(m.reactions,"Reazioni");
   entries(m.legendary,"Azioni Leggendarie");
+  if(m.desc&&(m._forge||m.rich))sb.append(el("h4",{},"Descrizione"),MRRT.view(m,"desc"));
+  const _ex=MRX.riepilogo(m);if(_ex)sb.append(el("h4",{},"Extra dalla Forgia"),_ex,el("div",{class:"mr-tiri"},...MRX.tiri(null,m.n,m)));
   const foot=el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"},
     el("button",{class:"btn sm",onclick:()=>{_sbDirty=true;addMonsterToCombat(m);toast(m.n+" aggiunto allo scontro");}},"⚔ Aggiungi allo scontro"),
     el("button",{class:"btn ghost sm",onclick:()=>lootRollModal([{ref:m}],"🎲 Bottino di «"+m.n+"» (tiro giocatore)")},"🎲 Bottino (tiro giocatore)"));
@@ -38199,7 +38208,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.192.0";
+var ROLLONE_CONTENT_VERSION = "1.193.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
