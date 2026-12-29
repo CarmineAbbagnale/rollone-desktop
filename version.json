@@ -1,11 +1,11 @@
 {
-  "version": "1.200.0",
+  "version": "1.201.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "aacd87c68d0ade2c9bdbfedad20234ae5dc8694bcefde9681ac57f8204638926",
+  "sha256": "fccfa9a7291f80a67f55ee31269bcbe08726e75a0c680b682b86081085d1d72c",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.200.0: app ancora più leggera, con le stesse classi di prima, disponibili anche senza rete."
+    "notice": "Novità 1.201.0: nuove illustrazioni per regioni, eventi, talenti e fazioni."
   },
-  "size": 4883507
+  "size": 4885470
 }
