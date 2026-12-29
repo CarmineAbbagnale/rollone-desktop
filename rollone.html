@@ -7528,7 +7528,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.189.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.190.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -25923,46 +25923,56 @@ function swapKnownSpell(c){
   modal("Scambia un incantesimo (salita di livello)", body, btn);
 }
 function spellSection(c,d){
-  const cls=CLASSES[c.cls];
-  const card=el("div",{class:"card"});
-  card.append(el("div",{class:"section-title"},"Incantesimi",el("span",{class:"ln"}),
-    // BUG FIX (2026-09-01): con d.spellDC null (personaggio non incantatore con
-    // incantesimi solo da talento) non va mostrato "CD null · Attacco NaN".
-    d.spellDC!=null?el("span",{class:"pill"},`CD ${d.spellDC} · Attacco ${sign(d.spellAtk)}`):""));
+  const card=el("div",{class:"card spl"});
+  card.append(el("div",{class:"section-title"},"Incantesimi",el("span",{class:"ln"})));
+  const trova=sn=>SPELLS.find(s=>s.n===mrSpellName(sn))||(STATE.customSpells||[]).find(s=>s.n===sn);
+  // concentrazione attiva (campo già esistente c.concentration)
+  if(c.concentration) card.append(el("div",{class:"spl-conc",role:"status"},
+    el("div",{},el("small",{},"Concentrazione attiva"),el("b",{},c.concentration)),
+    el("button",{type:"button",class:"btn ghost",onclick:()=>confirmModal("Terminare la concentrazione?","«"+c.concentration+"» termina.",()=>{c.concentration=null;save();refreshSheet();},"Termina")},"Termina")));
+  // con spellDC null (incantesimi solo da talento) i due riquadri non si mostrano
+  if(d.spellDC!=null) card.append(el("div",{class:"spl-num"},
+    el("div",{class:"statbox"},el("div",{class:"big"},String(d.spellDC)),el("div",{class:"lbl"},"CD tiro salvezza")),
+    el("button",{type:"button",class:"statbox","aria-label":"Tira l'attacco con incantesimo",
+      onclick:()=>{rollForCharChoice(c,20,1,d.spellAtk,"Attacco con incantesimo",r=>{toast(`Attacco con incantesimo: ${rollBreakdown(r)}`);renderRollHistory();});}},
+      el("div",{class:"big"},sign(d.spellAtk)),el("div",{class:"lbl"},"Attacco · tocca per tirare"))));
   (()=>{ const cap=spellCap(c); if(!cap)return;
-    card.append(el("div",{class:"muted",style:"font-size:12px;margin-bottom:8px"},
+    card.append(el("div",{class:"muted spl-cap"},
       cap.kind==="prepared"
         ? "📖 Preparati ("+cap.cls+"): "+leveledKnownCount(c)+"/"+cap.cap+" · cambiabili dopo un riposo lungo"
         : "🔒 Conosciuti ("+cap.cls+"): "+leveledKnownCount(c)+"/"+cap.cap+" · fissi, uno scambio a ogni salita di livello"));
   })();
-  // slot (1.141.0: caselle con recupero singolo, anche per gli slot di Patto)
-  card.append(el("div",{style:"margin-bottom:14px"},MR_SLOTS.widget(c,d)));
-  // lista incantesimi conosciuti
-  // BUG FIX (2026-09-01): entrambe le liste sotto (conosciuti e da talento)
-  // non erano ordinate (restavano nell'ordine di apprendimento) — ora per
-  // livello e poi alfabeticamente, come nella tab Incantesimi del Compendio.
-  const spellSortKey=sn=>{ const sp=SPELLS.find(s=>s.n===mrSpellName(sn))||STATE.customSpells.find(s=>s.n===sn); return sp?[sp.lv,sp.n]:[99,sn]; };
-  const known=el("div");
-  (c.knownSpells||[]).slice().sort((a,b)=>{ const ka=spellSortKey(a),kb=spellSortKey(b); return (ka[0]-kb[0])||ka[1].localeCompare(kb[1],"it"); }).forEach(sn=>{
-    const sp=SPELLS.find(s=>s.n===mrSpellName(sn))||STATE.customSpells.find(s=>s.n===sn);
-    if(!sp)return;
-    known.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>showSpell(sp,c.cls,c)},
-      el("span",{style:"display:flex;align-items:center;gap:10px"},artThumb(artSlug("inc",sp.n))||"",`${sp.lv===0?"Trucchetto":"Liv."+sp.lv} · ${sp.n}`),
-      el("span",{class:"muted",style:"font-size:12px"},sp.sc)));
+  // slot: caselle con recupero singolo, anche per gli slot di Patto
+  card.append(MR_SLOTS.widget(c,d));
+  // incantesimi raggruppati per livello, poi alfabetici
+  const voci=[], visti=new Set();
+  (c.knownSpells||[]).forEach(sn=>{const sp=trova(sn); if(sp){voci.push([sp,""]); visti.add(sn);}});
+  const tal=[]; (c.feats||[]).forEach(f=>(f.spells||[]).forEach(sn=>{ if(!tal.includes(sn))tal.push(sn); }));
+  tal.forEach(sn=>{const sp=trova(sn); if(sp) voci.push([sp,"da talento"]);});
+  voci.sort((a,b)=>(a[0].lv-b[0].lv)||a[0].n.localeCompare(b[0].n,"it"));
+  const gruppi=new Map(); voci.forEach(v=>{const k=v[0].lv|0; if(!gruppi.has(k))gruppi.set(k,[]); gruppi.get(k).push(v);});
+  gruppi.forEach((lista,lv)=>{
+    const chiave=c.id+":"+lv;
+    const g=el("details",{class:"spl-liv",open:SPL_CHIUSI.has(chiave)?null:"open"},
+      el("summary",{},(lv===0?"Trucchetti":"Livello "+lv),el("small",{},String(lista.length))));
+    g.addEventListener("toggle",()=>{g.open?SPL_CHIUSI.delete(chiave):SPL_CHIUSI.add(chiave);});
+    lista.forEach(([sp,nota])=>{
+      // segni presi dai campi dell'incantesimo: durata e tempo di lancio
+      const conc=/concentrazione/i.test(sp.dur||""), rit=/rituale/i.test(sp.cast||"");
+      g.append(el("button",{type:"button",class:"spl-riga",onclick:()=>showSpell(sp,c.cls,c)},
+        artThumb(artSlug("inc",sp.n))||el("span",{class:"spl-vuoto"},"✦"),
+        el("span",{class:"spl-testo"},
+          el("b",{},sp.n),
+          el("small",{},[sp.sc,String(sp.cast||"").split(",")[0],sp.range,nota].filter(Boolean).join(" · ")),
+          conc||rit?el("span",{class:"spl-segni"},conc?el("i",{},"Concentrazione"):"",rit?el("i",{},"Rituale"):""):"")));
+    });
+    card.append(g);
   });
-  // incantesimi da talenti (Iniziato alla magia)
-  const featSpells=[]; (c.feats||[]).forEach(f=>(f.spells||[]).forEach(sn=>{ if(!featSpells.includes(sn))featSpells.push(sn); }));
-  featSpells.sort((a,b)=>{ const ka=spellSortKey(a),kb=spellSortKey(b); return (ka[0]-kb[0])||ka[1].localeCompare(kb[1],"it"); });
-  featSpells.forEach(sn=>{ const sp=SPELLS.find(s=>s.n===mrSpellName(sn))||STATE.customSpells.find(s=>s.n===sn); if(!sp)return;
-    known.append(el("div",{class:"list-line",style:"cursor:pointer",onclick:()=>showSpell(sp,c.cls,c)},
-      el("span",{},`${sp.lv===0?"Trucchetto":"Liv."+sp.lv} · ${sp.n}`),
-      el("span",{class:"muted",style:"font-size:12px"},"da talento")));
-  });
-  if(!(c.knownSpells||[]).length && !featSpells.length) known.append(el("div",{class:"muted",style:"font-size:13px"},"Nessun incantesimo aggiunto."));
-  card.append(known);
-  card.append(el("button",{class:"btn ghost sm",style:"margin-top:12px",onclick:()=>manageSpells(c)},"Gestisci incantesimi"));
+  if(!voci.length) card.append(el("div",{class:"muted"},"Nessun incantesimo aggiunto."));
+  card.append(el("button",{type:"button",class:"btn spl-gestisci",onclick:()=>manageSpells(c)},"Gestisci incantesimi"));
   return card;
 }
+const SPL_CHIUSI=new Set();
 /* ---- Generatore di pergamene (catalogo B, voce 30): ogni incantesimo del compendio puo diventare
    un oggetto "pergamena" spendibile, così non serve più conoscere l'incantesimo per usarlo una volta.
    Costo/rarita legati al livello, sulla tabella standard 5e (Tasha's/DMG) per le pergamene incantesimo;
@@ -27844,6 +27854,7 @@ function mrCarryInfo(c){
   const str=(c.scores&&c.scores.for)||10; const cap=Math.max(0,Number(str)||10)*7.5;
   return {tot:Math.round(tot*10)/10, cap:cap, unk:unk, str:Number(str)||10};
 }
+document.head.appendChild(Object.assign(document.createElement("style"),{id:"spl-css",textContent:".spl{display:flex;flex-direction:column;gap:12px}.spl .spl-conc{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--gold2);border-radius:12px;padding:8px 10px}.spl .spl-conc div{display:flex;flex-direction:column;min-width:0}.spl .spl-conc small{font-size:12px;opacity:.75}.spl .btn{min-height:44px!important;margin:0}.spl .spl-num{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.spl button.statbox{cursor:pointer;color:inherit;font:inherit;border-color:var(--gold2)}.spl .spl-cap{font-size:12px}.spl .mr-slots .mr-row{margin-top:2px!important;gap:6px}.spl .mr-slots .mr-name{flex:0 0 64px!important;min-width:64px!important}.spl .mr-slots .mr-pips{gap:2px}.spl .mr-slots .mr-pip{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;max-height:44px!important;border:0!important;background:transparent!important;box-shadow:none!important;position:relative;display:grid;place-items:center}.spl .mr-slots .mr-pip::after{content:\"\";width:28px;height:28px;border-radius:8px;border:2px solid var(--gold2);background:var(--gold2);box-sizing:border-box}.spl .mr-slots .mr-pip.used::after{background:#353943;border-color:#6a6870}.spl summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-family:'Cinzel',serif;color:var(--gold2)}.spl summary small{opacity:.7}.spl .spl-liv{border-top:1px solid var(--line)}.spl .spl-riga{display:flex;gap:10px;align-items:center;width:100%;min-height:60px;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;text-align:left;padding:8px 0;cursor:pointer}.spl .spl-riga img,.spl .spl-vuoto{width:44px;height:44px;flex:none;border-radius:8px}.spl .spl-vuoto{display:grid;place-items:center;border:1px solid var(--line)}.spl .spl-testo{display:flex;flex-direction:column;gap:2px;min-width:0}.spl .spl-testo small{font-size:12px;opacity:.75}.spl .spl-segni{display:flex;gap:6px;flex-wrap:wrap}.spl .spl-segni i{font-style:normal;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--gold2)}.spl .spl-gestisci{width:100%}"}));
 document.head.appendChild(Object.assign(document.createElement("style"),{id:"comb-css",textContent:".comb .cb-sez{padding:14px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}.comb .cb-hp{border-top:0;padding-top:4px}.comb .cb-tit{font-family:'Cinzel',serif;font-size:13px;color:var(--gold2)}.comb .cb-pf{text-align:center;color:var(--gold2)}.comb .cb-pf b{font-size:44px;line-height:1.1}.comb .cb-pf span{font-size:18px}.comb .cb-pf small{display:block;font-size:13px;color:#8fc7ff}.comb .hpbar{height:14px!important;min-height:14px;flex:none;margin:0}.comb .cb-quanto{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.comb .cb-quanto input{width:100%!important;min-height:48px;text-align:center;font-size:20px}.comb .cb-tre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.comb .cb-due{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.comb .btn{min-height:44px!important;margin:0}.comb .cb-passo,.comb .cb-tre .btn{min-height:48px!important;padding-left:4px;padding-right:4px}.comb .cb-val{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.comb .cb-gettoni{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.comb .cb-gettoni .cond{min-height:44px;cursor:pointer;margin:0}.comb .cb-stati>div:not([class]),.comb .cb-ris>div{border:0!important;padding:0!important;margin:0!important}.comb .cb-atk{display:flex;gap:8px;align-items:center}.comb .cb-atk-n{flex:1;min-width:0;display:flex;flex-direction:column}.comb .cb-atk-n small{opacity:.75;font-size:12px}.comb .cb-atk .btn{min-width:64px}.comb .inspire-btn{margin:0}.comb .cb-stati>div:not([class])>div:first-child{display:none}"}));
 document.head.appendChild(Object.assign(document.createElement("style"),{id:"inv-css",textContent:".inv .section-title .btn{min-height:44px}.inv-monete{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 12px}@media(max-width:520px){.inv-monete{grid-template-columns:repeat(2,minmax(0,1fr))}}.inv-moneta{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);margin:0}.inv-moneta input{width:100%;min-width:0;min-height:44px;font-size:18px;font-weight:700;text-align:right;box-sizing:border-box}.inv-carico{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:14px}.inv-carico small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}.inv-barra{height:6px;border-radius:3px;background:var(--line);margin:6px 0;overflow:hidden}.inv-barra i{display:block;height:100%;background:var(--gold)}.inv-carico.troppo{border-color:#D9623A}.inv-carico.troppo .inv-barra i{background:#D9623A}.inv-cat{font-family:Cinzel,serif;font-size:14px;color:var(--gold2);margin:14px 0 6px}.inv-riga{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:6px}.inv-riga.su{border-color:var(--gold)}.inv .inv-nome{flex:1 1 180px;min-width:0;min-height:44px;text-align:left;background:none;border:0;box-shadow:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer;padding:2px 4px;overflow-wrap:anywhere}.inv-nome span,.inv-nome small{display:block}.inv-nome small{font-weight:400;font-size:12.5px;color:var(--muted)}.inv-azioni{display:flex;gap:8px;margin-left:auto;align-items:center}.inv .inv-riga .inv-usa{min-height:44px!important}.inv-qta{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px}.inv .inv-qta button{width:44px;height:44px;background:none;border:0;box-shadow:none;color:var(--ink);font-size:20px;cursor:pointer;padding:0}.inv-qta output{min-width:28px;text-align:center;font-weight:700}.inv-det{flex-basis:100%;border-top:1px solid var(--line);padding:10px 4px 2px;font-size:14px;line-height:1.5}.inv-det[hidden]{display:none}.inv-det .pill{margin-right:6px}"}));
 const INV_APERTI=new Set();
@@ -37961,7 +37972,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.189.0";
+var ROLLONE_CONTENT_VERSION = "1.190.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
@@ -38986,7 +38997,7 @@ var ROLLONE_CONTENT_VERSION = "1.189.0";
         box.append(row);
       });
       if(rows.length) box.append(el("div",{style:"margin-top:8px"},el("button",{type:"button",class:"btn ghost sm",disabled:any?null:"disabled",onclick:function(){
-        rows.forEach(function(r){ set(r.idx,0); }); persist(); hit("slot_all"); toast("Slot ripristinati."); draw(); if(opt.onChange) opt.onChange(c); }},"↺ Ripristina tutti gli slot")));
+        confirmModal("Ripristinare tutti gli slot?","Tutti gli slot spesi tornano disponibili.",function(){ rows.forEach(function(r){ set(r.idx,0); }); persist(); hit("slot_all"); toast("Slot ripristinati."); draw(); if(opt.onChange) opt.onChange(c); },"Ripristina"); }},"↺ Ripristina tutti gli slot")));
       box.append(status);
       if(focus){ var f=box.querySelector('[data-k="'+focus+'"]'); try{ if(f) f.focus(); }catch(e){} }
     }
