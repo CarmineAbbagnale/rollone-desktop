@@ -1,11 +1,11 @@
 {
-  "version": "1.222.0",
+  "version": "1.223.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "0593cecd23a0ea407adf4abafddc24d9c5dee189aefdcf8e11d9329354aeb39f",
+  "sha256": "7288ce6cd72e344d2171c64f881d48087731a9d7e2dde7f9c9c43cc808c7d215",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Le 91 sottoclassi non SRD ora hanno nomi e testi originali Mythrender, con la stessa esperienza di gioco. I personaggi salvati vengono aggiornati in automatico."
+    "notice": "I talenti non SRD ora hanno nomi e testi originali Mythrender, con la stessa esperienza di gioco. I personaggi salvati vengono aggiornati in automatico."
   },
-  "size": 4924326
+  "size": 4918985
 }
