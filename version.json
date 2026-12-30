@@ -1,11 +1,11 @@
 {
-  "version": "1.224.1",
+  "version": "1.225.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "cb190fd449097e264219fbd381c437d6ac5a45f95c9c2584aa19f6266435765c",
+  "sha256": "14516f83c937f6dfc55b3a7f736fea152a328e510f9db18235379ab61026151c",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Ripristinati i bonus di Tempra di Quercia, Stile della Lama Sola e Magia tra le Lame"
+    "notice": "Accessibilità: testo più grande, alto contrasto, dadi letti dagli screen reader"
   },
-  "size": 4920478
+  "size": 4924171
 }

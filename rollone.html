@@ -2664,6 +2664,18 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
   @supports(height:100dvh){.modal{max-height:calc(100dvh - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)))}}
 }
 /* tendine: stato attivo, fuoco da tastiera, bersagli da 44 px sul tocco, nessun rimbalzo della pagina */
+html.mr-z115 #app,html.mr-z115 .modal{zoom:1.15}
+html.mr-z130 #app,html.mr-z130 .modal{zoom:1.3}
+html.mr-z150 #app,html.mr-z150 .modal{zoom:1.5}
+html:is(.mr-z130,.mr-z150) #app .mr-home-actions{grid-template-columns:1fr!important}
+@media (max-width:360px){#app .mr-home-actions{grid-template-columns:1fr!important}}
+html:is(.mr-z130,.mr-z150) #app :is(.btn,button){white-space:normal!important;min-width:0;max-width:100%;height:auto;overflow-wrap:anywhere}
+html:is(.mr-z130,.mr-z150) #app :has(>.btn+.btn){flex-wrap:wrap}
+html.mr-hc,html[data-theme="dark"].mr-hc{--bg:#000;--bg2:#000;--parch:#000;--panel:#000;--panel2:#000;--panelA:#000;--panelB:#000;--cardB:#000;--optB:#000;--inputbg:#000;--chipbg:#000;--ink:#fff;--ink2:#fff;--muted:#e4e8f0;--line:#9aa3b8;--line2:#d5dae6;--gold:#ffd873;--gold2:#ffe6a3;--amber:#ffd873;--amber-l:#ffe6a3;--amber-d:#fff3cf}
+html.mr-hc .card,html.mr-hc .btn,html.mr-hc input,html.mr-hc .csel-btn{border-color:#d5dae6!important}
+html.mr-hc .card{background:#000!important}
+html.mr-hc .muted{color:#e4e8f0!important}
+#app:focus{outline:none}
 .csel-btn:focus-visible,.csel-opt:focus-visible{outline:2px solid var(--amber-l,#e0a83c);outline-offset:1px}
 .csel-btn:active{filter:brightness(1.08)}
 .csel-btn[disabled]{opacity:.55;cursor:default}
@@ -4508,7 +4520,7 @@ html body .modal .modal-head.modal-head{background:#1b1e23!important;z-index:12}
     <header class="topbar">
       <div class="crumb"><span id="crumb">Personaggi</span></div>
     </header>
-    <main id="app"><!-- views injected here --></main>
+    <main id="app" tabindex="-1"><!-- views injected here --></main>
   </div>
 </div>
 
@@ -4644,6 +4656,7 @@ function cselInit(btn,list){
     }
   });
 }
+function cselName(btn){ setTimeout(function(){ if(!btn.isConnected||btn.getAttribute("aria-label")||btn.closest("label")) return; const w=btn.parentElement, s=w&&w.previousElementSibling; let t=s&&!s.querySelector("button,input,select")?s.textContent.trim():""; if(t.length>60) t=""; btn.setAttribute("aria-label",t||"Scegli un’opzione"); },60); }
 function cselOnOpen(btn,list,close){
   btn.setAttribute("aria-expanded","true");
   cselPrep(list);
@@ -4663,7 +4676,7 @@ function customSelect(items,opts={}){
   const labelSpan=el("span",{class:"csel-label"});
   const btn=el("button",{type:"button",class:"csel-btn"},labelSpan,el("span",{class:"csel-arrow"},"▾"));
   const list=el("div",{class:"csel-list"});
-  root.append(btn,list); cselInit(btn,list);
+  root.append(btn,list); cselInit(btn,list); cselName(btn);
   function itemFor(v){ return norm.find(it=>String(it.value)===String(v)); }
   function renderLabel(){ const it=itemFor(value); labelSpan.textContent=it?it.label:(opts.placeholder||"Scegli…"); }
   function close(){ root.classList.remove("open"); list.classList.remove("open"); clearTimeout(btn._cselDocT); btn._cselDocT=null; document.removeEventListener("click",onDocClick,true); cselClosePortal(list); cselOnClose(btn,list); }
@@ -4705,7 +4718,7 @@ function styleSelect(selectEl){
   const btn=el("button",{type:"button",class:"csel-btn"},labelSpan,el("span",{class:"csel-arrow"},"▾"));
   const list=el("div",{class:"csel-list"});
   selectEl.classList.add("csel-native-hidden");
-  wrap.append(btn,list,selectEl); cselInit(btn,list); selectEl.tabIndex=-1; selectEl.setAttribute("aria-hidden","true");
+  wrap.append(btn,list,selectEl); cselInit(btn,list); cselName(btn); selectEl.tabIndex=-1; selectEl.setAttribute("aria-hidden","true");
   function renderLabel(){
     const opt=selectEl.options[selectEl.selectedIndex];
     labelSpan.textContent=opt?opt.textContent:"—";
@@ -7584,7 +7597,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.224.1"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.225.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -19488,6 +19501,18 @@ function viewSettings(){
   // "Tavolo" restava dietro un cancello che rimandava a un'Impostazioni priva del relativo
   // interruttore. Ripristinati qui, stesso pattern di Campagna AI/Dungeon AI qui sotto.
   try{
+    const cA=el("div",{class:"card"});
+    cA.append(el("h3",{style:"color:var(--gold2)"},"Leggibilità e accessibilità"));
+    const sel=el("select",{},...[[100,"Normale (100%)"],[115,"Grande (115%)"],[130,"Molto grande (130%)"],[150,"Enorme (150%)"]].map(([v,t])=>el("option",{value:v,selected:(+(STATE.settings&&STATE.settings.textScale)||100)===v?"selected":null},t)));
+    sel.onchange=()=>{ STATE.settings=STATE.settings||{}; STATE.settings.textScale=+sel.value; save(); mrA11yApply(); };
+    cA.append(el("label",{style:"display:block;font-size:13px"},"Dimensione di testo e comandi",styleSelect(sel)));
+    const hc=el("input",{type:"checkbox"}); hc.checked=!!(STATE.settings&&STATE.settings.highContrast);
+    hc.onchange=()=>{ STATE.settings=STATE.settings||{}; STATE.settings.highContrast=hc.checked; save(); mrA11yApply(); };
+    cA.append(el("label",{style:"display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px;min-height:32px"},hc,"Alto contrasto"));
+    cA.append(el("p",{class:"muted",style:"font-size:13px"},"I risultati dei dadi vengono letti dallo screen reader. Con la tastiera, il primo tasto Tab mostra «Vai al contenuto»."));
+    wrap.append(cA);
+  }catch(e){}
+  try{
     const cGrid=el("div",{class:"card"});
     cGrid.append(el("h3",{style:"color:var(--gold2)"},"🗺 Griglia tattica e Tavolo"));
     cGrid.append(el("p",{class:"muted",style:"font-size:13px"},"Attiva o disattiva separatamente la griglia tattica 2D nello Scontro e la scheda «Tavolo» (VTT). Lo scontro funziona comunque per intero (iniziativa, PF, CA, turno IA nemica, cronaca) anche con la griglia disattivata."));
@@ -24201,6 +24226,13 @@ function playFallback2D(cineFn){
   fallbackStage.style.display="flex";
   if(cineFn) cineFn(fallbackStage);
 }
+function mrA11yApply(){ try{ const st=(typeof STATE!=="undefined"&&STATE.settings)||{}, h=document.documentElement; [115,130,150].forEach(z=>h.classList.toggle("mr-z"+z,+st.textScale===z)); h.classList.toggle("mr-hc",!!st.highContrast); }catch(e){} }
+/* Risultato dei dadi letto dagli screen reader: un solo annuncio completo, invisibile a schermo. */
+let MR_SR_ROLL=null;
+function mrAnnounceRoll(e,label){ try{ if(!MR_SR_ROLL){ MR_SR_ROLL=el("div",{class:"vtt-sr",role:"status","aria-live":"polite"}); document.body.append(MR_SR_ROLL); }
+  const dadi=e.adv&&e.rolls.length===2?e.rolls.join(" e ")+(e.adv>0?", con vantaggio":", con svantaggio"):e.rolls.join(", ");
+  const t=(label||"Tiro")+": d"+e.faces+" "+dadi+(e.modv?", modificatore "+(e.modv>0?"più ":"meno ")+Math.abs(e.modv):"")+", totale "+e.sum+(e.crit?". 20 naturale":e.fumble?". 1 naturale":"")+".";
+  MR_SR_ROLL.textContent=""; setTimeout(()=>{ MR_SR_ROLL.textContent=t; },80); }catch(err){} }
 async function doRoll(faces,count=1,modv=0,adv=0,force,labelOverride){
   const useDouble=!!(adv&&faces===20);
   const parts=[{sides:faces, qty: useDouble?2:count}];
@@ -24213,6 +24245,7 @@ async function doRoll(faces,count=1,modv=0,adv=0,force,labelOverride){
   const entry={faces,rolls,sum,modv,adv,ts:Date.now(),physical,
     crit:faces===20&&picked.includes(20),fumble:faces===20&&picked.includes(1)};
   ROLL_LOG.unshift(entry); ROLL_LOG=ROLL_LOG.slice(0,40);
+  mrAnnounceRoll(entry,labelOverride);
   const ac=activeCampaign();
   if(ac&&ac.cloudId) mpBroadcastRoll(ac,{label:labelOverride||("d"+faces+(count>1?"×"+count:"")+(adv>0?" (vant.)":adv<0?" (svant.)":"")),
     faces,count,total:entry.sum,crit:entry.crit,fumble:entry.fumble});
@@ -25031,7 +25064,7 @@ function applyModeVisibility(){
   // dall'utente in Impostazioni.
   if(!STATE.settings) STATE.settings={};
 }
-function render(){
+function render(){ mrA11yApply();
   // ANCORAGGIO (2026-09-07): monta il dock musicale globale (vedi il commento sopra
   // musicMountDock()) alla primissima occasione utile, prima di qualunque return anticipato
   // di questa funzione (schermata di login, scelta modalità) — così resta ancorato anche lì.
@@ -38505,7 +38538,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.224.1";
+var ROLLONE_CONTENT_VERSION = "1.225.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
