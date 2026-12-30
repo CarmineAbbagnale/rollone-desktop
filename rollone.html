@@ -7581,7 +7581,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.218.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.219.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -21517,7 +21517,7 @@ return {state:S,local,retry:fetchMissing};
    Legge lo stato dei vari gestori e lo mostra allo stesso modo. Non scarica niente per conto suo. */
 var MR_UPD=(function(){
 "use strict";
-const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4969209;
+const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4969508;
 const mb=n=>{ n=Math.max(0,n||0); if(n>=1073741824) return (n/1073741824).toFixed(2).replace(".",",")+" GB"; if(n>=10485760) return Math.round(n/1048576)+" MB"; return (n/1048576).toFixed(n>0&&n<104858?2:1).replace(".",",")+" MB"; };
 let app=N.ls(LSK)||{}, checking=false, appErr=null; const keep=()=>N.lsPut(LSK,app);
 const native=()=>!!(window.Capacitor||window.electronAPI), tac=()=>typeof MR_TAC_PKG!=="undefined"?MR_TAC_PKG:null;
@@ -38606,7 +38606,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.218.0";
+var ROLLONE_CONTENT_VERSION = "1.219.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
@@ -40030,7 +40030,7 @@ var ROLLONE_CONTENT_VERSION = "1.218.0";
       RX.lastIndex=0; if(!RX.test(root.textContent)) return root;
       const w=document.createTreeWalker(root,4), hit=[]; let n; while(n=w.nextNode()){ RX.lastIndex=0; if(RX.test(n.nodeValue)&&!n.parentElement.closest(SKIP)) hit.push(n); }
       hit.forEach(n=>{ const t=n.nodeValue, f=document.createDocumentFragment(); let i=0, k=0, m; RX.lastIndex=0;
-        while(m=RX.exec(t)){ const p=P[m[1]]; if(!p) continue; if(m.index>i) f.append(t.slice(i,m.index)); const rest=t.slice(m.index+m[0].length); { const ic=icon(p,!rest.trim()); if(t.slice(0,m.index).trim()) ic.classList.add("mid"); f.append(ic); } i=m.index+m[0].length; if(t[i]===" ") i++; k++; }
+        while(m=RX.exec(t)){ const p=P[m[1]]; if(!p) continue; if(m.index>i) f.append(t.slice(i,m.index)); const rest=t.slice(m.index+m[0].length); { const ic=icon(p,!rest.trim()); const bt=n.parentElement.closest("button"), nome={"🔒":"Bloccato","🗑":"Elimina","➖":"Riduci","➕":"Aumenta","－":"Riduci","＋":"Aumenta"}[m[1]]; if(bt&&nome&&!bt.title&&!bt.getAttribute("aria-label")&&bt.textContent.replace(/\uFE0F/g,"").trim()===m[1]) bt.setAttribute("aria-label",nome); if(t.slice(0,m.index).trim()) ic.classList.add("mid"); f.append(ic); } i=m.index+m[0].length; if(t[i]===" ") i++; k++; }
         if(!k) return; if(i<t.length) f.append(t.slice(i)); n.replaceWith(f); });
     }catch(_e){}
     return root;

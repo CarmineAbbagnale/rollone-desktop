@@ -1,11 +1,11 @@
 {
-  "version": "1.218.0",
+  "version": "1.219.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "9f3195d7992493c93784b2d1881b7fa86f83dc23b40f23d82899fb2a3dc7329f",
+  "sha256": "1c15c1059e29f2388c5cdddbbc9fa5c940f6d507a70af82791292f8f5dcd318c",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.218.0: alla registrazione si accetta il regolamento; in Impostazioni ci sono i link a regolamento e privacy."
+    "notice": "Novità 1.219.0: pulsanti con sola icona leggibili anche con i lettori di schermo."
   },
-  "size": 4969209
+  "size": 4969508
 }
