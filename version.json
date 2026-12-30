@@ -1,11 +1,11 @@
 {
-  "version": "1.202.0",
+  "version": "1.203.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "93b851dafc4f4e02b6ada6c684d6d5229fe2fee7d1ba1e3071467ba6d305664e",
+  "sha256": "8e142e6182877f4f91aca315f01685b299e731b0c189ad7d370d5f4402a4ef58",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.202.0: 90 nuove illustrazioni per armi, armature e accessori."
+    "notice": "Novità 1.203.0: la merce di mercanti, empori e botteghe cambia a ogni ora."
   },
-  "size": 4888222
+  "size": 4888362
 }

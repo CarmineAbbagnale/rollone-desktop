@@ -7554,7 +7554,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.202.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.203.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -8109,7 +8109,7 @@ function rpgRarityForValue(v){ return v>=150?"epic":v>=60?"rare":v>=20?"uncommon
    (CA, danno, PF, equipaggiamento dallo Zaino) funziona già da solo.
    Le probabilità per grado crescono quasi geometricamente (~x2,3 più raro ad ogni grado) da 1/500
    (grado 1) a 1/1.000.000 (grado 10, esattamente come richiesto) - vengono tirate ad ogni rinnovo
-   della bancarella del Mercante (rpgRollShopWares, ogni 15 minuti reali, vedi RPG_SHOP_RESTOCK_MS),
+   della bancarella del Mercante (rpgRollShopWares, a ogni ora, vedi RPG_GOODS_RESTOCK_MS),
    dal grado più alto al più basso: se più gradi "escono" nello stesso rinnovo (evento comunque
    rarissimo viste le probabilità) si mostra solo il migliore dei due, mai due leggendari insieme. */
 const RPG_LEGENDARY_SLOTS = ["weapon","armor","helm","gloves","boots","accessory"];
@@ -8474,6 +8474,7 @@ function rpgNextAbility(klass, level){ return (RPG_ABILITIES[klass]||[]).find(a=
    offrendo in più 4 oggetti pescati a caso da un paniere coerente col livello dell'eroe: pozioni,
    balle di erbe/minerale, ed equip da bottino (elmi/guanti/stivali/accessori). ---- */
 const RPG_SHOP_RESTOCK_MS = 15*60*1000;
+const RPG_GOODS_RESTOCK_MS = 60*60*1000;   // merce di mercanti ed empori: cambia a ogni ora dell'orologio
 // FIX v1.99.0 (stessa segnalazione sulla scarsa varietà dell'equip, vedi RPG_LOOT_EQUIP sopra):
 // prima si fermava a tier 2 da livello 14 in poi (unico tier esistente all'epoca); ora che
 // RPG_LOOT_EQUIP arriva a tier 6 la bancarella del Mercante scala sugli stessi traguardi di
@@ -10739,7 +10740,7 @@ function rpgViewShop(){
   // Scorte casuali: si rinnovano da sole ogni 15 minuti reali (richiesta esplicita di Carmine).
   // STATE.rpg.shopStock sopravvive al salvataggio, cosi' l'assortimento resta coerente finche' non
   // scade, anche chiudendo e riaprendo l'app.
-  if(!STATE.rpg.shopStock || (Date.now()-STATE.rpg.shopStock.at) >= RPG_SHOP_RESTOCK_MS){
+  if(!STATE.rpg.shopStock || Math.floor(Date.now()/RPG_GOODS_RESTOCK_MS)!==Math.floor(STATE.rpg.shopStock.at/RPG_GOODS_RESTOCK_MS)){
     STATE.rpg.shopStock = { at: Date.now(), wares: rpgRollShopWares(hero.level) };
   }
   function buyWare(idx){
@@ -10766,7 +10767,7 @@ function rpgViewShop(){
     rpgGo("shop");
     toast(ware.key==="legendary" ? ("✨ LEGGENDARIO! Hai ottenuto "+rpgLegName(ware.legendaryItem.name)+"!") : ("Hai acquistato "+ware.name+"."));
   }
-  const minutesLeft = Math.max(0, Math.ceil((RPG_SHOP_RESTOCK_MS-(Date.now()-STATE.rpg.shopStock.at))/60000));
+  const minutesLeft = Math.max(0, Math.ceil((RPG_GOODS_RESTOCK_MS-(Date.now()%RPG_GOODS_RESTOCK_MS))/60000));
   function row(name, sub, priceLabel, onclick, cls, afford, it){
     const cant = !!onclick && afford===false;
     return el("div",{class:"rpg-b44-row"+(cls?(" "+cls):"")}, it?mrItemThumb(it,it.slot,"s"):null,
@@ -21296,7 +21297,7 @@ return {state:S,local,retry:fetchMissing};
    Legge lo stato dei vari gestori e lo mostra allo stesso modo. Non scarica niente per conto suo. */
 var MR_UPD=(function(){
 "use strict";
-const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4888222;
+const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4888362;
 const mb=n=>{ n=Math.max(0,n||0); if(n>=1073741824) return (n/1073741824).toFixed(2).replace(".",",")+" GB"; if(n>=10485760) return Math.round(n/1048576)+" MB"; return (n/1048576).toFixed(n>0&&n<104858?2:1).replace(".",",")+" MB"; };
 let app=N.ls(LSK)||{}, checking=false, appErr=null; const keep=()=>N.lsPut(LSK,app);
 const native=()=>!!(window.Capacitor||window.electronAPI), tac=()=>typeof MR_TAC_PKG!=="undefined"?MR_TAC_PKG:null;
@@ -38239,7 +38240,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.202.0";
+var ROLLONE_CONTENT_VERSION = "1.203.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
