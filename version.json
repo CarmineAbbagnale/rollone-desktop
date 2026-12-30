@@ -1,11 +1,11 @@
 {
-  "version": "1.213.0",
+  "version": "1.214.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "d18be125cf37e4876bc9defe2f6008f2c5f0c8637c2f808902eda4b1260129c0",
+  "sha256": "1f808c9dccac0b319a129f8c47be99053e6413d3c838c02ab042792990a14687",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.213.0: il drago di Mythrender prende vita attorno al d20; su PC il menu resta visibile nel minigioco e la città si vede intera; su telefono c'è il tasto «Torna a Mythrender»."
+    "notice": "Novità 1.214.0: il drago dell'apertura ora sta fermo (restano occhio, braci e d20); la copia dei dati non si scarica più da sola; home sistemata su PC."
   },
-  "size": 4958871
+  "size": 4959263
 }
