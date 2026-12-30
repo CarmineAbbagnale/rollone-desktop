@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.19.0",
+ "version": "1.20.0",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1268157,
-   "sha256": "da2027241f1f1c7cb6abff568078f92a8a7d8568adfffb7bb84fe922ceee4173"
+   "size": 1269856,
+   "sha256": "0904a567ed9a9e2bcf1bb381c81c61e67f593abce7fe6e3044fff4bad0e71249"
   }
  ],
- "totalSize": 1268157,
- "publishedAt": "2026-12-29",
- "releaseNotes": "Immagini nuove per eventi di viaggio, fazioni e Locanda.",
+ "totalSize": 1269856,
+ "publishedAt": "2026-12-30",
+ "releaseNotes": "La merce di mercanti ed empori cambia a ogni ora.",
  "integrityAlgorithm": "sha256"
 }
