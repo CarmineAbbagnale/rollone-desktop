@@ -1,11 +1,11 @@
 {
-  "version": "1.211.0",
+  "version": "1.212.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "891d14326460d1461c5c897281a020adf547157021805db29f52abb1939246dc",
+  "sha256": "ffc91913b37de6c401b3a4846f0bb7245c49b7b583ed7d36e923e1caed6a4f66",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.211.0: fonda un clan e abbatti con gli amici un boss nuovo ogni otto ore."
+    "notice": "Novità 1.212.0: ora il tuo clan ha la sua chat."
   },
-  "size": 4911452
+  "size": 4913035
 }
