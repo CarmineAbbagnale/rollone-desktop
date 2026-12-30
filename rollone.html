@@ -7554,7 +7554,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.207.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.208.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -9501,37 +9501,38 @@ function rpgApplyLevelUps(hero){
    essere evitato - un raggio di rilevamento più piccolo lascia più margine per allontanarsi o
    deviare per un altro corridoio prima che il mostro si accorga del giocatore. */
 function rpgGenerateDungeonMap(depth, dungeon){
-  const W=11, H=9;
-  const grid = Array.from({length:H},()=>Array(W).fill(0));
-  let x=1, y=Math.floor(H/2);
-  grid[y][x]=1;
-  const path=[[x,y]];
-  const roomsCount = 24+Math.floor(Math.random()*12);
-  /* FIX v1.99.0 (scoperto mentre si verificava che gli enigmi del dungeon avessero abbastanza
-     spazio libero per comparire): la passeggiata casuale non preferiva MAI celle non ancora scavate
-     - a parità di direzioni valide sceglieva anche tra quelle già visitate, ripassando spesso sugli
-     stessi punti invece di coprire area nuova. Misurato: su una griglia 11×9 (99 celle, area interna
-     9×7=63) con roomsCount fino a 35 passi, l'area calpestabile REALE risultava di sole ~15-22 celle
-     uniche - molto meno dei "quasi 63" che il commento della v1.98.0 presupponeva, lasciando a
-     profondità alta quasi tutte le celle libere occupate dai soli mostri (vedi anche la "riserva"
-     aggiunta sotto a monsterCount) e troppo poco spazio per forzieri/trappole/altari/enigmi. Corretto
-     preferendo sempre una cella NON ancora scavata quando disponibile, ricadendo su una già visitata
-     solo nei vicoli ciechi (altrimenti la passeggiata si fermerebbe lì) - la copertura reale sale
-     così vicino al numero di passi effettivi, rendendo i dungeon davvero più grandi e popolati come
-     richiesto, non solo nominalmente. */
-  for(let i=0;i<roomsCount;i++){
-    const dirs=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>{
-      const nx=x+dx, ny=y+dy; return nx>=1 && nx<=W-2 && ny>=1 && ny<=H-2;
-    });
-    if(!dirs.length) break;
-    const unvisited = dirs.filter(([dx,dy])=> grid[y+dy][x+dx]===0);
-    const pool = unvisited.length ? unvisited : dirs;
-    pool.sort((a,b)=> (a[0]<0?1:0)-(b[0]<0?1:0) + (Math.random()-0.5));
-    const [dx,dy] = pool[Math.floor(Math.random()*Math.min(2,pool.length))] || pool[0];
-    x+=dx; y+=dy;
-    grid[y][x]=1;
-    path.push([x,y]);
+  /* 1.208.0: stanze vere (rettangoli separati) unite da corridoi, con un paio di passaggi in più per non avere una sola strada. */
+  const W=19, H=15;
+  let grid, rooms;
+  const rnd = n => Math.floor(Math.random()*n);
+  do{
+    grid = Array.from({length:H},()=>Array(W).fill(0)); rooms = [];
+    for(let t=0;t<250 && rooms.length<9;t++){
+      const w=3+rnd(3), h=3+rnd(2), x=1+rnd(W-1-w), y=1+rnd(H-1-h);
+      if(rooms.some(o=> x<=o.x+o.w && x+w>=o.x && y<=o.y+o.h && y+h>=o.y)) continue;
+      rooms.push({x,y,w,h});
+    }
+  }while(rooms.length<6);
+  rooms.sort((p,q)=>p.x-q.x||p.y-q.y);
+  const centro = r => [r.x+Math.floor(r.w/2), r.y+Math.floor(r.h/2)];
+  for(const r of rooms) for(let y=r.y;y<r.y+r.h;y++) for(let x=r.x;x<r.x+r.w;x++) grid[y][x]=1;
+  const corridoio = (p,q) => {
+    let [x,y]=centro(p); const [tx,ty]=centro(q); const primaX=Math.random()<.5;
+    const vaiX=()=>{ while(x!==tx){ x+=Math.sign(tx-x); grid[y][x]=1; } };
+    const vaiY=()=>{ while(y!==ty){ y+=Math.sign(ty-y); grid[y][x]=1; } };
+    if(primaX){ vaiX(); vaiY(); } else { vaiY(); vaiX(); }
+  };
+  const lontananza = (p,q) => { const a=centro(p), b=centro(q); return Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]); };
+  const unite=[rooms[0]], resto=rooms.slice(1);
+  while(resto.length){
+    let best=null;
+    for(const u of unite) for(const r of resto){ const d=lontananza(u,r); if(!best||d<best.d) best={u,r,d}; }
+    corridoio(best.u,best.r); unite.push(best.r); resto.splice(resto.indexOf(best.r),1);
   }
+  for(let i=0,n=1+rnd(2);i<n;i++){ const p=rooms[rnd(rooms.length)], q=rooms[rnd(rooms.length)]; if(p!==q) corridoio(p,q); }
+  const stanzaPartenza = rooms[0];
+  const path=[centro(stanzaPartenza)];
+  const nellaPartenza = (cx,cy) => cx>=stanzaPartenza.x && cx<stanzaPartenza.x+stanzaPartenza.w && cy>=stanzaPartenza.y && cy<stanzaPartenza.y+stanzaPartenza.h;
   const start = path[0];
   const floorCells = [];
   for(let yy=0; yy<H; yy++) for(let xx=0; xx<W; xx++) if(grid[yy][xx]===1) floorCells.push([xx,yy]);
@@ -9556,7 +9557,8 @@ function rpgGenerateDungeonMap(depth, dungeon){
   // v1.143.0: nessun mostro a meno di 4 passi dalla partenza (prima il 52% dei piani ne generava
   // uno adiacente, che aggrediva il giocatore entro un secondo). Ordinamento stabile: le celle
   // lontane vengono usate per prime, quelle vicine restano per forzieri e casse.
-  candidates.sort((a,b)=> ((dist[a[0]+","+a[1]]===undefined?99:dist[a[0]+","+a[1]])<=3?1:0) - ((dist[b[0]+","+b[1]]===undefined?99:dist[b[0]+","+b[1]])<=3?1:0));
+  const vicina = c => ((dist[c[0]+","+c[1]]===undefined?99:dist[c[0]+","+c[1]])<=3 || nellaPartenza(c[0],c[1])) ? 1 : 0;
+  candidates.sort((a,b)=> vicina(a) - vicina(b));
   const isBossFloor = depth % 10 === 0;
   // Popolazione piu' ricca (segnalazione Carmine: "poco popolati, poche cose da fare") - scala con
   // la dimensione reale del dungeon generato (candidates.length), non solo con la profondita' come
@@ -9572,8 +9574,8 @@ function rpgGenerateDungeonMap(depth, dungeon){
   // (v1.99.0) avessero una vera possibilita' di comparire quasi mai, nonostante probabilita' anche
   // dell'80%+ a profondita' alta (vedi puzzleTier piu' sotto).
   const monsterReserve = Math.max(14, Math.floor(candidates.length*0.35));
-  const monsterCount = Math.max(0, Math.min(candidates.length-monsterReserve, 6+Math.floor(depth/4)+Math.floor(candidates.length*0.22)));
-  const farCells = candidates.filter(([cx,cy])=> (dist[cx+","+cy]===undefined?99:dist[cx+","+cy])>3).length; // v1.143.0: mai oltre le celle lontane dalla partenza
+  const monsterCount = Math.max(0, Math.min(candidates.length-monsterReserve, 6+Math.floor(depth/4)+Math.floor(Math.min(candidates.length,20)*0.22)));
+  const farCells = candidates.filter(c=> !vicina(c)).length; // v1.143.0: mai oltre le celle lontane dalla partenza
   const monsters = {};
   for(let i=0;i<Math.min(monsterCount, farCells);i++){
     const [cx,cy] = candidates[i];
@@ -9713,7 +9715,7 @@ function rpgGenerateDungeonMap(depth, dungeon){
   return { w:W, h:H, grid, playerX:start[0], playerY:start[1], stairsX:stairs[0], stairsY:stairs[1],
     entranceX:start[0], entranceY:start[1], revealed, calm:5,
     monsters, monsterCount:Object.keys(monsters).length, bossFloor:isBossFloor, chests, traps, altars, crates,
-    levers, vaults, riddles, sequences, teleports, puzzleTier };
+    levers, vaults, riddles, sequences, teleports, puzzleTier, rooms };
 }
 
 /* ---- IA mostri in tempo reale (richiesta esplicita di Carmine dopo lo studio di base44: lì il
@@ -21297,7 +21299,7 @@ return {state:S,local,retry:fetchMissing};
    Legge lo stato dei vari gestori e lo mostra allo stesso modo. Non scarica niente per conto suo. */
 var MR_UPD=(function(){
 "use strict";
-const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4896238;
+const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4896167;
 const mb=n=>{ n=Math.max(0,n||0); if(n>=1073741824) return (n/1073741824).toFixed(2).replace(".",",")+" GB"; if(n>=10485760) return Math.round(n/1048576)+" MB"; return (n/1048576).toFixed(n>0&&n<104858?2:1).replace(".",",")+" MB"; };
 let app=N.ls(LSK)||{}, checking=false, appErr=null; const keep=()=>N.lsPut(LSK,app);
 const native=()=>!!(window.Capacitor||window.electronAPI), tac=()=>typeof MR_TAC_PKG!=="undefined"?MR_TAC_PKG:null;
@@ -38268,7 +38270,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.207.0";
+var ROLLONE_CONTENT_VERSION = "1.208.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";

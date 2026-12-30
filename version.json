@@ -1,11 +1,11 @@
 {
-  "version": "1.207.0",
+  "version": "1.208.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "010656332617faf9b42b86117159a3365b62fffea825b3acf7ca3ecedc016e56",
+  "sha256": "66978b25a116d4ea82493dced3ae8b6346a7cc1c2753d2dcd5658a87e1c755a1",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.207.0: 27 nuove illustrazioni dei talenti."
+    "notice": "Novità 1.208.0: dungeon più grandi, con stanze e corridoi."
   },
-  "size": 4896238
+  "size": 4896167
 }
