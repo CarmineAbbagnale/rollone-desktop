@@ -1,11 +1,11 @@
 {
-  "version": "1.204.0",
+  "version": "1.205.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "31dda3f42bfa400911e81cabd1f8253de387c9b34c2f66eba52cd53b33079e8a",
+  "sha256": "183c37bf2601e1c67231697c1b1ab619f02d1b346fa527267cd109ff6570d740",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.204.0: condividi incantesimi, oggetti, mostri, capacità e talenti su WhatsApp, Telegram, Facebook e altri."
+    "notice": "Novità 1.205.0: 48 nuove illustrazioni di equipaggiamento e oggetti magici."
   },
-  "size": 4891102
+  "size": 4892681
 }
