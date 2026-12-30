@@ -1,11 +1,11 @@
 {
-  "version": "1.212.0",
+  "version": "1.213.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "ffc91913b37de6c401b3a4846f0bb7245c49b7b583ed7d36e923e1caed6a4f66",
+  "sha256": "d18be125cf37e4876bc9defe2f6008f2c5f0c8637c2f808902eda4b1260129c0",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.212.0: ora il tuo clan ha la sua chat."
+    "notice": "Novità 1.213.0: il drago di Mythrender prende vita attorno al d20; su PC il menu resta visibile nel minigioco e la città si vede intera; su telefono c'è il tasto «Torna a Mythrender»."
   },
-  "size": 4913035
+  "size": 4958871
 }
