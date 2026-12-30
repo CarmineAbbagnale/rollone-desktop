@@ -1,11 +1,11 @@
 {
-  "version": "1.217.0",
+  "version": "1.218.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "290820abe87da85f093644df942e69759d48e5619f2430a86ec38bd3fe697be9",
+  "sha256": "9f3195d7992493c93784b2d1881b7fa86f83dc23b40f23d82899fb2a3dc7329f",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.217.0: corretto l'avviso della raccolta automatica che si spezzava in colonne."
+    "notice": "Novità 1.218.0: alla registrazione si accetta il regolamento; in Impostazioni ci sono i link a regolamento e privacy."
   },
-  "size": 4967580
+  "size": 4969209
 }

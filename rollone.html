@@ -7581,7 +7581,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.217.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.218.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -13120,11 +13120,21 @@ async function mpEnsureIdentity(){
 }
 /* Modale accesso/registrazione/recupero password. Risolve con l'utente Supabase autenticato,
    o con null se il giocatore chiude senza completare. */
+/* Regolamento: accettazione richiesta alla registrazione, salvata con data e versione nei dati dell'account. */
+const MR_TERMS_VERSION="2026-12-30";
+function mrTermsBox(){
+  const input=el("input",{type:"checkbox",style:"width:22px;height:22px;flex:0 0 auto;margin:2px 0 0"});
+  const link=(t,u)=>el("a",{href:u,target:"_blank",rel:"noopener"},t);
+  const node=el("label",{style:"display:flex;gap:10px;align-items:flex-start;margin-top:10px;font-size:13px;line-height:1.5;cursor:pointer"},input,
+    el("span",{},"Ho almeno 14 anni e, dove la legge del mio Paese lo richiede, il consenso di un genitore. Accetto il ",link("regolamento","https://mythrender.it/regolamento/")," e ho letto l'informativa sulla ",link("privacy","https://mythrender.it/privacy-policy/"),"."));
+  return {node,input,data:()=>({terms_version:MR_TERMS_VERSION,terms_accepted_at:new Date().toISOString()})};
+}
 function mpAuthModal(sb){
   return new Promise(resolve=>{
     let mode="login"; // "login" | "signup"
     const nameIn=el("input",{placeholder:"Es. Aldric",maxlength:"40"});
     const nameFld=fld("Il tuo nome (visibile agli altri giocatori)",nameIn);
+    const terms=mrTermsBox();
     const emailIn=el("input",{type:"email",placeholder:"te@esempio.it",autocomplete:"email"});
     const pwIn=el("input",{type:"password",placeholder:"Almeno 6 caratteri",autocomplete:"current-password"});
     const msg=el("div",{class:"muted",style:"font-size:12px;min-height:16px;margin-top:4px"});
@@ -13149,7 +13159,7 @@ function mpAuthModal(sb){
       fieldsWrap.innerHTML="";
       if(mode==="signup") fieldsWrap.append(nameFld);
       fieldsWrap.append(fld("Email",emailIn), fld("Password",pwIn));
-      if(mode==="login") fieldsWrap.append(forgot);
+      if(mode==="login") fieldsWrap.append(forgot); else fieldsWrap.append(terms.node);
       msg.textContent="";
     }
     render2();
@@ -13159,15 +13169,16 @@ function mpAuthModal(sb){
       if(!email||!pw){msg.textContent="Inserisci email e password.";return;}
       if(mode==="signup"&&pw.length<6){msg.textContent="La password deve avere almeno 6 caratteri.";return;}
       if(mode==="signup"&&!nameIn.value.trim()){msg.textContent="Inserisci il tuo nome.";return;}
+      if(mode==="signup"&&!terms.input.checked){msg.textContent="Per registrarti spunta la casella sul regolamento.";return;}
       okB.disabled=true; okB.textContent="Un momento…"; msg.textContent="";
       try{
         if(mode==="signup"){
-          const {data,error}=await sb.auth.signUp({email,password:pw,options:{data:{display_name:nameIn.value.trim()},emailRedirectTo:MP_AUTH_REDIRECT}});
+          const {data,error}=await sb.auth.signUp({email,password:pw,options:{data:{display_name:nameIn.value.trim(),...terms.data()},emailRedirectTo:MP_AUTH_REDIRECT}});
           if(error) throw error;
           if(data.session&&data.user){ done=true; closeModal(); resolve(data.user); return; }
           // Nessuna sessione: il progetto richiede la conferma via email prima di poter accedere.
-          msg.textContent="✓ Controlla la tua email per confermare l'account, poi torna qui e usa «Accedi».";
           okB.disabled=false; okB.textContent="Continua"; mode="login"; render2();
+          msg.textContent="✓ Controlla la tua email per confermare l'account, poi torna qui e usa «Accedi».";
         }else{
           const {data,error}=await sb.auth.signInWithPassword({email,password:pw});
           if(error) throw error;
@@ -19956,6 +19967,7 @@ function viewSettings(){
   const cLegal=el("div",{class:"card"});
   cLegal.append(el("h3",{style:"color:var(--gold2)"},"⚖ Crediti e note legali"));
   cLegal.append(el("p",{class:"muted",style:"font-size:13px;line-height:1.5"},MYTH_DISCLAIMER));
+  cLegal.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"},el("a",{class:"btn ghost sm",href:"https://mythrender.it/regolamento/",target:"_blank",rel:"noopener"},"Regolamento e termini"),el("a",{class:"btn ghost sm",href:"https://mythrender.it/privacy-policy/",target:"_blank",rel:"noopener"},"Privacy")));
   cLegal.append(el("p",{class:"muted",style:"font-size:12px;line-height:1.5;margin-top:8px"},SRD_ATTRIBUTION));
   cLegal.append(el("p",{class:"muted",style:"font-size:12px;line-height:1.5;margin-top:8px"},"Icone degli oggetti di scena: game-icons.net, autori "+"Lorc, Delapouite, Caro Asercion, John Redman, sbed, Willdabeast e altri"+", licenza CC BY 3.0 (creativecommons.org/licenses/by/3.0). Colori e dimensioni adattati. Elenco completo icona per icona nel file icons_props_credits.json del repository."));
   { const R=mrProvenance();
@@ -21505,7 +21517,7 @@ return {state:S,local,retry:fetchMissing};
    Legge lo stato dei vari gestori e lo mostra allo stesso modo. Non scarica niente per conto suo. */
 var MR_UPD=(function(){
 "use strict";
-const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4967580;
+const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4969209;
 const mb=n=>{ n=Math.max(0,n||0); if(n>=1073741824) return (n/1073741824).toFixed(2).replace(".",",")+" GB"; if(n>=10485760) return Math.round(n/1048576)+" MB"; return (n/1048576).toFixed(n>0&&n<104858?2:1).replace(".",",")+" MB"; };
 let app=N.ls(LSK)||{}, checking=false, appErr=null; const keep=()=>N.lsPut(LSK,app);
 const native=()=>!!(window.Capacitor||window.electronAPI), tac=()=>typeof MR_TAC_PKG!=="undefined"?MR_TAC_PKG:null;
@@ -24889,6 +24901,7 @@ function renderAuthGate(){
       msg.textContent=error?("❌ "+error.message):"✓ Controlla la tua email: troverai un link per impostare una nuova password.";
     }catch(err){ msg.textContent="❌ "+(err.message||err); }
   }},"Password dimenticata?");
+  const terms=mrTermsBox();
   const tabLogin=el("button",{class:"btn sm"},"Accedi");
   const tabSignup=el("button",{class:"btn ghost sm"},"Registrati");
   const fieldsWrap=el("div",{});
@@ -24898,7 +24911,7 @@ function renderAuthGate(){
     fieldsWrap.innerHTML="";
     if(mode==="signup") fieldsWrap.append(nameFld);
     fieldsWrap.append(fld("Email",emailIn), fld("Password",pwIn));
-    if(mode==="login") fieldsWrap.append(forgot);
+    if(mode==="login") fieldsWrap.append(forgot); else fieldsWrap.append(terms.node);
     msg.textContent="";
   }
   tabLogin.onclick=()=>{mode="login"; renderFields();};
@@ -24915,17 +24928,18 @@ function renderAuthGate(){
     if(!email||!pw){msg.textContent="Inserisci email e password.";return;}
     if(mode==="signup"&&pw.length<6){msg.textContent="La password deve avere almeno 6 caratteri.";return;}
     if(mode==="signup"&&!nameIn.value.trim()){msg.textContent="Inserisci il tuo nome.";return;}
+    if(mode==="signup"&&!terms.input.checked){msg.textContent="Per registrarti spunta la casella sul regolamento.";return;}
     okB.disabled=true; okB.textContent="Un momento…"; msg.textContent="";
     try{
       let user=null;
       if(mode==="signup"){
-        const {data,error}=await sb.auth.signUp({email,password:pw,options:{data:{display_name:nameIn.value.trim()},emailRedirectTo:MP_AUTH_REDIRECT}});
+        const {data,error}=await sb.auth.signUp({email,password:pw,options:{data:{display_name:nameIn.value.trim(),...terms.data()},emailRedirectTo:MP_AUTH_REDIRECT}});
         if(error) throw error;
         if(data.session&&data.user){ user=data.user; }
         else{
           // Il progetto richiede la conferma via email prima di poter accedere.
-          msg.textContent="✓ Controlla la tua email per confermare l'account, poi torna qui e usa «Accedi».";
           okB.disabled=false; okB.textContent="Continua"; mode="login"; renderFields();
+          msg.textContent="✓ Controlla la tua email per confermare l'account, poi torna qui e usa «Accedi».";
           return;
         }
       }else{
@@ -38592,7 +38606,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.217.0";
+var ROLLONE_CONTENT_VERSION = "1.218.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
