@@ -1,11 +1,11 @@
 {
-  "version": "1.205.0",
+  "version": "1.206.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "183c37bf2601e1c67231697c1b1ab619f02d1b346fa527267cd109ff6570d740",
+  "sha256": "95e53c84160f58cfb28a542e355d18c1f14a484f956700ccff98dbaca97db5cc",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.205.0: 48 nuove illustrazioni di equipaggiamento e oggetti magici."
+    "notice": "Novità 1.206.0: 84 nuove illustrazioni degli oggetti magici."
   },
-  "size": 4892681
+  "size": 4895603
 }
