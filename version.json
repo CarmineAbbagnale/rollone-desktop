@@ -1,11 +1,11 @@
 {
-  "version": "1.206.0",
+  "version": "1.207.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "95e53c84160f58cfb28a542e355d18c1f14a484f956700ccff98dbaca97db5cc",
+  "sha256": "010656332617faf9b42b86117159a3365b62fffea825b3acf7ca3ecedc016e56",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.206.0: 84 nuove illustrazioni degli oggetti magici."
+    "notice": "Novità 1.207.0: 27 nuove illustrazioni dei talenti."
   },
-  "size": 4895603
+  "size": 4896238
 }
