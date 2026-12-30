@@ -1,11 +1,11 @@
 {
-  "version": "1.225.0",
+  "version": "1.226.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "14516f83c937f6dfc55b3a7f736fea152a328e510f9db18235379ab61026151c",
+  "sha256": "e0979bb9621ae2ff789f0ba3f69cd35ff399e10716649112da4784b58cfbf9b7",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Accessibilità: testo più grande, alto contrasto, dadi letti dagli screen reader"
+    "notice": "Arriva il drago assistente; condizioni aggiornate alle regole 2024"
   },
-  "size": 4924171
+  "size": 4933191
 }

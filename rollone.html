@@ -2664,6 +2664,13 @@ html.mr-modal-open,html.mr-modal-open body{overflow:hidden}
   @supports(height:100dvh){.modal{max-height:calc(100dvh - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)))}}
 }
 /* tendine: stato attivo, fuoco da tastiera, bersagli da 44 px sul tocco, nessun rimbalzo della pagina */
+#mrDragoFab{position:fixed;right:12px;bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:40;width:58px;height:58px;border-radius:50%;padding:4px;border:1px solid #C7A45C;background:#14161a;box-shadow:0 6px 18px rgba(0,0,0,.55);cursor:pointer}
+#mrDragoFab .mr-drago{width:100%;height:100%}
+#mrDragoFab:focus-visible{outline:3px solid #e0a83c;outline-offset:2px}
+@media (min-width:901px){#mrDragoFab{bottom:20px;right:20px}}
+@media print{#mrDragoFab{display:none}}
+body:has(#mrDragoFab) #app{padding-bottom:96px}
+body:has(.modal) #mrDragoFab{visibility:hidden}
 html.mr-z115 #app,html.mr-z115 .modal{zoom:1.15}
 html.mr-z130 #app,html.mr-z130 .modal{zoom:1.3}
 html.mr-z150 #app,html.mr-z150 .modal{zoom:1.5}
@@ -4886,25 +4893,25 @@ const COND = ["Accecato","Affascinato","Assordato","Avvelenato","Prono","Afferra
   "Incapacitato","Invisibile","Paralizzato","Pietrificato","Spaventato","Trattenuto",
   "Stordito","Privo di sensi","Sfinimento","Concentrazione",
   "Sanguinamento","In fiamme","Malato","Rallentato","Marchiato"];
-/* Glossario condizioni: testo ufficiale SRD 5.1 (CC BY 4.0, vedi nota legale a inizio file) per le condizioni
-   ufficiali, testo originale per quelle homebrew (chiaramente etichettate come tali, mai spacciate per regole
+/* Glossario condizioni: sintesi Mythrender delle condizioni SRD 5.2.1 (CC BY 4.0, vedi nota legale a inizio file),
+   testo originale per quelle homebrew (chiaramente etichettate come tali, mai spacciate per regole
    ufficiali — vedi anche la nota generale su oggetti/mostri homebrew). */
 const COND_INFO = {
-  "Accecato":{d:"Non può vedere e fallisce automaticamente ogni prova di caratteristica che richieda la vista. I tiri per colpire contro di lei hanno vantaggio, i suoi tiri per colpire hanno svantaggio.",hb:false},
-  "Affascinato":{d:"Non può attaccare chi l'ha affascinata né bersagliarla con capacità o effetti magici dannosi. Chi l'ha affascinata ha vantaggio alle prove di caratteristica per interagire socialmente con lei.",hb:false},
-  "Assordato":{d:"Non può sentire e fallisce automaticamente ogni prova di caratteristica che richieda l'udito.",hb:false},
-  "Avvelenato":{d:"Ha svantaggio ai tiri per colpire e alle prove di caratteristica.",hb:false},
-  "Prono":{d:"Può muoversi solo strisciando, a meno che non si rialzi (costa metà del movimento) e non ha altro modo di muoversi. Ha svantaggio ai tiri per colpire. Un attacco contro di lei ha vantaggio se l'attaccante è entro 1,5 m, altrimenti svantaggio.",hb:false},
-  "Afferrato":{d:"La sua velocità diventa 0 e non può beneficiare di bonus alla velocità. La condizione termina se chi l'ha afferrata è incapacitato o se un effetto la allontana dalla portata di chi l'ha afferrata.",hb:false},
-  "Incapacitato":{d:"Non può effettuare azioni né reazioni.",hb:false},
-  "Invisibile":{d:"Impossibile da vedere senza magia o sensi speciali; è considerata pesantemente oscurata ai fini del nascondersi. I tiri per colpire contro di lei hanno svantaggio, i suoi tiri per colpire hanno vantaggio.",hb:false},
-  "Paralizzato":{d:"È incapacitata e non può muoversi né parlare. Fallisce automaticamente i tiri salvezza su Forza e Destrezza. I tiri per colpire contro di lei hanno vantaggio e ogni colpo a segno entro 1,5 m è un critico.",hb:false},
-  "Pietrificato":{d:"Trasformata in una sostanza solida inanimata insieme all'equipaggiamento non magico; è incapacitata, non può muoversi né parlare ed è inconsapevole di ciò che la circonda. I tiri per colpire contro di lei hanno vantaggio, fallisce automaticamente i tiri salvezza su Forza e Destrezza, ha resistenza a tutti i danni ed è immune a veleni e malattie (quelli già presenti restano sospesi).",hb:false},
-  "Spaventato":{d:"Ha svantaggio alle prove di caratteristica e ai tiri per colpire finché la fonte della sua paura è visibile, e non può avvicinarsi volontariamente ad essa.",hb:false},
-  "Trattenuto":{d:"La sua velocità diventa 0 e non può beneficiare di bonus alla velocità. Ha svantaggio ai tiri per colpire e ai tiri salvezza su Destrezza. I tiri per colpire contro di lei hanno vantaggio.",hb:false},
-  "Stordito":{d:"È incapacitata, non può muoversi e parla solo in modo confuso e a stento. Fallisce automaticamente i tiri salvezza su Forza e Destrezza. I tiri per colpire contro di lei hanno vantaggio.",hb:false},
-  "Privo di sensi":{d:"È incapacitata, non può muoversi né parlare ed è inconsapevole di ciò che la circonda. Lascia cadere tutto ciò che impugna e cade prona. Fallisce automaticamente i tiri salvezza su Forza e Destrezza. I tiri per colpire contro di lei hanno vantaggio e ogni colpo a segno entro 1,5 m è un critico.",hb:false},
-  "Sfinimento":{d:"Misurato in livelli da 1 a 6 (indebolimento): 1 svantaggio alle prove di caratteristica, 2 velocità dimezzata, 3 svantaggio a tiri per colpire e tiri salvezza, 4 punti ferita massimi dimezzati, 5 velocità ridotta a 0, 6 morte. Gli effetti dei livelli inferiori si sommano. Un riposo lungo (con cibo e acqua) riduce il livello di 1. Regole 2024 (SRD 5.2.1, «Indebolimento»): ogni livello dà −2 a tutti i tiri di d20 e −1,5 m di velocità; al 6° livello si muore. I due modelli non si convertono livello per livello: la scheda usa quello 2024.",hb:false},
+  "Accecato":{d:"Non puoi vedere e fallisci in automatico le prove che richiedono la vista. Gli attacchi contro di te hanno vantaggio, i tuoi hanno svantaggio.",hb:false},
+  "Affascinato":{d:"Non puoi attaccare chi ti ha affascinato né bersagliarlo con capacità dannose o effetti magici dannosi. Lui ha vantaggio alle prove di caratteristica per interagire con te socialmente.",hb:false},
+  "Assordato":{d:"Non puoi sentire e fallisci in automatico le prove che richiedono l’udito.",hb:false},
+  "Avvelenato":{d:"Hai svantaggio ai tiri per colpire e alle prove di caratteristica.",hb:false},
+  "Prono":{d:"Puoi solo strisciare, oppure spendere metà della velocità (arrotondata per difetto) per rialzarti: con velocità 0 non puoi. Hai svantaggio ai tiri per colpire. Gli attacchi contro di te hanno vantaggio se chi attacca è entro 1,5 m, altrimenti svantaggio.",hb:false},
+  "Afferrato":{d:"La tua velocità è 0 e non può aumentare. Hai svantaggio ai tiri per colpire contro chiunque non sia chi ti afferra. Chi ti afferra può trascinarti o trasportarti, spendendo movimento extra salvo che tu sia Minuscolo o più piccolo di lui di almeno due taglie. Ti liberi con una prova di Forza (Atletica) o Destrezza (Acrobazia) contro la CD della presa; la presa finisce anche se chi ti tiene è incapacitato, se vi allontanate oltre la sua portata o se ti lascia.",hb:false},
+  "Incapacitato":{d:"Non puoi compiere azioni, azioni bonus né reazioni. Perdi la concentrazione e non puoi parlare. Se sei incapacitato quando tiri l’iniziativa, hai svantaggio a quel tiro.",hb:false},
+  "Invisibile":{d:"Se sei invisibile quando tiri l’iniziativa, hai vantaggio. Gli effetti che richiedono di vederti non ti colpiscono, salvo che chi li crea riesca a vederti; è nascosto anche l’equipaggiamento che porti. Gli attacchi contro di te hanno svantaggio e i tuoi hanno vantaggio, salvo contro chi riesce a vederti.",hb:false},
+  "Paralizzato":{d:"Sei incapacitato e la tua velocità è 0. Fallisci in automatico i tiri salvezza su Forza e Destrezza. Gli attacchi contro di te hanno vantaggio e, se chi ti colpisce è entro 1,5 m, il colpo è critico.",hb:false},
+  "Pietrificato":{d:"Tu e gli oggetti non magici che indossi o porti diventate materia solida inanimata; pesi dieci volte tanto e non invecchi. Sei incapacitato e la tua velocità è 0. Gli attacchi contro di te hanno vantaggio e fallisci in automatico i tiri salvezza su Forza e Destrezza. Hai resistenza a tutti i danni e immunità alla condizione Avvelenato.",hb:false},
+  "Spaventato":{d:"Hai svantaggio alle prove di caratteristica e ai tiri per colpire finché vedi la fonte della paura. Non puoi avvicinarti volontariamente a essa.",hb:false},
+  "Trattenuto":{d:"La tua velocità è 0 e non può aumentare. Gli attacchi contro di te hanno vantaggio e i tuoi hanno svantaggio. Hai svantaggio ai tiri salvezza su Destrezza.",hb:false},
+  "Stordito":{d:"Sei incapacitato. Fallisci in automatico i tiri salvezza su Forza e Destrezza. Gli attacchi contro di te hanno vantaggio.",hb:false},
+  "Privo di sensi":{d:"Sei incapacitato e prono, lasci cadere quello che impugni e non ti accorgi di ciò che hai intorno. La tua velocità è 0. Fallisci in automatico i tiri salvezza su Forza e Destrezza. Gli attacchi contro di te hanno vantaggio e, se chi ti colpisce è entro 1,5 m, il colpo è critico.",hb:false},
+  "Sfinimento":{d:"Si accumula a livelli. Ogni livello dà -2 a tutti i tiri di d20 (prove, attacchi, tiri salvezza) e -1,5 m di velocità. Al 6° livello si muore. Un riposo lungo toglie 1 livello.",hb:false},
   "Sanguinamento":{d:"(Homebrew) All'inizio di ogni suo turno subisce 1d4 danni continuativi finché non riceve cure o un trattamento (azione, prova di Saggezza Medicina CD 10, o qualunque guarigione magica). Utile per rendere più minacciosi colpi taglienti o morsi di predatori.",hb:true},
   "In fiamme":{d:"(Homebrew) All'inizio di ogni suo turno subisce 1d4 danni da fuoco finché non spende un'azione per rotolarsi a terra o immergersi in acqua/liquido non infiammabile (estingue automaticamente le fiamme).",hb:true},
   "Malato":{d:"(Homebrew) Ha svantaggio alle prove di Costituzione e non recupera più di metà dei punti ferita da qualunque effetto di guarigione, finché non viene curata con magia o supera un tiro salvezza su Costituzione (CD indicata da chi ha applicato la condizione, tipicamente 10-15) al termine di un riposo lungo.",hb:true},
@@ -4926,10 +4933,10 @@ const MR_QUICK_RULES=[
  {t:"Concentrazione",k:"incantesimo danno tiro salvezza costituzione interrompe",d:"Quando subisci danni, tiri un TS su Costituzione con CD 10 o metà dei danni (il valore più alto, massimo 30). Fallendo, l'incantesimo termina. Termina anche se sei incapacitato o muori, o se lanci un altro incantesimo a concentrazione."},
  {t:"Colpo critico",k:"20 naturale doppio danni",d:"Un 20 naturale sul tiro per colpire è sempre un successo e raddoppia i dadi di danno (si tirano due volte e si sommano, più i bonus una sola volta)."},
  {t:"Iniziativa",k:"ordine turno destrezza",d:"Prova di Destrezza all'inizio dello scontro: l'ordine va dal risultato più alto al più basso. Sorpresi: svantaggio all'iniziativa."},
- {t:"Lottare",k:"afferrare grapple colpo senz'armi",d:"Colpo senz'armi: il bersaglio (al massimo una taglia più grande) fa un TS su Forza o Destrezza contro CD 8 + modificatore di Forza + competenza. Se fallisce è Afferrato: velocità 0 finché chi lo tiene resta in presa."},
+ {t:"Lottare",k:"afferrare grapple colpo senz'armi",d:"Colpo senz'armi: il bersaglio (al massimo una taglia più grande) fa un TS su Forza o Destrezza contro CD 8 + modificatore di Forza + competenza. Se fallisce è Afferrato: velocità 0 e svantaggio agli attacchi contro chiunque non sia chi lo afferra."},
  {t:"Riposi",k:"breve lungo recupero dadi vita",d:"Riposo breve: almeno 1 ora, puoi spendere Dadi Vita per recuperare PF. Riposo lungo (2024): almeno 8 ore, di cui almeno 6 di sonno, e serve almeno 1 PF per iniziarlo. Recuperi tutti i PF, tutti i Dadi Vita spesi e le risorse a riposo lungo; riduce di 1 livello l'Esaurimento. Un altro riposo lungo si può iniziare solo dopo almeno 16 ore. Un solo riposo lungo ogni 24 ore."},
  {t:"Esaurimento (2024)",k:"livelli sfinimento penalità velocità",d:"Ogni livello dà -2 ai tiri d20 (prove, tiri per colpire, tiri salvezza) e -1,5 m (5 ft) di velocità per livello. Al 6° livello si muore. Un riposo lungo toglie 1 livello."},
- {t:"Rialzarsi da prono",k:"prono caduto movimento",d:"Alzarsi costa metà della tua velocità. Finché sei prono puoi solo strisciare. Gli attacchi in mischia contro di te hanno vantaggio, quelli a distanza svantaggio."},
+ {t:"Rialzarsi da prono",k:"prono caduto movimento",d:"Alzarsi costa metà della tua velocità. Finché sei prono puoi solo strisciare. Gli attacchi contro di te hanno vantaggio se chi attacca è entro 1,5 m, altrimenti svantaggio."},
  {t:"Maestria con le armi",k:"mastery 2024 sfregiare indebolire",d:"Con una maestria che conosci puoi usare l'effetto speciale dell'arma (es. Sfregiare, Indebolire, Spingere) quando colpisci. Si scelgono le armi al livello di classe, e si cambiano dopo un riposo lungo."}
 ];
 function mrRulesSearch(initial){
@@ -7597,7 +7604,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.225.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.226.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -19509,6 +19516,9 @@ function viewSettings(){
     const hc=el("input",{type:"checkbox"}); hc.checked=!!(STATE.settings&&STATE.settings.highContrast);
     hc.onchange=()=>{ STATE.settings=STATE.settings||{}; STATE.settings.highContrast=hc.checked; save(); mrA11yApply(); };
     cA.append(el("label",{style:"display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px;min-height:32px"},hc,"Alto contrasto"));
+    const dg=el("input",{type:"checkbox"}); dg.checked=!(STATE.settings&&STATE.settings.drago===false);
+    dg.onchange=()=>{ STATE.settings=STATE.settings||{}; STATE.settings.drago=dg.checked; save(); mrDragoBottone(); };
+    cA.append(el("label",{style:"display:flex;align-items:center;gap:8px;font-size:13px;margin-top:6px;min-height:32px"},dg,"Mostra il drago assistente"));
     cA.append(el("p",{class:"muted",style:"font-size:13px"},"I risultati dei dadi vengono letti dallo screen reader. Con la tastiera, il primo tasto Tab mostra «Vai al contenuto»."));
     wrap.append(cA);
   }catch(e){}
@@ -24226,6 +24236,72 @@ function playFallback2D(cineFn){
   fallbackStage.style.display="flex";
   if(cineFn) cineFn(fallbackStage);
 }
+
+/* === Chiedi al drago (1.226.0): nessuna IA generativa. Mostra solo testi già scritti, da due archivi separati:
+   la guida delle funzioni di Mythrender e le sintesi delle regole SRD 5.2.1. Se non trova, lo dice. === */
+const MR_GUIDA=[
+ ["g-eroe","Creare un personaggio","creare creo crea personaggio pg eroe nuovo scheda razza specie classe background","Dalla schermata Eroi tocca «Nuovo Personaggio»: una procedura guidata ti fa scegliere classe, specie, background, caratteristiche ed equipaggiamento. La scheda calcola da sola modificatori, CA e bonus.","home"],
+ ["g-scheda","Usare la scheda","scheda personaggio punti ferita livello salire tiri abilita riposo","Apri un eroe dalla schermata Eroi. Dalla scheda tiri prove, tiri salvezza e attacchi, segni i punti ferita, fai i riposi e sali di livello.","home"],
+ ["g-pdf","Importare una scheda da PDF","importare pdf scheda caricare","Nella schermata Eroi tocca «Importa da PDF» e scegli il file. Controlla sempre i dati letti prima di salvare.","home"],
+ ["g-dadi","Lanciare i dadi","dadi dado lanciare lancio tirare tiro d20 vantaggio svantaggio","La schermata dei dadi permette di tirare con modificatore, vantaggio o svantaggio. Anche dalla scheda puoi tirare toccando una voce.","companion"],
+ ["g-compendio","Consultare il compendio","compendio incantesimi oggetti talenti condizioni cercare","Nel Compendio trovi incantesimi, oggetti, talenti e condizioni.","compendium"],
+ ["g-bestiario","Cercare un mostro","bestiario mostro mostri creature statistiche","Nel Bestiario cerchi le creature per nome e apri la loro scheda.","bestiary"],
+ ["g-classi","Leggere classi e sottoclassi","classi sottoclassi privilegi","La pagina Classi mostra i privilegi di ogni classe e sottoclasse, livello per livello.","classes"],
+ ["g-forgia","Creare contenuti tuoi","forgia homebrew creare creo oggetto mostro incantesimo talento classe","Nella Forgia crei oggetti, mostri, incantesimi, talenti, classi e altro, e li usi nell'app.","forge"],
+ ["g-campagne","Gestire una campagna","campagna avventura master narratore storia","In Campagne avvii un'avventura pronta, ne crei una tua o ti unisci con un codice.","campaigns"],
+ ["g-tavolo","Giocare al tavolo condiviso","tavolo mappa pedine online gruppo vtt iniziativa","Il Tavolo è la mappa condivisa con il gruppo: pedine, turni e tiri visibili a tutti.","tavolo"],
+ ["g-master","Usare gli strumenti del master","master schermo dm iniziativa incontri negozi","Lo schermo del Dungeon Master raccoglie incontri, iniziativa, dadi e negozi.","dmscreen"],
+ ["g-mondi","Costruire un mondo","mondo mondi mappa ambientazione fazioni","In Mondi prepari regni, luoghi e fazioni della tua ambientazione.","worlds"],
+ ["g-community","Usare la Community","community post storie chat amici clan segnalare bloccare","La Community ha post, storie, chat e ricerca di compagni. Servono un account e il rispetto del regolamento; puoi segnalare e bloccare.","community"],
+ ["g-abisso","Il richiamo dell'abisso","minigioco abisso dungeon gioco","È il gioco di ruolo incluso nell'app, separato dalle tue schede: dungeon, battaglie e compagni.","rpg"],
+ ["g-backup","Salvare e fare il backup","backup salvataggio esportare importare dati perdere telefono","I dati si salvano da soli sul dispositivo. In Impostazioni, «Dati e backup», puoi esportare una copia: conservala fuori dal dispositivo.","settings"],
+ ["g-acc","Testo più grande e contrasto","accessibilita testo grande contrasto screen reader leggere vista","In Impostazioni, «Aspetto», trovi «Leggibilità e accessibilità»: dimensione del testo e alto contrasto.","settings"],
+ ["g-imp","Cambiare le impostazioni","impostazioni opzioni audio grafica account","Le Impostazioni raccolgono aspetto, gioco, audio e dadi, dati, account.","settings"],
+ ["g-guida","Imparare a giocare","imparare giocare principiante regole base mai giocato","«Come si gioca» spiega le basi a chi non ha mai giocato.","howto"],
+ ["g-cerca","Cercare in tutta l'app","cerca ricerca trovare","Premi Ctrl+K (sul telefono: «Altro», poi «Cerca») per cercare mostri, incantesimi, tesori, talenti e classi.",null]
+];
+const MR_SEZIONI_SRD={"Azioni in combattimento":"Playing the Game → Actions","Attacco di opportunità":"Playing the Game → Combat → Opportunity Attacks","Vantaggio e svantaggio":"Playing the Game → D20 Tests → Advantage/Disadvantage","Copertura":"Playing the Game → Combat → Cover","Tiri salvezza contro morte":"Playing the Game → Damage and Healing → Dropping to 0 Hit Points","Morte istantanea":"Playing the Game → Damage and Healing → Instant Death","PF temporanei":"Playing the Game → Damage and Healing → Temporary Hit Points","Concentrazione":"Rules Glossary → Concentration","Colpo critico":"Playing the Game → Damage and Healing → Critical Hits","Iniziativa":"Playing the Game → Combat → Initiative","Lottare":"Rules Glossary → Unarmed Strike","Riposi":"Rules Glossary → Short Rest, Long Rest","Esaurimento (2024)":"Rules Glossary → Exhaustion","Rialzarsi da prono":"Rules Glossary → Prone","Maestria con le armi":"Equipment → Weapons → Mastery Properties"};
+const MR_COND_EN={"Accecato":"Blinded","Affascinato":"Charmed","Assordato":"Deafened","Avvelenato":"Poisoned","Prono":"Prone","Afferrato":"Grappled","Incapacitato":"Incapacitated","Invisibile":"Invisible","Paralizzato":"Paralyzed","Pietrificato":"Petrified","Spaventato":"Frightened","Trattenuto":"Restrained","Stordito":"Stunned","Privo di sensi":"Unconscious","Sfinimento":"Exhaustion"};
+function mrDragoCerca(q){
+  const stop=new Set("come cosa che chi con per del della dello dei delle degli nel nella una uno gli le il lo la di da in si mi ti fa fare faccio posso vuol dire quando quanto quanti funziona funzionano serve sono sei ho hai mio mia al alla ai tra piu non".split(" "));
+  const par=mrNorm(q).split(/[ ']+/).filter(w=>w.length>1&&!stop.has(w));
+  const radice=w=>w.length>5?w.slice(0,-2):w;
+  const uguale=(x,w)=>x===w||(x.length>4&&x.length===w.length&&x.slice(0,-1)===w.slice(0,-1));
+  const punti=(titolo,chiavi)=>{ const t=mrNorm(titolo).split(/[ ']+/), k=mrNorm(chiavi).split(/[ ']+/); let p=0; par.forEach(w=>{ const r=radice(w), simile=x=>uguale(x,w)||(r!==w&&x.startsWith(r)); if(t.some(x=>x===w)) p+=10; else if(t.some(simile)) p+=6; else if(k.some(simile)) p+=4; }); return p; };
+  const primi=l=>{ l=l.filter(x=>x.p>0).sort((a,b)=>b.p-a.p); return l.length?l.filter(x=>x.p>=l[0].p*0.6).slice(0,3):[]; };
+  const guida=primi(MR_GUIDA.map(g=>({id:g[0],t:g[1],d:g[3],vai:g[4],fonte:"Guida Mythrender",p:punti(g[1],g[2])})));
+  const reg=MR_QUICK_RULES.filter(r=>MR_SEZIONI_SRD[r.t]).map(r=>({id:"r-"+r.t,t:r.t,d:r.d,fonte:"SRD 5.2.1 → "+MR_SEZIONI_SRD[r.t]+" (sintesi Mythrender)",p:punti(r.t,r.k)}));
+  Object.keys(MR_COND_EN).forEach(n=>{ const i=COND_INFO[n]; if(i) reg.push({id:"c-"+n,t:n,d:i.d,fonte:"SRD 5.2.1 → Rules Glossary → "+MR_COND_EN[n]+" (sintesi Mythrender)",p:punti(n,"condizione "+n)}); });
+  return {guida,regole:primi(reg)};
+}
+function mrDragoApri(){
+  if(document.getElementById("mrDragoQ")) return;
+  const inp=el("input",{id:"mrDragoQ",type:"search",autocomplete:"off",placeholder:"Es. come creo un personaggio? prono?","aria-label":"Domanda per il drago",style:"width:100%;font-size:16px;padding:10px"});
+  const out=el("div",{style:"margin-top:10px;max-height:52vh;overflow:auto","aria-live":"polite"});
+  const voce=(e,aperta)=>{ const d=el("details",{class:"card",style:"padding:8px 10px;margin-bottom:6px"},el("summary",{style:"cursor:pointer;min-height:32px"},el("b",{},e.t)),
+      el("p",{style:"font-size:14px;margin:6px 0"},e.d),el("p",{class:"muted",style:"font-size:12px;margin:0 0 4px"},"Fonte: "+e.fonte),
+      e.vai?el("button",{type:"button",class:"btn sm",onclick:()=>{ if(e.vai==="rpg"||e.vai==="howto"){ go(e.vai); return; } STATE.mode=(e.vai==="dmscreen"||e.vai==="worlds")?"dm":STATE.mode; go(e.vai); }},"Portami lì"):""); if(aperta) d.open=true; return d; };
+  const cerca=()=>{ out.innerHTML=""; if(mrNorm(inp.value).length<3){ out.append(el("p",{class:"muted"},"Scrivi la domanda: rispondo solo con testi già controllati, non invento.")); return; }
+    const r=mrDragoCerca(inp.value), uno=r.guida.length+r.regole.length===1;
+    if(r.guida.length) out.append(el("h4",{},"Come si fa in Mythrender"),...r.guida.map(e=>voce(e,uno)));
+    if(r.regole.length) out.append(el("h4",{},"Regole"),...r.regole.map(e=>voce(e,uno)));
+    if(!r.guida.length&&!r.regole.length) out.append(el("p",{},"Non trovo questa informazione nelle fonti disponibili. Il mio archivio è piccolo: può darsi che la regola esista nella SRD ma non sia qui."));
+    out.append(el("button",{type:"button",class:"btn ghost sm",onclick:()=>{ const q=inp.value; closeModal(); openGlobalSearch(); setTimeout(()=>{ const i=document.getElementById("mrSearchInput"); if(i){ i.value=q; i.dispatchEvent(new Event("input")); } },60); }},"Cerca tra mostri, incantesimi e tesori")); };
+  inp.oninput=cerca; cerca();
+  modal("Chiedi al drago",el("div",{},inp,out));
+  setTimeout(()=>{ try{inp.focus();}catch(e){} },50);
+}
+function mrDragoBottone(){
+  try{
+    let b=document.getElementById("mrDragoFab");
+    const spento=(STATE.settings&&STATE.settings.drago===false)||["rpg","wizard","tavolo"].includes(STATE.view);
+    if(spento){ if(b) b.remove(); return; }
+    if(b) return;
+    const img=mrDrago({fermo:true}); img.removeAttribute("role"); img.removeAttribute("aria-label"); img.setAttribute("aria-hidden","true");
+    b=el("button",{type:"button",id:"mrDragoFab",title:"Chiedi al drago","aria-label":"Chiedi al drago",onclick:mrDragoApri},img);
+    document.body.append(b);
+  }catch(e){}
+}
 function mrA11yApply(){ try{ const st=(typeof STATE!=="undefined"&&STATE.settings)||{}, h=document.documentElement; [115,130,150].forEach(z=>h.classList.toggle("mr-z"+z,+st.textScale===z)); h.classList.toggle("mr-hc",!!st.highContrast); }catch(e){} }
 /* Risultato dei dadi letto dagli screen reader: un solo annuncio completo, invisibile a schermo. */
 let MR_SR_ROLL=null;
@@ -25064,7 +25140,7 @@ function applyModeVisibility(){
   // dall'utente in Impostazioni.
   if(!STATE.settings) STATE.settings={};
 }
-function render(){ mrA11yApply();
+function render(){ mrA11yApply(); setTimeout(mrDragoBottone,0);
   // ANCORAGGIO (2026-09-07): monta il dock musicale globale (vedi il commento sopra
   // musicMountDock()) alla primissima occasione utile, prima di qualunque return anticipato
   // di questa funzione (schermata di login, scelta modalità) — così resta ancorato anche lì.
@@ -30600,23 +30676,7 @@ function viewCompendium(){
       compSelect("Tipo",COMPF.privType||"Tutti",["Tutti","Base","Sottoclasse"],v=>COMPF.privType=v,draw)),count,list);
     draw();
   }else if(COMP_TAB==="Condizioni"){
-    const CONDDESC={
-      "Accecato":"Non vede, fallisce le prove basate sulla vista. Svantaggio agli attacchi; gli attacchi contro hanno vantaggio.",
-      "Affascinato":"Non può attaccare l'ammaliatore né sceglierlo come bersaglio. L'ammaliatore ha vantaggio alle prove sociali.",
-      "Assordato":"Non sente, fallisce le prove basate sull'udito.",
-      "Avvelenato":"Svantaggio ai tiri per colpire e alle prove di caratteristica.",
-      "Prono":"Può solo strisciare. Svantaggio agli attacchi. Attacchi in mischia contro hanno vantaggio, a distanza svantaggio.",
-      "Afferrato":"Velocità 0. Termina se l'afferrante è incapacitato.",
-      "Incapacitato":"Non può compiere azioni né reazioni.",
-      "Invisibile":"Impossibile da vedere senza magia. Attacchi con vantaggio, contro con svantaggio.",
-      "Paralizzato":"Incapacitato, non si muove né parla. Fallisce TS Forza e Destrezza. Attacchi con vantaggio; colpi entro 1,5m sono critici.",
-      "Pietrificato":"Trasformato in solido, incapacitato, resistenza a tutti i danni, immune a veleno e malattie.",
-      "Spaventato":"Svantaggio a prove e attacchi finché vede la fonte. Non può avvicinarsi volontariamente.",
-      "Trattenuto":"Velocità 0. Attacchi contro con vantaggio, suoi con svantaggio. Svantaggio ai TS Destrezza.",
-      "Stordito":"Incapacitato, fallisce TS Forza e Destrezza. Attacchi contro con vantaggio.",
-      "Privo di sensi":"Incapacitato, prono, lascia cadere ciò che tiene. Critici entro 1,5m.",
-      "Sfinimento":"6 livelli cumulativi: svantaggio prove → velocità dimezzata → svantaggio attacchi/TS → PF max dimezzati → velocità 0 → morte."
-    };
+    const CONDDESC={}; COND.forEach(n=>{ const x=COND_INFO[n]; if(x&&!x.hb) CONDDESC[n]=x.d; });
     Object.entries(CONDDESC).forEach(([n,d])=>card.append(
       el("div",{style:"margin-bottom:12px"},el("h4",{style:"color:var(--gold2)"},n),el("p",{class:"muted",style:"margin:2px 0"},d))));
   }else{
@@ -38538,7 +38598,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.225.0";
+var ROLLONE_CONTENT_VERSION = "1.226.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
