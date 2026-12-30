@@ -1,11 +1,11 @@
 {
-  "version": "1.223.0",
+  "version": "1.224.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "7288ce6cd72e344d2171c64f881d48087731a9d7e2dde7f9c9c43cc808c7d215",
+  "sha256": "810360f884859fa4339827a8c41b70051861cdf6731a435ead8af8ca5bf4bafd",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "I talenti non SRD ora hanno nomi e testi originali Mythrender, con la stessa esperienza di gioco. I personaggi salvati vengono aggiornati in automatico."
+    "notice": "L'Artificiere diventa Artefice, con cinque specialità e testi originali Mythrender. I personaggi salvati vengono aggiornati in automatico."
   },
-  "size": 4918985
+  "size": 4920239
 }
