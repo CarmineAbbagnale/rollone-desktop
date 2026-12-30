@@ -7554,7 +7554,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.203.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.204.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -12559,7 +12559,7 @@ function rpgMonsterDetail(m, c){
       el("span",{class:"rpg-chip"}, "❤ PF base "+m.hp), el("span",{class:"rpg-chip"}, "🛡 CA "+m.ac),
       el("span",{class:"rpg-chip"}, "⚔ Att +"+m.atk), el("span",{class:"rpg-chip"}, "🎲 "+m.dmg), el("span",{class:"rpg-chip"}, "✦ "+m.xp+" PE")),
     el("p",{class:"muted small", style:"text-align:center"}, "Uccisi: "+c.kills+(c.first_depth?(" · primo incontro a profondità "+c.first_depth):"")));
-  modal(m.name, body, el("button",{class:"btn primary", onclick:()=>closeModal()}, "Chiudi"));
+  modal(m.name, body, el("button",{class:"btn primary", onclick:()=>closeModal()}, "Chiudi"), {share:"Ho scoperto "+m.name+" ne Il richiamo dell'abisso"});
 }
 function rpgEquipCatalog(){
   const out = [];
@@ -21297,7 +21297,7 @@ return {state:S,local,retry:fetchMissing};
    Legge lo stato dei vari gestori e lo mostra allo stesso modo. Non scarica niente per conto suo. */
 var MR_UPD=(function(){
 "use strict";
-const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4888362;
+const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4891102;
 const mb=n=>{ n=Math.max(0,n||0); if(n>=1073741824) return (n/1073741824).toFixed(2).replace(".",",")+" GB"; if(n>=10485760) return Math.round(n/1048576)+" MB"; return (n/1048576).toFixed(n>0&&n<104858?2:1).replace(".",",")+" MB"; };
 let app=N.ls(LSK)||{}, checking=false, appErr=null; const keep=()=>N.lsPut(LSK,app);
 const native=()=>!!(window.Capacitor||window.electronAPI), tac=()=>typeof MR_TAC_PKG!=="undefined"?MR_TAC_PKG:null;
@@ -21391,6 +21391,33 @@ function modalClosedRecently(ms){ return Date.now()-MODAL_CLOSED_AT<(ms||600); }
 /* Confronta l'istante REALE del tocco (ev.timeStamp), non quello in cui il gestore viene eseguito:
    se il telefono e' bloccato per secondi, il tocco ritardato risulta comunque "subito dopo la chiusura". */
 function ghostTap(ev,ms){ return !!(ev && typeof ev.timeStamp==="number" && ev.timeStamp-MODAL_CLOSED_PERF<(ms||700) && ev.timeStamp>=MODAL_CLOSED_PERF) || modalClosedRecently(ms); }
+/* ---- 1.204.0: condivisione esterna di incantesimi, oggetti, mostri, capacità e talenti (solo nome e dati base, mai i testi completi) ---- */
+const MR_SITE_URL="https://mythrender.it/";
+function mrShareBox(text){
+  const old=document.getElementById("mrShare"); if(old) old.remove();
+  const full=text+"\n"+MR_SITE_URL, enc=encodeURIComponent;
+  const close=()=>{ const x=document.getElementById("mrShare"); if(x) x.remove(); };
+  const go=u=>{ window.open(u,"_blank","noopener"); close(); };
+  const copy=async()=>{ let ok=false; try{ await navigator.clipboard.writeText(full); ok=true; }catch(e){ const t=document.createElement("textarea"); t.value=full; t.style.cssText="position:fixed;opacity:0"; document.body.append(t); t.select(); ok=document.execCommand("copy"); t.remove(); } toast(ok?"Testo copiato: incollalo dove vuoi":"Non riesco a copiare il testo"); close(); };
+  const row=(label,fn)=>el("button",{class:"btn ghost",style:"width:100%",onclick:fn},label);
+  const back=el("div",{class:"modal-back",id:"mrShare",style:"z-index:100000",onclick:e=>{ if(e.target===back) close(); }},
+    el("div",{class:"modal",style:"max-width:340px"},
+      el("div",{class:"modal-head"},el("h3",{},"Condividi"),el("button",{class:"iconbtn","aria-label":"Chiudi",onclick:close},"✕")),
+      el("div",{class:"modal-body",style:"display:flex;flex-direction:column;gap:8px"},
+        row("WhatsApp",()=>go("https://wa.me/?text="+enc(full))),
+        row("Telegram",()=>go("https://t.me/share/url?url="+enc(MR_SITE_URL)+"&text="+enc(text))),
+        row("Facebook (solo il collegamento)",()=>go("https://www.facebook.com/sharer/sharer.php?u="+enc(MR_SITE_URL))),
+        row("Copia il testo (Instagram, Discord e altri)",copy))));
+  document.body.append(back);
+}
+async function mrShare(text){
+  try{
+    const cap=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Share;
+    if(cap&&cap.share){ await cap.share({title:"Mythrender",text,url:MR_SITE_URL,dialogTitle:"Condividi"}); return; }
+    if(navigator.share){ await navigator.share({title:"Mythrender",text,url:MR_SITE_URL}); return; }
+  }catch(e){ if(e&&e.name==="AbortError") return; }
+  mrShareBox(text);
+}
 function modal(title, bodyNode, footerNode, opts){
   closeModal();
   const _afterClose=(ev)=>{ MODAL_CLOSED_AT=Date.now(); MODAL_CLOSED_PERF=(ev&&typeof ev.timeStamp==="number")?ev.timeStamp:performance.now(); closeModal(); if(!(opts&&opts.needsRender&&!opts.needsRender())) render(); };
@@ -21408,6 +21435,7 @@ function modal(title, bodyNode, footerNode, opts){
   // qualunque modifica fatta a modale aperto si vede sempre, indipendentemente da come si chiude.
   const back=el("div",{class:"modal-back",onclick:e=>{if(e.target===back){_afterClose(e);}}});
   const head=el("div",{class:"modal-head"},el("h3",{},title),
+    opts&&opts.share?el("button",{class:"iconbtn",title:"Condividi","aria-label":"Condividi",style:"margin-left:auto;margin-right:6px",onclick:e=>{ e.stopPropagation(); mrShare(opts.share); }},"📤"):null,
     el("button",{class:"iconbtn",onclick:e=>{_afterClose(e);}},"✕"));
   const body=el("div",{class:"modal-body"},bodyNode);
   const box=el("div",{class:"modal"},head,body);
@@ -26310,7 +26338,7 @@ function showSpell(sp,clsName,c){
       toast("«"+sp.n+"» lanciato: consumati "+matCost.value+" mo di componente materiale.");
     }},"🔮 Lancia (consuma "+matCost.value+" mo)"));
   }
-  modal(sp.n, body, el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"},...btns));
+  modal(sp.n, body, el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"},...btns), {share:"Incantesimo: "+sp.n+" ("+(sp.lv===0?"trucchetto":"livello "+sp.lv)+", "+sp.sc+")"});
 }
 
 /* =========================================================================
@@ -29278,7 +29306,7 @@ function showStatblock(m){
   const foot=el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"},
     el("button",{class:"btn sm",onclick:()=>{_sbDirty=true;addMonsterToCombat(m);toast(m.n+" aggiunto allo scontro");}},"⚔ Aggiungi allo scontro"),
     el("button",{class:"btn ghost sm",onclick:()=>lootRollModal([{ref:m}],"🎲 Bottino di «"+m.n+"» (tiro giocatore)")},"🎲 Bottino (tiro giocatore)"));
-  modal(m.n, sb, foot, {needsRender:()=>_sbDirty});
+  modal(m.n, sb, foot, {needsRender:()=>_sbDirty, share:"Mostro: "+m.n+" (Grado Sfida "+m.cr+")"});
 }
 /* ---- Tabella di drop legata al tiro dei giocatori, richiamabile FUORI da uno scontro attivo
    (dal Bestiario per un singolo mostro, o genericamente da Generatori per un GS a scelta) — su
@@ -30354,7 +30382,7 @@ function showItemDetail(i){
     body.append(box);
   }
   if(itemSrcLbl) body.append(el("p",{class:"muted",style:"font-size:12px;margin-top:10px"},itemSrcLbl));
-  modal(i.name, body);
+  modal(i.name, body, null, {share:"Oggetto: "+i.name});
 }
 
 /* =========================================================================
@@ -34129,7 +34157,7 @@ function showFeatureModal(f,cls,isSub,subLabel){
   modal(f.name, el("div",{},
     el("p",{},el("span",{class:"pill"},"Livello "+f.lvl),
       isSub?el("span",{class:"pill",style:"margin-left:6px"},"Sottoclasse: "+(subLabel||subclassName(cls))):""),
-    f.ex?el("div",{style:"margin-top:10px;line-height:1.5"},MRRT.view({desc:f.desc,rich:f.ex.rich},"desc"),MRX.riepilogo(f.ex)):el("p",{style:"margin-top:10px;line-height:1.5"},f.desc)));
+    f.ex?el("div",{style:"margin-top:10px;line-height:1.5"},MRRT.view({desc:f.desc,rich:f.ex.rich},"desc"),MRX.riepilogo(f.ex)):el("p",{style:"margin-top:10px;line-height:1.5"},f.desc)), null, {share:"Capacità di classe: "+f.name+" (livello "+f.lvl+")"});
 }
 /* ---- Talenti ---- */
 function findFeat(name){ if(!name)return null; name=mrFeatName(name); const base=name.replace(/\s*\([^)]*\)\s*/,"").trim();
@@ -34165,7 +34193,7 @@ function showFeat(f,displayName){
     el("p",{},el("span",{class:"pill"},f.cat),f.prereq?el("span",{class:"pill",style:"margin-left:6px"},"Prerequisito: "+f.prereq):""),
     el("div",{style:"margin-top:10px;line-height:1.5"},MRRT.view(mrTalento(f),"desc")),
     MRX.riepilogo(mrTalento(f)),
-    srcLbl?el("p",{class:"muted",style:"font-size:12px;margin-top:10px"},srcLbl):null));
+    srcLbl?el("p",{class:"muted",style:"font-size:12px;margin-top:10px"},srcLbl):null), null, {share:"Talento: "+(displayName||f.name)});
 }
 function showFeatByName(name){ const f=findFeat(name)||findFeatDb(name); if(f)showFeat(f,name);
   else modal(name,el("p",{style:"line-height:1.5"},"Talento concesso dal background. Vedi la categoria Origini nel Compendio → Talenti.")); }
@@ -38240,7 +38268,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.203.0";
+var ROLLONE_CONTENT_VERSION = "1.204.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";

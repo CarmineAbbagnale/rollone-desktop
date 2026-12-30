@@ -1,11 +1,11 @@
 {
-  "version": "1.203.0",
+  "version": "1.204.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "8e142e6182877f4f91aca315f01685b299e731b0c189ad7d370d5f4402a4ef58",
+  "sha256": "31dda3f42bfa400911e81cabd1f8253de387c9b34c2f66eba52cd53b33079e8a",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.203.0: la merce di mercanti, empori e botteghe cambia a ogni ora."
+    "notice": "Novità 1.204.0: condividi incantesimi, oggetti, mostri, capacità e talenti su WhatsApp, Telegram, Facebook e altri."
   },
-  "size": 4888362
+  "size": 4891102
 }
