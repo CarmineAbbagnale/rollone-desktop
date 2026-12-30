@@ -1,11 +1,11 @@
 {
-  "version": "1.214.0",
-  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "1f808c9dccac0b319a129f8c47be99053e6413d3c838c02ab042792990a14687",
-  "apk": {
-    "minVersionName": "1.12.3",
-    "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.214.0: il drago dell'apertura ora sta fermo (restano occhio, braci e d20); la copia dei dati non si scarica più da sola; home sistemata su PC."
-  },
-  "size": 4959263
+ "version": "1.215.0",
+ "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
+ "sha256": "52278976b1d7122171627f4bf112d06bacb2f94815abc407760c59ecec0369e9",
+ "apk": {
+  "minVersionName": "1.12.3",
+  "downloadUrl": "https://mythrender.it/la-mia-app/#download",
+  "notice": "Novità 1.215.0: nella Forgia pubblica ogni creazione si apre con la sua scheda completa (danni, effetti, bonus, privilegi)."
+ },
+ "size": 4963535
 }

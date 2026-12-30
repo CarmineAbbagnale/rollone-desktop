@@ -7581,7 +7581,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.214.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.215.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -21467,7 +21467,7 @@ return {state:S,local,retry:fetchMissing};
    Legge lo stato dei vari gestori e lo mostra allo stesso modo. Non scarica niente per conto suo. */
 var MR_UPD=(function(){
 "use strict";
-const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4959263;
+const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4963535;
 const mb=n=>{ n=Math.max(0,n||0); if(n>=1073741824) return (n/1073741824).toFixed(2).replace(".",",")+" GB"; if(n>=10485760) return Math.round(n/1048576)+" MB"; return (n/1048576).toFixed(n>0&&n<104858?2:1).replace(".",",")+" MB"; };
 let app=N.ls(LSK)||{}, checking=false, appErr=null; const keep=()=>N.lsPut(LSK,app);
 const native=()=>!!(window.Capacitor||window.electronAPI), tac=()=>typeof MR_TAC_PKG!=="undefined"?MR_TAC_PKG:null;
@@ -26474,7 +26474,7 @@ function spellMaterialCost(sp){
   const consumed=/consuma/i.test(sp.comp||"");
   return {value,consumed};
 }
-function showSpell(sp,clsName,c){
+function showSpell(sp,clsName,c,anteprima){
   const focusNote=materialFocusNote(sp,clsName);
   const matCost=spellMaterialCost(sp);
   const spellSrcLbl = sp._forge ? "⚒ Creato nella Forgia." : SPELLS_HOMEBREW_ONLY.has(sp.n) ? "🌿 Contenuto homebrew originale di Mythrender (esclusivo del Mago della Morte)."
@@ -26497,7 +26497,7 @@ function showSpell(sp,clsName,c){
     const it=scrollForSpell(sp); closeModal(); showItemDetail(it);
     toast("«"+it.name+"» aggiunta al Compendio (Oggetti).");
   }},"📜 Genera pergamena");
-  const btns=[scrollBtn];
+  const btns=anteprima===true?[]:[scrollBtn];
   if(c && matCost && matCost.consumed){
     btns.push(el("button",{class:"btn sm",onclick:()=>{
       if((c.gold||0)<matCost.value){ toast("Non hai abbastanza oro: la componente costa "+matCost.value+" mo, ne hai "+(c.gold||0)+"."); return; }
@@ -26508,7 +26508,7 @@ function showSpell(sp,clsName,c){
       toast("«"+sp.n+"» lanciato: consumati "+matCost.value+" mo di componente materiale.");
     }},"🔮 Lancia (consuma "+matCost.value+" mo)"));
   }
-  modal(sp.n, body, el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"},...btns), {share:"Incantesimo: "+sp.n+" ("+(sp.lv===0?"trucchetto":"livello "+sp.lv)+", "+sp.sc+")"});
+  modal(sp.n, body, el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"},...btns), anteprima===true?{}:{share:"Incantesimo: "+sp.n+" ("+(sp.lv===0?"trucchetto":"livello "+sp.lv)+", "+sp.sc+")"});
 }
 
 /* =========================================================================
@@ -29317,12 +29317,51 @@ function forgeImportPdf(){
 }
 let FORGE_PUB=false, FORGE_OPEN=null;
 try{ const _f=new URLSearchParams(location.search).get("forgia"); if(_f&&/^[0-9a-f-]{36}$/.test(_f)){ FORGE_PUB=true; FORGE_OPEN=_f; setTimeout(()=>go("forge"),1500); } }catch(e){}
+/* Forgia pubblica: la creazione di un altro si apre con la stessa scheda usata per le proprie. */
+function mrForgeScheda(kind,raw,autore){
+  const d=JSON.parse(JSON.stringify(raw||{})); delete d.imgId; delete d.imgFull; if(d.img&&!FIMG.ok(d.img))delete d.img;
+  const txt=v=>typeof v==="string"?v:"", arr=v=>Array.isArray(v)?v.filter(x=>x!=null):[];
+  const nomeAb=k=>(ABIL.find(a=>a.k===k)||{name:String(k)}).name;
+  if(kind==="item"){ d.name=txt(d.name)||"Senza nome"; showItemDetail(d,true); }
+  else if(kind==="monster"){
+    d.n=txt(d.n)||"Senza nome"; d.abil=Object.fromEntries(ABIL.map(a=>[a.k,Number(d.abil&&d.abil[a.k])||10]));
+    ["traits","actions","bonus","reactions","legendary"].forEach(k=>{d[k]=arr(d[k]).filter(x=>typeof x==="object");});
+    d.size=txt(d.size); d.type=txt(d.type); d.cr=d.cr==null?"0":d.cr; showStatblock(d,true); }
+  else if(kind==="spell"){ d.n=txt(d.n)||"Senza nome"; d.lv=Number(d.lv)||0; d.sc=txt(d.sc); d.comp=txt(d.comp); d.d=txt(d.d); d._forge=true; if(!Array.isArray(d.cls))delete d.cls; showSpell(d,undefined,undefined,true); }
+  else{
+    const body=el("div",{});
+    const riga=(e,v)=>{ if(v!=null&&v!=="")body.append(el("p",{style:"margin:4px 0;font-size:15px"},el("b",{style:"color:var(--gold2)"},e+": "),String(v))); };
+    const testo=r=>{ if(txt(r.desc))body.append(el("div",{style:"margin:8px 0;line-height:1.6"},MRRT.view(r,"desc"))); const x=MRX.riepilogo(r); if(x)body.append(x); };
+    const titolo=t=>body.append(el("h4",{style:"margin:14px 0 4px;color:var(--gold2)"},t));
+    const privilegi=l=>arr(l).forEach(f=>{ titolo("Livello "+(f.lvl||"?")+" · "+txt(f.name)); testo(f); });
+    if(d.img)body.append(impBigImg(d.img));
+    if(kind==="feat"){
+      riga("Prerequisito",txt(d.prereq));
+      riga("Aumento caratteristiche",Object.entries(d.asi||{}).map(([k,v])=>"+"+v+" "+nomeAb(k)).join(", "));
+      riga("Tiro salvezza",d.save?nomeAb(d.save):""); riga("Competenze",arr(d.skills).join(", ")); testo(d);
+    }else if(kind==="subclass"){
+      riga("Classe",txt(d.cls)); privilegi(d.feats);
+    }else{
+      riga("Dado vita",d.hd?"d"+d.hd:""); riga("Caratteristiche primarie",arr(d.primary).map(nomeAb).join(", "));
+      riga("Tiri salvezza",arr(d.saves).map(nomeAb).join(", ")); riga("Armature",arr(d.armor).join(", ")); riga("Armi",arr(d.weapons).join(", "));
+      riga("Abilità",arr(d.skillList).length?(d.skillN||2)+" a scelta tra "+d.skillList.join(", "):"");
+      riga("Magia",({full:"Incantatore completo",half:"Incantatore a metà",pact:"Magia da patto",artificer:"Incantatore da artefice"})[d.caster]||"");
+      riga("Caratteristica da incantatore",d.caster&&d.casterAbil?nomeAb(d.casterAbil):""); riga("Ispirazione",txt(d.concept));
+      const g=d.guide||{}; riga("Ruolo",txt(g.ruolo)); riga("Stile di gioco",txt(g.stile)); riga("Punti di forza",txt(g.forze)); riga("Difficoltà",txt(g.difficolta)); riga("Consiglio",txt(g.consiglio));
+      privilegi(d.feats);
+      const eq=arr(d.equip).map(e=>(e.k==="gold"?"Oro (mo)":txt(e.n))+(e.q>1?" x"+e.q:"")).join(", "); if(eq){titolo("Equipaggiamento iniziale");body.append(el("p",{},eq));}
+    }
+    modal(txt(d.name)||"Senza nome",body,null,{});
+  }
+  const mb=document.querySelector("#modalRoot .modal-body");
+  if(mb&&autore)mb.prepend(el("p",{class:"muted",style:"font-size:13px;margin:0 0 8px"},"Creazione di "+autore));
+}
 function mrForgeLib(){
   const sw=(t,v)=>el("button",{type:"button",class:"btn ghost fg-c"+(FORGE_PUB===v?" on":""),"aria-pressed":FORGE_PUB===v?"true":"false",onclick:()=>{FORGE_PUB=v;render();}},t);
   const box=el("div",{},el("div",{class:"fg-cat",role:"group","aria-label":"Creazioni",style:"margin:14px 0"},sw("Le mie",false),sw("Pubbliche",true)));
   if(!FORGE_PUB){ box.append(forgeLibrary()); return box; }
   const host=el("div",{class:"card"}); box.append(host);
-  const ctx={el,sb:mpClient,uid:()=>MP_USER_ID,STATE,save,toast,modal,closeModal,view:FIMG.view,staff:()=>!!MR_STAFF.role,open:FORGE_OPEN,aperto:()=>{FORGE_OPEN=null;},
+  const ctx={el,sb:mpClient,uid:()=>MP_USER_ID,STATE,save,toast,modal,closeModal,view:FIMG.view,scheda:mrForgeScheda,staff:()=>!!MR_STAFF.role,open:FORGE_OPEN,aperto:()=>{FORGE_OPEN=null;},
     importa:(t,d)=>importForgeCreation(new File([JSON.stringify({_app:"Mythrender",_v:1,_forgeType:t,data:d})],"forgia.json",{type:"application/json"}))};
   const monta=()=>MR_MODULES.mount("forgia",host,ctx);
   if(!monta()){ host.append(el("p",{class:"muted"},"Scarico la Forgia pubblica… Serve la rete la prima volta.")); MR_MODULES.check(true); MR_MODULES.whenReady("forgia").then(()=>{ if(host.isConnected){ host.innerHTML=""; monta(); } }); }
@@ -29427,7 +29466,7 @@ function forgeLibrary(){
    STATBLOCK + BESTIARIO
    ========================================================================= */
 function mMod(s){return sign(mod(s));}
-function showStatblock(m){
+function showStatblock(m,anteprima){
   if(modalClosedRecently(600)) return; // anti tocco fantasma dopo la chiusura
   let _sbDirty=false;
   const sb=el("div",{class:"statblock"});
@@ -29476,7 +29515,7 @@ function showStatblock(m){
   const foot=el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"},
     el("button",{class:"btn sm",onclick:()=>{_sbDirty=true;addMonsterToCombat(m);toast(m.n+" aggiunto allo scontro");}},"⚔ Aggiungi allo scontro"),
     el("button",{class:"btn ghost sm",onclick:()=>lootRollModal([{ref:m}],"🎲 Bottino di «"+m.n+"» (tiro giocatore)")},"🎲 Bottino (tiro giocatore)"));
-  modal(m.n, sb, foot, {needsRender:()=>_sbDirty, share:"Mostro: "+m.n+" (Grado Sfida "+m.cr+")"});
+  modal(m.n, sb, anteprima===true?null:foot, anteprima===true?{}:{needsRender:()=>_sbDirty, share:"Mostro: "+m.n+" (Grado Sfida "+m.cr+")"});
 }
 /* ---- Tabella di drop legata al tiro dei giocatori, richiamabile FUORI da uno scontro attivo
    (dal Bestiario per un singolo mostro, o genericamente da Generatori per un GS a scelta) — su
@@ -30509,7 +30548,7 @@ function viewCompendium(){
   wrap.append(card);
   return wrap;
 }
-function showItemDetail(i){
+function showItemDetail(i,anteprima){
   const ci=craftInfo(i);
   const isHomebrewItem = !!(i.d && i.d.indexOf("Homebrew")!==-1);
   const isNotSrdItem = !isHomebrewItem && MAGIC_ITEMS_NOT_SRD.has(i.name);
@@ -30531,7 +30570,11 @@ function showItemDetail(i){
     i.effects?el("div",{style:"font-size:15px;margin:8px 0;line-height:1.6"},el("b",{style:"color:var(--gold2)"},"✨ Effetti"),MRRT.view(i)):"",
     MRX.riepilogo(i),
     el("p",{style:"margin-top:10px;font-size:15px;line-height:1.6;white-space:pre-wrap"},mrSenzaEffetti(i)));
-  if(_oi) body.prepend(_oi);
+  /* oggetti della Forgia: immagine propria e campi che la scheda non mostrava */
+  const _bm=Object.entries(i.mods||{}).filter(([k,v])=>Number(v)).map(([k,v])=>(v>0?"+":"")+v+" "+(({ac:"CA",hpMax:"PF massimi",initiative:"Iniziativa",speed:"Velocità (m)"})[k]||(ABIL.find(a=>a.k===k)||{name:k}).name)).join(", ");
+  const _fr=[["Categoria",i.weaponCat],["Armatura",i.armorType],["Destrezza massima",i.armorType&&i.dexCap<99?i.dexCap:""],["Forza richiesta",i.strReq>0?i.strReq:""],["Quando equipaggiato",_bm]];
+  _fr.filter(([a,v])=>v!=null&&v!=="").reverse().forEach(([a,v])=>body.firstChild.after(el("p",{style:"font-size:15px;margin:4px 0"},el("b",{style:"color:var(--gold2)"},a+": "),String(v))));
+  if(i.img&&FIMG.ok(i.img)) body.prepend(impBigImg(i.img)); else if(_oi) body.prepend(_oi);
   if(ci){
     const box=el("div",{style:"margin-top:14px;padding:12px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:10px"});
     box.append(el("div",{class:"section-title",style:"margin-bottom:8px;padding-bottom:6px;font-size:14px"},"🔨 Fabbricazione",el("span",{class:"ln"})));
@@ -30552,7 +30595,7 @@ function showItemDetail(i){
     body.append(box);
   }
   if(itemSrcLbl) body.append(el("p",{class:"muted",style:"font-size:12px;margin-top:10px"},itemSrcLbl));
-  modal(i.name, body, null, {share:"Oggetto: "+i.name});
+  modal(i.name, body, null, anteprima===true?{}:{share:"Oggetto: "+i.name});
 }
 
 /* =========================================================================
@@ -38511,7 +38554,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.214.0";
+var ROLLONE_CONTENT_VERSION = "1.215.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
