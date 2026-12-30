@@ -20,16 +20,16 @@
   {
    "id": "forgia",
    "name": "Forgia pubblica",
-   "version": "1.0.0",
+   "version": "1.0.1",
    "api": 1,
    "global": "MR_FORGIA",
    "file": "forgia.js",
-   "size": 9835,
-   "sha256": "cf6bd72f9b9b2349b4d399a74023e0aaa9e5f225a0f065b8f158d2bc97214139",
+   "size": 9786,
+   "sha256": "a4ef75d372fd0b00bb4cb1671dbf46e3ea6fa7dc171357b1287d34dafc3e3e0d",
    "minAppVersion": "1.187.0",
    "maxAppVersion": null,
-   "publishedAt": "2026-12-29",
-   "releaseNotes": "Catalogo condiviso delle creazioni della Forgia, con nome dell'autore, copie, condivisione e segnalazioni.",
+   "publishedAt": "2026-12-30",
+   "releaseNotes": "Ogni creazione si apre con la sua scheda completa.",
    "blocked": []
   }
  ]
