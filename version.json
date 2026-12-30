@@ -1,11 +1,11 @@
 {
-  "version": "1.220.0",
+  "version": "1.221.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "f6a221fbcc261f7a759df0472771a421ee1a73eebe009bc1c6ab6884b7acabac",
+  "sha256": "91fae1129105df979d8a8dae4720e9adcf6ec0d2ef5572dbe8b3dfe7ef015577",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.220.0: 22 avventure e 3 campagne completamente nuove, originali di Mythrender."
+    "notice": "Specie con nomi e testi originali Mythrender. I tuoi personaggi passano da soli ai nuovi nomi."
   },
-  "size": 4960830
+  "size": 4952141
 }
