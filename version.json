@@ -1,11 +1,11 @@
 {
-  "version": "1.221.0",
+  "version": "1.222.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "91fae1129105df979d8a8dae4720e9adcf6ec0d2ef5572dbe8b3dfe7ef015577",
+  "sha256": "0593cecd23a0ea407adf4abafddc24d9c5dee189aefdcf8e11d9329354aeb39f",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Specie con nomi e testi originali Mythrender. I tuoi personaggi passano da soli ai nuovi nomi."
+    "notice": "Le 91 sottoclassi non SRD ora hanno nomi e testi originali Mythrender, con la stessa esperienza di gioco. I personaggi salvati vengono aggiornati in automatico."
   },
-  "size": 4952141
+  "size": 4924326
 }
