@@ -4770,9 +4770,9 @@ function styleSelect(selectEl){
   return wrap;
 }
 function toast(msg){
-  const t=el("div",{class:"toast"},msg); if(window.mrIcoTree) mrIcoTree(t);
+  const t=el("div",{class:"toast"},el("span",{},msg)); if(window.mrIcoTree) mrIcoTree(t);
   $("#toastRoot").append(t);
-  setTimeout(()=>t.remove(),2200);
+  setTimeout(()=>t.remove(),Math.min(7000,2200+Math.max(0,t.textContent.length-50)*40));
 }
 
 /* ---- Compressione foto per "Segnala bug" (Impostazioni) -----------------------------------
@@ -7581,7 +7581,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.216.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.217.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -10012,7 +10012,7 @@ function rpgFarmCollect(hero){
   return o;
 }
 function rpgFarmFmt(sec){ sec=Math.floor(sec); const d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60); return (d?d+" g ":"")+(h||d?h+" h ":"")+m+" min"; }
-function rpgFarmMsg(o){ return "🌾 Raccolta automatica x"+o.m+" ("+rpgFarmFmt(o.seconds)+"): 🪙 "+o.gold+" · "+o.xp+" PE · 🌿 "+o.herbs+" · ⛏ "+o.ore+(o.relic?" · 🦴 "+o.relic:"")+(o.equip?" · 🛡 "+o.equip:"")+(o.levels?" · +"+o.levels+" livelli":"")+(o.share&&rpgShareText(o.share)?". Compagnia: "+rpgShareText(o.share):"")+(o.pending?". Hai "+o.pending+(o.pending===1?" talento":" talenti")+" da scegliere":"")+"."; }
+function rpgFarmMsg(o){ if(!(o.gold||o.xp||o.herbs||o.ore||o.relic||o.equip||o.levels||o.pending)) return "Raccolta automatica: non c'è ancora niente da raccogliere."; return "🌾 Raccolta automatica x"+o.m+" ("+rpgFarmFmt(o.seconds)+"): 🪙 "+o.gold+" · "+o.xp+" PE · 🌿 "+o.herbs+" · ⛏ "+o.ore+(o.relic?" · 🦴 "+o.relic:"")+(o.equip?" · 🛡 "+o.equip:"")+(o.levels?" · +"+o.levels+" livelli":"")+(o.share&&rpgShareText(o.share)?". Compagnia: "+rpgShareText(o.share):"")+(o.pending?". Hai "+o.pending+(o.pending===1?" talento":" talenti")+" da scegliere":"")+"."; }
 function rpgFarmStart(){
   const h=STATE.rpg.hero, map=STATE.rpg.dungeonMap; if(!h||!map) return;
   if(Object.keys(map.monsters).length>0){ toast("Completa il piano prima: restano "+Object.keys(map.monsters).length+" nemici."); return; }
@@ -21505,7 +21505,7 @@ return {state:S,local,retry:fetchMissing};
    Legge lo stato dei vari gestori e lo mostra allo stesso modo. Non scarica niente per conto suo. */
 var MR_UPD=(function(){
 "use strict";
-const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4967367;
+const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4967580;
 const mb=n=>{ n=Math.max(0,n||0); if(n>=1073741824) return (n/1073741824).toFixed(2).replace(".",",")+" GB"; if(n>=10485760) return Math.round(n/1048576)+" MB"; return (n/1048576).toFixed(n>0&&n<104858?2:1).replace(".",",")+" MB"; };
 let app=N.ls(LSK)||{}, checking=false, appErr=null; const keep=()=>N.lsPut(LSK,app);
 const native=()=>!!(window.Capacitor||window.electronAPI), tac=()=>typeof MR_TAC_PKG!=="undefined"?MR_TAC_PKG:null;
@@ -38592,7 +38592,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.216.0";
+var ROLLONE_CONTENT_VERSION = "1.217.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";

@@ -1,11 +1,11 @@
 {
-  "version": "1.216.0",
+  "version": "1.217.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "8e7c7657aa2ceac7ce62880bfaa01e2122ddc7e83bc29da407911f991c7db4d9",
+  "sha256": "290820abe87da85f093644df942e69759d48e5619f2430a86ec38bd3fe697be9",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.216.0: in Impostazioni c'è la Moderazione, con le decisioni che ti riguardano e il ricorso."
+    "notice": "Novità 1.217.0: corretto l'avviso della raccolta automatica che si spezzava in colonne."
   },
-  "size": 4967367
+  "size": 4967580
 }
