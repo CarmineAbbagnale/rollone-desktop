@@ -1,11 +1,11 @@
 {
-  "version": "1.219.0",
+  "version": "1.220.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "1c15c1059e29f2388c5cdddbbc9fa5c940f6d507a70af82791292f8f5dcd318c",
+  "sha256": "f6a221fbcc261f7a759df0472771a421ee1a73eebe009bc1c6ab6884b7acabac",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.219.0: pulsanti con sola icona leggibili anche con i lettori di schermo."
+    "notice": "Novità 1.220.0: 22 avventure e 3 campagne completamente nuove, originali di Mythrender."
   },
-  "size": 4969508
+  "size": 4960830
 }
