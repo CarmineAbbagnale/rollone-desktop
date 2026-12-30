@@ -1,11 +1,11 @@
 {
-  "version": "1.201.0",
+  "version": "1.202.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "fccfa9a7291f80a67f55ee31269bcbe08726e75a0c680b682b86081085d1d72c",
+  "sha256": "93b851dafc4f4e02b6ada6c684d6d5229fe2fee7d1ba1e3071467ba6d305664e",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.201.0: nuove illustrazioni per regioni, eventi, talenti e fazioni."
+    "notice": "Novità 1.202.0: 90 nuove illustrazioni per armi, armature e accessori."
   },
-  "size": 4885470
+  "size": 4888222
 }
