@@ -1,11 +1,11 @@
 {
-  "version": "1.210.0",
+  "version": "1.211.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "98fb00c4b9d6cf91e180bf42e31d1e02f06a5a6395fef2b4462d0865f3142cb2",
+  "sha256": "891d14326460d1461c5c897281a020adf547157021805db29f52abb1939246dc",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.210.0: ora ogni talento ha la sua illustrazione."
+    "notice": "Novità 1.211.0: fonda un clan e abbatti con gli amici un boss nuovo ogni otto ore."
   },
-  "size": 4903561
+  "size": 4911452
 }

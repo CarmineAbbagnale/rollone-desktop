@@ -7554,7 +7554,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.210.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.211.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -10165,6 +10165,7 @@ function viewRpg(){
     case "blackmarket": return rpgViewBlackMarket();
     case "forge": return rpgViewForge();
     case "guild": return rpgViewGuild();
+    case "clan": return rpgViewClan();
     case "inn": return rpgViewInn();
     case "company": case "company_s": case "company_m": case "company_r": case "company_p": case "company_e": return rpgViewCompany(STATE.rpg.screen);
     case "temple": return rpgViewTemple();
@@ -10737,6 +10738,67 @@ function rpgViewCompany(scr){
   rpgCompanySettle(STATE.rpg.hero);
   return rpgScreen(hero, MRTAC.companyView(tab), {active:"town"});
 }
+/* 1.211.0: clan e raid a turni a distanza. Il server decide tutto; qui si mostra e si segna il premio incassato. */
+const CLAN_EMBLEMS=["🐺","🦅","🐉","🦁","🐻","🦉","🐍","⚔","🛡","🔥","🌙","👑"];
+const CLAN_BOSS=[["boss_grigio","Il Grigio"],["boss_tessiossa","La Tessiossa"],["boss_gorgoglio","Il Gorgoglio"],["boss_cenere","Il Signore della Cenere"],["boss_ruggine","La Ruggine"],["boss_sussurro","Il Sussurro"]];
+const CLAN_ERR={non_autenticato:"Accedi con il tuo account per usare i clan.",account_sospeso:"Il tuo account è sospeso: i clan non sono disponibili.",nome_non_valido:"Il nome deve avere da 3 a 24 lettere, numeri o spazi.",nome_in_uso:"Esiste già un clan con questo nome.",sei_gia_in_un_clan:"Fai già parte di un clan.",codice_non_trovato:"Codice non trovato. Controlla e riprova.",clan_pieno:"Il clan è pieno (30 persone).",raid_finito:"Questo raid è finito.",boss_gia_abbattuto:"Il boss è già caduto.",attacchi_finiti:"Hai usato i tre attacchi di questo raid.",troppo_presto:"Devi aspettare ancora prima del prossimo attacco.",non_permesso:"Solo il capo può farlo.",niente_da_ritirare:"Non c'è niente da ritirare."};
+let CLAN={s:null,err:"",busy:false,at:0,uid:null,last:""};
+function clanErr(e){ const m=(e&&e.message)||""; const k=Object.keys(CLAN_ERR).find(k=>m.includes(k)); return k?CLAN_ERR[k]:(/clan_|schema cache|does not exist/i.test(m)?"I clan non sono ancora attivi. Riprova più tardi.":"Non riesco a collegarmi. Controlla la connessione e riprova."); }
+async function clanCall(fn,args){
+  if(CLAN.busy) return null; CLAN.busy=true; CLAN.err=""; render();
+  try{
+    if(!(await mpEnsureIdentity())){ CLAN.err=CLAN_ERR.non_autenticato; return null; }
+    const {data,error}=await mpClient().rpc(fn,args||{}); if(error) throw error;
+    CLAN.uid=MP_USER_ID; CLAN.at=Date.now(); return data===null?true:data;
+  }catch(e){ CLAN.err=clanErr(e); return null; }
+  finally{ CLAN.busy=false; render(); }
+}
+async function clanLoad(){ const d=await clanCall("clan_state"); if(d){ CLAN.s=d; render(); } }
+function clanClaimed(){ const h=STATE.rpg.hero; return Array.isArray(h.clanClaims)?h.clanClaims:[]; }
+async function clanClaim(id){
+  const g=await clanCall("clan_raid_claim",{p_raid:id}); if(typeof g!=="number") return;
+  const h=STATE.rpg.hero; if(!clanClaimed().includes(id)){ h.clanClaims=clanClaimed().concat(id).slice(-60); h.gold=(h.gold||0)+g; save(); toast("Premio del raid: "+g+" monete."); }
+  render();
+}
+function clanWhen(t){ const m=Math.max(1,Math.ceil((new Date(t)-Date.now())/60000)); return m>=60?Math.floor(m/60)+" h "+(m%60)+" min":m+" min"; }
+function rpgViewClan(){
+  const hero=rpgDerivedHero(rpgHero(),rpgInv()), box=el("div",{class:"rpg-section"});
+  const btn=(label,fn,cls)=>el("button",{type:"button",class:"btn"+(cls?" "+cls:""),onclick:fn,...(CLAN.busy?{disabled:"disabled"}:{})},label);
+  const card=(...n)=>el("div",{class:"pixel-stat-box",style:"text-align:left;padding:14px;margin-bottom:12px"},...n);
+  box.append(el("h3",{class:"rpg-title"},"Clan e raid"));
+  if(CLAN.err) box.append(card(el("p",{role:"alert"},CLAN.err)));
+  if(!MP_USER_ID){
+    box.append(card(el("p",{},"Il clan è un gruppo di giocatori veri che affronta insieme un boss. Serve un account: lo stesso della Community."),btn(CLAN.busy?"Un momento…":"Accedi e continua",clanLoad,"primary")));
+    return rpgScreen(hero,box,{active:"town"});
+  }
+  if(CLAN.uid!==MP_USER_ID){ CLAN.s=null; }
+  const s=CLAN.s;
+  if(!s){ if(!CLAN.busy&&!CLAN.err) setTimeout(clanLoad,0); box.append(card(el("p",{},CLAN.busy?"Carico il tuo clan…":""),CLAN.err?btn("Riprova",clanLoad):null)); return rpgScreen(hero,box,{active:"town"}); }
+  if(!s.clan){
+    let emb=0; const name=el("input",{type:"text",maxlength:"24",placeholder:"Nome del clan","aria-label":"Nome del clan",style:"width:100%;margin:8px 0"});
+    const em=el("div",{style:"display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"});
+    CLAN_EMBLEMS.forEach((c,i)=>{ const b=el("button",{type:"button",class:"btn ghost sm","aria-label":"Stemma "+(i+1),"aria-pressed":String(i===0),onclick:()=>{ emb=i; [...em.children].forEach((x,j)=>{ x.setAttribute("aria-pressed",String(j===i)); x.style.outline=j===i?"2px solid var(--gold,#c9a227)":""; }); }},c); if(i===0) b.style.outline="2px solid var(--gold,#c9a227)"; em.append(b); });
+    const code=el("input",{type:"text",maxlength:"8",placeholder:"Codice di invito","aria-label":"Codice di invito",style:"width:100%;margin:8px 0;text-transform:uppercase"});
+    box.append(card(el("b",{},"Fonda un clan"),name,em,btn("Fonda il clan",async()=>{ const d=await clanCall("clan_create",{p_name:name.value,p_emblem:emb}); if(d){ CLAN.s=d; render(); } },"primary")),
+      card(el("b",{},"Entra con un codice"),code,btn("Entra nel clan",async()=>{ const d=await clanCall("clan_join",{p_code:code.value}); if(d){ CLAN.s=d; render(); } })));
+    return rpgScreen(hero,box,{active:"town"});
+  }
+  const R=s.raid, boss=CLAN_BOSS[R.boss%CLAN_BOSS.length], down=R.hp_left<=0, wait=R.next_at&&new Date(R.next_at)>Date.now(), over=new Date(R.ends_at)<=Date.now(), mine=s.members.find(m=>m.id===s.me)||{};
+  box.append(card(el("b",{},CLAN_EMBLEMS[s.clan.emblem]+" "+s.clan.name),el("p",{},"Codice di invito: "+s.clan.code),
+    btn("Copia il codice",()=>{ (navigator.clipboard?navigator.clipboard.writeText(s.clan.code):Promise.reject()).then(()=>toast("Codice copiato."),()=>toast("Codice: "+s.clan.code)); },"ghost sm")));
+  const art=artImg(boss[0],96,"margin:0 auto 8px");
+  box.append(card(art,el("b",{},boss[1]),el("p",{},down?"Il boss è caduto.":"Punti ferita "+R.hp_left+" di "+R.hp_max+". Se ne va tra "+clanWhen(R.ends_at)+"."),
+    el("div",{style:"height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin-bottom:10px",role:"progressbar","aria-valuenow":String(R.hp_left),"aria-valuemax":String(R.hp_max),"aria-label":"Vita del boss"},el("div",{style:"height:100%;background:#a83232;width:"+Math.round(100*R.hp_left/R.hp_max)+"%"})),
+    CLAN.last?el("p",{"aria-live":"polite"},CLAN.last):null,
+    down?null:over?btn("Vedi il nuovo boss",clanLoad,"primary"):R.my_hits>=3?el("p",{},"Hai usato i tuoi tre attacchi."):wait?el("p",{},"Prossimo attacco tra "+clanWhen(R.next_at)+"."):btn("Attacca ("+(3-R.my_hits)+" rimasti)",async()=>{ const d=await clanCall("clan_raid_attack",{p_raid:R.id,p_level:STATE.rpg.hero.level||1}); if(d&&d.state){ CLAN.s=d.state; CLAN.last="d20: "+d.roll+". "+(d.damage?"Infliggi "+d.damage+" danni.":"Colpo mancato."); render(); } },"primary")));
+  const got=clanClaimed(), due=(s.claims||[]).filter(c=>!got.includes(c.raid));
+  due.forEach(c=>box.append(card(el("p",{},(c.won?"Vittoria contro ":"Raid concluso: ")+CLAN_BOSS[c.boss%CLAN_BOSS.length][1]+"."),btn("Ritira il premio",()=>clanClaim(c.raid),"gold"))));
+  const chief=mine.role==="capo";
+  box.append(card(el("b",{},"Membri ("+s.members.length+")"),...[...s.members].sort((a,b)=>b.damage-a.damage).map(m=>el("div",{style:"display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:8px"},
+    el("span",{},(m.role==="capo"?"👑 ":"")+m.name),el("span",{},m.damage+" danni"),chief&&m.id!==s.me?btn("Espelli",()=>confirmModal("Espellere "+m.name+"?","Il codice di invito cambierà.",async()=>{ const d=await clanCall("clan_kick",{p_player:m.id}); if(d){ CLAN.s=d; render(); } }),"ghost sm"):null))));
+  box.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},btn("Aggiorna",clanLoad,"ghost"),btn("Lascia il clan",()=>confirmModal("Lasciare il clan?","Perdi i premi non ancora ritirati.",async()=>{ if(await clanCall("clan_leave")){ CLAN.s=null; CLAN.last=""; clanLoad(); } }),"red sm")));
+  return rpgScreen(hero,box,{active:"town"});
+}
 function rpgViewTown(){
   const hero = rpgDerivedHero(rpgHero(), rpgInv());
   const cards = [
@@ -10745,15 +10807,16 @@ function rpgViewTown(){
     ["inn","🛏","Locanda","Riposa & guarisci"],
     ["temple","⛪","Tempio","Benedizione & resurrezione"],
     ["blackmarket","🕶","Mercato nero","Merce rara, prezzi alti"],
-    ["company","⚔","Compagnia","Mestieri, abilità, equipaggio, reclute"]
+    ["company","⚔","Compagnia","Mestieri, abilità, equipaggio, reclute"],
+    ["clan","🏰","Clan","Raid insieme ad altri giocatori"]
   ];
   const tall=innerWidth<900&&ART_SET.has("luogo_hollowmark");
-  const SC=tall?[["guild","Gilda",70,22],["forge","Forgia",20,45],["temple","Tempio",30,27],["shop","Mercante",18,65],["blackmarket","Mercato nero",48,69],["inn","Locanda",82,45],["company","Compagnia",51,40],["company_s","Spedizioni",32,88],["dungeonSelect","Dungeon",81,73]]:[["guild","Gilda",45,30],["forge","Forgia",19,39],["temple","Tempio",80,34],["shop","Mercante",20,80],["blackmarket","Mercato nero",25,61],["inn","Locanda",50,89],["company","Compagnia",78,66],["company_s","Spedizioni",78,81],["dungeonSelect","Dungeon",70,22]];
+  const SC=tall?[["guild","Gilda",70,22],["forge","Forgia",20,45],["temple","Tempio",30,27],["shop","Mercante",18,65],["blackmarket","Mercato nero",48,69],["inn","Locanda",82,45],["company","Compagnia",51,40],["company_s","Spedizioni",32,88],["dungeonSelect","Dungeon",81,73],["clan","Clan",88,13]]:[["guild","Gilda",45,30],["forge","Forgia",19,39],["temple","Tempio",80,34],["shop","Mercante",20,80],["blackmarket","Mercato nero",25,61],["inn","Locanda",50,89],["company","Compagnia",78,66],["company_s","Spedizioni",78,81],["dungeonSelect","Dungeon",70,22],["clan","Clan",55,12]];
   const townImg=el("img",{src:tall?ART_BASE+"luogo_hollowmark.jpg":"https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/tactics/tac_town.webp",alt:"Hollowmark, vista dall'alto",class:"mr-ti"});
   let _tf=0; townImg.onerror=async()=>{ if(tall&&!_tf&&!townImg._r){ townImg._r=1; try{ if(await MRART.recover(townImg)) return; }catch(e){} } if(!_tf){ _tf=1; townImg.src="https://cdn.jsdelivr.net/gh/CarmineAbbagnale/rollone-desktop@main/assets/tactics/tac_town.webp"; } else { scene.style.display="none"; grid.style.display=""; } };
   const scene=el("div",{class:"mr-scene"+(tall?" tall":"")},townImg,
     el("div",{class:"mr-cap"},el("h3",{class:"rpg-title"},"Hollowmark"),el("p",{},"Un rifugio tra un'incursione e l'altra. Giorno "+rpgHeroGameDay(STATE.rpg.hero))),
-    ...SC.map(([k,t,x,y])=>el("button",{type:"button","aria-label":t,onclick:()=>{ if(k==="dungeonSelect"&&rpgIsSleeping(STATE.rpg.hero)) return rpgGo(k); rpgGo(k); },class:"mr-pin",style:"left:"+x+"%;top:"+y+"%"},el("span",{class:"pi"},{guild:"📜",forge:"🔨",temple:"⛪",shop:"🛒",blackmarket:"🕶",inn:"🛏",company:"⚔",company_s:"🗺",dungeonSelect:"🚪"}[k]||"📜"),el("span",{class:"pl"},t))));
+    ...SC.map(([k,t,x,y])=>el("button",{type:"button","aria-label":t,onclick:()=>{ if(k==="dungeonSelect"&&rpgIsSleeping(STATE.rpg.hero)) return rpgGo(k); rpgGo(k); },class:"mr-pin",style:"left:"+x+"%;top:"+y+"%"},el("span",{class:"pi"},{guild:"📜",forge:"🔨",temple:"⛪",shop:"🛒",blackmarket:"🕶",inn:"🛏",company:"⚔",company_s:"🗺",dungeonSelect:"🚪",clan:"🏰"}[k]||"📜"),el("span",{class:"pl"},t))));
   const grid = el("div",{class:"rpg-grid",style:"display:none"}, ...cards.map(([k,ic,title,sub])=>
     el("button",{class:"pixel-stat-box rpg-town-tile", onclick:()=>rpgGo(k)},
       el("div",{class:"rpg-tile-ico"},ic), el("div",{class:"rpg-tile-title"},title), el("div",{class:"rpg-tile-sub"},sub))));
@@ -21365,7 +21428,7 @@ return {state:S,local,retry:fetchMissing};
    Legge lo stato dei vari gestori e lo mostra allo stesso modo. Non scarica niente per conto suo. */
 var MR_UPD=(function(){
 "use strict";
-const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4903561;
+const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4911452;
 const mb=n=>{ n=Math.max(0,n||0); if(n>=1073741824) return (n/1073741824).toFixed(2).replace(".",",")+" GB"; if(n>=10485760) return Math.round(n/1048576)+" MB"; return (n/1048576).toFixed(n>0&&n<104858?2:1).replace(".",",")+" MB"; };
 let app=N.ls(LSK)||{}, checking=false, appErr=null; const keep=()=>N.lsPut(LSK,app);
 const native=()=>!!(window.Capacitor||window.electronAPI), tac=()=>typeof MR_TAC_PKG!=="undefined"?MR_TAC_PKG:null;
@@ -38336,7 +38399,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.210.0";
+var ROLLONE_CONTENT_VERSION = "1.211.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
