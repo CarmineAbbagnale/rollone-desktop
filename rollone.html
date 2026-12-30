@@ -7554,7 +7554,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.208.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.209.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -9500,6 +9500,71 @@ function rpgApplyLevelUps(hero){
    grande un mostro "sveglio" aveva comunque meno spazio reale rispetto al corridoio tipico per
    essere evitato - un raggio di rilevamento più piccolo lascia più margine per allontanarsi o
    deviare per un altro corridoio prima che il mostro si accorga del giocatore. */
+/* 1.209.0: passaggi nascosti. Il ripostiglio resta muro finché non lo si trova. */
+function rpgDungeonSecret(grid, W, H, chests, depth){
+  const chiavi = Object.keys(chests);
+  if(chiavi.length<2 || Math.random()>0.65) return null;
+  const muro = (x,y) => x>0 && y>0 && x<W-1 && y<H-1 && grid[y][x]===0;
+  const posti = [];
+  for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){
+    if(grid[y][x]!==1) continue;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const porta=[x+dx,y+dy], px=dy?1:0, py=dx?1:0;
+      for(const lato of [1,-1]){
+        const celle=[0,1].flatMap(i=>[0,1].map(j=>[x+dx*(2+i)+px*lato*j, y+dy*(2+i)+py*lato*j]));
+        const dentro = k => celle.some(c=>c[0]+","+c[1]===k);
+        const isolato = [porta,...celle].every(([cx,cy])=> muro(cx,cy) && [[1,0],[-1,0],[0,1],[0,-1]].every(([ax,ay])=>{
+          const nx=cx+ax, ny=cy+ay, k=nx+","+ny;
+          return dentro(k) || k===porta[0]+","+porta[1] || (cx===porta[0]&&cy===porta[1]&&nx===x&&ny===y) || !(grid[ny]&&grid[ny][nx]===1);
+        }));
+        if(isolato) posti.push({door:porta, cells:celle});
+      }
+    }
+  }
+  if(!posti.length) return null;
+  const posto = posti[Math.floor(Math.random()*posti.length)];
+  const k = chiavi[Math.floor(Math.random()*chiavi.length)], chest = chests[k];
+  delete chests[k];
+  return { door:posto.door, cells:posto.cells, chest, dc: Math.min(18, 11+Math.floor(depth/5)), found:false, tried:{} };
+}
+function rpgDungeonSenses(hero){
+  const h = hero || rpgHero(), lv = h.level||1;
+  return Math.max(mod(h.wis||10), mod(h.int||10)) + Math.min(6, 2+Math.floor((lv-1)/4));
+}
+function rpgDungeonClue(map){
+  const s = map.secret; if(!s || s.found) return false;
+  return Math.abs(map.playerX-s.door[0])+Math.abs(map.playerY-s.door[1])<=4 && 10+rpgDungeonSenses()>=s.dc;
+}
+/* Cerca: Percezione o Indagare (la migliore), con vantaggio se un compagno schierato aiuta. Un tentativo per cella. */
+function rpgDungeonSearch(){
+  const map = STATE.rpg && STATE.rpg.dungeonMap; if(!map || STATE.rpg.combat) return;
+  const qui = map.playerX+","+map.playerY;
+  map.searched = map.searched || {};
+  if(map.searched[qui]){ toast("Qui hai già guardato. Spostati di qualche passo."); return; }
+  map.searched[qui] = 1;
+  const hero = rpgHero();
+  let aiuto = false; try{ aiuto = rpgCompanyGroups(hero).dep.length>0; }catch(e){}
+  const d20 = () => 1+Math.floor(Math.random()*20);
+  const tiro = aiuto ? Math.max(d20(), d20()) : d20(), bonus = rpgDungeonSenses(hero), tot = tiro+bonus;
+  const testa = "Cerchi: d20 "+tiro+(aiuto?" (con l'aiuto della Compagnia)":"")+" + "+bonus+" = "+tot+". ";
+  const trovate = [];
+  const s = map.secret;
+  if(s && !s.found && Math.abs(map.playerX-s.door[0])+Math.abs(map.playerY-s.door[1])<=2 && tot>=s.dc){
+    s.found = true;
+    for(const [x,y] of [s.door, ...s.cells]) map.grid[y][x]=1;
+    const c = s.cells[2]; map.chests[c[0]+","+c[1]] = s.chest;
+    trovate.push("un passaggio nascosto nel muro");
+  }
+  let trappole = 0;
+  if(tot >= (s?s.dc:Math.min(18,11+Math.floor((hero.depth||1)/5)))){
+    for(const k of Object.keys(map.traps||{})){ const [x,y]=k.split(",").map(Number); if(Math.abs(map.playerX-x)+Math.abs(map.playerY-y)<=2){ delete map.traps[k]; trappole++; } }
+  }
+  if(trappole) trovate.push(trappole===1?"una trappola, che disinneschi":trappole+" trappole, che disinneschi");
+  const esito = testa + (trovate.length ? "Trovi "+trovate.join(" e ")+"." : "Non trovi nulla.");
+  rpgLog(esito); toast(esito);
+  if(trovate.length) rpgSfxPlay("rpg-boss");
+  persist(); render();
+}
 function rpgGenerateDungeonMap(depth, dungeon){
   /* 1.208.0: stanze vere (rettangoli separati) unite da corridoi, con un paio di passaggi in più per non avere una sola strada. */
   const W=19, H=15;
@@ -9715,7 +9780,7 @@ function rpgGenerateDungeonMap(depth, dungeon){
   return { w:W, h:H, grid, playerX:start[0], playerY:start[1], stairsX:stairs[0], stairsY:stairs[1],
     entranceX:start[0], entranceY:start[1], revealed, calm:5,
     monsters, monsterCount:Object.keys(monsters).length, bossFloor:isBossFloor, chests, traps, altars, crates,
-    levers, vaults, riddles, sequences, teleports, puzzleTier, rooms };
+    levers, vaults, riddles, sequences, teleports, puzzleTier, rooms, secret: rpgDungeonSecret(grid, W, H, chests, depth) };
 }
 
 /* ---- IA mostri in tempo reale (richiesta esplicita di Carmine dopo lo studio di base44: lì il
@@ -9848,6 +9913,7 @@ function rpgDungeonOnEnter(prev){
   map.calm=Math.max(map.calm||0,n);
 }
 function rpgDungeonStatusText(map){
+  if(rpgDungeonClue(map)) return "Senti uno spiffero: forse il muro nasconde qualcosa.";
   const n=Object.keys(map.monsters).length;
   const base=map.bossFloor&&n>0 ? "Il guardiano attende alle scale." : (n>0 ? (n===1?"1 nemico ancora nella mappa":n+" nemici ancora nella mappa") : "Mappa ripulita: scendi alle scale ▼");
   if(!n) return base;
@@ -11837,7 +11903,7 @@ function rpgViewDungeon(){
   setTimeout(()=>{ try{ if(gridEl.isConnected && !isoState.iso) isoState.iso = (window.rpgDungeonFxMount?rpgDungeonFxMount:rpgDungeonIsoMount)(gridEl, dungeon, map, rpgDungeonIsoMount); }catch(e){ console.error('[Mythrender] vista isometrica non avviata',e); } },0);
   const content = el("div",{class:"rpg-dungeonroom", style:"--rpg-dungeon-floor:"+dungeon.palette.floor+";--rpg-dungeon-wall:"+dungeon.palette.wall+";--rpg-dungeon-accent:"+dungeon.palette.accent},
     el("div",{class:"rpg-stage"}, gridEl,
-      el("div",{class:"rpg-stage-top"}, el("div",{class:"t"}, el("h3",{class:"rpg-title"}, dungeon.name+" · Profondità "+hero.depth), statusEl), el("details",{class:"rpg-dungeon-legend"}, el("summary",{}, "Aiuto"), el("div",{}, "Tocca una cella per camminarci, oppure usa rotellina, frecce o D-pad · la nebbia si dissolve solo dove sei già passato · torna sull'ingresso per risalire al piano precedente · l'ingresso è una stanza sicura: i mostri non ci entrano e perdono le tue tracce · i mostri vagano e ti inseguono se ti avvicini, ma si stancano · cammina su forzieri/casse per raccoglierli, su altari per una scelta rischio/ricompensa · attenzione alle trappole nascoste e ai forzieri-mimic · leve 🔧 sbloccano forzieri sigillati 🔒 altrove sulla mappa · statue 🗿 e meccanismi 🧩 pongono enigmi · i vortici 🌀 ti spostano altrove, a volte verso guai peggiori · le scalescendono", el("button",{class:"btn ghost sm",style:"margin-top:10px;width:100%",onclick:()=>{ const off=localStorage.getItem("mr_dungeon_fx")==="0"; try{ localStorage.setItem("mr_dungeon_fx",off?"1":"0"); }catch(e){} rpgGo("dungeon"); }}, localStorage.getItem("mr_dungeon_fx")==="0"?"Attiva la grafica avanzata":"Usa la grafica semplice")))),
+      el("div",{class:"rpg-stage-top"}, el("div",{class:"t"}, el("h3",{class:"rpg-title"}, dungeon.name+" · Profondità "+hero.depth), statusEl), el("button",{class:"btn small rpg-dng-search", style:"flex:none", onclick:rpgDungeonSearch}, "🔍 Cerca"), el("details",{class:"rpg-dungeon-legend"}, el("summary",{}, "Aiuto"), el("div",{}, "Tocca una cella per camminarci, oppure usa rotellina, frecce o D-pad · «Cerca» scova passaggi nascosti e trappole vicine · la nebbia si dissolve solo dove sei già passato · torna sull'ingresso per risalire al piano precedente · l'ingresso è una stanza sicura: i mostri non ci entrano e perdono le tue tracce · i mostri vagano e ti inseguono se ti avvicini, ma si stancano · cammina su forzieri/casse per raccoglierli, su altari per una scelta rischio/ricompensa · attenzione alle trappole nascoste e ai forzieri-mimic · leve 🔧 sbloccano forzieri sigillati 🔒 altrove sulla mappa · statue 🗿 e meccanismi 🧩 pongono enigmi · i vortici 🌀 ti spostano altrove, a volte verso guai peggiori · le scalescendono", el("button",{class:"btn ghost sm",style:"margin-top:10px;width:100%",onclick:()=>{ const off=localStorage.getItem("mr_dungeon_fx")==="0"; try{ localStorage.setItem("mr_dungeon_fx",off?"1":"0"); }catch(e){} rpgGo("dungeon"); }}, localStorage.getItem("mr_dungeon_fx")==="0"?"Attiva la grafica avanzata":"Usa la grafica semplice")))),
       el("div",{class:"rpg-stage-bot"}, el("div",{class:"rpg-dungeon-controls"},
       rpgJoystickEl(),
       el("div",{class:"rpg-dpad"},
@@ -21299,7 +21365,7 @@ return {state:S,local,retry:fetchMissing};
    Legge lo stato dei vari gestori e lo mostra allo stesso modo. Non scarica niente per conto suo. */
 var MR_UPD=(function(){
 "use strict";
-const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4896167;
+const N=MR_NET, LSK="mr_upd_v1", VER=N.RAW+"version.json"; const SIZE=4900013;
 const mb=n=>{ n=Math.max(0,n||0); if(n>=1073741824) return (n/1073741824).toFixed(2).replace(".",",")+" GB"; if(n>=10485760) return Math.round(n/1048576)+" MB"; return (n/1048576).toFixed(n>0&&n<104858?2:1).replace(".",",")+" MB"; };
 let app=N.ls(LSK)||{}, checking=false, appErr=null; const keep=()=>N.lsPut(LSK,app);
 const native=()=>!!(window.Capacitor||window.electronAPI), tac=()=>typeof MR_TAC_PKG!=="undefined"?MR_TAC_PKG:null;
@@ -38270,7 +38336,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.208.0";
+var ROLLONE_CONTENT_VERSION = "1.209.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
