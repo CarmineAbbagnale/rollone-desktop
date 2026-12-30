@@ -1,11 +1,11 @@
 {
-  "version": "1.209.0",
+  "version": "1.210.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "d37c808cae82d1521b24aab94c79539bceb5a2d4119c88f247212c85d305adf9",
+  "sha256": "98fb00c4b9d6cf91e180bf42e31d1e02f06a5a6395fef2b4462d0865f3142cb2",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Novità 1.209.0: nel dungeon puoi cercare passaggi nascosti e trappole."
+    "notice": "Novità 1.210.0: ora ogni talento ha la sua illustrazione."
   },
-  "size": 4900013
+  "size": 4903561
 }
