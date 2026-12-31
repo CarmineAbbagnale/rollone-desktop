@@ -1,11 +1,11 @@
 {
-  "version": "1.232.0",
+  "version": "1.233.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "9289756f50b0f8df74bb421248c514d401f9e545dcf4a6da3c8c349b9edf2362",
+  "sha256": "f620a3ca94b30ce3bd3426e6cf50d8fb7a160b46ffc954d2553fa9055a81d6af",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Al primo accesso trovi regolamento e informativa sulla privacy"
+    "notice": "Il drago ora risponde alle domande sulle regole e analizza il tuo eroe"
   },
-  "size": 4952590
+  "size": 5202346
 }
