@@ -7614,7 +7614,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.233.1"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.233.2"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -24372,6 +24372,8 @@ const MR_FAQ=[
  ["Posso cambiare arma mentre attacco?","cambiare arma estrarre riporre rinfoderare equipaggiare durante attacco","Sì: con ogni attacco dell'azione di Attacco puoi impugnare o riporre un'arma, prima o dopo quel colpo.","Attacco [azione]",204],
  ["Due incantesimi con slot nello stesso turno?","due incantesimi slot turno azione bonus lanciare insieme","No: in un turno puoi spendere un solo slot. Un incantesimo con slot e un trucchetto vanno bene. La reazione nel turno di un altro conta per quel turno, non per il tuo.","Un incantesimo e uno slot incantesimo per turno",119],
  ["Bere una pozione costa l'azione?","bere pozione pozioni guarigione azione bonus somministrare","Bere una pozione o darla a un'altra creatura è un'azione bonus.","Pozioni",232],
+ ["Come funziona la presa (lotta)?","presa lotta lottare afferrare afferra afferrato liberarsi sfuggire colpo senz armi","È un'opzione del colpo senz'armi: entro 1,5 m, con una mano libera, su un bersaglio al massimo di una taglia più grande. Il bersaglio fa un tiro salvezza su Forza o Destrezza (sceglie lui) con CD 8 + modificatore di Forza + bonus di competenza; se fallisce è afferrato. Per liberarsi usa la sua azione: prova di Atletica o Acrobazia contro la stessa CD.","Colpo senz'armi",205],
+ ["Come funziona la spinta?","spinta spingere spingo buttare a terra prono colpo senz armi","È un'opzione del colpo senz'armi: il bersaglio (al massimo di una taglia più grande) fa un tiro salvezza su Forza o Destrezza con CD 8 + modificatore di Forza + bonus di competenza; se fallisce lo spingi di 1,5 m oppure lo butti prono.","Colpo senz'armi",205],
  ["Se sono sorpreso salto il turno?","sorpreso sorpresa salto perdo primo turno imboscata agguato","No. La sorpresa dà svantaggio al tiro di iniziativa, poi agisci normalmente.","Sorpresa",216],
  ["Col 20 naturale raddoppio anche il modificatore?","critico 20 naturale raddoppio modificatore danni colpo critico","No. Tiri due volte tutti i dadi di danno (anche quelli extra, per esempio l'Attacco furtivo) e aggiungi i modificatori una volta sola.","Colpi critici",18],
  ["Cosa fa un livello di Indebolimento (esaurimento)?","esaurimento indebolimento livello penalita stanchezza","Ogni livello toglie 2 alle prove con d20 e 1,5 m di velocità. A 6 livelli si muore. Un riposo lungo ne toglie uno.","Indebolimento [condizione]",208],
@@ -24594,8 +24596,9 @@ function mrDragoIA(domanda,regole,c,box,btn){
   const vai=async()=>{
     btn.disabled=true; box.innerHTML=""; box.append(el("p",{class:"muted",role:"status"},"Il drago sta ragionando…"));
     try{
-      const passi=regole.slice(0,4).map(s=>[...s.p.slice(-1),s.t].join(" → ")+" (pag. "+s.g+"):\n"+s.x.slice(0,1400));
-      const faq=mrFaqCerca(domanda).map(f=>"- "+f[3]).join("\n");
+      const fonti=mrFaqCerca(domanda).map(f=>mrSrd().find(s=>s.t===f[3])).filter(Boolean);
+      const passi=[...new Set(fonti.concat(regole))].slice(0,4).map(s=>[...s.p.slice(-1),s.t].join(" → ")+" (pag. "+s.g+"):\n"+s.x.slice(0,1400));
+      const faq=mrFaqCerca(domanda).map(f=>"- "+f[0]+" "+f[2]).join("\n");
       const r=await mrDragoServizio({domanda:domanda.slice(0,500),passi,faq,scheda:c?mrSchedaBreve(c):""});
       box.innerHTML=""; box.append(el("div",{class:"card mrd-v"},el("b",{},"Risposta dell'IA"),...String(r).replace(/^\s*\[(PERSON_NAME|ADDRESS)\][,:]?\s*/,"").split("\n").filter(x=>x.trim()).map(x=>el("p",{},x.replace(/\*\*/g,""))),
         el("p",{class:"muted mrd-f"},"Generata da un modello gratuito: può sbagliare. Controlla i passi citati e decidi con il master.")));
@@ -39087,7 +39090,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.233.1";
+var ROLLONE_CONTENT_VERSION = "1.233.2";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";

@@ -1,11 +1,11 @@
 {
-  "version": "1.233.1",
+  "version": "1.233.2",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "14cf70c766ba07c269d6e25a509de3411bf3038e7a48ccf995ea00ecbaf75b52",
+  "sha256": "045a781ec09ab8d85e6bfecf190806eef02b82d6e9c7e94c9c4383b1f30c49d2",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "L'IA del drago e del narratore torna a rispondere"
+    "notice": "Il drago spiega meglio presa e spinta"
   },
-  "size": 5203102
+  "size": 5204090
 }
