@@ -416,7 +416,7 @@ body.mode-gate .app-shell{display:none}
 [data-theme="dark"] .side-foot{border-top-color:var(--r-bronze-dark)}
 .side-foot{padding:12px;border-top:1px solid var(--line);position:relative;z-index:1}
 /* ---- Cartiglio del personaggio attivo nel piede della sidebar: ritratto,
-   livello e barra PE, come nella composizione della reference RPG COMPANION
+   livello e barra XP, come nella composizione della reference RPG COMPANION
    (evita di duplicare i dati: legge solo c.icon/c.name/derived()/xpToNextLevel
    già esistenti). Vuoto quando nessun personaggio è selezionato. ---- */
 .sb-profile{display:none}
@@ -1708,7 +1708,7 @@ html.platform-desktop[data-theme="dark"]{--muted:#c2ac82}
   text-shadow:0 0 18px var(--rpg-glow-gold,rgba(217,138,43,.55)),0 2px 6px rgba(0,0,0,.6)}
 .rpg-tagline{color:var(--muted);font-size:12.5px;margin-top:4px;letter-spacing:.04em}
 
-/* ---- barra risorse / PF / PE ---- */
+/* ---- barra risorse / PF / XP ---- */
 .rpg-topbar{background:linear-gradient(180deg,var(--panel),var(--panelA));border:1px solid var(--line);
   border-radius:14px;padding:10px 12px;margin:8px 0 14px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .rpg-topbar-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap}
@@ -3867,6 +3867,11 @@ html body .topbar .crumb,html body #crumb{font:600 21px/1.2 Cinzel,Georgia,serif
 
 /* dungeon a tutta altezza: comandi sopra la scena */
 .rpg-stage{position:relative;margin:0 -10px;isolation:isolate}
+/* Mappa di Hollowmark su computer: il sottotitolo va a capo e non finisce sotto l'etichetta «Clan». */
+@media (min-width:900px){ html body #app .rpg-root .mr-town .mr-cap{right:auto;max-width:44%;} }
+/* Schermi bassi (portatili, telefono di traverso): i pulsanti di vista della battaglia vanno su due colonne, così nessuno resta fuori dal campo. */
+@media (max-height:820px) and (min-width:600px){ html body .tac-root .tac-stage .tac-float{display:grid;grid-template-columns:repeat(2,auto);grid-auto-flow:row;} }
+@media (max-height:480px) and (min-width:600px){ html body .tac-root .tac-stage .tac-float{grid-template-columns:repeat(3,auto);} }
 .rpg-stage .rpg-iso{margin:0;border-radius:14px;border-color:rgba(182,154,98,.35);min-height:min(420px,70vh)}
 .rpg-stage-top{position:absolute;z-index:3;inset:0 0 auto 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:10px 12px 28px;text-align:left;pointer-events:none;background:linear-gradient(180deg,rgba(6,7,10,.82),rgba(6,7,10,0));border-radius:14px 14px 0 0}
 .rpg-stage-top .t{min-width:0;flex:1}.rpg-stage-top .rpg-title{font-size:15px!important;margin:0!important;text-align:left;text-shadow:0 1px 4px #000}
@@ -7604,7 +7609,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.228.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.229.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -7843,12 +7848,18 @@ const RPG_CLASS_PALETTE = {
 function rpgXpForLevel(lvl){ return lvl>=1000 ? Infinity : Math.round(60*Math.pow(lvl,1.65)); }
 // Dato un pg, livello corrente dedotto dall'xp totale accumulata.
 function rpgLevelFromXp(xp){ let l=1; while(l<1000 && xp>=rpgXpForLevel(l+1)) l++; return l; }
-// Soglia di PE "da cui parte" il livello corrente, per mostrare la barra PE come progresso nel
-// livello in corso (0..xpNeed) invece che come PE totali. Un personaggio di livello 1 parte sempre
-// da 0 PE (rpgNewHero lo crea con xp:0): la formula cumulativa di base44 da' round(60*1^1.65)=60 per
-// il livello 1, che renderebbe la barra negativa finche' non si superano 60 PE. Corretto trattando il
+// Soglia di XP "da cui parte" il livello corrente, per mostrare la barra XP come progresso nel
+// livello in corso (0..xpNeed) invece che come XP totali. Un personaggio di livello 1 parte sempre
+// da 0 XP (rpgNewHero lo crea con xp:0): la formula cumulativa di base44 da' round(60*1^1.65)=60 per
+// il livello 1, che renderebbe la barra negativa finche' non si superano 60 XP. Corretto trattando il
 // livello 1 come base zero; le soglie di salita di livello (rpgXpForLevel(livello+1)) restano invariate.
 function rpgXpFloor(level){ return level<=1 ? 0 : rpgXpForLevel(level); }
+/* Avanzamento nel livello, per le barre XP. Un salvataggio con meno XP della soglia del proprio livello (curva cambiata,
+   livello assegnato a mano) mostrava un numero negativo: in quel caso si mostrano gli XP totali sul prossimo livello. */
+function rpgXpProgress(hero){
+  const floor=rpgXpFloor(hero.level), next=rpgXpForLevel(hero.level+1), xp=Math.max(0,hero.xp||0);
+  return xp>=floor ? {now:xp-floor, need:next-floor} : {now:xp, need:next};
+}
 
 /* Parser/tiratore dadi testuale "NdM+mod" (M puo' essere assente -> 1dM), riusa rollDie() gia'
    esistente nell'app per il singolo dado, cosi' il generatore casuale resta lo stesso di sempre. */
@@ -8553,8 +8564,9 @@ function rpgRollShopWares(level){
   // 2-3 a 3-5, cosi' la bancarella offre più scelta reale ad ogni rinnovo invece di 1-2 doppioni
   // dello stesso slot.
   const extra = 3+Math.floor(Math.random()*3);
-  for(let i=0;i<extra;i++){
-    const tpl = equipPool[Math.floor(Math.random()*equipPool.length)];
+  const bag = equipPool.filter((e,i)=>equipPool.findIndex(x=>x.name===e.name)===i); // senza doppioni in vetrina
+  for(let i=0;i<extra && bag.length;i++){
+    const tpl = bag.splice(Math.floor(Math.random()*bag.length),1)[0];
     // FIX v1.101.0 (segnalazione Carmine: "non vedo cosa fa e i bonus che mi dà"): la vetrina del
     // Mercante mostrava solo CA/Attacco, mai PF/Danno anche quando il template li aveva (vedi
     // RPG_LOOT_EQUIP) - ora usa rpgItemStatLine sullo stesso template, stessa riga completa che
@@ -9975,9 +9987,9 @@ function rpgDungeonStatusText(map){
 /* ---- Esperienza della Compagnia ----
    L'eroe tiene sempre la quota intera. In battaglia: 90% a chi è schierato e agisce, 50% a chi è schierato e resta fermo (regola già in uso),
    20% a chi è in riserva. Con la raccolta automatica: 50% a chi è schierato, 20% alla riserva. Chi è in spedizione non riceve nulla.
-   Se l'esperienza di partenza è maggiore di zero, ognuno riceve almeno 1 PE. */
+   Se l'esperienza di partenza è maggiore di zero, ognuno riceve almeno 1 XP. */
 const RPG_SHARE = {deployed:0.5, reserve:0.2};
-function rpgMemberXpFix(m){ const f=m.level>1?Math.round(60*Math.pow(m.level,1.65)):0; if(!((m.xp||0)>=f)) m.xp=f; }   // le reclute assunte già esperte partivano da 0 PE: la barra restava ferma per ore
+function rpgMemberXpFix(m){ const f=m.level>1?Math.round(60*Math.pow(m.level,1.65)):0; if(!((m.xp||0)>=f)) m.xp=f; }   // le reclute assunte già esperte partivano da 0 XP: la barra restava ferma per ore
 function rpgCompanyGroups(hero){
   const c=hero&&hero.company, now=Date.now(); if(!c||!Array.isArray(c.m)) return {dep:[],res:[]};
   const ids=(c.dep||[]).filter(id=>{ const m=c.m.find(x=>x&&x.id===id); return m&&!(m.away>now); }).slice(0,(typeof MRTAC_CORE!=="undefined"&&MRTAC_CORE.TAC_SQUAD_MAX||6)-1);
@@ -9991,9 +10003,9 @@ function rpgCompanyShare(hero,xp){
   const give=(m,v)=>{ rpgMemberXpFix(m); m.xp+=v; if(up){ const l0=m.level; up(m); if(m.level>l0) o.ups.push(m.name+" liv. "+m.level); } };
   g.dep.forEach(m=>give(m,o.depXp)); g.res.forEach(m=>give(m,o.resXp)); return o;
 }
-/* senza pacchetto tattico i PE si accumulano; i livelli maturati si applicano appena il pacchetto è pronto */
+/* senza pacchetto tattico i XP si accumulano; i livelli maturati si applicano appena il pacchetto è pronto */
 function rpgCompanySettle(hero){ try{ if(typeof MRTAC_CORE==="undefined"||!hero||!hero.company) return; (hero.company.m||[]).forEach(m=>{ rpgMemberXpFix(m); MRTAC_CORE.tacMemberLevelUp(m); }); }catch(e){} }
-function rpgShareText(o){ const t=[]; if(o&&o.dep) t.push(o.depXp+" PE a ogni recluta schierata ("+o.dep+")"); if(o&&o.res) t.push(o.resXp+" PE a chi è in riserva ("+o.res+")"); return t.join(", "); }
+function rpgShareText(o){ const t=[]; if(o&&o.dep) t.push(o.depXp+" XP a ogni recluta schierata ("+o.dep+")"); if(o&&o.res) t.push(o.resXp+" XP a chi è in riserva ("+o.res+")"); return t.join(", "); }
 
 function rpgDefaultState(){
   return { hero:null, inventory:[], battleLog:[], codex:{}, screen:"home",
@@ -10035,7 +10047,7 @@ function rpgFarmCollect(hero){
   return o;
 }
 function rpgFarmFmt(sec){ sec=Math.floor(sec); const d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60); return (d?d+" g ":"")+(h||d?h+" h ":"")+m+" min"; }
-function rpgFarmMsg(o){ if(!(o.gold||o.xp||o.herbs||o.ore||o.relic||o.equip||o.levels||o.pending)) return "Raccolta automatica: non c'è ancora niente da raccogliere."; return "🌾 Raccolta automatica x"+o.m+" ("+rpgFarmFmt(o.seconds)+"): 🪙 "+o.gold+" · "+o.xp+" PE · 🌿 "+o.herbs+" · ⛏ "+o.ore+(o.relic?" · 🦴 "+o.relic:"")+(o.equip?" · 🛡 "+o.equip:"")+(o.levels?" · +"+o.levels+" livelli":"")+(o.share&&rpgShareText(o.share)?". Compagnia: "+rpgShareText(o.share):"")+(o.pending?". Hai "+o.pending+(o.pending===1?" talento":" talenti")+" da scegliere":"")+"."; }
+function rpgFarmMsg(o){ if(!(o.gold||o.xp||o.herbs||o.ore||o.relic||o.equip||o.levels||o.pending)) return "Raccolta automatica: non c'è ancora niente da raccogliere."; return "🌾 Raccolta automatica x"+o.m+" ("+rpgFarmFmt(o.seconds)+"): 🪙 "+o.gold+" · "+o.xp+" XP · 🌿 "+o.herbs+" · ⛏ "+o.ore+(o.relic?" · 🦴 "+o.relic:"")+(o.equip?" · 🛡 "+o.equip:"")+(o.levels?" · +"+o.levels+" livelli":"")+(o.share&&rpgShareText(o.share)?". Compagnia: "+rpgShareText(o.share):"")+(o.pending?". Hai "+o.pending+(o.pending===1?" talento":" talenti")+" da scegliere":"")+"."; }
 function rpgFarmStart(){
   const h=STATE.rpg.hero, map=STATE.rpg.dungeonMap; if(!h||!map) return;
   if(Object.keys(map.monsters).length>0){ toast("Completa il piano prima: restano "+Object.keys(map.monsters).length+" nemici."); return; }
@@ -10050,11 +10062,11 @@ function rpgFarmCardEl(){
   const h=STATE.rpg.hero; if(!h) return null;
   if(!h.farm) return el("div",{class:"pixel-stat-box",style:"padding:12px;margin-bottom:10px"},
     el("div",{class:"rpg-dungeon-name"},"🌾 Raccolta automatica"),
-    el("div",{class:"muted small"},"Quando hai ripulito un piano, dentro al dungeon premi «Raccolta automatica» per farlo rendere da solo: oro, PE, risorse e drop ogni secondo, anche a app chiusa, per 8 ore al massimo: poi conviene tornare a raccogliere. Un solo piano alla volta. Il bonus cresce di un quarto ogni 5 piani, fino a otto volte."));
+    el("div",{class:"muted small"},"Quando hai ripulito un piano, dentro al dungeon premi «Raccolta automatica» per farlo rendere da solo: oro, XP, risorse e drop ogni secondo, anche a app chiusa, per 8 ore al massimo: poi conviene tornare a raccogliere. Un solo piano alla volta. Il bonus cresce di un quarto ogni 5 piani, fino a otto volte."));
   const p=rpgFarmPreview(h), d=rpgDungeon(h.farm.dungeonId);
   return el("div",{class:"pixel-stat-box",style:"padding:12px;margin-bottom:10px;border:1px solid #7cc26a"},
     el("div",{class:"rpg-dungeon-name"},"🌾 Raccolta automatica attiva · "+d.name+" · piano "+h.farm.depth+" · x"+p.m),
-    el("div",{class:"muted small"},"Da "+rpgFarmFmt(p.s)+": 🪙 "+p.gold+" · "+p.xp+" PE · 🌿 "+p.herbs+" · ⛏ "+p.ore+" · 🦴 "+p.relic+" · 🛡 "+p.equip),
+    el("div",{class:"muted small"},"Da "+rpgFarmFmt(p.s)+": 🪙 "+p.gold+" · "+p.xp+" XP · 🌿 "+p.herbs+" · ⛏ "+p.ore+" · 🦴 "+p.relic+" · 🛡 "+p.equip),
     (()=>{ const g=rpgCompanyGroups(h), x=rpgShareText({dep:g.dep.length,res:g.res.length,depXp:rpgShareOf(p.xp,RPG_SHARE.deployed),resXp:rpgShareOf(p.xp,RPG_SHARE.reserve)}); return x?el("div",{class:"muted small"},"Compagnia: "+x):null; })(),
     el("div",{style:"display:flex;gap:8px;margin-top:8px"},
       el("button",{class:"pixel-btn",style:"flex:1",onclick:()=>{ const o=rpgFarmCollect(STATE.rpg.hero); if(o) toast(rpgFarmMsg(o)); render(); }},"Raccogli"),
@@ -10243,7 +10255,7 @@ function viewRpg(){
    barre PF/PE + oro a destra), dentro un pixel-panel con angoli dorati (frame-ornate). */
 function rpgTopBar(hero){
   const hpPct = Math.max(2, Math.round(100*hero.hp/Math.max(1,hero.maxHp)));
-  const xpNow = hero.xp - rpgXpFloor(hero.level), xpNeed = rpgXpForLevel(hero.level+1)-rpgXpFloor(hero.level);
+  const {now:xpNow, need:xpNeed} = rpgXpProgress(hero);
   const xpPct = hero.level>=1000 ? 100 : Math.max(2, Math.min(100, Math.round(100*xpNow/Math.max(1,xpNeed))));
   // FIX (segnalazione Carmine: "se clicco sul personaggio non apre l'intera gestione"): questa
   // barra in alto non aveva MAI avuto un gestore di click (il ritratto era puramente decorativo).
@@ -10737,7 +10749,7 @@ function rpgViewHome(){
   const hero = rpgDerivedHero(rpgHero(), rpgInv());
   const dungeon = rpgDungeon(hero.dungeonId);
   const hpPct = Math.max(2, Math.round(100*hero.hp/Math.max(1,hero.maxHp)));
-  const xpNow = hero.xp - rpgXpFloor(hero.level), xpNeed = rpgXpForLevel(hero.level+1)-rpgXpFloor(hero.level);
+  const {now:xpNow, need:xpNeed} = rpgXpProgress(hero);
   const xpPct = hero.level>=1000 ? 100 : Math.max(2, Math.min(100, Math.round(100*xpNow/Math.max(1,xpNeed))));
   const stars = Array.from({length:28},(_,i)=>el("div",{class:"pixel-star", style:
     "left:"+Math.round(((i*37)%100))+"%;top:"+Math.round(((i*53)%70))+"%;animation-delay:"+((i%7)*.3)+"s"}));
@@ -10977,7 +10989,7 @@ function rpgViewShop(){
       el("h3",{class:"rpg-title"},"🛒 Il Mercante"),
       el("p",{class:"muted"},"Sabie: «Nuova merce a ogni porto, amico.»")),
     el("div",{class:"rpg-resline"}, el("span",{},"🪙 "+hero.gold), el("span",{},"🌿 "+hero.herbs), el("span",{},"⛏ "+hero.ore), el("span",{},"🧪 "+(hero.potions||0))),
-    el("div",{class:"panel-heading"},"Merce del giorno"), el("div",{class:"rune-divider"}),
+    el("div",{class:"panel-heading"},"Merce del momento"), el("div",{class:"rune-divider"}),
     wareRows.length ? el("div",{class:"mr-shop"},...wareRows) : el("p",{class:"muted small"},"Bancarella vuota, torna tra poco."),
     el("div",{class:"panel-heading", style:"margin-top:12px"},"Armi"), el("div",{class:"rune-divider"}), el("div",{class:"mr-shop"},...weaponRows),
     el("div",{class:"panel-heading", style:"margin-top:12px"},"Armature"), el("div",{class:"rune-divider"}), el("div",{class:"mr-shop"},...armorRows),
@@ -11222,7 +11234,7 @@ function rpgViewGuild(){
       // Ricompense variabili (richiesta esplicita di Carmine: "missioni con ricompense varie
       // anche in oggetti pozioni equipaggiamento"): mostrate PRIMA di completare la missione,
       // cosi' il giocatore sa sempre cosa otterrà, non solo oro/PE come prima.
-      el("div",{class:"rpg-quest-reward"}, q.count+"/"+q.needed+" · Ricompensa: 🪙 "+q.rewardGold+" · "+q.rewardXp+" PE"
+      el("div",{class:"rpg-quest-reward"}, q.count+"/"+q.needed+" · Ricompensa: 🪙 "+q.rewardGold+" · "+q.rewardXp+" XP"
         +(q.rewardPotions?" · 🧪×"+q.rewardPotions:"")
         +(q.rewardItem?" · "+q.rewardItem.name:"")),
       el("div",{style:"display:flex;gap:8px;margin-top:6px"},
@@ -12137,7 +12149,7 @@ function rpgViewCombat(){
 function rpgViewSpoils(){
   const r = STATE.rpg._spoils || {xp:0,gold:0,herbs:0,ore:0,loot:[]};
   const bits = [];
-  if(r.xp) bits.push("+"+r.xp+" PE");
+  if(r.xp) bits.push("+"+r.xp+" XP");
   if(r.gold) bits.push("+"+r.gold+" 🪙");
   if(r.herbs) bits.push("+"+r.herbs+" 🌿");
   if(r.ore) bits.push("+"+r.ore+" ⛏");
@@ -12471,7 +12483,7 @@ function rpgViewCharacter(){
   const hero = rpgDerivedHero(rpgHero(), rpgInv());
   const slots = [["weapon","⚔\uFE0F","Arma"],["armor","🛡\uFE0F","Armatura"],["helm","🪖","Elmo"],["gloves","🧤","Guanti"],["boots","🥾","Stivali"],["accessory","💍","Accessorio"]];
   const hpPct = Math.max(2, Math.round(100*hero.hp/Math.max(1,hero.maxHp)));
-  const xpNow = hero.xp - rpgXpFloor(hero.level), xpNeed = rpgXpForLevel(hero.level+1)-rpgXpFloor(hero.level);
+  const {now:xpNow, need:xpNeed} = rpgXpProgress(hero);
   const xpPct = hero.level>=1000 ? 100 : Math.max(2, Math.min(100, Math.round(100*xpNow/Math.max(1,xpNeed))));
   const content = el("div",{class:"pixel-panel frame-ornate rpg-panel"},
     el("div",{class:"rpg-hero-header"},
@@ -12709,7 +12721,7 @@ function rpgViewBestiary(){ STATE.rpg._compendioTab="bestiario"; return rpgViewC
 function rpgViewLog(){
   const hero = rpgDerivedHero(rpgHero(), rpgInv());
   const rows = (STATE.rpg.battleLog||[]).slice(0,40).map(b=>
-    el("div",{class:"rpg-b44-row"}, el("div",{}, (b.boss?"👑 ":"")+b.enemy+" · profondità "+b.depth), el("div",{class:"muted small"},"+"+b.xp+" PE, +"+b.gold+" oro"+(b.loot&&b.loot.length?(" · "+b.loot.join(", ")):""))));
+    el("div",{class:"rpg-b44-row"}, el("div",{}, (b.boss?"👑 ":"")+b.enemy+" · profondità "+b.depth), el("div",{class:"muted small"},"+"+b.xp+" XP, +"+b.gold+" oro"+(b.loot&&b.loot.length?(" · "+b.loot.join(", ")):""))));
   const content = el("div",{class:"pixel-panel frame-ornate rpg-panel"},
     el("div",{class:"rpg-panel-title"}, el("h3",{class:"rpg-title"},"Registro battaglie")),
     ...(rows.length?rows:[el("p",{class:"muted"},"Nessuna battaglia registrata ancora.")]));
@@ -12750,7 +12762,7 @@ function rpgMonsterDetail(m, c){
     el("p",{class:"rpg-comp-lore"}, "«"+m.lore+"»"),
     el("div",{class:"rpg-chips", style:"justify-content:center"},
       el("span",{class:"rpg-chip"}, "❤ PF base "+m.hp), el("span",{class:"rpg-chip"}, "🛡 CA "+m.ac),
-      el("span",{class:"rpg-chip"}, "⚔ Att +"+m.atk), el("span",{class:"rpg-chip"}, "🎲 "+m.dmg), el("span",{class:"rpg-chip"}, "✦ "+m.xp+" PE")),
+      el("span",{class:"rpg-chip"}, "⚔ Att +"+m.atk), el("span",{class:"rpg-chip"}, "🎲 "+m.dmg), el("span",{class:"rpg-chip"}, "✦ "+m.xp+" XP")),
     el("p",{class:"muted small", style:"text-align:center"}, "Uccisi: "+c.kills+(c.first_depth?(" · primo incontro a profondità "+c.first_depth):"")));
   modal(m.name, body, el("button",{class:"btn primary", onclick:()=>closeModal()}, "Chiudi"), {share:"Ho scoperto "+m.name+" ne Il richiamo dell'abisso"});
 }
@@ -25347,7 +25359,7 @@ function renderSidebarProfile(){
   const pct=xp?Math.max(2,Math.min(100,Math.round(100*(1-(xp.remaining/Math.max(1,xp.needed)))))):100;
   bar.append(el("div",{class:"sb-xpbar-fill",style:"width:"+pct+"%"}));
   box.append(bar);
-  box.append(el("div",{class:"sb-xp-lbl"},xp?((xp.needed-xp.remaining)+" / "+xp.needed+" PE"):"Livello massimo"));
+  box.append(el("div",{class:"sb-xp-lbl"},xp?((xp.needed-xp.remaining)+" / "+xp.needed+" XP"):"Livello massimo"));
 }
 function go(view,extra){
   // FIX v1.101.0 (segnalazione Carmine: "i suoni ambientali continuano a suonare anche cambiando
@@ -30119,7 +30131,7 @@ Kraken minore|Creatura marina|Enorme|8|nuoto|stritolamento|contundente|stritolam
 Kraken colossale|Creatura marina|Mastodontica|20|nuoto|stritolamento|contundente|stritolamento|abissi`;
 function mrBuildAnimals(){
   const CR={"0":[10,3,3,1,2],"1/8":[11,9,3,3,2],"1/4":[12,15,4,5,2],"1/2":[12,22,4,7,2],"1":[13,34,5,10,2],"2":[13,45,5,14,2],"3":[13,60,5,18,2],"4":[14,75,6,22,2],"5":[14,90,7,28,3],"6":[14,105,7,32,3],"8":[15,135,8,42,3],"10":[15,165,9,52,4],"12":[16,195,10,62,4],"13":[16,210,10,68,5],"14":[16,225,10,72,5],"15":[17,240,11,78,5],"17":[17,270,12,90,6],"20":[18,330,13,110,6]};
-  const XP={"0":"10 PE","1/8":"25 PE","1/4":"50 PE","1/2":"100 PE","1":"200 PE"};
+  const XP={"0":"10 XP","1/8":"25 XP","1/4":"50 XP","1/2":"100 XP","1":"200 XP"};
   const near=function(c){ if(CR[c]) return c; const ks=Object.keys(CR).sort(function(x,y){return eval(x)-eval(y);}); let b=ks[0]; ks.forEach(function(k){ if(eval(k)<=eval(c)) b=k; }); return b; };
   const SZ={"Minuscola":[2,3,"1d4",1],"Piccola":[6,6,"1d6",2],"Media":[12,10,"1d8",3],"Grande":[18,13,"1d10",4],"Enorme":[23,12,"1d12",6],"Mastodontica":[27,10,"2d6",8]};
   const SZN={"Minuscola":"Minuscola","Piccola":"Piccola","Media":"Media","Grande":"Grande","Enorme":"Enorme","Mastodontica":"Mastodontica"};
@@ -32496,7 +32508,7 @@ function encounterBuilderCard(){
   const cnt=el("input",{type:"number",min:"1",max:"10",value:String(Math.max(1,Math.min(10,chars.length||4)))});
   const lvl=el("input",{type:"number",min:"1",max:"20",value:String(chars.length?Math.round(chars.reduce((a,c)=>a+(c.level||1),0)/chars.length):3)});
   const all=allMonsters().filter(m=>m.cr!==undefined&&m.cr!=="").slice().sort((a,b)=>(parseFloat(String(a.cr).replace("1/","0."))||0)-(parseFloat(String(b.cr).replace("1/","0."))||0)||String(a.n).localeCompare(b.n));
-  const sel=styleSelect(el("select",{},...all.map((m,i)=>el("option",{value:i},m.n+" (GS "+m.cr+", "+encXp(m)+" PE)"))));
+  const sel=styleSelect(el("select",{},...all.map((m,i)=>el("option",{value:i},m.n+" (GS "+m.cr+", "+encXp(m)+" XP)"))));
   const list=[]; const res=el("div",{style:"margin-top:10px"}); const rows=el("div",{});
   const diffSel=styleSelect(el("select",{},...["Bassa","Moderata","Alta"].map(x=>el("option",{},x))));
   const draw=()=>{
@@ -32508,7 +32520,7 @@ function encounterBuilderCard(){
     res.innerHTML="";
     const names=ed.value==="2014"?["Facile","Medio","Difficile","Mortale"]:["Bassa","Moderata","Alta"];
     res.append(el("div",{style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px"},
-      ...[["PE mostri",r.base],...(r.mult?[["Moltiplicatore","×"+r.mult]]:[]),["PE considerati",r.adj],["Difficoltà",r.level]].map(([a,b])=>el("div",{class:"statbox",style:"padding:8px"},el("div",{class:"muted",style:"font-size:11px;text-transform:uppercase"},a),el("div",{style:"font-size:18px;color:var(--gold2)"},String(b))))));
+      ...[["XP mostri",r.base],...(r.mult?[["Moltiplicatore","×"+r.mult]]:[]),["XP considerati",r.adj],["Difficoltà",r.level]].map(([a,b])=>el("div",{class:"statbox",style:"padding:8px"},el("div",{class:"muted",style:"font-size:11px;text-transform:uppercase"},a),el("div",{style:"font-size:18px;color:var(--gold2)"},String(b))))));
     res.append(el("div",{class:"muted",style:"font-size:12px;margin-top:6px"},"Soglie del gruppo: "+names.map((x,i)=>x+" "+r.th[i]).join(" · ")));
     if(r.warn) res.append(el("div",{style:"color:#E08086;font-size:12px;margin-top:4px"},r.warn));
   };
@@ -36802,7 +36814,7 @@ function viewCampaigns(){
   const act=(k,t,d,cls,fn,tag)=>{ const b=el("button",{type:"button",class:"mr-camp-act "+cls,onclick:fn}, el("span",{class:"ic","aria-hidden":"true"}), el("span",{class:"tx"}, tag?el("em",{},tag):null, el("b",{},t), el("small",{},d))); b.querySelector(".ic").innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+CAMP_ICO[k]+'</svg>'; return b; };
   wrap.append(el("div",{class:"mr-camp-h"}, el("h2",{},"Campagne"), el("p",{class:"muted"},"Una campagna raccoglie storia, personaggi e partite del tuo gruppo. Da dove vuoi cominciare?")));
   wrap.append(el("div",{class:"mr-camp-acts"},
-    act("play","Prova una campagna pronta","Quattro avventure già scritte, con luoghi, personaggi e segreti. Non serve un account.","main",prefabCampaignsModal,"Consigliata per iniziare"),
+    act("play","Prova una campagna pronta",KNOWN_CAMPAIGNS.length+" avventure già scritte, con luoghi, personaggi e segreti. Non serve un account.","main",prefabCampaignsModal,"Consigliata per iniziare"),
     act("make","Crea una campagna","Parti da un nome e da un'idea. La conduci tu, come Dungeon Master.","",campCreateModal),
     act("join","Unisciti con un codice",MP_READY?"Inserisci i 6 caratteri che ti ha dato chi conduce.":"Inserisci i 6 caratteri che ti ha dato chi conduce. Serve un account gratuito: te lo chiediamo dopo il codice.","",mpJoinCampaignModal)));
   const L=(STATE.campaigns||[]).slice().reverse(), src={import:"importata",prefab:"pronta",scratch:"creata da te",shared:"condivisa",new:"creata con l'IA"};
@@ -38247,7 +38259,7 @@ function finishCombat(c,D,room){
   if(xpGain>0){
     D.loot=D.loot||{gold:0,items:[]};
     D.loot.xp=(D.loot.xp||0)+xpGain;
-    (D.log=D.log||[]).push({room:room.id,text:"💠 Guadagnati "+xpGain+" PE in questo scontro (nella bisaccia: passano alla scheda solo se estrai in salvo)."});
+    (D.log=D.log||[]).push({room:room.id,text:"💠 Guadagnati "+xpGain+" XP in questo scontro (nella bisaccia: passano alla scheda solo se estrai in salvo)."});
   }
   D.combat=null;
 }
@@ -38515,7 +38527,7 @@ function viewExplore(){
     if(inCombat)return;
     const loot=D.loot||{gold:0,items:[]};
     confirmModal("Estrarre "+(c.name||"il personaggio")+"?",
-      "Il bottino di questa corsa passa in salvo: "+(loot.items.length?loot.items.length+" oggetto/i nell'inventario reale":"nessun oggetto trovato")+", "+(loot.gold||0)+" mo nell'oro da dungeon (separato dall'oro reale, per sbloccare licenze)"+(loot.xp?" e "+loot.xp+" PE aggiunti alla scheda":"")+".",
+      "Il bottino di questa corsa passa in salvo: "+(loot.items.length?loot.items.length+" oggetto/i nell'inventario reale":"nessun oggetto trovato")+", "+(loot.gold||0)+" mo nell'oro da dungeon (separato dall'oro reale, per sbloccare licenze)"+(loot.xp?" e "+loot.xp+" XP aggiunti alla scheda":"")+".",
       ()=>{ commitSoloLoot(c,D); c.soloDungeon=null; save(); render(); toast("Estrazione riuscita: bottino aggiunto alla scheda."); });
   }},inCombat?"⚔ In combattimento":"🚪 Estrai in salvo");
   const abandonBtn=el("button",{class:"btn ghost sm",disabled:inCombat?"":null,onclick:()=>{
@@ -38529,7 +38541,7 @@ function viewExplore(){
   head.append(el("div",{class:"muted",style:"font-size:12px;margin:4px 0 4px"},
     tier.name+" · "+t.name+" · GS "+D.gsMin+"-"+D.gsMax+" (boss GS "+D.gsBoss+") · Piano "+((D.floor||0)+1)+"/"+D.floors+" · "+c.name+" liv."+(c.level||1)));
   const loot=D.loot||{gold:0,items:[]};
-  head.append(el("div",{style:"font-size:12px;margin-bottom:6px"},"🎒 Bisaccia di questa corsa: ",el("b",{},(loot.gold||0)+" mo dungeon"),loot.items.length?(", "+loot.items.length+" oggetto/i"):"", (loot.xp?(", "+loot.xp+" PE"):"")+" · PF corsa "+D.runHp+"/"+D.runHpMax,
+  head.append(el("div",{style:"font-size:12px;margin-bottom:6px"},"🎒 Bisaccia di questa corsa: ",el("b",{},(loot.gold||0)+" mo dungeon"),loot.items.length?(", "+loot.items.length+" oggetto/i"):"", (loot.xp?(", "+loot.xp+" XP"):"")+" · PF corsa "+D.runHp+"/"+D.runHpMax,
     el("div",{class:"muted",style:"font-size:12px;margin-top:2px"},"L'oro dungeon non tocca mai l'oro reale della scheda: serve solo a sbloccare licenze. Solo gli oggetti passano nell'inventario reale se estrai in salvo.")));
   if(D.known&&D.known.source==="Avventura originale di Mythrender") head.append(el("div",{class:"pill",style:"font-size:12px;margin-bottom:6px"},"📖 "+D.known.name+" · "+D.known.source));
   head.append(el("div",{style:"font-size:12px;color:var(--muted);margin-bottom:3px"},"Allerta del dungeon: "+(D.alert||0)+"/5"));
@@ -38649,7 +38661,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.228.0";
+var ROLLONE_CONTENT_VERSION = "1.229.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
@@ -40270,7 +40282,7 @@ const IT={STR:"FOR",DEX:"DES",CON:"COS",INT:"INT",WIS:"SAG",CHA:"CAR"};
 function personaggio(r){
  const p=$1(".rpg-content>.rpg-panel",r);if(!p)return;const hd=$1(".rpg-hero-header",p),st=$1(".rpg-charstat-grid",p);if(!hd||!st)return;const H=rpgDerivedHero(rpgHero(),rpgInv());
  const sez={};let cor=null;[...p.children].forEach(x=>{if(x===hd||x===st)return;if(x.classList.contains("panel-heading")){cor=el("section",{},x);sez[x.textContent.replace(/^[^\p{L}]+/u,"").trim()]=cor;}else if(cor&&!x.classList.contains("rpg-danger-zone"))cor.append(x);});
- const f=[H.hp,Math.max(1,H.maxHp)],fl=rpgXpFloor(H.level),ne=Math.max(1,rpgXpForLevel(H.level+1)-fl),xp=Math.max(0,H.xp-fl),rit=el("div",{class:"mf-rit"});const pr=$1(".rpg-portrait",hd);if(pr)rit.append(pr);
+ const f=[H.hp,Math.max(1,H.maxHp)],pg=rpgXpProgress(H),ne=Math.max(1,pg.need),xp=pg.now,rit=el("div",{class:"mf-rit"});const pr=$1(".rpg-portrait",hd);if(pr)rit.append(pr);
  const e=el("div",{class:"mf-eroe"},el("div",{class:"sf"},arte("dungeon_"+(H.dungeonId||"crypt"),"dungeon_crypt")||""),el("div",{class:"in"},el("div",{class:"chi"},rit,el("div",{style:"min-width:0"},el("p",{class:"oc"},H.title||""),el("h2",{},H.name),el("div",{class:"sub"},RPG_RACE_LABEL[H.race]+" "+RPG_CLASS_LABEL[H.klass]+", livello "+H.level))),
   el("div",{class:"giu"},el("div",{class:"mf-num"},el("div",{class:"pf"+(f[0]<=f[1]/4?" crit":"")},el("small",{},"Punti ferita"),el("b",{},f[0]+" / "+f[1]),barra("pf",100*f[0]/f[1])),el("div",{},el("small",{},"CA"),el("b",{},String(H.ac))),el("div",{},el("small",{},"Oro"),el("b",{},Number(H.gold||0).toLocaleString("it-IT")))),
   el("div",{class:"mf-num",style:"grid-template-columns:1fr auto"},el("div",{class:"pf"},el("small",{},"Esperienza"),el("b",{},H.level>=1000?"al massimo":xp.toLocaleString("it-IT")+" / "+ne.toLocaleString("it-IT")),barra("xp",H.level>=1000?100:100*xp/ne)),el("div",{},el("small",{},"Nemici vinti"),el("b",{},Number(H.kills||0).toLocaleString("it-IT")))))));

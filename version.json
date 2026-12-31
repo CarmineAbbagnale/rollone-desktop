@@ -1,11 +1,11 @@
 {
-  "version": "1.228.0",
+  "version": "1.229.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "8048da4eee2a870feb831341508a3b2600ce6dc75b9760f69543de4668fb5f29",
+  "sha256": "d68d83e4db7e7549e3f9b2e50e16f0626dcb334e63faedd123d2ef7b43a1b1a1",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Dati più al sicuro tra dispositivo e cloud"
+    "notice": "Battaglie e negozio più chiari, anche su computer"
   },
-  "size": 4938403
+  "size": 4939446
 }
