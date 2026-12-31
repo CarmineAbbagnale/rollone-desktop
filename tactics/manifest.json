@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.22.0",
+ "version": "1.22.1",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1276544,
-   "sha256": "b4941318241427f3bcc73476f1bb695c788ff321330f618e505145a8de5718a7"
+   "size": 1277600,
+   "sha256": "943fb8777d367952afa725cf1eee61b772658567b79009aafe6bb4256f73e75a"
   }
  ],
- "totalSize": 1276544,
+ "totalSize": 1277600,
  "publishedAt": "2026-12-31",
- "releaseNotes": "Portata di attacco più visibile sul campo di battaglia, punti esperienza indicati come XP.",
+ "releaseNotes": "Lista delle abilità: resta dove l'hai scorsa, schede intere e ricerca leggibile.",
  "integrityAlgorithm": "sha256"
 }
