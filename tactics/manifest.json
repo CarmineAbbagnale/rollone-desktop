@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.21.0",
+ "version": "1.22.0",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1276495,
-   "sha256": "01dbc1bfc592a9ca08a2bfe70b285102f38a41efb598396af71e45c4fccbdac0"
+   "size": 1276544,
+   "sha256": "b4941318241427f3bcc73476f1bb695c788ff321330f618e505145a8de5718a7"
   }
  ],
- "totalSize": 1276495,
- "publishedAt": "2026-12-30",
- "releaseNotes": "Otto campi di battaglia nuovi nella Discesa e nelle regioni.",
+ "totalSize": 1276544,
+ "publishedAt": "2026-12-31",
+ "releaseNotes": "Portata di attacco più visibile sul campo di battaglia, punti esperienza indicati come XP.",
  "integrityAlgorithm": "sha256"
 }
