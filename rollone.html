@@ -7619,7 +7619,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.233.7"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.233.8"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -19388,13 +19388,13 @@ function musicRenderPlayerModal(){
   if(document.readyState==="complete") setTimeout(go,8000); else window.addEventListener("load",function(){ setTimeout(go,8000); });
 })();
 function mrSettingsGroup(wrap){
-  const defs=[["Contenuti e aggiornamenti","⟳",/Contenuti e aggiornamenti|Illustrazioni offline/],["Aspetto","◐",/Aspetto|Leggibilit/],["Gioco","⚔",/Lancio rapido|Modalit|Griglia tattica|Campagna AI/],["Audio e dadi","🎲",/Dadi 3D|Lettore musicale/],["Dati e backup","▤",/I tuoi dati|Copia di sicurezza|Manutenzione/],["Account","☺",/Account|Privacy|Discord/],["Avanzate","⚙",/Intelligenza Artificiale|Segnala bug|Sicurezza/],["Sostieni il progetto","♥",/Sostieni/],["Informazioni","ⓘ",/Crediti|legali/]];
+  const defs=[["Sostieni il progetto","♥",/Sostieni/],["Contenuti e aggiornamenti","⟳",/Contenuti e aggiornamenti|Illustrazioni offline/],["Aspetto","◐",/Aspetto|Leggibilit/],["Gioco","⚔",/Lancio rapido|Modalit|Griglia tattica|Campagna AI/],["Audio e dadi","🎲",/Dadi 3D|Lettore musicale/],["Dati e backup","▤",/I tuoi dati|Copia di sicurezza|Manutenzione/],["Account","☺",/Account|Privacy|Discord/],["Avanzate","⚙",/Intelligenza Artificiale|Segnala bug|Sicurezza/],["Informazioni","ⓘ",/Crediti|legali/]];
   const kids=[...wrap.children]; const head=kids.find(k=>k.tagName==="H2");
   const bucket=defs.map(()=>[]), rest=[];
   kids.forEach(k=>{ if(k===head) return; const h=k.querySelector&&k.querySelector("h3,h2,h4"); const t=(h?h.textContent:"")+" "+(k.textContent||"").slice(0,60); let i=defs.findIndex(d=>d[2].test(h?h.textContent:"")); if(i<0) i=defs.findIndex(d=>d[2].test(t)); if(i<0) rest.push(k); else bucket[i].push(k); });
   bucket[defs.findIndex(d=>d[0]==="Avanzate")].push(...rest);
   wrap.innerHTML=""; if(head) wrap.append(head);
-  defs.forEach((d,i)=>{ if(!bucket[i].length) return; const det=el("details",{class:"mr-settings-group"}); if(i===0) det.open=true;
+  defs.forEach((d,i)=>{ if(!bucket[i].length) return; const det=el("details",{class:"mr-settings-group"}); if(d[0]==="Contenuti e aggiornamenti") det.open=true;
     det.append(el("summary",{},el("span",{"aria-hidden":"true",style:"color:#C7A45C;width:22px;text-align:center"},d[1]),d[0],el("small",{},bucket[i].length>1?bucket[i].length+" sezioni":"")));
     const body=el("div",{class:"mr-settings-body"}); bucket[i].forEach(c=>body.append(c)); det.append(body); wrap.append(det); });
 }
@@ -39104,7 +39104,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.233.7";
+var ROLLONE_CONTENT_VERSION = "1.233.8";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
@@ -40711,9 +40711,9 @@ function impostazioni(v){
  gr.forEach(d=>{const s=$1("summary",d),n=nome(d);d.dataset.n=n;if(ICO[n]){const i=s.children[0];i.textContent="";const q=svg(ICO[n]);q.firstChild.style.cssText="width:22px;height:22px";i.append(q);}[...s.childNodes].filter(x=>x.nodeType===3).forEach(x=>x.remove());const sm=$1(":scope>small",s);if(sm)sm.remove();s.children[0].after(el("span",{class:"mf-nome"},n,el("small",{},DESC[n]||"")));});
  const asp=gr.find(d=>d.dataset.n==="Aspetto");if(asp)$1(".mr-settings-body",asp).prepend(cartaGrafica());
  const ultima=$n(":scope>.card",g);const av=gr.find(d=>/Dati/.test(d.dataset.n))||gr[gr.length-1];ultima.forEach(x=>$1(".mr-settings-body",av).append(x));
- const apri=n=>gr.forEach(d=>{d.open=d.dataset.n===n;});apri(aperta||(largo?gr[0].dataset.n:null));let auto=0;
+ const pred=(gr.find(d=>d.dataset.n!=="Sostieni il progetto")||gr[0]).dataset.n;const apri=n=>gr.forEach(d=>{d.open=d.dataset.n===n;});apri(aperta||(largo?pred:null));let auto=0;
  gr.forEach(d=>{$1("summary",d).addEventListener("click",e=>{if(largo&&d.open){e.preventDefault();return;}auto=1;aperta=d.open?null:d.dataset.n;gr.forEach(x=>{if(x!==d)x.open=false;});if(aperta&&!largo)setTimeout(()=>{const y=d.getBoundingClientRect().top;if(y<60||y>innerHeight*.5)scrollTo({top:scrollY+y-68});},0);});});
- const q=el("input",{type:"search",placeholder:"Cerca un'impostazione","aria-label":"Cerca un'impostazione",oninput:e=>{const t=e.target.value.trim().toLowerCase();let primo=0;gr.forEach(d=>{const cs=$n(".mr-settings-body>*",d);let n=0;cs.forEach(x=>{const ok=!t||(d.dataset.n+" "+x.textContent).toLowerCase().includes(t);x.classList.toggle("mf-no",!ok);if(ok)n++;});d.classList.toggle("mf-no",!!t&&!n);if(t)d.open=largo?!!n&&!primo++:!!n;else d.open=d.dataset.n===(aperta||(largo?gr[0].dataset.n:null));});niente.classList.toggle("mf-no",!t||gr.some(d=>!d.classList.contains("mf-no")));}});
+ const q=el("input",{type:"search",placeholder:"Cerca un'impostazione","aria-label":"Cerca un'impostazione",oninput:e=>{const t=e.target.value.trim().toLowerCase();let primo=0;gr.forEach(d=>{const cs=$n(".mr-settings-body>*",d);let n=0;cs.forEach(x=>{const ok=!t||(d.dataset.n+" "+x.textContent).toLowerCase().includes(t);x.classList.toggle("mf-no",!ok);if(ok)n++;});d.classList.toggle("mf-no",!!t&&!n);if(t)d.open=largo?!!n&&!primo++:!!n;else d.open=d.dataset.n===(aperta||(largo?pred:null));});niente.classList.toggle("mf-no",!t||gr.some(d=>!d.classList.contains("mf-no")));}});
  const niente=el("p",{class:"muted mf-no",role:"status"},"Nessuna impostazione con questa parola.");const box=el("div",{class:"mf-cerca"},svg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),q);g.insertBefore(box,gr[0]);box.after(niente);}
 function cartaGrafica(){
  const c=el("div",{class:"card"},el("h3",{},"Qualità della grafica"),el("p",{class:"muted",style:"font-size:14px;line-height:1.5"},"In automatico l'app si adatta al telefono e scende di livello se i movimenti rallentano."));const s=el("div",{class:"mf-scelte",role:"group","aria-label":"Qualità della grafica"});
