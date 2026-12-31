@@ -1,11 +1,11 @@
 {
-  "version": "1.233.4",
+  "version": "1.233.5",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "05cf1c861806be4edba6d6f334aa77b54cfda4e60e71e52a812f5613a2a8fc71",
+  "sha256": "719c429c1fba64f588e4a6b2cdce9ada4319b642a4d2cb9b900f7a438ac27843",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Logo nuovo"
+    "notice": "Corretti il pulsante Cerca e la lista abilità"
   },
-  "size": 5254147
+  "size": 5254215
 }
