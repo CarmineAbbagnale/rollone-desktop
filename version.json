@@ -1,11 +1,11 @@
 {
-  "version": "1.229.0",
+  "version": "1.230.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "d68d83e4db7e7549e3f9b2e50e16f0626dcb334e63faedd123d2ef7b43a1b1a1",
+  "sha256": "f13ad9907d7427e7127403ef4ad5109c77cddd0477d45b09fbfce4070629229f",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Battaglie e negozio più chiari, anche su computer"
+    "notice": "Creazione del personaggio più completa, armi scelte rispettate"
   },
-  "size": 4939446
+  "size": 4945445
 }

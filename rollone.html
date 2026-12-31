@@ -7609,7 +7609,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.229.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.230.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -10889,7 +10889,7 @@ function rpgViewTown(){
   const townImg=el("img",{src:tall?ART_BASE+"luogo_hollowmark.jpg":"https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/tactics/tac_town.webp",alt:"Hollowmark, vista dall'alto",class:"mr-ti"});
   let _tf=0; townImg.onerror=async()=>{ if(tall&&!_tf&&!townImg._r){ townImg._r=1; try{ if(await MRART.recover(townImg)) return; }catch(e){} } if(!_tf){ _tf=1; townImg.src="https://cdn.jsdelivr.net/gh/CarmineAbbagnale/rollone-desktop@main/assets/tactics/tac_town.webp"; } else { scene.style.display="none"; grid.style.display=""; } };
   const scene=el("div",{class:"mr-scene"+(tall?" tall":"")},townImg,
-    el("div",{class:"mr-cap"},el("h3",{class:"rpg-title"},"Hollowmark"),el("p",{},"Un rifugio tra un'incursione e l'altra. Giorno "+rpgHeroGameDay(STATE.rpg.hero))),
+    el("div",{class:"mr-cap"},el("h3",{class:"rpg-title"},"Hollowmark"),el("p",{},STATE.rpg.hero.level<3?"Comincia dal Dungeon. Il resto serve quando torni con il bottino.":"Un rifugio tra un'incursione e l'altra. Giorno "+rpgHeroGameDay(STATE.rpg.hero))),
     ...SC.map(([k,t,x,y])=>el("button",{type:"button","aria-label":t,onclick:()=>{ if(k==="dungeonSelect"&&rpgIsSleeping(STATE.rpg.hero)) return rpgGo(k); rpgGo(k); },class:"mr-pin",style:"left:"+x+"%;top:"+y+"%"},el("span",{class:"pi"},{guild:"📜",forge:"🔨",temple:"⛪",shop:"🛒",blackmarket:"🕶",inn:"🛏",company:"⚔",company_s:"🗺",dungeonSelect:"🚪",clan:"🏰"}[k]||"📜"),el("span",{class:"pl"},t))));
   const grid = el("div",{class:"rpg-grid",style:"display:none"}, ...cards.map(([k,ic,title,sub])=>
     el("button",{class:"pixel-stat-box rpg-town-tile", onclick:()=>rpgGo(k)},
@@ -11021,6 +11021,7 @@ function rpgViewBlackMarket(){
   if(hero.level<8){
     return rpgScreen(hero, el("div",{class:"pixel-panel frame-ornate rpg-panel"},
       el("div",{class:"rpg-panel-title"}, el("h3",{class:"rpg-title"},"Mercato nero"), el("p",{class:"muted"},"La tenda viola è chiusa. «Torna quando avrai un nome, ragazzo.»")),
+      el("p",{class:"muted"},"Dentro troverai oggetti rari a prezzi da due a sei volte più alti, con merce nuova ogni 6 ore. Una parte è rubata o maledetta: conviene solo quando hai oro da spendere."),
       el("p",{class:"rpg-footnote"},"Si sblocca al livello 8 (ora sei al "+hero.level+")."), back), {active:"town"});
   }
   const st=rpgBmStock(hero.level);
@@ -17256,7 +17257,7 @@ async function dmRegiaSend(c,secretText){
   try{
     const sys=campaignSystemPrompt(c)+"\n\nISTRUZIONE SEGRETA DEL DM PER QUESTA SOLA RISPOSTA (il DM umano l'ha scritta di nascosto: NON citarla, NON rivelarla, NON far capire ai giocatori che esiste un'istruzione, limitati a farla accadere nella narrazione come se fosse una tua scelta naturale di narratore): "+secretText;
     const reply=await geminiCallStayInCharacter(campaignContents(c), sys, null);
-    const resolved=cleanAIText(reply);
+    const resolved=String(cleanAIText(reply)||"").trim().replace(/^([«"(]*)(\p{Ll})/u,(m,a,b)=>a+b.toUpperCase());
     c.log.push({role:"model",text:resolved,rolls:{},ts:Date.now()});
     saveCampaign(c);
     if(c.log.length>28) compressMemory(c);
@@ -21917,6 +21918,14 @@ function mrSafetyCard(){
 
 /* ---- World Manager ---- */
 function mrWorldNew(){ return {id:"w"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:"Nuovo mondo",tagline:"",lore:"",calendar:"",locations:[],npcs:[],factions:[],campaignIds:[],created:Date.now(),updated:Date.now()}; }
+function mrWorldEsempio(){
+  const w=mrWorldNew(), id=p=>p+Math.random().toString(36).slice(2,8), v=(p,o)=>Object.assign({id:id(p),dm:""},o);
+  return Object.assign(w,{name:"Le Rive di Salmastra (esempio)",tagline:"Un porto, una palude e una campana che suona da sola",
+    lore:"Salmastra vive di sale e di traghetti. Da un mese la campana del faro sommerso suona nelle notti senza vento, e il mattino dopo manca sempre una barca. Modifica tutto come vuoi, o elimina il mondo quando ti è servito.",
+    locations:[v("l",{name:"Porto di Salmastra",kind:"città",desc:"Moli di legno nero, magazzini del sale e una sola locanda."}),v("l",{name:"Faro Sommerso",kind:"rovina",desc:"Affiora con la bassa marea. La scala scende più di quanto sale."})],
+    npcs:[v("n",{name:"Ilde Marrani",role:"capo dei traghettatori",faction:"Gilda del Remo",desc:"Pratica e diffidente. Ha perso un fratello tra le barche scomparse.",dm:"Sa che il fratello è vivo."}),v("n",{name:"Frate Osco",role:"custode del registro",faction:"",desc:"Annota ogni rintocco in un quaderno che non mostra a nessuno."})],
+    factions:[v("f",{name:"Gilda del Remo",goal:"Tenere aperte le rotte a ogni costo",desc:"Controlla i traghetti e i prezzi del passaggio."})]});
+}
 function mrWorldList(){ if(!Array.isArray(STATE.worlds)) STATE.worlds=[]; return STATE.worlds; }
 function mrWorldEntityModal(w,kind,item,done){
   const isNew=!item; item=item||{id:kind[0]+Date.now().toString(36)};
@@ -21951,7 +21960,7 @@ function viewWorlds(){
   wrap.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},
     el("button",{class:"btn-primary",style:"width:auto;padding:0 16px",onclick:()=>{ const w=mrWorldNew(); list.push(w); STATE.worldOpen=w.id; save(); render(); }},"＋ Nuovo mondo"),
     el("button",{class:"btn-secondary",style:"width:auto;padding:0 16px",onclick:()=>{ const i=el("input",{type:"file",accept:".json,application/json"}); i.onchange=()=>{ const fl=i.files[0]; if(!fl)return; fl.text().then(t=>{ try{ const d=JSON.parse(t); if(d.schemaVersion!==1||!d.world||!d.world.id) throw new Error("formato"); const w=d.world; w.locations=w.locations||[];w.npcs=w.npcs||[];w.factions=w.factions||[]; w.campaignIds=[]; if(list.some(x=>x.id===w.id)) w.id=w.id+"i"+Date.now().toString(36); w.updated=Date.now(); list.push(w); save(); render(); toast("Mondo importato"); }catch(e){ toast("File non valido"); } }); }; i.click(); }},"Importa")));
-  if(!list.length) wrap.append(mrEmptyState("map","Nessun mondo creato","Costruisci luoghi, fazioni, PNG e cronache in un'unica ambientazione.",[]));
+  if(!list.length) wrap.append(mrEmptyState("map","Nessun mondo creato","Costruisci luoghi, fazioni, PNG e cronache in un'unica ambientazione.",[el("button",{class:"btn ghost",onclick:()=>{ const w=mrWorldEsempio(); list.push(w); STATE.worldOpen=w.id; save(); render(); }},"Apri un mondo d'esempio")]));
   list.slice().sort((a,b)=>b.updated-a.updated).forEach(w=>{
     wrap.append(el("div",{class:"campaign-card",onclick:()=>{ STATE.worldOpen=w.id; render(); }},
       el("div",{class:"campaign-card__banner"}),
@@ -27832,10 +27841,10 @@ const WIZ_STEP=[
     const box=el("div",{});
     box.append(el("div",{class:"section-title"},"Caratteristiche",el("span",{class:"ln"})));
     const methodSel=el("div",{style:"display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap"});
-    [["roll","Tira (4d6)"],["manual","Manuale"]].forEach(([k,l])=>{
+    [["array","Serie standard"],["points","Acquisto a punti"],["roll","Tira (4d6)"],["manual","Manuale"]].forEach(([k,l])=>{
       methodSel.append(el("button",{class:"btn ghost sm",style:w.method===k?"border-color:var(--gold);color:var(--gold2)":"",
         onclick:()=>{ w.method=k;
-          if(k==="roll"){w.rollPool=rollSixValues();w.rollPick={};ABIL.forEach(a=>w.c.scores[a.k]=8);}
+          if(k!=="manual"){w.rollPool=k==="array"?STD_ARRAY.slice():rollSixValues();w.rollPick={};ABIL.forEach(a=>w.c.scores[a.k]=8);}
           render(); }},l));
     });
     box.append(methodSel);
@@ -27845,12 +27854,28 @@ const WIZ_STEP=[
     const drawPrev=()=>{ prev.innerHTML=""; w.c.bgAsi=w.bgAsi; const d=derived(w.c);
       ABIL.forEach(a=>prev.append(el("span",{class:"pill"},a.name.slice(0,3).toUpperCase()+" "+d.scores[a.k]+" ("+sign(d.mods[a.k])+")"))); };
 
-    if(w.method==="roll"){
+    if(w.method==="points"){
+      const COSTO={8:0,9:1,10:2,11:3,12:4,13:5,14:7,15:9};
+      ABIL.forEach(a=>w.c.scores[a.k]=clamp(w.c.scores[a.k]||8,8,15));
+      const spesi=()=>ABIL.reduce((t,a)=>t+COSTO[w.c.scores[a.k]],0);
+      box.append(el("p",{class:"muted",style:"font-size:13px"},"Hai 27 punti. Ogni punteggio parte da 8 e arriva al massimo a 15: 14 costa 7 punti, 15 ne costa 9."));
+      box.append(el("div",{class:"pill",style:"margin-bottom:10px;display:inline-block",role:"status"},"Punti rimasti: "+(27-spesi())));
+      const grid=el("div",{class:"abil-assign"});
+      ABIL.forEach(a=>{
+        const v=w.c.scores[a.k], bonus=(w.bgAsi&&w.bgAsi[a.k])||0;
+        const passo=(d,l)=>el("button",{type:"button",class:"btn ghost sm","aria-label":l+" "+a.name,
+          disabled:(v+d<8||v+d>15||spesi()-COSTO[v]+COSTO[v+d]>27)?true:null,onclick:()=>{w.c.scores[a.k]=v+d;render();}},d>0?"+":"−");
+        grid.append(el("div",{class:"a"},el("div",{class:"muted",style:"font-size:12px"},a.name),
+          el("div",{style:"display:flex;align-items:center;justify-content:center;gap:6px"},passo(-1,"Riduci"),el("b",{style:"min-width:2ch;text-align:center"},String(v)),passo(1,"Aumenta")),
+          bonus?el("div",{style:"font-size:12px;color:var(--green)"},"backg. +"+bonus):""));
+      });
+      box.append(grid);
+    } else if(w.method==="roll"||w.method==="array"){
       w.rollPool=w.rollPool||rollSixValues(); w.rollPick=w.rollPick||{};
-      box.append(el("p",{class:"muted",style:"font-size:13px"},"Per ogni punteggio: 4d6 scartando il dado più basso, ripetuto 3 volte tenendo la somma migliore. Assegna i sei valori: ogni valore può essere usato una sola volta."));
+      box.append(el("p",{class:"muted",style:"font-size:13px"},w.method==="array"?"Assegna i sei valori della serie standard (15, 14, 13, 12, 10, 8): ognuno si usa una volta sola.":"Per ogni punteggio: 4d6 scartando il dado più basso, ripetuto 3 volte tenendo la somma migliore. Assegna i sei valori: ogni valore può essere usato una sola volta."));
       box.append(el("div",{style:"display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center"},
         ...w.rollPool.map(v=>el("span",{class:"pill",style:"font-size:15px"},String(v))),
-        el("button",{class:"btn ghost sm",onclick:()=>{w.rollPool=rollSixValues();w.rollPick={};ABIL.forEach(a=>w.c.scores[a.k]=8);render();}},"Ritira tutto")));
+        w.method==="roll"?el("button",{class:"btn ghost sm",onclick:()=>{w.rollPool=rollSixValues();w.rollPick={};ABIL.forEach(a=>w.c.scores[a.k]=8);render();}},"Ritira tutto"):""));
       const grid=el("div",{class:"abil-assign"});
       const selects={};
       const refresh=()=>{
@@ -27932,7 +27957,12 @@ const WIZ_STEP=[
     // nessuno ha chiamato applyStartingEquip(w) quella precondizione è falsa (armatura/armi vuote).
     // La precarichiamo qui, una sola volta per personaggio in creazione (w._equipSeeded), così la
     // promessa del testo resta vera indipendentemente dal ramo in cui si entra per primo.
-    if(!w._equipSeeded){ applyStartingEquip(w); w._equipSeeded=true; }
+    if(w._equipSeeded!==w.c.cls){ applyStartingEquip(w); w._equipSeeded=w.c.cls; w._armorNote="";
+      /* se la Forza non basta per l'armatura della dotazione, si propone quella leggera */
+      w.c.bgAsi=w.bgAsi; const A=ARMOR[w.c.armor];
+      if(w.equipCustomized&&A&&A.str&&derived(w.c).scores[ABIL[0].k]<A.str&&ARMOR["Cuoio borchiato"]&&armorAllowed(w.c,"Cuoio borchiato")){
+        w._armorNote="La "+w.c.armor+" richiede Forza "+A.str+": ti ho messo il Cuoio borchiato, che è leggero. Puoi cambiarlo qui sotto.";
+        w.c.armor="Cuoio borchiato"; w._armorStr=A.str; } }
     if(!w.equipCustomized){
       box.append(el("p",{class:"muted",style:"font-size:12px;margin-top:0"},"Dotazione standard suggerita dal manuale per la tua classe ("+w.c.cls+"). Dove il manuale prevede una scelta, selezionala qui sotto, oppure passa a «Scegli liberamente» per equipaggiarti come preferisci tra tutto ciò con cui sei competente."));
       kit.forEach((line,li)=>{
@@ -27975,6 +28005,9 @@ const WIZ_STEP=[
       showAllCb.onchange=()=>{ w._equipShowAll=showAllCb.checked; render(); };
       box.append(el("label",{style:"display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-bottom:8px"},showAllCb,"Mostra tutto (ignora competenze)"));
       box.append(fld("Armatura",armSel));
+      { const A=ARMOR[w.c.armor], debole=A&&A.str&&derived(w.c).scores[ABIL[0].k]<A.str;
+        const nota=debole?("Questa armatura richiede Forza "+A.str+": con un punteggio più basso la velocità si riduce di 3 metri."):(w._armorNote&&derived(w.c).scores[ABIL[0].k]<w._armorStr?w._armorNote:"");
+        if(nota) box.append(el("p",{class:"muted",role:"status",style:"font-size:12px;margin-top:0"},nota)); }
       if(showAllCb.checked||armorProf(w.c).has("scudo")) box.append(el("label",{class:"fld"},el("span",{style:"display:inline"},""),el("span",{},shieldCb," Scudo (+2 CA)")));
       box.append(el("div",{class:"section-title",style:"margin-top:10px"},"Armi",el("span",{class:"ln"})));
       const allW=Object.keys(WEAPONS).filter(wn=>w._equipShowAll||weaponAllowed(w.c,wn)).sort((a,b)=>a.localeCompare(b,"it"));
@@ -28193,8 +28226,13 @@ function finishWizard(w){
   const d=derived(c);
   c.hpMax=d.hpMax; c.hpCur=d.hpMax; c.xp=0;
   // oggetti iniziali nell'inventario
-  const fromKit=c.startItems&&c.startItems.length;
-  c.inventory=fromKit?c.startItems.map(x=>({name:x.name,cat:x.cat,qty:x.qty||1,equipped:!!x.equipped})):(c.weapons||[]).map(wn=>({name:wn,cat:"Arma",qty:1,equipped:true}));
+  const fromKit=!w.equipCustomized&&c.startItems&&c.startItems.length;
+  /* scelta libera: contano le armi e l'armatura scelte, lo zaino della dotazione resta */
+  const dote=c.startItems||[];
+  c.inventory=fromKit?dote.map(x=>({name:x.name,cat:x.cat,qty:x.qty||1,equipped:!!x.equipped}))
+    :(c.weapons||[]).map(wn=>({name:wn,cat:"Arma",qty:(dote.find(x=>x.cat==="Arma"&&x.name===wn)||{}).qty||1,equipped:true}))
+      .concat(dote.filter(x=>x.cat==="Oggetto").map(x=>({name:x.name,cat:x.cat,qty:x.qty||1,equipped:false})));
+  if(!fromKit&&c.shield) c.inventory.push({name:"Scudo",cat:"Armatura",qty:1,equipped:true});
   // Bug corretto: quando la dotazione veniva dal kit standard di classe (fromKit true),
   // l'armatura era GIÀ inclusa in c.startItems (vedi applyStartingEquip, che la aggiunge da sé
   // a fine funzione), ma qui sotto veniva comunque aggiunta una seconda volta senza controllo,
@@ -28789,8 +28827,8 @@ function viewForge(){
       el("p",{},"Definisci ogni dettaglio e crea un contenuto unico."),
       el("button",{type:"button",class:"btn-primary",onclick:()=>{FORGE_TAB=_isC?"Mostro/Boss":"Artefatto/Oggetto";FORGE_EDIT=null;render();forgeVai();}},_isC?"＋ Nuova creatura":"＋ Nuovo oggetto")),
     el("article",{class:"forge-action-card"},el("span",{class:"forge-action-card__icon"},"◈"),el("h2",{},"Parti da modello"),
-      el("p",{},"Usa un contenuto esistente come base e personalizzalo."),
-      el("button",{type:"button",class:"btn-secondary",onclick:()=>{ const t=document.querySelector(".forge-projects-title"); if(t)t.scrollIntoView({behavior:"smooth"}); else {FORGE_TAB="Bottega";render();} }},"Sfoglia modelli")));
+      el("p",{},"Copia una creazione pubblica e personalizzala. Serve un account."),
+      el("button",{type:"button",class:"btn-secondary",onclick:()=>{ FORGE_PUB=true; if(FORGE_TAB==="Bottega")FORGE_TAB=""; render(); setTimeout(()=>{ const t=document.querySelector(".forge-projects-title"); if(t)t.scrollIntoView({behavior:"smooth"}); },80); }},"Sfoglia modelli")));
   wrap.append(_sw,_acts);
   wrap.append(tabbar);
   const card=el("div",{class:"card fg-modulo",style:FORGE_TAB?"scroll-margin-top:70px":"display:none"});
@@ -35881,6 +35919,7 @@ function campaignSystemPrompt(c){
 "4) Quando inizia un combattimento, nomina i mostri (nomi da Manuale dei Mostri) così il DM può aggiungerli allo scontro nell'app.",
 "5) Non decidere le azioni dei giocatori al posto loro. Offri scene vivide ma sintetiche, con scelte concrete.",
 "6) Scrivi come un narratore che parla a voce alta al tavolo, in prosa scorrevole e naturale. Non usare MAI markdown: niente asterischi, niente **grassetto**, niente elenchi puntati o numerati, niente cancelletti per i titoli. Se devi elencare più cose, intrecciale in frasi discorsive con virgole e congiunzioni invece che in una lista.",
+"7) Rispondi prima di tutto all'ultima mossa del tavolo: di' subito che cosa succede a chi ha agito, poi porta avanti la scena. Inizia sempre con la lettera maiuscola.",
 "CONTESTO CAMPAGNA:",
 "Titolo: "+(c.name||"n/d"),
 "Sinossi: "+((s.synopsis||"n/d").slice(0,900)),
@@ -35917,7 +35956,7 @@ async function sendCampaignTurn(c,userText){
   AI_BUSY=true; saveCampaign(c); render();
   try{
     const reply=await geminiCallStayInCharacter(campaignContents(c), campaignSystemPrompt(c), null);
-    const resolved=cleanAIText(reply);
+    const resolved=String(cleanAIText(reply)||"").trim().replace(/^([«"(]*)(\p{Ll})/u,(m,a,b)=>a+b.toUpperCase());
     c.log.push({role:"model",text:resolved,rolls:{},ts:Date.now()});
     saveCampaign(c);
     if(c.log.length>28) compressMemory(c);
@@ -36842,9 +36881,12 @@ function viewTavolo(){
   wrap.append(el("h2",{class:"vtt-h2",style:"color:var(--gold2)"},"🎭 Tavolo"));
   const sel=styleSelect(el("select",{"aria-label":"Campagna"}));
   shared.forEach(c=>sel.append(el("option",{value:c.id,selected:c.id===STATE.activeCampaign?"":null},(c.mpRole==="dm"?"🛡 ":"🎲 ")+c.name)));
-  if(!shared.find(c=>c.id===STATE.activeCampaign)) STATE.activeCampaign=shared[0].id;
+  const locali=STATE.campaigns.filter(c=>!c.cloudId);
+  if(locali.length) sel.append(el("optgroup",{label:"Su questo dispositivo"},...locali.map(c=>el("option",{value:c.id},c.name))));
+  if(!shared.find(c=>c.id===STATE.activeCampaign)&&!locali.find(c=>c.id===STATE.activeCampaign)) STATE.activeCampaign=shared[0].id;
+  if(!shared.find(c=>c.id===STATE.activeCampaign)) return viewCampaigns();
   sel.value=STATE.activeCampaign;
-  sel.onchange=()=>{ STATE.activeCampaign=sel.value; save(); render(); };
+  sel.onchange=()=>{ const l=locali.find(c=>c.id===sel.value); if(l){ STATE.activeCampaign=l.id; CAMP_OPEN=l.id; save(); go("campaigns"); return; } STATE.activeCampaign=sel.value; save(); render(); };
 
   const c=shared.find(x=>x.id===STATE.activeCampaign); if(!c) return wrap;
   mpSubscribeCampaign(c);
@@ -38661,7 +38703,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.229.0";
+var ROLLONE_CONTENT_VERSION = "1.230.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
@@ -40204,7 +40246,10 @@ const tre=dopo=>{const v=x=>()=>{if(dopo)dopo();go(x);};return[fascia("Community
 function home(v){
  const g=$1(":scope>.grid",v);if(!g)return;const banner=$1(".hero-banner",g),camp=$1(".campaign-card",g),head=$1(".mr-home-head",g),lista=$1(".mr-herolist",g),vuoto=$1(":scope>.emptybox",g),go4=$1(".mr-go",g);
  const cs=STATE.characters||[],c=cs.find(x=>x.id===STATE.current)||cs[cs.length-1];let e;
- if(c){let d;try{d=derived(c);}catch(x){return;}const max=d.hpMax|0,cur=c.hpCur|0,apri=()=>go("companion",{current:c.id});
+ if(STATE.mode==="dm"){const k=activeCampaign();
+  e=el("section",{class:"mf-eroe","aria-label":"La tua sessione"},el("div",{class:"sf"},arte("regione_rocca_vhal","luogo_gilda")||""),el("div",{class:"in"},el("div",{},el("p",{class:"oc"},"La tua sessione"),el("h2",{},k?k.name:"Prepara il tavolo"),el("div",{class:"sub"},"Iniziativa, scontri, mappe e note in un solo posto.")),
+   el("div",{class:"giu"},el("button",{type:"button",class:"mf-b mf-pri",onclick:()=>go("dmscreen")},"Apri la sessione"),el("button",{type:"button",class:"mf-b",onclick:()=>go("campaigns")},"Campagne"))));}
+ else if(c){let d;try{d=derived(c);}catch(x){return;}const max=d.hpMax|0,cur=c.hpCur|0,apri=()=>go("companion",{current:c.id});
   e=el("section",{class:"mf-eroe","aria-label":"Riprendi con "+(c.name||"il tuo eroe")},el("div",{class:"sf"},arte(LUOGHI[c.cls],"luogo_gilda")||""),el("div",{class:"in"},
    el("div",{class:"chi"},ritratto(c),el("div",{style:"min-width:0"},el("p",{class:"oc"},"Riprendi l'avventura"),el("h2",{},c.name||"Senza nome"),el("div",{class:"sub"},[c.race,c.cls,"livello "+c.level].filter(Boolean).join(", ")))),
    el("div",{class:"giu"},el("div",{class:"mf-num"},el("div",{class:"pf"+(cur<=max/4?" crit":"")},el("small",{},"Punti ferita"),el("b",{},cur+" / "+max),barra("pf",100*cur/Math.max(1,max))),el("div",{},el("small",{},"CA"),el("b",{},String(d.ac)))),
