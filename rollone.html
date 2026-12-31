@@ -7619,7 +7619,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.235.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.235.1"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -19389,7 +19389,7 @@ function musicRenderPlayerModal(){
   function go(){ try{ if(typeof MR_DL!=="undefined"&&MR_DL.state.supported) return; if(localStorage.getItem("mr-offline-all")!=="1"||navigator.onLine===false) return; const urls=mrArtUrlsMain().concat(mrArtUrlsMonsters()); MRART.download(urls,null,{stop:false}); }catch(e){} }
   if(document.readyState==="complete") setTimeout(go,8000); else window.addEventListener("load",function(){ setTimeout(go,8000); });
 })();
-/* ===== Notifiche push (1.235.0): solo versione web installabile; l'APK le avrà con la nuova versione. Testi generici, mai contenuti. ===== */
+/* ===== Notifiche push (1.235.1): solo versione web installabile; l'APK le avrà con la nuova versione. Testi generici, mai contenuti. ===== */
 const MR_PUSH=(function(){
   // Nell'APK il contenuto aggiornato gira in un riquadro interno: il ponte nativo sta nella pagina esterna.
   const cap=()=>{ try{ return window.Capacitor||(window.parent!==window&&window.parent.Capacitor)||null; }catch(e){ return null; } };
@@ -19443,6 +19443,9 @@ const MR_PUSH=(function(){
         c.onchange=async()=>{ pr[k]=c.checked; const x=await mpClient().rpc("push_prefs_set",{p_social:!!pr.social,p_chat:!!pr.chat,p_clan:!!pr.clan}); if(x.error){ toast("Preferenza non salvata"); c.checked=!c.checked; pr[k]=c.checked; } };
         box.append(el("label",{style:"display:flex;gap:10px;align-items:center;min-height:44px;font-size:13px"},c,label));
       });
+      { const c=el("input",{type:"checkbox"}); c.checked=pr.updates!==false;
+        c.onchange=async()=>{ const x=await mpClient().rpc("push_updates_set",{p_on:c.checked}); if(x.error){ toast("Preferenza non salvata"); c.checked=!c.checked; } };
+        box.append(el("label",{style:"display:flex;gap:10px;align-items:center;min-height:44px;font-size:13px"},c,"Aggiornamenti dell'app")); }
       // Ore di silenzio scelte dall'utente
       const q={on:pr.quiet_on!==false, from:pr.quiet_from??23, to:pr.quiet_to??8, urgent:pr.quiet_urgent!==false};
       const row="display:flex;gap:10px;align-items:center;min-height:44px;font-size:13px;flex-wrap:wrap";
@@ -22637,6 +22640,7 @@ function detect3DQualityTier(){
     const gl=c.getContext("webgl")||c.getContext("experimental-webgl");
     const dbg=gl&&gl.getExtension("WEBGL_debug_renderer_info");
     if(gl&&dbg) gpuString=String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)||"");
+    try{ gl&&gl.getExtension("WEBGL_lose_context")?.loseContext(); }catch(_e){}
   }catch(e){ /* estensione non disponibile o bloccata: si procede senza, nessun errore all'utente */ }
   const lowPowerGpu=/Mali|Adreno\s?[1-5]\d\d|PowerVR|Intel\(R\)\s?(HD|UHD)/i.test(gpuString);
   let tier;
@@ -22822,7 +22826,7 @@ async function monster3dRenderIcon(archetypeKey){
     if(!touchesEdge) break;
     distMul*=1.6;
   }
-  renderer.dispose();
+  renderer.dispose(); try{renderer.forceContextLoss();}catch(_e){}
   const img=new Image();
   await new Promise(res=>{ img.onload=res; img.onerror=res; img.src=dataUrl; });
   return img;
@@ -23163,7 +23167,7 @@ async function object3dRenderIcon(objectKey){
     if(!touchesEdge) break;
     distMul*=1.6;
   }
-  renderer.dispose();
+  renderer.dispose(); try{renderer.forceContextLoss();}catch(_e){}
   const img=new Image();
   await new Promise(res=>{ img.onload=res; img.onerror=res; img.src=dataUrl; });
   return img;
@@ -23284,7 +23288,7 @@ async function renderCharacterCrest3D(container,c){
     renderer.render(scene,camera);
     raf=requestAnimationFrame(tick);
   })();
-  CREST3D_ACTIVE.set(container,{stop:()=>{ stopped=true; if(raf)cancelAnimationFrame(raf); renderer.dispose(); }});
+  CREST3D_ACTIVE.set(container,{stop:()=>{ stopped=true; if(raf)cancelAnimationFrame(raf); renderer.dispose(); try{renderer.forceContextLoss();}catch(_e){} }});
 }
 function stopCharacterCrest3D(container){
   const s=container&&CREST3D_ACTIVE.get(container); if(s){ s.stop(); CREST3D_ACTIVE.delete(container); }
@@ -23550,7 +23554,7 @@ async function render3DRoom(room){
     window.removeEventListener("resize",onResize3D);
     document.removeEventListener("visibilitychange",onVis3D);
     toDispose.forEach(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(mm=>mm.dispose()); } });
-    renderer.dispose();
+    renderer.dispose(); try{renderer.forceContextLoss();}catch(_e){}
   }};
 }
 function stopDungeon3D(){ if(DUNGEON3D_STATE){ DUNGEON3D_STATE.stop(); DUNGEON3D_STATE=null; } }
@@ -24327,7 +24331,7 @@ async function openTable3DView(c,map,tokens,opts){
     wallGeoSingle.dispose(); wallMatSingle.dispose();
     if(wallEditBtn&&wallEditBtn.parentNode) wallEditBtn.parentNode.removeChild(wallEditBtn);
     if(wallEraseBtn&&wallEraseBtn.parentNode) wallEraseBtn.parentNode.removeChild(wallEraseBtn);
-    renderer.dispose();
+    renderer.dispose(); try{renderer.forceContextLoss();}catch(_e){}
   }};
 }
 
@@ -24368,7 +24372,7 @@ async function startHomeEmbers3D(container){
   const points=new THREE.Points(geo,mat); scene.add(points);
   let stopped=false, last=performance.now();
   (function tick(now){
-    if(stopped || !document.body.contains(container)){ renderer.dispose(); HOME_EMBERS_RUNNING.delete(container); return; }
+    if(stopped || !document.body.contains(container)){ renderer.dispose(); try{renderer.forceContextLoss();}catch(_e){} HOME_EMBERS_RUNNING.delete(container); return; }
     const dt=Math.min(0.05,(now-last)/1000); last=now;
     const pos=geo.attributes.position.array;
     for(let i=0;i<N;i++){
@@ -25220,6 +25224,7 @@ const MRD3={ok:null,
     const cv=document.createElement("canvas"); const W=Math.max(260,stage.clientWidth||340),H=Math.max(200,Math.min(380,stage.clientHeight||260)); const dpr=Math.min(2,window.devicePixelRatio||1);
     cv.width=W*dpr; cv.height=H*dpr; cv.style.cssText="width:"+W+"px;height:"+H+"px;display:block;margin:auto"; const gl=cv.getContext("webgl",{alpha:true,antialias:true}); if(!gl) return resolve(false);
     stage.innerHTML=""; stage.append(cv);
+    { const prev=window.__mrDiceGL; if(prev&&!prev.cv.isConnected){ try{ prev.gl.getExtension("WEBGL_lose_context")?.loseContext(); }catch(_e){} } window.__mrDiceGL={cv,gl}; }
     const vs="attribute vec3 p;attribute vec3 n;attribute vec2 t;uniform mat4 M;uniform mat4 P;varying vec3 vn;varying vec2 vt;varying vec3 vp;void main(){vec4 w=M*vec4(p,1.);vn=mat3(M)*n;vt=t;vp=w.xyz;gl_Position=P*w;}";
     const fsrc="precision mediump float;varying vec3 vn;varying vec2 vt;varying vec3 vp;uniform sampler2D tx;uniform vec3 bc;uniform vec3 nc;void main(){vec3 N=normalize(vn);vec3 L=normalize(vec3(-.4,.7,.8));float d=max(dot(N,L),0.);vec3 V=normalize(-vp);float r=pow(1.-max(dot(N,V),0.),3.);float sp=pow(max(dot(reflect(-L,N),V),0.),24.);vec3 c=bc*(.32+.78*d)+vec3(.9,.85,.7)*sp*.35+bc*r*.25;float a=texture2D(tx,vt).a;c=mix(c,nc,a);gl_FragColor=vec4(c,1.);}";
     const sh=(t,s)=>{ const o=gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); return o; };
@@ -39197,7 +39202,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.235.0";
+var ROLLONE_CONTENT_VERSION = "1.235.1";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
