@@ -1,11 +1,11 @@
 {
-  "version": "1.233.2",
+  "version": "1.233.3",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "045a781ec09ab8d85e6bfecf190806eef02b82d6e9c7e94c9c4383b1f30c49d2",
+  "sha256": "1b77b1b589d8f04d4b86b41a44d50e6ca3e1efd5d4a3d53b68634d47abc5c526",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Il drago spiega meglio presa e spinta"
+    "notice": "Prima schermata sistemata sul telefono"
   },
-  "size": 5204090
+  "size": 5204142
 }
