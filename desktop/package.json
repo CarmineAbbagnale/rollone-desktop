@@ -1,8 +1,8 @@
 {
   "name": "mythrender",
   "productName": "Mythrender",
-  "version": "2.0.0",
-  "description": "Mythrender - il tuo tavolo di D&D e Pathfinder, sempre con te",
+  "version": "2.1.0",
+  "description": "Mythrender - il tuo tavolo di D&D 5e, sempre con te",
   "author": "Impero Moto",
   "main": "main.js",
   "private": true,
