@@ -7609,7 +7609,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.231.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.232.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -13107,8 +13107,10 @@ function mpHashStr(s){
 
 function mpClient(){
   if(MP_CLIENT) return MP_CLIENT;
+  /* 1.232.0: vedi mrTermsAccount() */
   if(typeof window.supabase==="undefined" || !window.supabase.createClient) return null; // libreria non ancora caricata (o offline al primo avvio)
   MP_CLIENT=window.supabase.createClient(MP_SUPABASE_URL, MP_SUPABASE_KEY, {auth:{persistSession:true, autoRefreshToken:true}});
+  try{ MP_CLIENT.auth.onAuthStateChange((ev,session)=>{ if(session&&(ev==="SIGNED_IN"||ev==="INITIAL_SESSION")) setTimeout(()=>mrTermsAccount(session.user),800); }); }catch(e){}
   return MP_CLIENT;
 }
 function mpOnline(){ return typeof navigator==="undefined" || navigator.onLine!==false; }
@@ -35391,8 +35393,61 @@ function showBootSplash(){
     if(STATE.settings&&STATE.settings.bootSound){ try{ sfxLoad("dungeon","dungeon.ogg",true,()=>{}).play(); }catch(e){} }
   }catch(e){ /* puramente decorativo: un errore qui non deve mai bloccare l'avvio vero */ try{ var bc2=document.getElementById("boot-cover"); if(bc2) bc2.remove(); }catch(_){} }
 }
+/* 1.232.0 finestra di benvenuto e accettazione. Due casi:
+   - primo avvio su questo dispositivo, anche senza account: regolamento da accettare, informativa da leggere;
+   - account che non ha accettato la versione corrente: regolamento ed età minima, salvati nei dati dell'account. */
+const MR_TERMS_KEY="mr_terms_v1";
+function mrTermsLocal(){ try{ return JSON.parse(localStorage.getItem(MR_TERMS_KEY)||"null"); }catch(e){ return null; } }
+function mrTermsSaveLocal(){ const at=new Date().toISOString(); try{ localStorage.setItem(MR_TERMS_KEY,JSON.stringify({terms:MR_TERMS_VERSION,privacy:MR_TERMS_VERSION,at})); }catch(e){} return at; }
+function mrTermsOverlay(o){
+  if(document.getElementById("mrTerms")) return null;
+  const link=(t,u)=>el("a",{class:"btn ghost",href:u,target:"_blank",rel:"noopener",style:"display:block;text-align:center;text-decoration:none"},t);
+  const checks=o.checks.map(t=>{const i=el("input",{type:"checkbox",style:"width:24px;height:24px;flex:0 0 auto;margin:0"});return {i,n:el("label",{style:"display:flex;gap:12px;align-items:center;min-height:44px;line-height:1.45;cursor:pointer"},i,el("span",{},t))};});
+  const go=el("button",{type:"button",class:"btn",style:"width:100%;min-height:48px"},"Continua");
+  const err=el("p",{role:"alert",style:"min-height:18px;margin:0;font-size:13px;color:var(--gold2)"},"");
+  const box=el("div",{class:"card",style:"width:100%;max-width:460px;margin:auto;display:flex;flex-direction:column;gap:12px;font-size:15px"},
+    el("h2",{id:"mrTermsTitle",style:"margin:0;font-family:Cinzel,Georgia,serif;color:var(--gold2)"},o.title),
+    ...o.text.map(t=>el("p",{style:"margin:0;line-height:1.55"},t)),
+    link("Leggi il regolamento e i termini d'uso","https://mythrender.it/regolamento/"),
+    link("Leggi l'informativa sulla privacy","https://mythrender.it/privacy-policy/"),
+    ...checks.map(c=>c.n), err, go,
+    o.exit?el("button",{type:"button",class:"btn ghost",style:"width:100%",onclick:()=>{ wrap.remove(); o.exit(); }},"Esci dall'account"):null);
+  const wrap=el("div",{id:"mrTerms",role:"dialog","aria-modal":"true","aria-labelledby":"mrTermsTitle",style:"position:fixed;inset:0;z-index:9990;background:#0e1012;overflow:auto;display:flex;padding:20px"},box);
+  go.onclick=async()=>{ if(checks.some(c=>!c.i.checked)){ err.textContent="Per continuare spunta "+(checks.length>1?"le due caselle.":"la casella."); return; }
+    go.disabled=true; try{ await o.ok(); wrap.remove(); }catch(e){ go.disabled=false; err.textContent="Non sono riuscito a salvare. Controlla la connessione e riprova."; } };
+  /* il resto dell'app resta fermo anche da tastiera */
+  const stop=e=>{ if(!wrap.isConnected){ document.removeEventListener("keydown",stop,true); document.removeEventListener("focusin",stop,true); return; }
+    if(e.type==="focusin"){ if(!wrap.contains(e.target)) go.focus(); } else if(!wrap.contains(e.target)||e.key==="Escape"){ e.stopPropagation(); if(e.key!=="Tab") e.preventDefault(); } };
+  document.addEventListener("keydown",stop,true); document.addEventListener("focusin",stop,true);
+  document.body.appendChild(wrap);
+  return wrap;
+}
+function mrTermsFirstRun(){
+  const t=mrTermsLocal(); if(t&&t.terms===MR_TERMS_VERSION) return;
+  mrTermsOverlay({title:"Benvenuto in Mythrender",
+    text:["Puoi usare Mythrender anche senza account. Community e sincronizzazione sul cloud richiedono l'accesso.","Continuando confermi di aver visto l'informativa sulla privacy."],
+    checks:["Accetto il regolamento e i termini d'uso."], ok:()=>{ mrTermsSaveLocal(); }});
+}
+let MR_TERMS_ASKING=false;
+async function mrTermsAccount(user){
+  if(MR_TERMS_ASKING||!user||(user.user_metadata&&user.user_metadata.terms_version===MR_TERMS_VERSION)) return;
+  MR_TERMS_ASKING=true;
+  try{
+    const sb=mpClient(); if(!sb||!mpOnline()) return;
+    const {data,error}=await sb.auth.getUser(); /* la copia in sessione può essere vecchia: accettato magari su un altro dispositivo */
+    if(error||!data||!data.user||(data.user.user_metadata&&data.user.user_metadata.terms_version===MR_TERMS_VERSION)) return;
+    const first=document.getElementById("mrTerms"); if(first) first.remove();
+    mrTermsOverlay({title:"Regolamento del tuo account",
+      text:["Per usare le funzioni con account accetta la versione corrente del regolamento e dei termini d'uso."],
+      checks:["Accetto il regolamento e i termini d'uso.","Ho almeno 14 anni e, dove la legge del mio Paese lo richiede, il consenso di un genitore."],
+      ok:async()=>{ const at=new Date().toISOString(); const r=await sb.auth.updateUser({data:{terms_version:MR_TERMS_VERSION,terms_accepted_at:at,privacy_version:MR_TERMS_VERSION,privacy_seen_at:at,age_declared_at:at}}); if(r.error) throw r.error; mrTermsSaveLocal(); },
+      exit:()=>{ mpSignOut(); mrTermsFirstRun(); }});
+  }catch(e){ console.error("[Mythrender] regolamento",e); }
+  finally{ MR_TERMS_ASKING=false; }
+}
 function bootApp(){
   showBootSplash();
+  try{ mrTermsFirstRun(); }catch(e){ console.error("[Mythrender] benvenuto",e); }
   try{ musicLoadState(); }catch(e){}
   initNavHistory();
   Promise.all([authGate(),MR_LIBS.ready(1200)]).then(render); /* 1.180.2: aspetta le librerie già salvate sul dispositivo, mai la rete */
@@ -38719,7 +38774,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.231.0";
+var ROLLONE_CONTENT_VERSION = "1.232.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";

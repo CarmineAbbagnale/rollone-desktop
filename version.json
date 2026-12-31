@@ -1,11 +1,11 @@
 {
-  "version": "1.231.0",
+  "version": "1.232.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "cf4fce0721d832fa90d046388c80ed41924e5540c2a1dbb00d609bca6057efd3",
+  "sha256": "9289756f50b0f8df74bb421248c514d401f9e545dcf4a6da3c8c349b9edf2362",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "I tuoi Mondi ora si sincronizzano e finiscono nel backup"
+    "notice": "Al primo accesso trovi regolamento e informativa sulla privacy"
   },
-  "size": 4947391
+  "size": 4952590
 }
