@@ -1,11 +1,11 @@
 {
-  "version": "1.234.0",
+  "version": "1.235.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "237cf4f2d677004080146ff96b8a0b190a2a8607a568c47acb0a5569794023a3",
+  "sha256": "78d363963c19b6fcbc48357f711f2b0dfbcefe6667ecc59ec250b931b7e16da4",
   "apk": {
-    "minVersionName": "1.12.3",
+    "minVersionName": "1.15.0",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Notifiche di messaggi, inviti e raid sulla versione web"
+    "notice": "Nuova app Android con il supporto alle notifiche: scaricala dal sito e installala sopra alla vecchia (prima fai un backup dei tuoi dati)"
   },
-  "size": 5261009
+  "size": 5266428
 }

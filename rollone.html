@@ -7619,7 +7619,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.234.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.235.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -19389,32 +19389,51 @@ function musicRenderPlayerModal(){
   function go(){ try{ if(typeof MR_DL!=="undefined"&&MR_DL.state.supported) return; if(localStorage.getItem("mr-offline-all")!=="1"||navigator.onLine===false) return; const urls=mrArtUrlsMain().concat(mrArtUrlsMonsters()); MRART.download(urls,null,{stop:false}); }catch(e){} }
   if(document.readyState==="complete") setTimeout(go,8000); else window.addEventListener("load",function(){ setTimeout(go,8000); });
 })();
-/* ===== Notifiche push (1.234.0): solo versione web installabile; l'APK le avrà con la nuova versione. Testi generici, mai contenuti. ===== */
+/* ===== Notifiche push (1.235.0): solo versione web installabile; l'APK le avrà con la nuova versione. Testi generici, mai contenuti. ===== */
 const MR_PUSH=(function(){
-  const web=()=>!window.Capacitor && !window.electronAPI && /(^|\.)mythrender\.it$/.test(location.hostname) && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  // Nell'APK il contenuto aggiornato gira in un riquadro interno: il ponte nativo sta nella pagina esterna.
+  const cap=()=>{ try{ return window.Capacitor||(window.parent!==window&&window.parent.Capacitor)||null; }catch(e){ return null; } };
+  const android=()=>{ const c=cap(); return !!c&&(!c.getPlatform||c.getPlatform()==="android"); };
+  const PN=()=>{ const c=cap(); if(!c||!android()) return null; if(c.isPluginAvailable&&!c.isPluginAvailable("PushNotifications")) return null; return (c.Plugins&&c.Plugins.PushNotifications)||null; };
+  const TK="mr-push-fcm";
+  const stored=()=>{ try{ return localStorage.getItem(TK)||""; }catch(e){ return ""; } };
+  async function saveNative(t){ const r=await mpClient().rpc("push_register",{p_kind:"fcm",p_token:t,p_p256dh:null,p_auth:null,p_tz:Intl.DateTimeFormat().resolvedOptions().timeZone||null}); if(r.error) throw r.error; }
+  async function register(){
+    const p=PN(); let done; const token=new Promise((ok,no)=>{ done={ok,no}; });
+    const a=await p.addListener("registration",t=>done.ok(t.value)); const b=await p.addListener("registrationError",e=>done.no(new Error(e.error||"registrazione non riuscita")));
+    const timer=setTimeout(()=>done.no(new Error("nessuna risposta dal servizio Google")),15000);
+    try{ await p.register(); return await token; } finally { clearTimeout(timer); try{ a.remove(); b.remove(); }catch(e){} }
+  }
+  async function onNative(){
+    const st=await PN().requestPermissions(); if(st.receive!=="granted") throw new Error("permesso negato: puoi riattivarlo dalle impostazioni del telefono");
+    const t=await register(); await saveNative(t); try{ localStorage.setItem(TK,t); }catch(e){}
+  }
+  const web=()=>!cap() && !window.electronAPI && /(^|\.)mythrender\.it$/.test(location.hostname) && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   async function user(){ try{ const sb=mpClient(); if(!sb) return null; const {data}=await sb.auth.getSession(); const u=data&&data.session&&data.session.user; return u&&!u.is_anonymous?u:null; }catch(e){ return null; } }
   const reg=()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(()=>no(new Error("servizio non pronto")),8000))]);
   async function sub(){ if(!web()) return null; try{ return await (await reg()).pushManager.getSubscription(); }catch(e){ return null; } }
   async function save(s){ const j=s.toJSON(); const r=await mpClient().rpc("push_register",{p_kind:"web",p_token:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_tz:Intl.DateTimeFormat().resolvedOptions().timeZone||null}); if(r.error) throw r.error; }
   async function on(){
+    if(PN()) return onNative();
     if((await Notification.requestPermission())!=="granted") throw new Error("permesso negato: puoi riattivarlo dalle impostazioni del browser o del telefono");
     const k=await mpClient().rpc("push_public_key"); if(k.error||!k.data) throw new Error("servizio non disponibile");
     const raw=atob(k.data.replace(/-/g,"+").replace(/_/g,"/")), key=Uint8Array.from(raw,c=>c.charCodeAt(0));
     const r=await reg(); const s=(await r.pushManager.getSubscription())||(await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key}));
     await save(s);
   }
-  async function off(){ const s=await sub(); if(!s) return; try{ await mpClient().rpc("push_unregister",{p_token:s.endpoint}); }catch(e){} try{ await s.unsubscribe(); }catch(e){} }
-  async function refresh(){ try{ if(!web()||Notification.permission!=="granted"||!(await user())) return; const s=await sub(); if(s) await save(s); }catch(e){} }
+  async function off(){ if(PN()){ const t=stored(); if(!t) return; try{ await mpClient().rpc("push_unregister",{p_token:t}); }catch(e){} try{ await PN().unregister(); }catch(e){} try{ localStorage.removeItem(TK); }catch(e){} return; } const s=await sub(); if(!s) return; try{ await mpClient().rpc("push_unregister",{p_token:s.endpoint}); }catch(e){} try{ await s.unsubscribe(); }catch(e){} }
+  async function refresh(){ try{ if(PN()){ if(!stored()||!(await user())) return; if((await PN().checkPermissions()).receive!=="granted") return; const t=await register(); await saveNative(t); localStorage.setItem(TK,t); return; } if(!web()||Notification.permission!=="granted"||!(await user())) return; const s=await sub(); if(s) await save(s); }catch(e){} }
   function card(){
     const box=el("div",{class:"card"});
     async function draw(){
       box.innerHTML="";
       box.append(el("h3",{style:"color:var(--gold2)"},"Notifiche"));
       const p=t=>box.append(el("p",{class:"muted",style:"font-size:13px;line-height:1.6"},t));
-      if(!web()){ p("Qui le notifiche non sono ancora disponibili. Puoi riceverle aprendo mythrender.it e aggiungendo Mythrender alla schermata Home."); return; }
+      if(android()&&!PN()){ p("Per ricevere le notifiche serve la nuova app Android: scaricala dal sito e installala sopra a questa, senza disinstallarla."); box.append(el("button",{class:"btn ghost sm",onclick:openSite},"Scarica la nuova app")); return; }
+      if(!web()&&!PN()){ p("Qui le notifiche non sono ancora disponibili. Puoi riceverle aprendo mythrender.it e aggiungendo Mythrender alla schermata Home."); return; }
       if(!(await user())){ p("Accedi con il tuo account per ricevere avvisi di messaggi, inviti e raid del clan."); return; }
-      const s=await sub(), active=!!s&&Notification.permission==="granted";
-      p("Messaggi privati, richieste di amicizia, inviti alle campagne, boss del clan e ricompense. L'avviso non mostra mai il contenuto dei messaggi; di notte arrivano solo messaggi, richieste e inviti.");
+      const active=PN()?(!!stored()&&(await PN().checkPermissions()).receive==="granted"):(!!(await sub())&&Notification.permission==="granted");
+      p("Messaggi privati, richieste di amicizia, inviti alle campagne, boss del clan e ricompense. L'avviso non mostra mai il contenuto dei messaggi.");
       const btn=el("button",{class:"btn ghost sm",onclick:async()=>{ btn.disabled=true; try{ if(active){ await off(); toast("Notifiche disattivate su questo dispositivo"); } else { await on(); toast("Notifiche attivate"); } }catch(e){ toast("Notifiche: "+(e.message||e)); } draw(); }},active?"Disattiva le notifiche":"Attiva le notifiche");
       box.append(btn);
       if(!active) return;
@@ -19424,10 +19443,37 @@ const MR_PUSH=(function(){
         c.onchange=async()=>{ pr[k]=c.checked; const x=await mpClient().rpc("push_prefs_set",{p_social:!!pr.social,p_chat:!!pr.chat,p_clan:!!pr.clan}); if(x.error){ toast("Preferenza non salvata"); c.checked=!c.checked; pr[k]=c.checked; } };
         box.append(el("label",{style:"display:flex;gap:10px;align-items:center;min-height:44px;font-size:13px"},c,label));
       });
+      // Ore di silenzio scelte dall'utente
+      const q={on:pr.quiet_on!==false, from:pr.quiet_from??23, to:pr.quiet_to??8, urgent:pr.quiet_urgent!==false};
+      const row="display:flex;gap:10px;align-items:center;min-height:44px;font-size:13px;flex-wrap:wrap";
+      const save=async()=>{ const x=await mpClient().rpc("push_quiet_set",{p_on:q.on,p_from:q.from,p_to:q.to,p_urgent:q.urgent}); if(x.error){ toast("Preferenza non salvata"); draw(); } };
+      const tick=(k,label)=>{ const c=el("input",{type:"checkbox"}); c.checked=q[k]; c.onchange=()=>{ q[k]=c.checked; more.style.display=q.on?"":"none"; save(); }; return el("label",{style:row},c,label); };
+      const hour=(k,label)=>{ const s=el("select",{style:"min-height:44px;width:auto;margin:0"}); for(let h=0;h<24;h++) s.append(el("option",{value:String(h)},String(h).padStart(2,"0")+":00")); s.value=String(q[k]); s.onchange=()=>{ q[k]=Number(s.value); save(); }; return el("label",{style:"display:flex;gap:8px;align-items:center;font-size:13px"},label,s); };
+      const more=el("div",{}, el("div",{style:row},hour("from","Dalle"),hour("to","alle")), tick("urgent","Lascia passare messaggi, richieste di amicizia e inviti"), el("p",{class:"muted",style:"font-size:12px;line-height:1.5"},"Gli avvisi trattenuti arrivano alla fine del silenzio; dopo 18 ore vengono scartati."));
+      more.style.display=q.on?"":"none";
+      box.append(el("h4",{style:"margin:14px 0 4px;color:var(--gold2)"},"Silenzio"), tick("on","Ore di silenzio"), more);
     }
     draw().catch(()=>{});
     return box;
   }
+  const openSite=()=>{ try{ (window.parent||window).open("https://mythrender.it/la-mia-app/#download","_blank"); }catch(e){} };
+  // APK senza notifiche: un avviso in vista, al massimo una volta ogni 3 giorni.
+  function oldApk(){
+    try{
+      if(!android()||PN()||document.getElementById("mr-old-apk")) return;
+      if(Date.now()-Number(localStorage.getItem("mr-old-apk-at")||0)<3*86400000) return;
+      const close=()=>box.remove();
+      const box=el("div",{id:"mr-old-apk",role:"dialog","aria-modal":"true","aria-label":"Nuova app Android",style:"position:fixed;inset:0;z-index:999990;background:rgba(5,5,7,.82);display:flex;align-items:center;justify-content:center;padding:20px"},
+        el("div",{class:"card",style:"max-width:420px;margin:0"},
+          el("h3",{style:"color:var(--gold2)"},"Installa la nuova app"),
+          el("p",{style:"font-size:14px;line-height:1.6"},"C’è una nuova versione di Mythrender per Android, con il supporto alle notifiche di messaggi, inviti e raid del clan (in attivazione). Scaricala dal sito e installala sopra a questa: non disinstallare. Prima fai un backup dei tuoi dati."),
+          el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},
+            el("button",{class:"btn sm",onclick:()=>{ close(); openSite(); }},"Scarica dal sito"),
+            el("button",{class:"btn ghost sm",onclick:close},"Più tardi"))));
+      document.body.appendChild(box); localStorage.setItem("mr-old-apk-at",String(Date.now()));
+    }catch(e){}
+  }
+  setTimeout(oldApk,15000);
   return {card,off,refresh};
 })();
 function mrSettingsGroup(wrap){
@@ -39151,7 +39197,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.234.0";
+var ROLLONE_CONTENT_VERSION = "1.235.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
