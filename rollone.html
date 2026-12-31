@@ -7609,7 +7609,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.230.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.231.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -12929,7 +12929,7 @@ function persist(){
     settlements:STATE.settlements, guild:STATE.guild, settings:STATE.settings, mp:STATE.mp, dmSecrets:STATE.dmSecrets, lore:STATE.lore,
     worldMaps:STATE.worldMaps, pfCharacters:STATE.pfCharacters, pfWizard:STATE.pfWizard, pfCurrent:STATE.pfCurrent, rpgGame:STATE.rpgGame,
     pfCustomMonsters:STATE.pfCustomMonsters, pfCustomItems:STATE.pfCustomItems, pfCustomSpells:STATE.pfCustomSpells, rpg:STATE.rpg,
-    diceMacros:STATE.diceMacros, customHorrorDomains:STATE.customHorrorDomains, schemaV:3, savedAt:Date.now(), appV:MR_APP_VERSION, worlds:STATE.worlds })));
+    diceMacros:STATE.diceMacros, customHorrorDomains:STATE.customHorrorDomains, schemaV:3, savedAt:Date.now(), appV:MR_APP_VERSION, worlds:STATE.worlds, mrGone:STATE.mrGone })));
     window.__mrSaveOk=true;
   }catch(e){/* modalità solo-memoria: usa Esporta per salvare */ window.__mrSaveOk=false; window.__mrSaveErr=e;
     try{ var _n=Date.now(); if(!window.__mrSaveWarnT||_n-window.__mrSaveWarnT>60000){ window.__mrSaveWarnT=_n; toast("Salvataggio non riuscito: spazio pieno o storage bloccato. Esporta un backup da Impostazioni."); } }catch(_){} }
@@ -13017,7 +13017,7 @@ function loadState(){
       guild:d.guild||null,
       settings:Object.assign({tacticalGrid:true, campaignAiEnabled:true, dungeonAiEnabled:true, tavoloEnabled:true},d.settings||{}),
       mp:Object.assign({deviceId:null, playerName:""},d.mp||{}),
-      dmSecrets:d.dmSecrets||{},
+      mrGone:d.mrGone||{}, dmSecrets:d.dmSecrets||{},
       lore:Object.assign(defaultLore(),d.lore||{}),
       worldMaps:Object.assign(defaultWorldMaps(),d.worldMaps||{}), worlds:Array.isArray(d.worlds)?d.worlds:[],
       // La modalità (Giocatore/Dungeon Master) NON si ripristina più da sola all'avvio: prima
@@ -13722,14 +13722,25 @@ function mpSanitizeAccountStateForCloud(){
     mp:{playerName:STATE.mp.playerName}, dmSecrets:STATE.dmSecrets, lore:STATE.lore, worldMaps:STATE.worldMaps,
     pfCharacters:STATE.pfCharacters, pfWizard:STATE.pfWizard, pfCurrent:STATE.pfCurrent, rpgGame:STATE.rpgGame,
     pfCustomMonsters:STATE.pfCustomMonsters, pfCustomItems:STATE.pfCustomItems, pfCustomSpells:STATE.pfCustomSpells,
-    rpg:STATE.rpg, diceMacros:STATE.diceMacros
+    rpg:STATE.rpg, diceMacros:STATE.diceMacros,
+    // 1.231.0: Mondi e domini personalizzati. undefined (quindi assenti dal JSON) se vuoti.
+    worlds:(STATE.worlds&&STATE.worlds.length)?STATE.worlds:undefined,
+    customHorrorDomains:(STATE.customHorrorDomains&&STATE.customHorrorDomains.length)?STATE.customHorrorDomains:undefined,
+    mrGone:(STATE.mrGone&&Object.keys(STATE.mrGone).length)?STATE.mrGone:undefined
   };
+}
+/* unione per id: il cloud vince sugli elementi con lo stesso id, quelli presenti solo qui restano */
+function mrUnionById(cloud,local){
+  const c=Array.isArray(cloud)?cloud.filter(x=>x&&typeof x==="object"):[], l=Array.isArray(local)?local:[];
+  const ids=new Set(c.map(x=>x.id));
+  return c.concat(l.filter(x=>x&&!ids.has(x.id)));
 }
 /* Applica una copia scaricata dal cloud allo STATE locale (accesso da un altro dispositivo, o
    ripristino dopo aver scelto "usa i dati del cloud" nel conflitto d'accesso). Non tocca mai
    STATE.ai né STATE.mp.deviceId: restano quelli di QUESTO dispositivo. */
 function mpApplyCloudAccountState(row){
   const d=mrAliasMigrate((row&&row.data)||{}); try{ mrMigrateAliases(d); }catch(_m){}
+  const gone=Object.assign({},STATE.mrGone,d.mrGone);
   try{ mrMigrateMonsterNames(d); }catch(_e){}
   Object.assign(STATE,{
     characters:normalizeCharactersToCurrentVersion(d.characters), customItems:d.customItems||[],
@@ -13748,7 +13759,8 @@ function mpApplyCloudAccountState(row){
     pfCharacters:d.pfCharacters||[], pfWizard:d.pfWizard||null, pfCurrent:d.pfCurrent||null,
     rpgGame:"dnd",
     pfCustomMonsters:d.pfCustomMonsters||[], pfCustomItems:d.pfCustomItems||[], pfCustomSpells:d.pfCustomSpells||[],
-    rpg:d.rpg||STATE.rpg||rpgDefaultState(), diceMacros:d.diceMacros||STATE.diceMacros||[]
+    rpg:d.rpg||STATE.rpg||rpgDefaultState(), diceMacros:d.diceMacros||STATE.diceMacros||[],
+    mrGone:gone, worlds:mrUnionById(d.worlds,STATE.worlds).filter(w=>!gone[w.id]), customHorrorDomains:mrUnionById(d.customHorrorDomains,STATE.customHorrorDomains)
   });
   STATE.mp.playerName=(d.mp&&d.mp.playerName)||STATE.mp.playerName;
   (STATE.customClasses||[]).forEach(rec=>{ try{ applyCustomClassRecord(rec); }catch(e){} }); (STATE.customSpecies||[]).forEach(impApplySpecies);
@@ -13756,6 +13768,8 @@ function mpApplyCloudAccountState(row){
   ACCOUNT_SYNC_LAST_PUSHED_JSON=JSON.stringify(mpSanitizeAccountStateForCloud());
   STATE.mp.lastSyncedHash=mpHashStr(ACCOUNT_SYNC_LAST_PUSHED_JSON);
   persist();
+  // se qui c'erano mondi o domini che il cloud non aveva, vanno rimandati al cloud
+  if(Object.keys(gone).length>Object.keys(d.mrGone||{}).length||STATE.worlds.length>((d.worlds&&d.worlds.length)||0)||STATE.customHorrorDomains.length>((d.customHorrorDomains&&d.customHorrorDomains.length)||0)){ ACCOUNT_SYNC_LAST_PUSHED_JSON=""; setTimeout(mpScheduleAccountStatePush,0); }
   applyTheme(); applyTextScale();
   render();
   toast("Dati dell'account sincronizzati da questo dispositivo.");
@@ -13883,7 +13897,8 @@ async function mpSyncAccountOnLogin(){
       (STATE.customMonsters&&STATE.customMonsters.length)||(STATE.customItems&&STATE.customItems.length)||
       (STATE.customSpells&&STATE.customSpells.length)||(STATE.customClasses&&STATE.customClasses.length)||
       (STATE.rpg&&(STATE.rpg.hero||(STATE.rpg.roster&&STATE.rpg.roster.length)))||
-      (STATE.pfCharacters&&STATE.pfCharacters.length);
+      (STATE.pfCharacters&&STATE.pfCharacters.length)||
+      (STATE.worlds&&STATE.worlds.length)||(STATE.customHorrorDomains&&STATE.customHorrorDomains.length);
     const neverSyncedHere=!STATE.mp.lastAccountSyncAt;
     if(!data){
       // Nessun dato cloud per questo account: questo dispositivo diventa il punto di partenza.
@@ -15249,7 +15264,7 @@ function socPostCard(p,opts){
   const imgs=p.images||[]; const media=el("div",{class:"soc-media"}); const strip=el("div",{class:"soc-strip"});
   imgs.forEach((path,ix)=>{ const im=el("img",{src:socUrl(path),alt:"Foto di "+socName(p),loading:"lazy"}); if(ix===0) im.addEventListener("load",()=>{ if(im.naturalWidth&&im.naturalHeight){ const r=Math.min(1.6,Math.max(0.8,im.naturalWidth/im.naturalHeight)); media.style.setProperty("--ar",r.toFixed(3)); } }); strip.append(im); });
   media.append(strip);
-  const heart=el("div",{class:"soc-heart"},"♥"); media.append(heart);
+  const heart=el("div",{class:"soc-heart"},"♥"); media.append(heart); if(!imgs.length) media.style.display="none";
   if(imgs.length>1){ const dots=el("div",{class:"soc-dots"}); imgs.forEach((_,i)=>dots.append(el("i",{class:i===0?"on":""}))); media.append(dots); strip.addEventListener("scroll",()=>{ const i=Math.round(strip.scrollLeft/strip.clientWidth); Array.from(dots.children).forEach((d,k)=>d.classList.toggle("on",k===i)); }); }
   const actions=el("div",{class:"soc-act"}); const like=el("button",{class:"soc-ab"+(p.liked?" on":""),title:"Mi piace"},p.liked?"♥":"♡"); const cnt=el("div",{class:"soc-lk"},socLikesText(p));
   like.onclick=()=>socToggleLike(p,like,cnt);
@@ -15862,7 +15877,7 @@ function socEditProfile(){
 }
 function socGrid(posts){
   const g=el("div",{class:"soc-grid"}); if(!posts.length) return el("p",{class:"muted",style:"padding:20px;text-align:center"},"Niente da mostrare.");
-  posts.forEach(p=>{ const t=el("div",{class:"soc-gt",onclick:()=>modal(socName(p),socPostCard(p),null,{needsRender:true})},el("img",{src:socUrl((p.images||[])[0]),alt:"",loading:"lazy"})); if((p.images||[]).length>1) t.append(el("span",{class:"soc-multi"},"❐")); g.append(t); });
+  posts.forEach(p=>{ const t=el("div",{class:"soc-gt",onclick:()=>modal(socName(p),socPostCard(p),null,{needsRender:true})},(p.images||[]).length?el("img",{src:socUrl(p.images[0]),alt:"",loading:"lazy"}):el("span",{style:"display:block;padding:8px;font-size:12px;overflow:hidden;height:100%"},String(p.caption||"").slice(0,90))); if((p.images||[]).length>1) t.append(el("span",{class:"soc-multi"},"❐")); g.append(t); });
   return g;
 }
 /* ---- modulo Community separato: se manca, e vecchio o da errore, restano le viste qui sotto ---- */
@@ -15958,7 +15973,7 @@ setInterval(()=>{ try{ if(MP_USER_ID&&!document.hidden) socLoadFollowReqs(); }ca
 Object.assign(SOC,{feedMode:"all",inbox:[],inboxLoaded:false,chat:null,followReqs:[],lfg:[],lfgLoaded:false,dmUnread:0,names:{}});
 const SOC_BLOCKED_EXT=/\.(exe|apk|bat|cmd|msi|scr|sh|ps1|jar|com|vbs|dll|pif|reg)$/i;
 const SOC_SHARE_BASE="https://mythrender.it/social/";
-function socBytes(n){ n=Number(n)||0; if(n<1024) return n+" B"; if(n<1048576) return Math.round(n/1024)+" KB"; return (n/1048576).toFixed(1)+" MB"; }
+function socBytes(n){ n=Number(n)||0; if(n<1024) return n+" B"; if(n<1048576) return Math.round(n/1024)+" KB"; return (n/1048576).toFixed(1).replace(".",",")+" MB"; }
 function socErr(e){ return (e&&e.message)||String(e); }
 function socFileIcon(mime,name){
   mime=mime||""; name=(name||"").toLowerCase();
@@ -17852,7 +17867,7 @@ function mapCanvasWidget(c,map,tokens,opts){
         ctx.globalAlpha=0.9; ctx.beginPath(); ctx.moveTo(ox,oy); ctx.lineTo(nx,ny); ctx.stroke();
         ctx.globalAlpha=1;
         const dc=Math.max(Math.abs(dragState.col-dragState.oc),Math.abs(dragState.row-dragState.or)), dm=dc*1.5;
-        pill(dc+(dc===1?" cella":" celle")+" · "+(dm%1===0?dm:dm.toFixed(1))+" m",(ox+nx)/2,(oy+ny)/2-Math.max(11*k,cell*0.2)*0.7,Math.max(11*k,cell*0.2),"#f3d16a");
+        pill(dc+(dc===1?" cella":" celle")+" · "+(dm%1===0?dm:dm.toFixed(1).replace(".",","))+" m",(ox+nx)/2,(oy+ny)/2-Math.max(11*k,cell*0.2)*0.7,Math.max(11*k,cell*0.2),"#f3d16a");
         ctx.restore();
       }
     }
@@ -18578,7 +18593,7 @@ function exportJSON(){
   // _app, _v:2, schemaV:3, appV, exported + le chiavi sotto. La chiave AI personale resta nel file
   // (scelta di Carmine, 1.140.0): chi condivide o carica il backup altrove deve ricordarsi che la contiene.
   const data={_app:"Mythrender",_v:2,schemaV:3,appV:MR_APP_VERSION,exported:new Date().toISOString(),
-    customHorrorDomains:STATE.customHorrorDomains, rpg:STATE.rpg, diceMacros:STATE.diceMacros,
+    customHorrorDomains:STATE.customHorrorDomains, worlds:STATE.worlds, rpg:STATE.rpg, diceMacros:STATE.diceMacros,
     characters:STATE.characters,customItems:STATE.customItems,
     customMonsters:STATE.customMonsters,customSpells:STATE.customSpells,
     customSubclasses:STATE.customSubclasses, customClasses:STATE.customClasses, customFeats:STATE.customFeats, customSpecies:STATE.customSpecies, combat:STATE.combat, dmNotes:STATE.dmNotes,
@@ -18601,13 +18616,13 @@ function importJSON(file){
     if(d.schemaV&&d.schemaV>3){ toast("Backup creato da una versione più recente di Mythrender: aggiorna l'app prima di ripristinare."); return; }
     const _known=["characters","customItems","customMonsters","customSpells","campaigns","pfCharacters","combat","battleMaps","shops","lore"];
     if(!_known.some(k=>d[k]!==undefined)){ toast("File non valido: nessun dato di Mythrender riconosciuto."); return; }
-    const _arrKeys=["characters","customItems","customMonsters","customSpells","customSubclasses","customClasses","customFeats","customSpecies","customHorrorDomains","campaigns","completedCampaigns","savedGens","battleMaps","shops","settlements","pfCharacters","pfCustomMonsters","pfCustomItems","pfCustomSpells","diceMacros"];
+    const _arrKeys=["characters","customItems","customMonsters","customSpells","customSubclasses","customClasses","customFeats","customSpecies","customHorrorDomains","campaigns","completedCampaigns","savedGens","battleMaps","shops","settlements","worlds","pfCharacters","pfCustomMonsters","pfCustomItems","pfCustomSpells","diceMacros"];
     const _bad=_arrKeys.filter(k=>d[k]!==undefined&&d[k]!==null&&!Array.isArray(d[k]));
     if(_bad.length){ toast("File non valido: sezioni corrotte ("+_bad.join(", ")+")."); return; }
     // 1.140.1: elementi delle sezioni principali devono essere oggetti (si scartano i valori nulli o
     // primitivi, che farebbero fallire il render dopo l'import) e se ne avvisa l'utente.
     let _drop=0;
-    ["characters","customItems","customMonsters","customSpells","campaigns","pfCharacters","battleMaps","shops","settlements"].forEach(k=>{
+    ["characters","customItems","customMonsters","customSpells","campaigns","pfCharacters","battleMaps","shops","settlements","worlds"].forEach(k=>{
       if(Array.isArray(d[k])){ const n0=d[k].length; d[k]=d[k].filter(x=>x&&typeof x==="object"&&!Array.isArray(x)); _drop+=n0-d[k].length; }
     });
     try{ mrMigrateMonsterNames(d); }catch(_e){} // nomi dei mostri rinominati (alias)
@@ -18616,6 +18631,7 @@ function importJSON(file){
     // stato di prima, invece di lasciare un misto di dati vecchi e nuovi.
     try{ _bk=(typeof structuredClone==="function")?structuredClone(STATE):JSON.parse(JSON.stringify(STATE)); }catch(_e){ _bk=null; }
     if(d.customHorrorDomains)STATE.customHorrorDomains=d.customHorrorDomains;
+    if(d.worlds){ STATE.worlds=d.worlds; const g=Object.assign({},STATE.mrGone); d.worlds.forEach(w=>{ delete g[w.id]; }); STATE.mrGone=g; }
     if(d.rpg&&typeof d.rpg==="object")STATE.rpg=d.rpg;
     if(d.diceMacros)STATE.diceMacros=d.diceMacros;
     if(d.characters)STATE.characters=d.characters;
@@ -21907,8 +21923,8 @@ function mrSafetyCard(){
   const upd=()=>{ MRIDB.newest().then(r=>{ const sz=(localStorage.getItem(SAVEKEY)||"").length;
       st.innerHTML=""; [
         ["Connessione",navigator.onLine?"online":"offline"],
-        ["Archivio principale",(sz/1048576).toFixed(2)+" MB su 5 MB circa"+(window.__mrSaveOk===false?" (PIENO: esporta un backup)":"")],
-        ["Copia sicura (IndexedDB)",r?(new Date(r.t).toLocaleString("it-IT")+", "+(r.bytes/1048576).toFixed(2)+" MB"):"non ancora creata"]
+        ["Archivio principale",(sz/1048576).toFixed(2).replace(".",",")+" MB su 5 MB circa"+(window.__mrSaveOk===false?" (PIENO: esporta un backup)":"")],
+        ["Copia sicura (IndexedDB)",r?(new Date(r.t).toLocaleString("it-IT")+", "+(r.bytes/1048576).toFixed(2).replace(".",",")+" MB"):"non ancora creata"]
       ].forEach(([k,v])=>{ st.append(el("b",{},k+": "),v,el("br")); }); }).catch(()=>{ st.textContent="Copia sicura non disponibile su questo browser."; }); };
   upd();
   c.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},
@@ -21985,7 +22001,7 @@ function viewWorldDetail(w){
     card.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"},
       el("button",{class:"btn",onclick:()=>{ w.name=n.value.trim()||"Mondo"; w.tagline=t.value.trim(); w.lore=l.value; w.calendar=cal.value.trim(); w.updated=Date.now(); save(); toast("Salvato"); render(); }},"Salva"),
       el("button",{class:"btn ghost",onclick:()=>{ const b=new Blob([JSON.stringify({schemaVersion:1,exported:Date.now(),world:w},null,1)],{type:"application/json"}); const u=URL.createObjectURL(b); const a=document.createElement("a"); a.href=u; a.download=(w.name||"mondo").replace(/[^\w-]+/g,"_")+".mythworld.json"; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); }},"⬇ Esporta"),
-      el("button",{class:"btn red",onclick:()=>confirmModal("Eliminare il mondo?","«"+w.name+"» con tutti i suoi luoghi, PNG e fazioni sarà rimosso. Non si può annullare.",()=>{ STATE.worlds=STATE.worlds.filter(x=>x!==w); STATE.worldOpen=null; save(); render(); },"Elimina")},"Elimina")));
+      el("button",{class:"btn red",onclick:()=>confirmModal("Eliminare il mondo?","«"+w.name+"» con tutti i suoi luoghi, PNG e fazioni sarà rimosso. Non si può annullare.",()=>{ STATE.worlds=STATE.worlds.filter(x=>x!==w); STATE.mrGone=Object.assign({},STATE.mrGone,{[w.id]:Date.now()}); STATE.worldOpen=null; save(); render(); },"Elimina")},"Elimina")));
     const camps=STATE.campaigns||[]; const cs=el("div",{style:"margin-top:14px"},el("h4",{style:"margin:0 0 6px"},"Campagne collegate"));
     if(!camps.length) cs.append(mrScena("vuoto_campagne")||"", el("p",{class:"muted"},"Nessuna campagna creata."));
     camps.forEach(c=>{ const on=w.campaignIds.includes(c.id); cs.append(el("label",{style:"display:flex;gap:8px;align-items:center;padding:6px 0"},el("input",{type:"checkbox",checked:on?"checked":null,onchange:e=>{ w.campaignIds=e.target.checked?[...new Set([...w.campaignIds,c.id])]:w.campaignIds.filter(i=>i!==c.id); save(); }}),c.name)); });
@@ -38703,7 +38719,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.230.0";
+var ROLLONE_CONTENT_VERSION = "1.231.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";

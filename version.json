@@ -1,11 +1,11 @@
 {
-  "version": "1.230.0",
+  "version": "1.231.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "f13ad9907d7427e7127403ef4ad5109c77cddd0477d45b09fbfce4070629229f",
+  "sha256": "cf4fce0721d832fa90d046388c80ed41924e5540c2a1dbb00d609bca6057efd3",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Creazione del personaggio più completa, armi scelte rispettate"
+    "notice": "I tuoi Mondi ora si sincronizzano e finiscono nel backup"
   },
-  "size": 4945445
+  "size": 4947391
 }
