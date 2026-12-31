@@ -1,11 +1,11 @@
 {
-  "version": "1.233.6",
+  "version": "1.233.7",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "083bdecbee04cfe00b220055596d2e75267766dfb18063b90c43e8979bc947e3",
+  "sha256": "b9de9515a564fda9b91b8e1f34a6898fc8ff5ce6fec4719f2a1f69de5d585c4f",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Nelle Impostazioni puoi ora sostenere il progetto"
+    "notice": "Chi sostiene il progetto riceve un grazie in Community"
   },
-  "size": 5255671
+  "size": 5256443
 }

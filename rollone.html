@@ -7619,7 +7619,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.233.6"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.233.7"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -19560,12 +19560,16 @@ function viewSettings(){
 
   try{
   const cSost=el("div",{class:"card"});
+  // Codice monouso per il grazie automatico: si chiede prima del tocco, così il browser non blocca la pagina.
+  let tipToken="";
+  (async()=>{ try{ const sb=mpClient(); if(!sb) return; const {data:sess}=await sb.auth.getSession(); const u=sess&&sess.session&&sess.session.user; if(!u||u.is_anonymous) return; const r=await sb.rpc("tip_new_token"); if(!r.error&&/^[0-9a-f]{64}$/.test(r.data||"")) tipToken=r.data; }catch(e){} })();
   cSost.append(el("h3",{style:"color:var(--gold2)"},"❤️ Sostieni il progetto"));
   cSost.append(el("p",{class:"muted",style:"font-size:13px;line-height:1.6"},"Mythrender è gratuita. Se ti è utile, puoi lasciare una mancia volontaria al suo autore, Carmine Abbagnale, per l'app e i contenuti che hai già a disposizione. È una tantum, da 2 € a 200 €, e aiuta a coprire i costi di gestione e sviluppo. Non sblocca funzioni o vantaggi e non è una donazione benefica."));
+  cSost.append(el("p",{class:"muted",style:"font-size:12px;line-height:1.6"},"Se hai fatto l’accesso con il tuo account, dopo la conferma del pagamento da parte di Stripe ricevi un grazie privato di @earl nella Community (messaggio automatico)."));
   cSost.append(el("p",{class:"muted",style:"font-size:12px;line-height:1.6"},"Si paga sulla pagina di Stripe, che si apre nel browser: Mythrender non riceve i dati completi della carta. Se sei minorenne, chiedi a un genitore di fare il pagamento. Per assistenza e rimborsi: twitabomb@gmail.com."));
   cSost.append(el("div",{style:row+";margin-top:8px"},
     el("button",{class:"btn ghost sm",onclick:()=>{
-      try{ window.open("https://buy.stripe.com/5kQ7sNfKJ5US2F8b7rafS00","_blank","noopener"); }catch(e){}
+      try{ window.open(tipToken?"https://buy.stripe.com/5kQ7sNfKJ5US2F8b7rafS00?client_reference_id="+tipToken:"https://buy.stripe.com/5kQ7sNfKJ5US2F8b7rafS00","_blank","noopener"); }catch(e){}
     }},"❤️ Lascia una mancia")));
   wrap.append(cSost);
   }catch(e){ console.error("[Mythrender] card Impostazioni 'Sostieni' non renderizzata:",e); }
@@ -39100,7 +39104,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.233.6";
+var ROLLONE_CONTENT_VERSION = "1.233.7";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
