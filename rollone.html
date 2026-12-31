@@ -7604,7 +7604,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.227.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.228.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -13081,6 +13081,8 @@ const MP_PENDING_PUSH={}; // cloudId -> ultimo payload non ancora confermato onl
 let ACCOUNT_SYNC_PUSH_TIMER=null, ACCOUNT_SYNC_LAST_PUSHED_JSON=null, ACCOUNT_SYNC_PULLING=false;
 let MP_ACCOUNT_STATE_CHANNEL=null, MP_ACCOUNT_DEVICES_CHANNEL=null;
 let MP_DEVICE_EJECTED=false, ACCOUNT_HEARTBEAT_TIMER=null;
+let ACCOUNT_SYNC_DONE=false; // prima di aver letto il cloud non si invia nulla
+let ACCOUNT_CONFLICT=null; // versione cloud in attesa di scelta: finché c'è, non si invia nulla
 /* Impronta economica (FNV-1a) di una stringa, usata per riconoscere se i dati locali sono
    cambiati rispetto all'ultima sincronizzazione riuscita (push o pull), SENZA dover salvare
    l'intero blob due volte in localStorage. Non è crittografica: serve solo a rilevare modifiche. */
@@ -13322,7 +13324,7 @@ async function mpSignOut(){
   GLOBAL_CHAT_CACHE.loaded=false; GLOBAL_CHAT_CACHE.msgs=[];
   clearTimeout(ACCOUNT_SYNC_PUSH_TIMER);
   if(ACCOUNT_HEARTBEAT_TIMER){ clearInterval(ACCOUNT_HEARTBEAT_TIMER); ACCOUNT_HEARTBEAT_TIMER=null; }
-  MP_DEVICE_EJECTED=false; ACCOUNT_SYNC_LAST_PUSHED_JSON=null;
+  MP_DEVICE_EJECTED=false; ACCOUNT_SYNC_LAST_PUSHED_JSON=null; ACCOUNT_CONFLICT=null; ACCOUNT_SYNC_DONE=false;
   toast("Disconnesso dal multiplayer (i dati locali restano intatti).");
   // Da v1.50.0 il login non è più obbligatorio: uscire NON deve più far ricomparire una
   // schermata di accesso bloccante. AUTH_GATE_PASSED resta semplicemente false (nessuna
@@ -13666,7 +13668,7 @@ function mpStopSharing(c){
 function mpStatusLabel(){
   if(!mpOnline()) return "Offline";
   if(!MP_READY) return "Non hai eseguito l'accesso";
-  return "Connesso come "+(STATE.mp.playerName||"?")+(MP_USER_EMAIL?" ("+MP_USER_EMAIL+")":"");
+  return "Connesso come "+(STATE.mp.playerName||"?");
 }
 
 /* =========================================================================
@@ -13748,12 +13750,12 @@ function mpApplyCloudAccountState(row){
 /* Invio al cloud, con debounce: richiamata da save() ad ogni modifica, così la sincronizzazione
    avviene "in ogni momento" senza intasare il server ad ogni singola battitura. */
 function mpScheduleAccountStatePush(){
-  if(!MP_READY||!MP_USER_ID||MP_DEVICE_EJECTED||!mpOnline()) return;
+  if(!MP_READY||!MP_USER_ID||MP_DEVICE_EJECTED||ACCOUNT_CONFLICT||!mpOnline()) return;
   clearTimeout(ACCOUNT_SYNC_PUSH_TIMER);
-  ACCOUNT_SYNC_PUSH_TIMER=setTimeout(()=>mpPushAccountState(false),1200);
+  ACCOUNT_SYNC_PUSH_TIMER=setTimeout(()=>{ if(ACCOUNT_SYNC_DONE) mpPushAccountState(false); else mpSyncAccountOnLogin(); },1200);
 }
 async function mpPushAccountState(force){
-  if(!MP_READY||!MP_USER_ID||MP_DEVICE_EJECTED) return false;
+  if(!MP_READY||!MP_USER_ID||MP_DEVICE_EJECTED||ACCOUNT_CONFLICT) return false;
   const sb=mpClient(); if(!sb||!mpOnline()) return false;
   const payload=mpSanitizeAccountStateForCloud();
   const json=JSON.stringify(payload);
@@ -13827,11 +13829,12 @@ function mpUnsubscribeAccountState(){
    in silenzio (si perderebbe ciò che si sta eventualmente scrivendo qui in questo momento), mostriamo
    invece un avviso persistente con un pulsante per ricaricare quando si è pronti. */
 function mpNotifyRemoteAccountUpdate(row){
+  ACCOUNT_CONFLICT=row; clearTimeout(ACCOUNT_SYNC_PUSH_TIMER);
   const bar=$("#remoteSyncBar"); if(bar) bar.remove();
   const b=el("div",{id:"remoteSyncBar",style:"position:fixed;left:0;right:0;bottom:0;z-index:9000;background:var(--gold);color:#2a1e08;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:13px;box-shadow:0 -2px 10px rgba(0,0,0,.25)"},
     el("span",{},"📥 I tuoi dati sono stati aggiornati da un altro dispositivo."),
-    el("button",{class:"btn sm",onclick:()=>{ mpApplyCloudAccountState(row); b.remove(); }},"Ricarica ora"),
-    el("button",{class:"btn ghost sm",onclick:()=>b.remove()},"Ignora"));
+    el("button",{class:"btn sm",onclick:()=>{ if(mpUseCloudVersion(row)) b.remove(); }},"Ricarica ora"),
+    el("button",{class:"btn ghost sm",onclick:()=>{ b.remove(); accountSyncConflictModal(row); }},"Scegli"));
   document.body.append(b);
 }
 /* Orchestrazione completa da chiamare subito dopo un accesso riuscito (nuovo login o ripristino
@@ -13920,20 +13923,49 @@ async function mpSyncAccountOnLogin(){
         mpApplyCloudAccountState(data);
       }
     }
+    ACCOUNT_SYNC_DONE=true;
   }catch(e){ toast("Errore sincronizzazione account: "+(e.message||e)); }
   finally{ ACCOUNT_SYNC_PULLING=false; }
 }
 /* Primo accesso su un dispositivo che ha GIÀ dati locali mai sincronizzati, mentre il cloud ne ha
    altri: non si può decidere da soli quale versione tenere, quindi si chiede esplicitamente. */
+function mpUseCloudVersion(row){
+  try{ persist(); localStorage.setItem(SAVEKEY+"_primacloud",JSON.stringify({t:Date.now(),raw:localStorage.getItem(SAVEKEY)})); }
+  catch(_){ toast("Non riesco a creare la copia di riserva: esporta un backup prima di usare il cloud."); return false; }
+  ACCOUNT_CONFLICT=null; ACCOUNT_SYNC_DONE=true;
+  mpApplyCloudAccountState(row);
+  return true;
+}
+function mpAccountSummary(d){
+  const n=k=>(Array.isArray(d[k])?d[k].length:0);
+  const g=d.rpg||{};
+  return "personaggi: "+n("characters")+", campagne: "+n("campaigns")+", creazioni della Forgia: "+
+    ["customItems","customMonsters","customSpells","customSubclasses","customClasses","customFeats","customSpecies"].reduce((t,k)=>t+n(k),0)+
+    ", minigioco: "+((g.hero||(g.roster&&g.roster.length))?"sì":"no");
+}
+function mpDownloadCloudCopy(row){
+  const data=Object.assign({_app:"Mythrender",_v:2,schemaV:3,appV:MR_APP_VERSION,exported:new Date().toISOString()},row.data||{});
+  saveBytesChoosingLocation(new TextEncoder().encode(JSON.stringify(data,null,2)),"mythrender-copia-cloud.json","application/json","Copia dei dati nel cloud");
+}
 function accountSyncConflictModal(cloudRow){
+  ACCOUNT_CONFLICT=cloudRow; clearTimeout(ACCOUNT_SYNC_PUSH_TIMER);
   const body=el("div",{});
   body.append(el("p",{style:"font-size:13px;line-height:1.6"},
-    "Questo dispositivo ha dati di gioco locali che potrebbero non coincidere con l'ultima versione salvata nel cloud (probabilmente aggiornata da un altro dispositivo nel frattempo). Quali vuoi tenere?"));
-  body.append(el("p",{class:"muted",style:"font-size:12px"},"Ultimo aggiornamento nel cloud: "+(cloudRow.updated_at?new Date(cloudRow.updated_at).toLocaleString():"n/d")));
-  const cloudBtn=el("button",{class:"btn",onclick:()=>{ mpApplyCloudAccountState(cloudRow); closeModal(); }},"☁ Usa i dati del cloud (di un altro dispositivo)");
-  const localBtn=el("button",{class:"btn ghost",onclick:async()=>{ await mpPushAccountState(true); closeModal(); toast("Dati di questo dispositivo caricati sul cloud."); }},"📱 Usa i dati di questo dispositivo (sovrascrive il cloud)");
-  body.append(el("div",{style:"display:flex;flex-direction:column;gap:8px;margin-top:12px"},cloudBtn,localBtn));
-  modal("Dati trovati su più dispositivi",body);
+    "I dati di questo dispositivo sono diversi da quelli salvati nel cloud. Scegli quali tenere. Finché non scegli, la sincronizzazione resta ferma e non viene sovrascritto nulla."));
+  body.append(el("p",{style:"font-size:13px;margin-top:8px"},el("b",{},"Questo dispositivo: "),mpAccountSummary(mpSanitizeAccountStateForCloud())));
+  body.append(el("p",{style:"font-size:13px"},el("b",{},"Cloud"+(cloudRow.updated_at?" ("+new Date(cloudRow.updated_at).toLocaleString("it-IT")+")":"")+": "),mpAccountSummary(cloudRow.data||{})));
+  const cloudBtn=el("button",{class:"btn",onclick:()=>{ if(mpUseCloudVersion(ACCOUNT_CONFLICT||cloudRow)) closeModal(); }},"Usa i dati del cloud");
+  const localBtn=el("button",{class:"btn ghost",onclick:()=>confirmModal("Sovrascrivere il cloud?","Sovrascrivere i dati nel cloud con quelli di questo dispositivo? Se ti servono ancora, annulla e scarica prima la copia del cloud.",async()=>{
+      const keep=ACCOUNT_CONFLICT||cloudRow; ACCOUNT_CONFLICT=null;
+      const ok=await mpPushAccountState(true);
+      if(!ok){ ACCOUNT_CONFLICT=keep; toast("Caricamento non riuscito. Riprova quando sei online."); return; }
+      closeModal(); toast("Dati di questo dispositivo caricati nel cloud.");
+    },"Sovrascrivi")},"Usa i dati di questo dispositivo");
+  const copyBtn=el("button",{class:"btn ghost",onclick:()=>mpDownloadCloudCopy(ACCOUNT_CONFLICT||cloudRow)},"Scarica una copia dei dati del cloud");
+  const laterBtn=el("button",{class:"btn ghost",onclick:()=>{ closeModal(); toast("Sincronizzazione ferma: puoi scegliere da Impostazioni, «Sincronizza ora»."); }},"Decidi più tardi");
+  body.append(el("div",{style:"display:flex;flex-direction:column;gap:8px;margin-top:12px"},cloudBtn,localBtn,copyBtn,laterBtn));
+  body.append(el("p",{class:"muted",style:"font-size:12px;margin-top:8px"},"Se usi i dati del cloud, l'app conserva quelli di questo dispositivo: li ritrovi in Impostazioni, «Dati di prima del cloud»."));
+  modal("Dati diversi tra dispositivo e cloud",body);
 }
 
 /* =========================================================================
@@ -19543,6 +19575,13 @@ function viewSettings(){
     cbLic.onchange=()=>{ STATE.settings=STATE.settings||{}; STATE.settings.showUnverified=cbLic.checked; save(); render(); };
     cLic.append(el("label",{style:"display:flex;align-items:center;gap:6px;font-size:13px;margin-top:8px"},cbLic,"Mostra contenuti non verificati"));
     wrap.append(cLic); }catch(e){}
+  try{ const pc=JSON.parse(localStorage.getItem(SAVEKEY+"_primacloud")||"null");
+    if(pc&&pc.raw){ const when=new Date(pc.t).toLocaleString("it-IT");
+      wrap.append(el("div",{class:"card"},el("h3",{style:"color:var(--gold2)"},"Dati di prima del cloud"),
+        el("p",{class:"muted",style:"font-size:13px;margin:6px 0"},"Copia di questo dispositivo salvata il "+when+", prima di usare i dati del cloud."),
+        el("button",{class:"btn sm",onclick:()=>confirmModal("Ripristina copia","Ripristinare i dati del "+when+"? Quelli attuali su questo dispositivo verranno sostituiti.",()=>{
+          try{ const o=JSON.parse(pc.raw); if(o.mp){ delete o.mp.lastAccountSyncAt; delete o.mp.lastSyncedHash; } localStorage.setItem(SAVEKEY,JSON.stringify(o)); }catch(e){ toast("Ripristino non riuscito."); return; }
+          mrRicarica(); },"Ripristina")},"Ripristina questa copia"))); } }catch(e){ console.error("[Mythrender] copia prima del cloud:",e); }
   try{ const _bk=mrBackupInfo(); const bc=el("div",{class:"card"});
     bc.append(el("h3",{style:"color:var(--gold2)"},"Copia di sicurezza automatica"));
     bc.append(el("p",{class:"muted",style:"font-size:13px;margin-top:6px;line-height:1.5"},"Prima di ogni eliminazione o svuotamento confermato, l'app conserva una copia dei tuoi dati."));
@@ -19588,7 +19627,7 @@ function viewSettings(){
   const mpBody=el("div",{});
   function drawMpSettings(){
     mpBody.innerHTML="";
-    mpBody.append(el("p",{class:"muted",style:"font-size:12px"},"Stato: "+mpStatusLabel()));
+    mpBody.append(el("p",{class:"muted",style:"font-size:12px"},"Stato: "+mpStatusLabel()+(MP_READY&&MP_USER_EMAIL?" ("+MP_USER_EMAIL+")":"")));
     if(MP_READY){
       const nameIn=el("input",{value:STATE.mp.playerName||"",placeholder:"Il tuo nome al tavolo",maxlength:"40"});
       const saveBtn=el("button",{class:"btn ghost sm",onclick:async()=>{
@@ -19612,7 +19651,7 @@ function viewSettings(){
       }else{
         const last=STATE.mp.lastAccountSyncAt?new Date(STATE.mp.lastAccountSyncAt).toLocaleString():"mai su questo dispositivo";
         syncCard.append(el("p",{class:"muted",style:"font-size:12px"},"Dispositivo: "+mpDeviceLabel()+" · Ultima sincronizzazione: "+last+". Personaggi, campagne (anche non condivise), contenuti creati e impostazioni viaggiano con il tuo account; la chiave IA resta configurata separatamente su ogni dispositivo per sicurezza."));
-        syncCard.append(el("button",{class:"btn ghost sm",onclick:async()=>{ const ok=await mpPushAccountState(true); toast(ok?"Dati sincronizzati sul cloud.":"Sincronizzazione non riuscita (sei offline?)."); drawMpSettings(); }},"🔄 Sincronizza ora"));
+        syncCard.append(el("button",{class:"btn ghost sm",onclick:async()=>{ if(ACCOUNT_CONFLICT){ accountSyncConflictModal(ACCOUNT_CONFLICT); return; } if(!ACCOUNT_SYNC_DONE){ await mpSyncAccountOnLogin(); if(ACCOUNT_CONFLICT) return; } const ok=await mpPushAccountState(true); toast(ok?"Dati sincronizzati sul cloud.":"Sincronizzazione non riuscita (sei offline?)."); drawMpSettings(); }},"🔄 Sincronizza ora"));
       }
       mpBody.append(syncCard);
     }else{
@@ -19679,10 +19718,10 @@ function viewSettings(){
 
   cPriv.append(el("div",{style:sub+";margin-top:14px;color:var(--red2)"},el("b",{},"Elimina il mio account")));
   cPriv.append(el("p",{class:"muted",style:"font-size:13px;line-height:1.6"},
-    "Elimina l'account multiplayer da questo dispositivo e tutti i dati di gioco salvati localmente (personaggi, creazioni della Forgia, impostazioni). Operazione irreversibile."));
+    "Elimina il tuo account, se hai eseguito l'accesso, e tutti i dati di gioco su questo dispositivo: personaggi, campagne, minigioco, creazioni della Forgia, impostazioni e copie di riserva. Operazione irreversibile."));
   cPriv.append(el("div",{style:row},
     el("button",{class:"btn red sm",onclick:()=>confirmModal("Eliminare il tuo account?",
-      "Verranno disconnessi l'account multiplayer su questo dispositivo ed eliminati tutti i personaggi, le creazioni della Forgia e le impostazioni salvate localmente. Operazione irreversibile: esporta un backup prima, se vuoi conservare i tuoi dati.",
+      "Saranno eliminati l'account, se hai eseguito l'accesso, e tutti i dati di gioco su questo dispositivo, comprese le copie di riserva. Non si può annullare: esporta un backup prima, se vuoi conservarli.",
       async()=>{
         // Cancellazione server reale (2026-09-01): la funzione Postgres public.delete_my_account()
         // (SECURITY DEFINER, eseguibile solo da "authenticated" e limitata a auth.uid()) cancella
@@ -19693,19 +19732,16 @@ function viewSettings(){
         // server-side; in ogni caso ripuliamo poi tutto ciò che resta in locale.
         if(MP_READY){
           try{
-            const sb=mpClient();
-            if(sb){ const {error}=await sb.rpc("delete_my_account"); if(error) throw error; }
+            const sb=mpClient(); if(!sb) throw new Error("servizio non disponibile");
+            const {error}=await sb.rpc("delete_my_account"); if(error) throw error;
           }catch(e){
-            toast("Non sono riuscito a cancellare l'account dal server ("+(e.message||e)+"). Ripulisco comunque i dati locali.");
+            toast("Account non eliminato: il server non risponde ("+(e.message||e)+"). Non ho cancellato nulla, riprova quando sei online.");
+            return;
           }
           try{ await mpSignOut(); }catch(e){}
         }
-        STATE.characters=[];STATE.customItems=[];STATE.customMonsters=[];STATE.customSpells=[];STATE.customSubclasses=[];STATE.customFeats=[];STATE.customSpecies=[];
-        STATE.pfCharacters=[];STATE.pfCustomMonsters=[];STATE.pfCustomItems=[];STATE.pfCustomSpells=[];
-        STATE.combat={combatants:[],round:1,turn:0,active:false,log:[]};
-        STATE.mp.playerName="";
-        try{ localStorage.removeItem(AUTH_EVER_LOGGED_KEY); }catch(e){}
-        persist(); go("settings"); toast("Account e dati eliminati.");
+        await mrWipeLocalData();
+        mrRicarica();
       })},"🗑 Elimina il mio account")));
   wrap.append(cPriv);
   }catch(e){
@@ -22006,6 +22042,21 @@ function mrMobileNav(){
 function mrSnapshot(){
   try{ const raw=localStorage.getItem(SAVEKEY); if(!raw) return;
     localStorage.setItem(SAVEKEY+"_bak",JSON.stringify({t:Date.now(),raw})); }catch(e){ try{ localStorage.removeItem(SAVEKEY+"_bak"); }catch(_){} }
+}
+/* Cancella tutti i dati di gioco del dispositivo, comprese le copie di riserva (usata da «Elimina il mio account»). */
+async function mrWipeLocalData(){
+  persist=function(){};
+  try{ clearTimeout(MRIDB.t); MRIDB.mirror=function(){}; }catch(_){}
+  try{ Object.keys(localStorage).filter(k=>k.indexOf(SAVEKEY)===0||["mr_world_v1","mr_stats_v1","mr-quickdice",AUTH_EVER_LOGGED_KEY].includes(k)).forEach(k=>localStorage.removeItem(k)); }catch(_){}
+  const clearDb=name=>new Promise(res=>{ try{
+    const r=indexedDB.open(name);
+    r.onupgradeneeded=()=>{ try{ r.transaction.abort(); }catch(_){} };
+    r.onerror=()=>res(); r.onsuccess=()=>{ const d=r.result, st=Array.from(d.objectStoreNames);
+      if(!st.length){ d.close(); return res(); }
+      const tx=d.transaction(st,"readwrite"); st.forEach(n=>tx.objectStore(n).clear());
+      tx.oncomplete=tx.onerror=tx.onabort=()=>{ d.close(); res(); }; };
+  }catch(_){ res(); } });
+  await Promise.race([Promise.all([clearDb("mythrender_db"),clearDb("mr_forge_img")]),new Promise(r=>setTimeout(r,4000))]);
 }
 function mrBackupInfo(){ try{ const b=JSON.parse(localStorage.getItem(SAVEKEY+"_bak")||"null"); return b&&b.raw?b:null; }catch(e){ return null; } }
 function confirmModal(title,msg,onYes,yesLabel,onCancel){
@@ -38598,7 +38649,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.227.0";
+var ROLLONE_CONTENT_VERSION = "1.228.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";

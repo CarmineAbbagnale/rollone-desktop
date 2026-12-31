@@ -1,11 +1,11 @@
 {
-  "version": "1.227.0",
+  "version": "1.228.0",
   "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
-  "sha256": "04a67d26da9d82a835276d2ea6761ca441ce4493f60fff20edf6f55ed2effeae",
+  "sha256": "8048da4eee2a870feb831341508a3b2600ce6dc75b9760f69543de4668fb5f29",
   "apk": {
     "minVersionName": "1.12.3",
     "downloadUrl": "https://mythrender.it/la-mia-app/#download",
-    "notice": "Testi corretti e creazione del personaggio più chiara"
+    "notice": "Dati più al sicuro tra dispositivo e cloud"
   },
-  "size": 4933908
+  "size": 4938403
 }
