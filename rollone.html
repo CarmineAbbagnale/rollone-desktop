@@ -7587,7 +7587,8 @@ const OPENROUTER_DIRECT_URL="https://openrouter.ai/api/v1/chat/completions";
    naturale). Se in futuro uno di questi quattro dovesse a sua volta sparire dal piano gratuito,
    ripetere la stessa verifica diretta (chiamata reale ad ai-proxy, non solo lista modelli) prima di
    sceglierne un altro: il catalogo "gratuito" di OpenRouter cambia spesso senza preavviso. */
-const AI_FREE_FALLBACK_MODELS=["google/gemma-4-26b-a4b-it:free","minimax/minimax-m3:free","google/gemma-4-31b-it:free","z-ai/glm-5.2:free"];
+/* 2026-12-31: minimax-m3 e glm-5.2 non sono più gratuiti (404); sostituiti dopo chiamate vere. */
+const AI_FREE_FALLBACK_MODELS=["nvidia/nemotron-3-ultra-550b-a55b:free","google/gemma-4-31b-it:free","google/gemma-4-26b-a4b-it:free","z-ai/glm-5.3:free"];
 // Riconosce, nei salvataggi vecchi, una delle due chiavi che in passato erano incorporate nel
 // codice (quella "esaurita" di prima, e quella sostituita oggi passando dietro ad ai-proxy — vedi
 // commento su DEFAULT_AI_BASE_URL), per migrare automaticamente chi le aveva alla nuova
@@ -7613,7 +7614,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION="1.233.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION="1.233.1"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -24577,23 +24578,33 @@ function mrVoceRegola(s,aperta){
     el("p",{class:"muted mrd-f"},"Fonte: SRD 5.2.1 (italiano) → "+[...s.p,s.t].join(" → ")+", pagina "+s.g+". Testo di Wizards of the Coast, CC-BY-4.0."));
   if(aperta) d.open=true; return d;
 }
+/* Servizio dedicato al drago (funzione drago-ai): istruzioni, modelli e limiti stanno sul server. */
+const MR_DRAGO_AI_URL="https://kvllupuinykufjxgtgsw.supabase.co/functions/v1/drago-ai";
+async function mrDragoServizio(dati){
+  let res;
+  const stop=new AbortController(), t=setTimeout(()=>stop.abort(),65000);
+  try{ res=await fetch(MR_DRAGO_AI_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(dati),signal:stop.signal}); }
+  catch(e){ throw new Error("Non riesco a collegarmi: controlla la connessione."); }
+  finally{ clearTimeout(t); }
+  const d=await res.json().catch(()=>({}));
+  if(!res.ok||!d.risposta) throw new Error((d.error&&d.error.message)||"Riprova tra poco.");
+  return d.risposta;
+}
 function mrDragoIA(domanda,regole,c,box,btn){
   const vai=async()=>{
     btn.disabled=true; box.innerHTML=""; box.append(el("p",{class:"muted",role:"status"},"Il drago sta ragionando…"));
     try{
-      const passi=regole.slice(0,4).map((s,i)=>"["+(i+1)+"] "+[...s.p.slice(-1),s.t].join(" → ")+" (pag. "+s.g+"):\n"+s.x.slice(0,1400)).join("\n\n");
+      const passi=regole.slice(0,4).map(s=>[...s.p.slice(-1),s.t].join(" → ")+" (pag. "+s.g+"):\n"+s.x.slice(0,1400));
       const faq=mrFaqCerca(domanda).map(f=>"- "+f[3]).join("\n");
-      const sys="Sei il drago di Mythrender, un aiuto per D&D 5e (regole 2024, SRD 5.2.1). Rispondi in italiano, in modo breve e diretto. Per le regole usa SOLO i passi forniti e cita il numero tra parentesi quadre. Se i passi non bastano, dillo chiaramente e non inventare. Distingui la regola dal consiglio e da ciò che decide il master. Non usare contenuti di manuali non SRD.";
-      const testo="Domanda: "+domanda.slice(0,500)+"\n\n"+(c?"Scheda del personaggio:\n"+mrSchedaBreve(c)+"\n\n":"")+(faq?"Risposte già verificate:\n"+faq+"\n\n":"")+"Passi SRD:\n"+(passi||"(nessun passo trovato)");
-      const r=await geminiCall([{role:"user",parts:[{text:testo}]}],sys,false,900);
-      box.innerHTML=""; box.append(el("div",{class:"card mrd-v"},el("b",{},"Risposta dell'IA"),...String(r).split("\n").filter(x=>x.trim()).map(x=>el("p",{},x.replace(/\*\*/g,""))),
+      const r=await mrDragoServizio({domanda:domanda.slice(0,500),passi,faq,scheda:c?mrSchedaBreve(c):""});
+      box.innerHTML=""; box.append(el("div",{class:"card mrd-v"},el("b",{},"Risposta dell'IA"),...String(r).replace(/^\s*\[(PERSON_NAME|ADDRESS)\][,:]?\s*/,"").split("\n").filter(x=>x.trim()).map(x=>el("p",{},x.replace(/\*\*/g,""))),
         el("p",{class:"muted mrd-f"},"Generata da un modello gratuito: può sbagliare. Controlla i passi citati e decidi con il master.")));
     }catch(e){ box.innerHTML=""; box.append(el("p",{},"L'IA non è disponibile ora: "+(e&&e.message||e)+" Le regole qui sopra restano valide.")); }
     btn.disabled=false;
   };
   if(STATE.settings&&STATE.settings.dragoIA) return vai();
   box.innerHTML="";
-  box.append(el("div",{class:"card mrd-v"},el("p",{},"Per rispondere, la domanda, alcuni passi delle regole"+(c?" e un riassunto della scheda scelta (classe, livello, punteggi, armi, talenti, incantesimi; mai nome né note)":"")+" vengono inviati a un servizio di intelligenza artificiale esterno."),
+  box.append(el("div",{class:"card mrd-v"},el("p",{},"Per rispondere, la domanda, alcuni passi delle regole"+(c?" e un riassunto della scheda scelta (classe, livello, punteggi, armi, talenti, incantesimi; mai nome né note)":"")+" vengono inviati a un servizio di intelligenza artificiale esterno e gratuito (OpenRouter e il fornitore del modello). Può avere limiti o non essere disponibile."),
     el("p",{class:"muted mrd-f"},"Non scrivere dati personali nella domanda."),
     el("button",{type:"button",class:"btn sm",onclick:()=>{ STATE.settings=STATE.settings||{}; STATE.settings.dragoIA=true; save(); vai(); }},"Va bene, invia"),
     el("button",{type:"button",class:"btn ghost sm",onclick:()=>{ box.innerHTML=""; }},"Annulla")));
@@ -35880,7 +35891,9 @@ async function geminiCallOnce(model, messages, jsonMode, maxTokens, timeoutMs){
   // choice.message.reasoning invece che in .content quando la risposta è molto breve: si usa quello
   // come ripiego prima di considerare la risposta davvero vuota (bug reale scoperto testando dal vivo
   // la catena di modelli gratuiti: alcuni tornavano content:null con reasoning:"OK").
-  const text=((choice.message&&(choice.message.content||choice.message.reasoning))||"").trim();
+  /* Il «reasoning» si usa solo se brevissimo (risposte tipo «OK»): se è lungo è il ragionamento interno, non la risposta. */
+  const pensiero=String((choice.message&&choice.message.reasoning)||"").trim();
+  const text=((choice.message&&choice.message.content)||(pensiero.length<=300?pensiero:"")).trim();
   // Difesa contro un modello "non di chat" finito nel catalogo gratuito (vedi commento su
   // looksLikeSafetyClassifierReply più sopra): se la risposta è solo un'etichetta di moderazione,
   // non è mai una risposta valida per questa app — si tratta come errore riprovabile, si passa al
@@ -35903,6 +35916,9 @@ async function geminiCallOnce(model, messages, jsonMode, maxTokens, timeoutMs){
   // come stringa vuota, mostrando un messaggio vuoto o dando l'impressione che l'IA si fosse
   // bloccata senza reagire. Ora, se non c'è testo E il motivo non è un normale "stop", lo segnaliamo
   // come errore visibile invece di restituire silenziosamente il nulla.
+  if(!text && (!choice.finish_reason||choice.finish_reason==="stop")){
+    const err=new Error("risposta vuota"); err._retryable=true; throw err;
+  }
   if(!text && choice.finish_reason && choice.finish_reason!=="stop"){
     const fr=choice.finish_reason;
     // Un content_filter è una scelta del SINGOLO modello/provider, non una regola dell'app (Mythrender
@@ -39071,7 +39087,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.233.0";
+var ROLLONE_CONTENT_VERSION = "1.233.1";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
