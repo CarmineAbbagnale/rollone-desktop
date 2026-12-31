@@ -7619,7 +7619,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.235.1"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.236.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -13509,11 +13509,12 @@ function mpJoinCampaignModal(){
 }
 
 /* Link di invito (1.122.0): https://mythrender.it/app/?join=CODICE apre l'app e propone di unirsi. */
-function mpHandleJoinLink(){
+function mpHandleJoinLink(search){
   try{
-    const code=(new URLSearchParams(location.search).get("join")||"").trim().toUpperCase();
+    const ext=typeof search==="string";
+    const code=(new URLSearchParams(ext?search:location.search).get("join")||"").trim().toUpperCase();
     if(!/^[A-Z0-9]{6}$/.test(code)) return;
-    history.replaceState(null,"",location.pathname+location.hash);
+    if(!ext) history.replaceState(null,"",location.pathname+location.hash);
     confirmModal("Invito a una campagna","Hai ricevuto un invito (codice "+code+"). Vuoi unirti alla campagna?",async()=>{ await mpJoinCampaignByCode(code); },"Unisciti");
   }catch(e){}
 }
@@ -14330,7 +14331,7 @@ function mpInviteModal(c){
   codeBox.append(el("div",{style:"display:flex;gap:8px;align-items:center"},
     el("code",{style:"font-size:18px;letter-spacing:2px;color:var(--gold2);font-weight:700"},c.joinCode||"—"),
     el("button",{class:"btn ghost sm",onclick:()=>{ if(c.joinCode){ navigator.clipboard&&navigator.clipboard.writeText(c.joinCode); toast("Codice copiato."); } }},"📋 Copia"),
-    el("button",{class:"btn ghost sm",onclick:()=>{ if(c.joinCode){ const u="https://mythrender.it/app/?join="+c.joinCode; navigator.clipboard&&navigator.clipboard.writeText(u); toast("Link copiato: chi lo apre entra con un tocco."); } }},"🔗 Copia link")));
+    el("button",{class:"btn ghost sm",onclick:()=>{ if(c.joinCode){ const u="https://mythrender.it/app/?join="+c.joinCode; if(MR_NATIVE.canShare()){ socNativeShare("Mythrender","Unisciti alla mia campagna su Mythrender",u); return; } navigator.clipboard&&navigator.clipboard.writeText(u); toast("Link copiato: chi lo apre entra con un tocco."); } }},"🔗 Invita con un link")));
   // 1.126.0: scadenza e revoca del codice. Rigenerare invalida subito il vecchio codice e il vecchio link.
   const expBox=el("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"});
   const expSel=styleSelect(el("select",{style:"padding:4px"},el("option",{value:"0"},"Non scade"),el("option",{value:"24"},"Valido 24 ore"),el("option",{value:"168"},"Valido 7 giorni")));
@@ -15260,7 +15261,7 @@ function socPostMenu(p){
     if(MR_STAFF.role) body.append(el("button",{class:"btn ghost",onclick:()=>{ closeModal(); socOpenProfile(p.author_id); }},"🛡 Gestione utente"));
     body.append(el("button",{class:"btn ghost",onclick:()=>{ closeModal(); confirmModal("Blocca "+socName(p),"Non vedrai più i suoi contenuti e lui non vedrà i tuoi.",async()=>{ const sb=mpClient(); const r=await sb.from("social_blocks").insert({blocked_id:p.author_id}); if(r.error){ toast("Non riuscito"); return; } SOC.feed=SOC.feed.filter(x=>x.author_id!==p.author_id); SOC.explore=SOC.explore.filter(x=>x.author_id!==p.author_id); toast("Utente bloccato"); render(); },"Blocca"); }},"⛔ Blocca "+socName(p)));
   }
-  body.append(el("button",{class:"btn ghost",onclick:()=>{ const t=(p.caption||"")+"\n"+"Mythrender: https://mythrender.it/"; if(navigator.share) navigator.share({title:"Mythrender",text:t}).catch(()=>{}); else if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>toast("Testo copiato")); closeModal(); }},"➤ Condividi"));
+  body.append(el("button",{class:"btn ghost",onclick:()=>{ const t=(p.caption||"")+"\n"+"Mythrender: https://mythrender.it/"; if(MR_NATIVE.canShare()) socNativeShare("Mythrender",p.caption||"Mythrender","https://mythrender.it/"); else if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>toast("Testo copiato")); closeModal(); }},"➤ Condividi"));
   modal("Opzioni",body);
 }
 function socReport(target){
@@ -16001,7 +16002,7 @@ async function socCopy(text){
 }
 async function socNativeShare(title,text,url){
   try{
-    const cap=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Share;
+    const C=window.Capacitor||(window.parent!==window&&window.parent.Capacitor), cap=C&&C.Plugins&&C.Plugins.Share;
     if(cap&&cap.share){ await cap.share({title,text,url,dialogTitle:"Condividi"}); return true; }
     if(navigator.share){ await navigator.share({title,text,url}); return true; }
   }catch(e){ if(e&&e.name==="AbortError") return true; }
@@ -19479,8 +19480,79 @@ const MR_PUSH=(function(){
   setTimeout(oldApk,15000);
   return {card,off,refresh};
 })();
+/* ===== Funzioni dell'app Android (1.236.0): link mythrender.it, condivisione, blocco, promemoria. Solo con APK 1.16.0 o successivo. ===== */
+const MR_NATIVE=(function(){
+  const top=()=>{ try{ return window.parent||window; }catch(e){ return window; } };
+  const cap=()=>{ try{ return window.Capacitor||(top()!==window&&top().Capacitor)||null; }catch(e){ return null; } };
+  const plug=n=>{ const c=cap(); if(!c||(c.getPlatform&&c.getPlatform()!=="android")) return null; if(c.isPluginAvailable&&!c.isPluginAvailable(n)) return null; return (c.Plugins&&c.Plugins[n])||null; };
+  /* con i contenuti aggiornati l'app gira in un riquadro: l'ultimo documento caricato risponde ai link */
+  try{ top().__mrLinkOwner=window; }catch(e){}
+  const mine=()=>{ try{ if(top()===window&&document.querySelector("body>iframe[srcdoc]")) return false; return top().__mrLinkOwner===window; }catch(e){ return true; } };
+  function openLink(url){
+    try{
+      const u=new URL(url); if(u.protocol!=="https:"||u.hostname!=="mythrender.it"||u.pathname.indexOf("/app/")!==0) return;
+      if(u.searchParams.get("join")){ mpHandleJoinLink(u.search); return; }
+      const f=u.searchParams.get("forgia"); if(f&&/^[0-9a-f-]{36}$/.test(f)){ FORGE_PUB=true; FORGE_OPEN=f; go("forge"); }
+    }catch(e){}
+  }
+  function start(){
+    const N=plug("LocalNotifications"); if(N&&mine()&&!read()) N.cancel({notifications:[{id:RID}]}).catch(()=>{});
+    const A=plug("App"); if(!A||!mine()) return;
+    try{ A.addListener("appUrlOpen",ev=>{ if(mine()&&ev&&ev.url) openLink(ev.url); }); }catch(e){}
+    try{ A.getLaunchUrl().then(r=>{ if(r&&r.url&&top().__mrLaunch!==r.url&&mine()){ top().__mrLaunch=r.url; openLink(r.url); } }).catch(()=>{}); }catch(e){}
+  }
+  if(document.readyState==="complete") setTimeout(start,4500); else window.addEventListener("load",()=>setTimeout(start,4500));
+  const canShare=()=>!!plug("Share")||!!navigator.share;
+  /* blocco con impronta, volto o PIN del telefono */
+  function lockCard(){
+    const L=plug("MrLock"); if(!L) return null;
+    const box=el("div",{class:"card"},el("h3",{style:"color:var(--gold2)"},"Blocco dell'app"));
+    const info=el("p",{class:"muted",style:"font-size:13px;line-height:1.6"},"Chiede impronta, volto o PIN del telefono quando apri Mythrender e quando torni dopo più di un minuto. Il riconoscimento lo fa Android: l'app non vede i tuoi dati biometrici.");
+    const c=el("input",{type:"checkbox"}); c.disabled=true;
+    c.onchange=async()=>{ const on=c.checked; c.disabled=true; try{ await L.set({on}); toast(on?"Blocco attivato":"Blocco spento"); }catch(e){ c.checked=!on; toast((e&&e.message)||"Non riuscito"); } c.disabled=false; };
+    box.append(info,el("label",{style:"display:flex;gap:10px;align-items:center;min-height:44px;font-size:13px"},c,"Blocca Mythrender"));
+    L.status().then(r=>{ c.checked=!!r.enabled; c.disabled=!r.available; if(!r.available) info.textContent="Per usarlo imposta prima un blocco schermo (PIN, sequenza o impronta) nelle impostazioni del telefono."; }).catch(()=>{});
+    return box;
+  }
+  /* promemoria locale della prossima sessione */
+  const RK="mr_reminder_v1", RID=7001;
+  const read=()=>{ try{ return JSON.parse(localStorage.getItem(RK)||"null"); }catch(e){ return null; } };
+  const two=n=>String(n).padStart(2,"0");
+  const local=t=>{ const d=new Date(t); return d.getFullYear()+"-"+two(d.getMonth()+1)+"-"+two(d.getDate())+"T"+two(d.getHours())+":"+two(d.getMinutes()); };
+  const when=t=>new Date(t).toLocaleString("it-IT",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});
+  function reminderCard(){
+    const N=plug("LocalNotifications"); if(!N) return null;
+    const box=el("div",{class:"card"});
+    function draw(){
+      box.innerHTML="";
+      const cur=read(), live=cur&&cur.at-cur.lead*60000>Date.now();
+      box.append(el("h3",{style:"color:var(--gold2)"},"Promemoria sessione"));
+      box.append(el("p",{class:"muted",style:"font-size:13px;line-height:1.6"},live?("Sessione "+when(cur.at)+". Ti avviso "+(cur.lead===0?"all'ora di inizio":cur.lead===1440?"il giorno prima":cur.lead===120?"due ore prima":"un'ora prima")+"."):"Scegli data e ora della prossima partita: l'avviso parte dal telefono, anche senza rete."));
+      const d=el("input",{type:"datetime-local","aria-label":"Data e ora della sessione",min:local(Date.now())}); if(live) d.value=local(cur.at);
+      const sel=el("select",{"aria-label":"Quando avvisare"}); [[60,"Un'ora prima"],[120,"Due ore prima"],[1440,"Il giorno prima"],[0,"All'ora di inizio"]].forEach(([v,t])=>sel.append(el("option",{value:String(v)},t))); sel.value=String(cur?cur.lead:60);
+      const ok=el("button",{type:"button",class:"btn ghost sm",onclick:async()=>{
+        const at=new Date(d.value).getTime(), lead=Number(sel.value);
+        if(!d.value||!isFinite(at)){ toast("Scegli data e ora"); return; }
+        if(at-lead*60000<=Date.now()){ toast("L'avviso cadrebbe nel passato: scegli un altro orario"); return; }
+        try{
+          let p=await N.checkPermissions(); if(p.display!=="granted") p=await N.requestPermissions();
+          if(p.display!=="granted"){ toast("Permesso negato: attiva le notifiche di Mythrender nelle impostazioni del telefono"); return; }
+          await N.cancel({notifications:[{id:RID}]}).catch(()=>{});
+          await N.schedule({notifications:[{id:RID,title:"Mythrender",body:"Sessione di gioco: "+when(at)+".",schedule:{at:new Date(at-lead*60000),allowWhileIdle:true},isExactNotification:false}]});
+          localStorage.setItem(RK,JSON.stringify({at,lead})); toast("Promemoria salvato"); draw();
+        }catch(e){ toast("Promemoria non salvato"); }
+      }},"Salva il promemoria");
+      const row=el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"},ok);
+      if(live) row.append(el("button",{type:"button",class:"btn ghost sm",onclick:async()=>{ try{ await N.cancel({notifications:[{id:RID}]}); }catch(e){} localStorage.removeItem(RK); toast("Promemoria annullato"); draw(); }},"Annulla"));
+      box.append(d,sel,row);
+    }
+    draw();
+    return box;
+  }
+  return {lockCard,reminderCard,canShare,openLink};
+})();
 function mrSettingsGroup(wrap){
-  const defs=[["Sostieni il progetto","♥",/Sostieni/],["Contenuti e aggiornamenti","⟳",/Contenuti e aggiornamenti|Illustrazioni offline/],["Notifiche","🔔",/^Notifiche$/],["Aspetto","◐",/Aspetto|Leggibilit/],["Gioco","⚔",/Lancio rapido|Modalit|Griglia tattica|Campagna AI/],["Audio e dadi","🎲",/Dadi 3D|Lettore musicale/],["Dati e backup","▤",/I tuoi dati|Copia di sicurezza|Manutenzione/],["Account","☺",/Account|Privacy|Discord/],["Avanzate","⚙",/Intelligenza Artificiale|Segnala bug|Sicurezza/],["Informazioni","ⓘ",/Crediti|legali/]];
+  const defs=[["Sostieni il progetto","♥",/Sostieni/],["Contenuti e aggiornamenti","⟳",/Contenuti e aggiornamenti|Illustrazioni offline/],["Notifiche","🔔",/^Notifiche$|^Promemoria sessione$/],["Aspetto","◐",/Aspetto|Leggibilit/],["Gioco","⚔",/Lancio rapido|Modalit|Griglia tattica|Campagna AI/],["Audio e dadi","🎲",/Dadi 3D|Lettore musicale/],["Dati e backup","▤",/I tuoi dati|Copia di sicurezza|Manutenzione/],["Account","☺",/Account|Privacy|Discord|Blocco dell/],["Avanzate","⚙",/Intelligenza Artificiale|Segnala bug|Sicurezza/],["Informazioni","ⓘ",/Crediti|legali/]];
   const kids=[...wrap.children]; const head=kids.find(k=>k.tagName==="H2");
   const bucket=defs.map(()=>[]), rest=[];
   kids.forEach(k=>{ if(k===head) return; const h=k.querySelector&&k.querySelector("h3,h2,h4"); const t=(h?h.textContent:"")+" "+(k.textContent||"").slice(0,60); let i=defs.findIndex(d=>d[2].test(h?h.textContent:"")); if(i<0) i=defs.findIndex(d=>d[2].test(t)); if(i<0) rest.push(k); else bucket[i].push(k); });
@@ -19668,6 +19740,10 @@ function viewSettings(){
 
   try{
   wrap.append(MR_PUSH.card());
+  }catch(e){ console.error("[Mythrender] card Impostazioni 'Notifiche' non renderizzata:",e); }
+  try{
+  const rc=MR_NATIVE.reminderCard(); if(rc) wrap.append(rc);
+  const lc=MR_NATIVE.lockCard(); if(lc) wrap.append(lc);
   }catch(e){ console.error("[Mythrender] card Impostazioni 'Notifiche' non renderizzata:",e); }
 
   try{
@@ -19867,7 +19943,7 @@ function viewSettings(){
 
   cPriv.append(el("div",{style:sub+";margin-top:14px"},el("b",{},"Consenso esplicito e autorizzazioni")));
   cPriv.append(el("p",{class:"muted",style:"font-size:13px;line-height:1.6"},
-    "Mythrender richiede solo due permessi di sistema su Android, entrambi tramite plugin Capacitor ufficiali: Filesystem (@capacitor/filesystem), usato esclusivamente per salvare/leggere i file che esporti o importi tu stesso (backup dei personaggi, pacchetti di contenuti); e Share (@capacitor/share), usato solo per condividere quegli stessi file con altre app quando lo scegli tu (es. inviarli su WhatsApp). Nessuno dei due viene mai usato per leggere altri file del dispositivo o per raccogliere dati in background."));
+    "Su Android Mythrender usa: Filesystem, per salvare e leggere i file che esporti o importi tu (backup, pacchetti di contenuti); Condividi, per mandarli ad altre app quando lo scegli tu; le notifiche, solo se le attivi, per gli avvisi e per il promemoria della sessione (che resta sul telefono e riparte anche dopo un riavvio); lo sblocco biometrico o con PIN, solo se attivi il blocco dell'app: la verifica la fa Android e Mythrender non riceve i tuoi dati biometrici. Nessuna di queste funzioni legge altri file del dispositivo o raccoglie dati in background."));
 
   cPriv.append(el("div",{style:sub+";margin-top:14px;color:var(--red2)"},el("b",{},"Elimina il mio account")));
   cPriv.append(el("p",{class:"muted",style:"font-size:13px;line-height:1.6"},
@@ -39202,7 +39278,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.235.1";
+var ROLLONE_CONTENT_VERSION = "1.236.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
