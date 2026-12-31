@@ -7619,7 +7619,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.233.5"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.233.6"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -19388,11 +19388,11 @@ function musicRenderPlayerModal(){
   if(document.readyState==="complete") setTimeout(go,8000); else window.addEventListener("load",function(){ setTimeout(go,8000); });
 })();
 function mrSettingsGroup(wrap){
-  const defs=[["Contenuti e aggiornamenti","⟳",/Contenuti e aggiornamenti|Illustrazioni offline/],["Aspetto","◐",/Aspetto|Leggibilit/],["Gioco","⚔",/Lancio rapido|Modalit|Griglia tattica|Campagna AI/],["Audio e dadi","🎲",/Dadi 3D|Lettore musicale/],["Dati e backup","▤",/I tuoi dati|Copia di sicurezza|Manutenzione/],["Account","☺",/Account|Privacy|Discord/],["Avanzate","⚙",/Intelligenza Artificiale|Segnala bug|Sicurezza/],["Informazioni","ⓘ",/Crediti|legali/]];
+  const defs=[["Contenuti e aggiornamenti","⟳",/Contenuti e aggiornamenti|Illustrazioni offline/],["Aspetto","◐",/Aspetto|Leggibilit/],["Gioco","⚔",/Lancio rapido|Modalit|Griglia tattica|Campagna AI/],["Audio e dadi","🎲",/Dadi 3D|Lettore musicale/],["Dati e backup","▤",/I tuoi dati|Copia di sicurezza|Manutenzione/],["Account","☺",/Account|Privacy|Discord/],["Avanzate","⚙",/Intelligenza Artificiale|Segnala bug|Sicurezza/],["Sostieni il progetto","♥",/Sostieni/],["Informazioni","ⓘ",/Crediti|legali/]];
   const kids=[...wrap.children]; const head=kids.find(k=>k.tagName==="H2");
   const bucket=defs.map(()=>[]), rest=[];
   kids.forEach(k=>{ if(k===head) return; const h=k.querySelector&&k.querySelector("h3,h2,h4"); const t=(h?h.textContent:"")+" "+(k.textContent||"").slice(0,60); let i=defs.findIndex(d=>d[2].test(h?h.textContent:"")); if(i<0) i=defs.findIndex(d=>d[2].test(t)); if(i<0) rest.push(k); else bucket[i].push(k); });
-  bucket[defs.length-2].push(...rest);
+  bucket[defs.findIndex(d=>d[0]==="Avanzate")].push(...rest);
   wrap.innerHTML=""; if(head) wrap.append(head);
   defs.forEach((d,i)=>{ if(!bucket[i].length) return; const det=el("details",{class:"mr-settings-group"}); if(i===0) det.open=true;
     det.append(el("summary",{},el("span",{"aria-hidden":"true",style:"color:#C7A45C;width:22px;text-align:center"},d[1]),d[0],el("small",{},bucket[i].length>1?bucket[i].length+" sezioni":"")));
@@ -19557,6 +19557,18 @@ function viewSettings(){
     }},"💬 Entra nel server Discord")));
   wrap.append(cDiscord);
   }catch(e){ console.error("[Mythrender] card Impostazioni 'Discord' non renderizzata:",e); }
+
+  try{
+  const cSost=el("div",{class:"card"});
+  cSost.append(el("h3",{style:"color:var(--gold2)"},"❤️ Sostieni il progetto"));
+  cSost.append(el("p",{class:"muted",style:"font-size:13px;line-height:1.6"},"Mythrender è gratuita. Se ti è utile, puoi lasciare una mancia volontaria al suo autore, Carmine Abbagnale, per l'app e i contenuti che hai già a disposizione. È una tantum, da 2 € a 200 €, e aiuta a coprire i costi di gestione e sviluppo. Non sblocca funzioni o vantaggi e non è una donazione benefica."));
+  cSost.append(el("p",{class:"muted",style:"font-size:12px;line-height:1.6"},"Si paga sulla pagina di Stripe, che si apre nel browser: Mythrender non riceve i dati completi della carta. Se sei minorenne, chiedi a un genitore di fare il pagamento. Per assistenza e rimborsi: twitabomb@gmail.com."));
+  cSost.append(el("div",{style:row+";margin-top:8px"},
+    el("button",{class:"btn ghost sm",onclick:()=>{
+      try{ window.open("https://buy.stripe.com/5kQ7sNfKJ5US2F8b7rafS00","_blank","noopener"); }catch(e){}
+    }},"❤️ Lascia una mancia")));
+  wrap.append(cSost);
+  }catch(e){ console.error("[Mythrender] card Impostazioni 'Sostieni' non renderizzata:",e); }
 
   try{
   const cAI=el("div",{class:"card"});
@@ -39088,7 +39100,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.233.5";
+var ROLLONE_CONTENT_VERSION = "1.233.6";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
@@ -40686,12 +40698,12 @@ function scheda(v){
  testa.after(fis);if(innerWidth<900)requestAnimationFrame(()=>{if(testa.isConnected)g.style.minHeight=testa.offsetHeight+innerHeight-150+"px";});mostra(VISTA[c.id]||"pan");
  if("IntersectionObserver" in window){const io=new IntersectionObserver(r=>{if(!fis.isConnected)return io.disconnect();fis.classList.toggle("su",!r[0].isIntersecting&&r[0].boundingClientRect.top<200);},{rootMargin:"-60px 0px 0px 0px"});io.observe($1(".mr-resource-hp",testa)||testa);}}
 /* ================= IMPOSTAZIONI ================= */
-const DESC={"Contenuti e aggiornamenti":"Versione, immagini e pacchetti da scaricare","Aspetto":"Tema, grafica, luce, dimensione dei testi","Gioco":"Modalità, griglia tattica, lancio rapido","Audio e dadi":"Dadi 3D, musica ed effetti","Dati e backup":"Esporta, importa, copia di sicurezza","Account":"Accesso, sincronizzazione, assistenza","Avanzate":"Intelligenza artificiale e opzioni per esperti","Informazioni":"Versione, licenze e note legali"};
+const DESC={"Contenuti e aggiornamenti":"Versione, immagini e pacchetti da scaricare","Aspetto":"Tema, grafica, luce, dimensione dei testi","Gioco":"Modalità, griglia tattica, lancio rapido","Audio e dadi":"Dadi 3D, musica ed effetti","Dati e backup":"Esporta, importa, copia di sicurezza","Account":"Accesso, sincronizzazione, assistenza","Avanzate":"Intelligenza artificiale e opzioni per esperti","Informazioni":"Versione, licenze e note legali","Sostieni il progetto":"Mancia volontaria per l'autore"};
 let aperta=null;
 function impostazioni(v){
  const g=$1(":scope>.grid",v);if(!g)return;const gr=$n(":scope>.mr-settings-group",g);if(!gr.length)return;g.classList.add("mf-imp");const largo=innerWidth>=1000;
  const nome=d=>[...$1("summary",d).childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join("").trim();
- const ICO={"Contenuti e aggiornamenti":'<path d="M12 4v10M8 10.5l4 4 4-4M4.5 17v2.5h15V17"/>',"Aspetto":'<path d="M12 3a9 9 0 1 0 0 18c1.6 0 2-1 1.6-2-.6-1.4.2-2.5 1.9-2.5H18a3 3 0 0 0 3-3C21 7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7.5" r="1"/><circle cx="15.5" cy="8.5" r="1"/>',"Dati e backup":'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>'};
+ const ICO={"Sostieni il progetto":'<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.200a4.300 4.300 0 0 1 7.500 2.800c0 5.400-7.500 10-7.500 10z"/>',"Contenuti e aggiornamenti":'<path d="M12 4v10M8 10.5l4 4 4-4M4.5 17v2.5h15V17"/>',"Aspetto":'<path d="M12 3a9 9 0 1 0 0 18c1.6 0 2-1 1.6-2-.6-1.4.2-2.5 1.9-2.5H18a3 3 0 0 0 3-3C21 7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7.5" r="1"/><circle cx="15.5" cy="8.5" r="1"/>',"Dati e backup":'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>'};
  gr.forEach(d=>{const s=$1("summary",d),n=nome(d);d.dataset.n=n;if(ICO[n]){const i=s.children[0];i.textContent="";const q=svg(ICO[n]);q.firstChild.style.cssText="width:22px;height:22px";i.append(q);}[...s.childNodes].filter(x=>x.nodeType===3).forEach(x=>x.remove());const sm=$1(":scope>small",s);if(sm)sm.remove();s.children[0].after(el("span",{class:"mf-nome"},n,el("small",{},DESC[n]||"")));});
  const asp=gr.find(d=>d.dataset.n==="Aspetto");if(asp)$1(".mr-settings-body",asp).prepend(cartaGrafica());
  const ultima=$n(":scope>.card",g);const av=gr.find(d=>/Dati/.test(d.dataset.n))||gr[gr.length-1];ultima.forEach(x=>$1(".mr-settings-body",av).append(x));
