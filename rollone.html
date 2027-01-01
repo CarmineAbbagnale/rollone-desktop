@@ -7626,7 +7626,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.237.1"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.239.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -24071,7 +24071,7 @@ async function openCampaignScene3D(c){
    macro-obiettivo resta quindi un editor parziale, non completo, ma e' il primo vero "sposta la
    pedina qui dentro" richiesto da Carmine, non solo una vista. */
 const TABLE3D_CELL=2.2; // metri per cella — unita' di misura indipendente da DUNGEON3D_MOD: qui i muri sono blocchi semplici, non moduli KayKit, scala scelta solo per la leggibilita' della vista d'insieme
-const TABLE3D_WALL_H=2.8;
+const TABLE3D_WALL_H=1.7;
 /* === v1.173.0 VISTA 2.5D DEL TAVOLO (piano GPT): renderer isometrico parallelo, offline, il 2D resta il modello dati === */
 
 /* ---- 1.175: oggetti di scena con proprietà fisiche (catalogo + store per mappa) ---- */
@@ -24242,6 +24242,191 @@ function openTable25DView(c,map,tokens,opts){
   return {close,draw};
 }
 
+/* === v1.239 TAVOLO 3D: ambientazioni, oggetti di scena, miniature (modelli KayKit CC0 gia' in assets, il resto e' costruito qui) === */
+const MR_T3D_TEMI={
+  cripta:{nome:"Cripta",floor:"cripta",wall:["#6d665c","#57514a","#7c7468"],cap:"#9a9183",bg:0x0a0908,amb:0x8d94a8,sun:0xcdd6ff,fire:0xffa04a,tint:0xffffff},
+  pietra:{nome:"Castello",floor:"pietra",paint:["#6b5d4a","#75664f","#5f5242","#7d6d55"],wall:["#8a7c68","#74684f","#9a8b74"],cap:"#b7a88c",bg:0x0d0a07,amb:0xa9998a,sun:0xffe7c2,fire:0xffae55,tint:0xffffff},
+  fogna:{nome:"Fogne",floor:"fogna",wall:["#55604a","#444f3c","#657058"],cap:"#7d8a6a",bg:0x070a07,amb:0x7f9a80,sun:0xcfe8c0,fire:0xd8c04a,tint:0xffffff},
+  bosco:{nome:"Bosco",floor:"bosco",wall:["#3d5a2c","#2f4722","#4d6c36"],cap:"#628a42",bg:0x07100c,amb:0x8fae93,sun:0xfff0cf,fire:0xff9a40,tint:0xffffff,foliage:true},
+  lava:{nome:"Fucine di lava",floor:"pietra",wall:["#3c2a24","#2c1e1a","#4a332a"],cap:"#6a4436",bg:0x100503,amb:0x9a6a5a,sun:0xffb98a,fire:0xff6a20,tint:0xd8b0a0},
+  gelo:{nome:"Ghiacci",floor:"pietra",paint:["#8fb9d2","#a6cbe0","#7ea9c6","#b9dbea"],wall:["#8fb4cc","#769db8","#a9c9dc"],cap:"#e4f2fa",bg:0x06101a,amb:0x8fb0d0,sun:0xd5e8f8,fire:0x5fc0ff,tint:0xffffff}
+};
+function mrT3dThemeId(map){ const s=(STATE.settings&&STATE.settings.t3dTema)||{}; const v=s[map.id||"m"]; if(v&&MR_T3D_TEMI[v]) return v; const b=map.biome==="fogne"?"fogna":map.biome; return MR_T3D_TEMI[b]?b:"cripta"; }
+function mrT3dSetTheme(map,id){ STATE.settings=STATE.settings||{}; (STATE.settings.t3dTema=STATE.settings.t3dTema||{})[map.id||"m"]=id; try{ save(); }catch(_){} }
+function mrT3dRand(seed){ let a=seed>>>0||1; return function(){ a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; }
+function mrT3dHash(s){ let h=2166136261; s=String(s); for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+function mrT3dCanvasTex(THREE,cv){ const t=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; return t; }
+/* muratura dipinta: corsi di blocchi con giunti, bordo chiaro sopra e ombra sotto */
+function mrT3dStoneCanvas(cols,seed,rows){
+  const S=256, cv=document.createElement("canvas"); cv.width=cv.height=S; const g=cv.getContext("2d"), R=mrT3dRand(seed);
+  g.fillStyle="#1d1a16"; g.fillRect(0,0,S,S); const bh=S/rows;
+  for(let r=0;r<rows;r++){ let x=-(r%2)*48-R()*20; while(x<S){ const w=70+R()*55; g.fillStyle=cols[Math.floor(R()*cols.length)];
+      g.fillRect(x+3,r*bh+3,w-5,bh-5); g.fillStyle="rgba(255,255,255,.14)"; g.fillRect(x+3,r*bh+3,w-5,4); g.fillStyle="rgba(0,0,0,.28)"; g.fillRect(x+3,r*bh+bh-8,w-5,6);
+      for(let i=0;i<38;i++){ g.fillStyle=R()>.5?"rgba(255,255,255,.07)":"rgba(0,0,0,.18)"; g.fillRect(x+3+R()*(w-9),r*bh+3+R()*(bh-9),2+R()*3,2+R()*2); } x+=w; } }
+  return cv;
+}
+/* lastricato dipinto, per le ambientazioni senza immagine adatta: lastre irregolari, giunti e crepe */
+function mrT3dFloorCanvas(cols,seed){
+  const S=512, n=4, q=S/n, cv=document.createElement("canvas"); cv.width=cv.height=S; const g=cv.getContext("2d"), R=mrT3dRand(seed);
+  g.fillStyle="#2a2620"; g.fillRect(0,0,S,S);
+  for(let r=0;r<n;r++) for(let k=0;k<n;k++){ const x=k*q, y=r*q; g.fillStyle=cols[Math.floor(R()*cols.length)];
+    g.beginPath(); g.moveTo(x+3+R()*5,y+3+R()*5); g.lineTo(x+q-3-R()*5,y+3+R()*5); g.lineTo(x+q-3-R()*5,y+q-3-R()*5); g.lineTo(x+3+R()*5,y+q-3-R()*5); g.closePath(); g.fill();
+    for(let i=0;i<260;i++){ g.fillStyle=R()>.5?"rgba(255,255,255,.06)":"rgba(0,0,0,.12)"; g.fillRect(x+5+R()*(q-12),y+5+R()*(q-12),1+R()*4,1+R()*3); }
+    if(R()>.55){ g.strokeStyle="rgba(0,0,0,.35)"; g.lineWidth=1.5; let px=x+R()*q, py=y+6; g.beginPath(); g.moveTo(px,py); for(let i=0;i<5;i++){ px=Math.max(x+6,Math.min(x+q-6,px+(R()-.5)*40)); py+=q/7; g.lineTo(px,py); } g.stroke(); } }
+  return cv;
+}
+/* ---- costruttori di forme ---- */
+function mrT3dKit(THREE,cell,shadows){
+  const mats=new Map(), geos=new Map(), extra=[];
+  const mat=(c,o)=>{ const k=c+JSON.stringify(o||{}); let m=mats.get(k); if(!m){ m=new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.85,flatShading:true},o||{})); mats.set(k,m); } return m; };
+  const geo=(k,f)=>{ let g=geos.get(k); if(!g){ g=f(); geos.set(k,g); } return g; };
+  const add=(grp,g,m,x,y,z,ry,rx,rz)=>{ const o=new THREE.Mesh(g,m); o.position.set(x||0,y||0,z||0); if(ry) o.rotation.y=ry; if(rx) o.rotation.x=rx; if(rz) o.rotation.z=rz; o.castShadow=shadows; o.receiveShadow=true; grp.add(o); return o; };
+  const box=(g,w,h,d,c,x,y,z,ry,o)=>add(g,geo("b"+w+","+h+","+d,()=>new THREE.BoxGeometry(w,h,d)),mat(c,o),x,y,z,ry);
+  const cyl=(g,r1,r2,h,c,x,y,z,s,o)=>add(g,geo("c"+r1+","+r2+","+h+","+(s||10),()=>new THREE.CylinderGeometry(r1,r2,h,s||10)),mat(c,o),x,y,z);
+  const ico=(g,r,c,x,y,z,o,d)=>add(g,geo("i"+r+","+(d||0),()=>new THREE.IcosahedronGeometry(r,d||0)),mat(c,o),x,y,z,(x||0)*7+(z||0)*3,(y||0)*5);
+  const cone=(g,r,h,c,x,y,z,s,o)=>add(g,geo("k"+r+","+h+","+(s||6),()=>new THREE.ConeGeometry(r,h,s||6)),mat(c,o),x,y,z);
+  let glowTex=null;
+  const glow=(g,color,size,x,y,z,op)=>{ if(!glowTex){ const cv=document.createElement("canvas"); cv.width=cv.height=64; const c=cv.getContext("2d"), gr=c.createRadialGradient(32,32,2,32,32,32); gr.addColorStop(0,"rgba(255,255,255,1)"); gr.addColorStop(.35,"rgba(255,255,255,.55)"); gr.addColorStop(1,"rgba(255,255,255,0)"); c.fillStyle=gr; c.fillRect(0,0,64,64); glowTex=mrT3dCanvasTex(THREE,cv); extra.push(glowTex); }
+    const m=new THREE.SpriteMaterial({map:glowTex,color:color,transparent:true,opacity:op==null?0.9:op,depthWrite:false,blending:THREE.AdditiveBlending}); extra.push(m); const s=new THREE.Sprite(m); s.scale.set(size,size,1); s.position.set(x||0,y||0,z||0); g.add(s); return s; };
+  const dispose=()=>{ mats.forEach(m=>m.dispose()); geos.forEach(g=>g.dispose()); extra.forEach(e=>e.dispose()); };
+  return {box,cyl,ico,cone,glow,mat,add,geo,dispose};
+}
+/* modelli CC0 gia' nel progetto: id oggetto -> file, dimensioni volute in celle [larghezza, altezza massima] */
+const MR_T3D_GLB={barile_vuoto:["barrel",.62,.7],barile_pieno:["barrel",.62,.7],cassa_piccola:["crate",.6,.55],cassa_grande:["crate",1.6,1.4],tavolo_legno:["tableSmall",1.8,.6],scrivania:["tableSmall",1.7,.6],
+  sedia:["chair",.5,.75],colonna_pietra:["pillar",.7,2],porta_legno:["door",1,1.5],porta_rinforzata:["door",1,1.5],statua_piccola:["artifact",.7,1.3]};
+const MR_T3D_GLB_EXTRA=["torch","chest_common","chest_rare","skull","potA"];
+/* fa stare il modello nell'impronta (celle) senza deformarlo */
+function mrT3dFit(THREE,entry,maxW,maxH,cell){ const o=entry.template.clone(true); const b=new THREE.Box3().setFromObject(o), s=new THREE.Vector3(); b.getSize(s);
+  const k=Math.min(maxW*cell/Math.max(s.x,s.z,0.01), maxH*cell/Math.max(s.y,0.01)); o.scale.setScalar(k); const c=new THREE.Vector3(); b.getCenter(c); o.position.set(-c.x*k,-b.min.y*k,-c.z*k);
+  o.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; } }); const g=new THREE.Group(); g.add(o); return g; }
+/* un oggetto di scena: ritorna un Group centrato sulla sua impronta. glbGet(nome) -> entry o null */
+function mrT3dProp(THREE,K,cell,def,seed,theme,glbGet,anim){
+  const id=def.id, w=(def.w||1)*cell, d=(def.h||1)*cell, R=mrT3dRand(seed), g=new THREE.Group(), u=cell;
+  const WOOD="#7a5230", WOOD2="#5c3d23", IRON="#4a4d55", STONE="#8f887b", STONE2="#6e685e", GOLD="#c9a45c";
+  const glb=MR_T3D_GLB[id]; if(glb){ const e=glbGet(glb[0]); if(e){ g.add(mrT3dFit(THREE,e,glb[1],glb[2],cell)); return g; } }
+  const fire=(x,y,z,s,col)=>{ const c=col||theme.fire; const a=K.glow(g,c,u*s*1.4,x,y+u*s*.25,z,.85), b=K.glow(g,0xfff0b0,u*s*.6,x,y+u*s*.12,z,.95); anim.push({s:a,b:u*s*1.4},{s:b,b:u*s*.6}); };
+  const flat=(col,o,r)=>{ K.cyl(g,Math.min(w,d)*(r||.48),Math.min(w,d)*(r||.48),.04,col,0,.03,0,18,o); };
+  const rock=(x,z,r,col)=>{ const o=K.ico(g,r,col||STONE2,x,r*.65,z); o.scale.y=.75; };
+  const trunk=(x,z,h,r)=>K.cyl(g,r*.6,r,h,WOOD2,x,h/2,z,7);
+  const crown=(x,y,z,r,cols)=>{ [[0,0,0,1],[-.6,-.25,.25,.65],[.6,-.15,-.2,.7],[.1,.55,.1,.6],[.05,-.2,.6,.55]].forEach((q,i)=>K.ico(g,r*q[3],cols[i%cols.length],x+q[0]*r,y+q[1]*r,z+q[2]*r,null,1)); };
+  const chest=()=>{ const e=glbGet(seed%2?"chest_rare":"chest_common"); if(e){ g.add(mrT3dFit(THREE,e,.7,.6,cell)); return true; } return false; };
+  if(/^albero/.test(id)){ const big=id==="albero_grande", h=u*(big?1.5:.9); trunk(0,0,h,u*(big?.24:.13)); crown(0,h+u*(big?.35:.2),0,u*(big?.7:.4),["#3f7a38","#2f5f2c","#56933f"]); }
+  else if(id==="cespuglio"||id==="cespuglio_spinoso"){ crown(0,u*.24,0,u*.28,id==="cespuglio"?["#4b8a3c","#37682f"]:["#5b5a34","#474628"]); if(id!=="cespuglio") for(let i=0;i<9;i++) K.cone(g,u*.03,u*.18,"#c9bfa0",(R()-.5)*u*.7,u*.3+R()*u*.2,(R()-.5)*u*.7,5); }
+  else if(id==="siepe"){ for(let i=0;i<5;i++) crown(-w*.4+i*w*.2,u*.4,(R()-.5)*u*.1,u*.24,["#3c7234","#2d5828"]); }
+  else if(id==="roccia_piccola") rock(0,0,u*.28);
+  else if(id==="masso"){ rock(0,0,u*.75); rock(w*.28,d*.22,u*.3,STONE); }
+  else if(id==="massi_accumulati"){ for(let i=0;i<9;i++) rock((R()-.5)*w*.75,(R()-.5)*d*.7,u*(.25+R()*.35),R()>.5?STONE:STONE2); }
+  else if(id==="pozzo"||id==="fontana"){ K.cyl(g,w*.4,w*.42,u*.45,STONE,0,u*.225,0,18); K.cyl(g,w*.33,w*.33,.06,id==="pozzo"?"#08090c":"#3f86c8",0,u*.46,0,18,id==="pozzo"?{}:{roughness:.15,emissive:"#1d4f80"});
+    if(id==="fontana"){ K.cyl(g,u*.16,u*.22,u*.8,STONE,0,u*.6,0); K.cyl(g,u*.42,u*.2,u*.14,STONE,0,u*1.05,0,14); K.glow(g,0x8fd4ff,u*.7,0,u*1.2,0,.6); } else { [-1,1].forEach(s=>K.box(g,u*.1,u*1.1,u*.1,WOOD2,s*w*.4,u*.75,0)); K.box(g,w*.95,u*.1,u*.5,WOOD,0,u*1.32,0); } }
+  else if(/^pozza_|^ghiaccio|^sabbie|^pozzo_lava/.test(id)){ const m={pozza_acqua:["#2f6f9e",{roughness:.08,metalness:.3,emissive:"#0d2c48"}],pozza_fango:["#4d3a24",{roughness:.45}],ghiaccio:["#bfe3f4",{roughness:.05,metalness:.35}],ghiaccio_sottile:["#d6eef8",{roughness:.05,transparent:true,opacity:.75}],sabbie_mobili:["#a5895a",{roughness:1}],pozzo_lava:["#ff5a14",{emissive:"#ff3a00",emissiveIntensity:.9}]}[id]||["#2f6f9e",{}];
+    flat(m[0],m[1]); K.cyl(g,w*.2,w*.2,.045,m[0],w*.22,.032,-d*.18,14,m[1]); K.cyl(g,w*.16,w*.16,.045,m[0],-w*.25,.032,d*.2,14,m[1]); if(id==="pozzo_lava") fire(0,0,0,.9); if(id==="sabbie_mobili") for(let i=1;i<3;i++) K.cyl(g,w*.14*i,w*.14*i,.05+ -i*.002,"#8d744a",0,.036-i*.002,0,18); }
+  else if(id==="fuoco"){ for(let i=0;i<5;i++) K.cyl(g,u*.05,u*.05,u*.5,WOOD2,0,u*.07,0,6).rotation.set(0,i*1.26,Math.PI/2); for(let i=0;i<7;i++) rock(Math.cos(i*.9)*u*.3,Math.sin(i*.9)*u*.3,u*.08); fire(0,u*.1,0,.6); }
+  else if(id==="braciere"){ K.cyl(g,u*.08,u*.16,u*.6,IRON,0,u*.3,0); K.cyl(g,u*.3,u*.16,u*.22,IRON,0,u*.68,0,10); fire(0,u*.75,0,.65); }
+  else if(id==="colonna_fuoco"){ K.cyl(g,u*.36,u*.4,u*.14,STONE2,0,u*.07,0); for(let i=0;i<5;i++) fire(0,u*(.15+i*.38),0,.75-i*.07); }
+  else if(id==="torcia_muro"){ K.cyl(g,u*.04,u*.06,u*.9,WOOD2,0,u*.45,0,6); fire(0,u*.9,0,.45); }
+  else if(id==="lanterna"){ K.box(g,u*.26,u*.04,u*.26,IRON,0,u*.05,0); K.box(g,u*.2,u*.28,u*.2,"#ffd37a",0,u*.22,0,0,{emissive:"#ffaa30",emissiveIntensity:1}); K.cone(g,u*.2,u*.14,IRON,0,u*.43,0,4); K.glow(g,theme.fire,u*1.1,0,u*.25,0,.7); }
+  else if(id==="colonna_rotta"){ K.cyl(g,u*.3,u*.32,u*.8,STONE,0,u*.4,0,10); K.cyl(g,u*.38,u*.4,u*.12,STONE2,0,u*.06,0,10); K.ico(g,u*.22,STONE,u*.22,u*.85,0); rock(-u*.3,u*.28,u*.14); }
+  else if(id==="pilastro_cristallo"||/^cristallo/.test(id)){ const big=id==="cristallo_grande", col=id==="cristallo_ghiaccio"?"#a8e4ff":id==="cristallo_grande"?"#b184ff":"#8a6cff", H=u*(id==="pilastro_cristallo"?2:big?1.5:.8);
+    for(let i=0;i<5;i++){ const h=H*(i?.4+R()*.35:1), o=K.cone(g,u*(big?.22:.13),h,col,i?(R()-.5)*w*.6:0,h/2,i?(R()-.5)*d*.6:0,6,{emissive:col,emissiveIntensity:.45,roughness:.1,transparent:true,opacity:.92}); if(i) o.rotation.z=(R()-.5)*.5; } K.glow(g,new THREE.Color(col).getHex(),w*1.3,0,H*.55,0,.45); }
+  else if(id==="sfera_magica"){ K.cyl(g,u*.18,u*.28,u*.4,STONE2,0,u*.2,0); K.ico(g,u*.24,"#6fc8ff",0,u*.68,0,{emissive:"#2a7bff",emissiveIntensity:.9,flatShading:false},3); K.glow(g,0x4aa8ff,u*1.4,0,u*.68,0,.75); }
+  else if(id==="runa_terra"){ flat("#2a2036"); const o=K.cyl(g,u*.3,u*.3,.06,"#b48cff",0,.045,0,6,{emissive:"#7b45ff",emissiveIntensity:1}); o.rotation.y=.5; K.cyl(g,u*.2,u*.2,.07,"#2a2036",0,.05,0,6); K.glow(g,0x8a55ff,u*1.2,0,.2,0,.6); }
+  else if(id==="fungo_gigante"){ [[0,0,1],[u*.25,u*.2,.55],[-u*.24,u*.12,.4]].forEach((q,i)=>{ K.cyl(g,u*.08*q[2],u*.13*q[2],u*.9*q[2],"#d9d0bd",q[0],u*.45*q[2],q[1]); const c=K.ico(g,u*.38*q[2],i?"#8f5fb0":"#b0486a",q[0],u*.92*q[2],q[1],{emissive:"#3a1440"},1); c.scale.y=.55; }); }
+  else if(id==="cactus"){ K.cyl(g,u*.13,u*.15,u*1.1,"#4f8a4a",0,u*.55,0,8); [[-1,.5],[1,.7]].forEach(q=>{ K.box(g,u*.22,u*.1,u*.1,"#4f8a4a",q[0]*u*.2,u*q[1],0); K.cyl(g,u*.07,u*.07,u*.34,"#4f8a4a",q[0]*u*.3,u*(q[1]+.15),0,8); }); }
+  else if(id==="stalagmite"){ K.cone(g,u*.24,u*1,STONE2,0,u*.5,0,7); K.cone(g,u*.13,u*.55,STONE,u*.22,u*.27,u*.15,7); }
+  else if(id==="stalattite"||id==="ghiacciolo"){ const ice=id==="ghiacciolo", col=ice?"#bfe8ff":STONE2; for(let i=0;i<4;i++){ const h=u*(.5+R()*.7), o=K.cone(g,u*.11,h,col,(R()-.5)*u*.55,u*2.2-h/2,(R()-.5)*u*.55,6,ice?{transparent:true,opacity:.85,roughness:.05,emissive:"#3a7fae"}:{}); o.rotation.x=Math.PI; } K.cyl(g,u*.34,u*.34,.03,"#000000",0,.025,0,14,{transparent:true,opacity:.35}); }
+  else if(id==="radici_intricate"){ for(let i=0;i<12;i++) K.cyl(g,u*.03,u*.07,u*(.6+R()*.7),WOOD2,(R()-.5)*w*.7,u*.08+R()*u*.1,(R()-.5)*d*.7,5).rotation.set(Math.PI/2-(R()-.5)*.5,0,R()*3.1); }
+  else if(id==="ragnatela"){ const cv=document.createElement("canvas"); cv.width=cv.height=128; const c=cv.getContext("2d"); c.strokeStyle="rgba(240,240,250,.75)"; c.lineWidth=1.4; for(let i=0;i<10;i++){ c.beginPath(); c.moveTo(64,64); c.lineTo(64+Math.cos(i*.628)*63,64+Math.sin(i*.628)*63); c.stroke(); } for(let r=12;r<62;r+=11){ c.beginPath(); for(let i=0;i<=10;i++){ const x=64+Math.cos(i*.628)*r,y=64+Math.sin(i*.628)*r; i?c.lineTo(x,y):c.moveTo(x,y); } c.stroke(); }
+    const t=mrT3dCanvasTex(THREE,cv), m=new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide,depthWrite:false}), pg=new THREE.PlaneGeometry(w*.95,d*.95), p=new THREE.Mesh(pg,m); p.rotation.x=-Math.PI/2+.25; p.position.y=u*.35; g.add(p); g.userData.own=[t,m,pg]; }
+  else if(/^muro|^barricata/.test(id)){ const spk=id==="barricata_spuntoni";
+    if(id==="muro_pietra"||id==="muro_basso"){ const rows=id==="muro_basso"?2:5; for(let r=0;r<rows;r++) for(let i=0;i<4;i++) K.box(g,w*.235,u*.24,u*.34,(r+i)%2?STONE:STONE2,-w*.375+i*w*.25+(r%2?u*.05:0),u*.13+r*u*.25,0); }
+    else { const h=id==="muro_legno"?u*1.2:u*.5; for(let i=0;i<7;i++){ K.box(g,w*.13,h*(.85+R()*.3),u*.14,i%2?WOOD:WOOD2,-w*.42+i*w*.14,h*.5,0); if(spk) K.cone(g,u*.07,u*.5,"#c8b48a",-w*.42+i*w*.14,u*.45,u*.22,5).rotation.x=Math.PI/3; } [.28,.75].forEach(q=>K.box(g,w*.98,u*.09,u*.18,IRON,0,h*q,0)); } }
+  else if(id==="torre_guardia"){ [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(q=>K.box(g,u*.16,u*2.1,u*.16,WOOD2,q[0]*w*.32,u*1.05,q[1]*d*.32)); K.box(g,w*.82,u*.14,d*.82,WOOD,0,u*1.9,0); [[0,-1],[0,1],[-1,0],[1,0]].forEach(q=>K.box(g,q[0]?u*.08:w*.8,u*.32,q[0]?d*.8:u*.08,WOOD,q[0]*w*.4,u*2.13,q[1]*d*.4)); K.cone(g,w*.62,u*.7,"#7a2f25",0,u*2.95,0,4).rotation.y=Math.PI/4; }
+  else if(id==="porta_ferro"||id==="cancello_ferro"){ const W=w*.92, H=u*(id==="porta_ferro"?1.4:1.5); [-1,1].forEach(s=>K.box(g,u*.16,H+u*.15,u*.24,STONE,s*W*.5,(H+u*.15)/2,0)); K.box(g,W+u*.16,u*.18,u*.24,STONE,0,H+u*.14,0);
+    if(id==="porta_ferro"){ K.box(g,W-u*.14,H,u*.1,IRON,0,H/2,0,0,{metalness:.7,roughness:.4}); for(let i=0;i<3;i++) K.box(g,W-u*.14,u*.07,u*.13,"#33353b",0,H*(.2+i*.3),0); } else { const n=id==="cancello_ferro"&&def.w>1?9:6; for(let i=0;i<n;i++) K.cyl(g,u*.035,u*.035,H,IRON,-W*.42+i*W*.84/(n-1),H/2,0,6,{metalness:.8,roughness:.35}); K.box(g,W,u*.07,u*.07,IRON,0,H*.55,0); } }
+  else if(id==="altare"||id==="altare_sacrificale"){ K.box(g,w*.8,u*.16,d*.8,STONE2,0,u*.08,0); K.box(g,w*.55,u*.5,d*.55,STONE,0,u*.4,0); K.box(g,w*.72,u*.14,d*.66,STONE2,0,u*.72,0);
+    if(id==="altare"){ K.ico(g,u*.15,GOLD,0,u*.98,0,{metalness:.8,roughness:.25,emissive:"#5a4310"}); [-1,1].forEach(s=>{ K.cyl(g,u*.04,u*.04,u*.28,"#e8dcc0",s*w*.28,u*.93,0,6); fire(s*w*.28,u*1.07,0,.18); }); } else { K.box(g,w*.4,.03,d*.3,"#5a0f0c",0,u*.8,0); const e=glbGet("skull"); if(e){ const s=mrT3dFit(THREE,e,.3,.3,cell); s.position.set(w*.22,u*.79,0); g.add(s); } } }
+  else if(id==="sarcofago"){ K.box(g,w*.9,u*.34,d*.62,STONE,0,u*.17,0); K.box(g,w*.94,u*.12,d*.68,STONE2,0,u*.42,0,.06); K.box(g,w*.5,u*.08,d*.12,GOLD,0,u*.52,0,.06,{metalness:.6}); K.ico(g,u*.14,STONE,-w*.3,u*.55,0); }
+  else if(id==="tomba"){ K.box(g,w*.85,u*.14,d*.6,"#4a3d2c",0,u*.07,0); K.box(g,u*.16,u*.72,d*.6,STONE,-w*.4,u*.36,0); K.cyl(g,d*.3,d*.3,u*.16,STONE,-w*.4,u*.72,0,14).rotation.z=Math.PI/2; }
+  else if(id==="armadio"||id==="libreria"){ const H=u*1.5; K.box(g,w*.88,H,u*.36,WOOD2,0,H/2,0); if(id==="armadio"){ [-1,1].forEach(s=>{ K.box(g,w*.4,H*.88,u*.04,WOOD,s*w*.215,H/2,u*.2); K.ico(g,u*.04,GOLD,s*u*.07,H/2,u*.24); }); } else { const cols=["#7b2f2a","#2f4f7b","#3f6b3a","#8a6a2a","#5a3a6b"]; for(let r=0;r<3;r++){ K.box(g,w*.8,u*.05,u*.4,WOOD,0,H*(.1+r*.31),u*.03); for(let i=0;i<10;i++) K.box(g,w*.066,H*(.17+R()*.06),u*.18,cols[Math.floor(R()*5)],-w*.36+i*w*.08,H*(.22+r*.31),u*.17); } } }
+  else if(id==="letto"){ K.box(g,w*.9,u*.22,d*.72,WOOD2,0,u*.16,0); K.box(g,w*.82,u*.14,d*.66,"#d9cfba",0,u*.33,0); K.box(g,w*.52,u*.16,d*.68,"#7b2f2a",w*.15,u*.35,0); K.box(g,w*.18,u*.1,d*.5,"#efe6d2",-w*.3,u*.43,0); K.box(g,u*.1,u*.7,d*.76,WOOD,-w*.47,u*.35,0); }
+  else if(id==="panca"||id==="tavolo_pietra"){ const st=id==="tavolo_pietra", H=u*(st?.46:.24); K.box(g,w*.9,u*.1,d*(st?.72:.36),st?STONE:WOOD,0,H,0); [-1,1].forEach(s=>K.box(g,u*.16,H,d*(st?.5:.3),st?STONE2:WOOD2,s*w*.34,H/2,0)); }
+  else if(id==="barile_esplosivo"){ K.cyl(g,u*.27,u*.27,u*.62,"#8a2f22",0,u*.31,0,14); [.12,.5].forEach(q=>K.cyl(g,u*.29,u*.29,u*.06,IRON,0,u*q,0,14)); K.cyl(g,u*.015,u*.015,u*.22,"#222",u*.06,u*.72,0,5); K.glow(g,0xffb030,u*.35,u*.06,u*.84,0); }
+  else if(id==="cassa_metallo"){ K.box(g,u*.66,u*.5,u*.5,IRON,0,u*.25,0,0,{metalness:.7,roughness:.4}); [-1,1].forEach(s=>K.box(g,u*.07,u*.54,u*.54,"#2c2e33",s*u*.22,u*.26,0)); K.box(g,u*.1,u*.12,u*.04,GOLD,0,u*.28,u*.27); }
+  else if(/^statua/.test(id)){ const big=def.w>1, s=big?1.7:1, col="#a7a196"; K.box(g,w*.55,u*.3,d*.55,STONE2,0,u*.15,0); K.cyl(g,u*.1*s,u*.24*s,u*.7*s,col,0,u*.3+u*.35*s,0,8); K.ico(g,u*.14*s,col,0,u*.3+u*.82*s,0,null,1); [-1,1].forEach(q=>K.box(g,u*.09*s,u*.42*s,u*.09*s,col,q*u*.2*s,u*.3+u*.45*s,0).rotation.z=q*.35);
+    if(id==="statua_guardiano"){ K.cyl(g,u*.025*s,u*.025*s,u*1.3*s,IRON,u*.36*s,u*.3+u*.65*s,0,6); K.cone(g,u*.08*s,u*.22*s,"#cfd4da",u*.36*s,u*.3+u*1.4*s,0,4); } }
+  else if(/^specchio/.test(id)){ const arc=id==="specchio_arcano"; K.box(g,u*.14,u*1.4,d*.62,arc?"#3a2a55":GOLD,0,u*.75,0,0,{metalness:.6,roughness:.3}); K.box(g,u*.16,u*1.18,d*.48,arc?"#6a4cff":"#b9d4e4",u*.01,u*.75,0,0,arc?{emissive:"#4a22d0",emissiveIntensity:.9}:{metalness:.9,roughness:.05}); K.box(g,u*.4,u*.1,d*.7,WOOD2,0,u*.05,0); if(arc) K.glow(g,0x7a55ff,u*1.6,0,u*.8,0,.5); }
+  else if(/^gabbia/.test(id)){ const H=u*(def.w>1?1.4:1), s=w*.4; K.box(g,s*2,u*.08,s*2,IRON,0,u*.04,0); K.box(g,s*2,u*.08,s*2,IRON,0,H,0); const n=def.w>1?6:4; for(let i=0;i<=n;i++){ const p=-s+i*2*s/n; [[p,-s],[p,s],[-s,p],[s,p]].forEach(q=>K.cyl(g,u*.022,u*.022,H,IRON,q[0],H/2,q[1],5,{metalness:.7})); } if(R()>.4){ const e=glbGet("skull"); if(e) g.add(mrT3dFit(THREE,e,.35,.3,cell)); } }
+  else if(/^carro/.test(id)){ const war=id==="carro_bellico"; K.box(g,w*.72,u*.14,d*.6,WOOD,0,u*.48,0); [-1,1].forEach(s=>{ K.box(g,w*.72,u*(war?.5:.24),u*.08,WOOD2,0,u*(war?.78:.65),s*d*.3); [-1,1].forEach(q=>{ K.cyl(g,u*.32,u*.32,u*.1,WOOD2,q*w*.24,u*.32,s*d*.36,12).rotation.x=Math.PI/2; K.cyl(g,u*.08,u*.08,u*.14,IRON,q*w*.24,u*.32,s*d*.36,8).rotation.x=Math.PI/2; }); }); K.box(g,w*.26,u*.08,u*.09,WOOD2,w*.46,u*.45,0); if(war){ K.box(g,u*.1,u*.6,d*.6,IRON,w*.36,u*.75,0); for(let i=0;i<3;i++) K.cone(g,u*.08,u*.3,"#cfd4da",w*.43,u*.75,-d*.2+i*d*.2,5).rotation.z=-Math.PI/2; } }
+  else if(id==="scala_legno"){ [-1,1].forEach(s=>K.box(g,u*.07,u*2.1,u*.07,WOOD,s*u*.22,u*1,0).rotation.x=-.28); for(let i=0;i<7;i++) K.box(g,u*.46,u*.05,u*.05,WOOD2,0,u*(.18+i*.27),u*(.26-i*.075)); }
+  else if(/^ponte/.test(id)){ const st=id==="ponte_pietra"; for(let i=0;i<10;i++) K.box(g,w*.092,u*.1,d*.86,st?(i%2?STONE:STONE2):(i%2?WOOD:WOOD2),-w*.45+i*w*.1,u*.09,0); [-1,1].forEach(s=>{ K.box(g,w*.98,u*(st?.24:.07),u*.09,st?STONE2:WOOD2,0,u*(st?.26:.5),s*d*.43); if(!st) for(let i=0;i<5;i++) K.box(g,u*.07,u*.46,u*.07,WOOD2,-w*.46+i*w*.23,u*.27,s*d*.43); }); }
+  else if(id==="botola"){ K.box(g,u*.78,u*.06,u*.78,WOOD,0,u*.04,0); [-1,1].forEach(s=>K.box(g,u*.8,u*.07,u*.07,IRON,0,u*.045,s*u*.26)); K.cyl(g,u*.07,u*.07,u*.08,IRON,u*.22,u*.08,0,8); }
+  else if(id==="trappola_pressione"){ K.box(g,u*.82,u*.05,u*.82,STONE2,0,u*.025,0); K.box(g,u*.62,u*.07,u*.62,STONE,0,u*.045,0); }
+  else if(id==="trappola_lame"){ K.box(g,u*.82,u*.04,u*.82,"#3a3a40",0,u*.02,0); for(let i=0;i<3;i++) K.box(g,u*.66,u*.22,u*.03,"#cfd4da",0,u*.14,-u*.24+i*u*.24,0,{metalness:.9,roughness:.2}); }
+  else if(id==="trappola_dardi"){ K.box(g,u*.5,u*.9,u*.34,STONE2,0,u*.45,0); for(let i=0;i<3;i++){ K.cyl(g,u*.07,u*.07,u*.05,"#0c0b0a",0,u*(.25+i*.24),u*.18,8).rotation.x=Math.PI/2; K.cone(g,u*.025,u*.18,"#cfd4da",0,u*(.25+i*.24),u*.28,5).rotation.x=Math.PI/2; } }
+  else if(id==="trappola_fiamme"){ K.box(g,u*.7,u*.08,u*.7,IRON,0,u*.04,0); for(let i=-1;i<=1;i++) K.box(g,u*.58,u*.09,u*.05,"#17181b",0,u*.045,i*u*.18); fire(0,u*.08,0,.7); }
+  else if(id==="trappola_pendolo"){ [-1,1].forEach(s=>K.box(g,u*.1,u*2,u*.1,WOOD2,s*u*.42,u,0)); K.box(g,u*.96,u*.1,u*.12,WOOD,0,u*2,0); K.cyl(g,u*.025,u*.025,u*1.2,IRON,0,u*1.4,0,6); K.cyl(g,u*.34,u*.34,u*.05,"#cfd4da",0,u*.7,0,18,{metalness:.9,roughness:.2}).rotation.x=Math.PI/2; }
+  else if(/^fossa/.test(id)){ K.box(g,w*.86,.03,d*.86,"#020202",0,.02,0); [[0,-1],[0,1],[-1,0],[1,0]].forEach(q=>K.box(g,q[0]?u*.12:w*.96,u*.1,q[0]?d*.96:u*.12,STONE2,q[0]*w*.45,u*.05,q[1]*d*.45)); if(id==="fossa_spuntoni") for(let i=0;i<5;i++) for(let j=0;j<5;j++) K.cone(g,u*.07,u*.34,"#b9bec6",-w*.3+i*w*.15,u*.18,-d*.3+j*d*.15,5,{metalness:.7}); }
+  else if(id==="catena"){ for(let i=0;i<11;i++){ const o=K.add(g,K.geo("torus",()=>new THREE.TorusGeometry(u*.09,u*.025,5,10)),K.mat(IRON,{metalness:.8}),-w*.42+i*w*.084,u*.06,Math.sin(i)*u*.05); o.rotation.x=i%2?0:Math.PI/2; } }
+  else if(id==="gancio_soffitto"){ for(let i=0;i<7;i++){ const o=K.add(g,K.geo("torus",()=>new THREE.TorusGeometry(u*.09,u*.025,5,10)),K.mat(IRON,{metalness:.8}),0,u*(2.2-i*.15),0); o.rotation.y=i%2?Math.PI/2:0; } K.add(g,K.geo("hook",()=>new THREE.TorusGeometry(u*.14,u*.035,6,12,4.4)),K.mat(IRON,{metalness:.8}),0,u*1.05,0).rotation.z=2.6; }
+  else if(!chest()) K.box(g,w*.6,u*.4,d*.6,WOOD,0,u*.2,0);
+  return g;
+}
+/* ---- miniatura: illustrazione in un cartiglio ad arco con cornice, sempre rivolta verso chi guarda ---- */
+function mrT3dStandee(THREE,url,color,dispose,onFail){
+  const W=256,H=320, cv=document.createElement("canvas"); cv.width=W; cv.height=H; const g=cv.getContext("2d");
+  const shape=(p)=>{ g.beginPath(); g.moveTo(p,H-p); g.lineTo(p,W/2); g.arc(W/2,W/2,W/2-p,Math.PI,0); g.lineTo(W-p,H-p); g.closePath(); };
+  const paint=(img)=>{ g.clearRect(0,0,W,H); shape(4); g.fillStyle="#1a140d"; g.fill(); g.save(); shape(14); g.clip();
+    if(img){ const s=Math.max(W/img.width,H/img.height); g.drawImage(img,(W-img.width*s)/2,(H-img.height*s)/2,img.width*s,img.height*s); } else { g.fillStyle=color; g.fillRect(0,0,W,H); }
+    g.restore(); shape(9); g.strokeStyle="#d9b76a"; g.lineWidth=9; g.stroke(); shape(16); g.strokeStyle=color; g.lineWidth=6; g.stroke(); };
+  paint(null); const tex=mrT3dCanvasTex(THREE,cv); const m=new THREE.SpriteMaterial({map:tex,transparent:true}); dispose.push(tex,m);
+  const img=new Image(); img.crossOrigin="anonymous"; img.onload=()=>{ paint(img); tex.needsUpdate=true; }; img.onerror=()=>{ if(onFail) onFail(); }; img.src=url;
+  const sp=new THREE.Sprite(m); sp.center.set(0.5,0); return sp;
+}
+/* illustrazione per una pedina: mostro del bestiario (anche "Goblin 2") o personaggio salvato con lo stesso nome */
+function mrT3dArt(t){
+  const raw=String(t.label||t.name||"").trim(), base=raw.replace(/\s*(#?\d+|[A-H])$/,"").trim();
+  try{ const m=monsterSplashUrl(raw)||monsterSplashUrl(base); if(m) return m; }catch(_){}
+  try{ const p=(STATE.characters||[]).find(x=>x&&x.name&&x.name.trim().toLowerCase()===raw.toLowerCase()); if(p) return speciesClassArtUrl(p.species||p.race,p.class||p.cls,p.gender)||null; }catch(_){}
+  /* pedina chiamata come una classe ("Maga", "Ladro 2"): ritratto di quella classe */
+  try{ const k=base.toLowerCase(), C={guerriero:["Guerriero","M"],guerriera:["Guerriero","F"],mago:["Mago","M"],maga:["Mago","F"],ladro:["Ladro","M"],ladra:["Ladro","F"],chierico:["Chierico","M"],chierica:["Chierico","F"],ranger:["Ranger","M"],barbaro:["Barbaro","M"],barbara:["Barbaro","F"]}[k]; if(C) return speciesClassArtUrl("Umano",C[0],C[1])||null; }catch(_){}
+  return null;
+}
+/* annulla: istantanea di oggetti e muri prima di ogni modifica (solo in memoria, per mappa aperta) */
+const MR_T3D_UNDO=new WeakMap();
+function mrT3dSnap(map,props){ const st=MR_T3D_UNDO.get(map)||[]; st.push({p:JSON.stringify(props),l:JSON.stringify(map.layout)}); if(st.length>30) st.shift(); MR_T3D_UNDO.set(map,st); }
+/* celle libere raggiungibili, per non chiudere mai un passaggio */
+function mrT3dReach(map,blocked){
+  const free=(r,k)=>r>=0&&k>=0&&r<map.rows&&k<map.cols&&map.layout[r]&&map.layout[r][k]!==1&&!blocked.has(r+"_"+k);
+  const seen=new Set(); let parts=0;
+  for(let r=0;r<map.rows;r++) for(let k=0;k<map.cols;k++){ if(!free(r,k)||seen.has(r+"_"+k)) continue; parts++; const q=[[r,k]]; seen.add(r+"_"+k);
+    while(q.length){ const c=q.pop(); [[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>{ const y=c[0]+d[0],x=c[1]+d[1],key=y+"_"+x; if(free(y,x)&&!seen.has(key)){ seen.add(key); q.push([y,x]); } }); } }
+  return parts;
+}
+/* arredo automatico: oggetti coerenti con l'ambientazione lungo le pareti, senza chiudere passaggi ne' coprire pedine */
+const MR_T3D_ARREDO={cripta:["sarcofago","tomba","colonna_pietra","colonna_rotta","braciere","statua_piccola","ragnatela","roccia_piccola","altare"],pietra:["colonna_pietra","tavolo_legno","sedia","barile_pieno","cassa_piccola","libreria","braciere","armadio","panca"],
+  fogna:["barile_vuoto","cassa_piccola","pozza_acqua","pozza_fango","roccia_piccola","fungo_gigante","catena","ragnatela"],bosco:["albero_grande","albero_piccolo","albero_piccolo","cespuglio","cespuglio","roccia_piccola","masso","radici_intricate","fungo_gigante"],
+  lava:["pozzo_lava","roccia_piccola","masso","stalagmite","braciere","colonna_rotta","cassa_metallo","gabbia_piccola"],gelo:["cristallo_ghiaccio","stalagmite","ghiaccio","roccia_piccola","colonna_rotta","statua_piccola"]};
+function mrT3dArreda(map,props,tokens,theme){
+  const rnd=mrT3dRand((Date.now()&0xffffff)^mrT3dHash(map.id||"m")), list=MR_T3D_ARREDO[theme]||MR_T3D_ARREDO.cripta;
+  const wall=(r,k)=>r<0||k<0||r>=map.rows||k>=map.cols||(map.layout[r]&&map.layout[r][k]===1);
+  const busy=new Set(); tokens.forEach(t=>{ for(let dr=-1;dr<=1;dr++) for(let dk=-1;dk<=1;dk++) busy.add((t.row+dr)+"_"+(t.col+dk)); });
+  props.forEach(o=>{ const d=mrPropDef(o.pid); if(!d) return; for(let r=o.row-1;r<=o.row+(d.h||1);r++) for(let k=o.col-1;k<=o.col+(d.w||1);k++) busy.add(r+"_"+k); });
+  const spots=[]; for(let r=0;r<map.rows;r++) for(let k=0;k<map.cols;k++) if(!wall(r,k)&&(wall(r-1,k)||wall(r+1,k)||wall(r,k-1)||wall(r,k+1)||theme==="bosco")) spots.push([rnd(),r,k]);
+  spots.sort((a,b)=>a[0]-b[0]);
+  const blocked=new Set(); const fill=(set,o,d)=>{ for(let y=o.row;y<o.row+(d.h||1);y++) for(let x=o.col;x<o.col+(d.w||1);x++) set.add(y+"_"+x); };
+  props.forEach(o=>{ const d=mrPropDef(o.pid); if(d&&d.blocca_mov) fill(blocked,o,d); });
+  const parts=mrT3dReach(map,blocked);
+  /* davanti a un varco largo una cella non si mette niente che blocchi */
+  const gap=(r,k)=>!wall(r,k)&&((wall(r-1,k)&&wall(r+1,k))||(wall(r,k-1)&&wall(r,k+1))); const target=Math.max(4,Math.min(34,Math.round(spots.length*0.2))); let n=0;
+  for(const s of spots){ if(n>=target) break; const r=s[1], k=s[2], d=mrPropDef(list[Math.floor(rnd()*list.length)]); if(!d) continue; const w=d.w||1,h=d.h||1; let ok=true;
+    for(let y=r;y<r+h&&ok;y++) for(let x=k;x<k+w;x++){ if(wall(y,x)||busy.has(y+"_"+x)){ ok=false; break; } }
+    if(ok&&d.blocca_mov){
+      for(let y=r;y<r+h&&ok;y++) for(let x=k;x<k+w;x++){ if(gap(y,x)||gap(y-1,x)||gap(y+1,x)||gap(y,x-1)||gap(y,x+1)){ ok=false; break; } }
+      if(ok){ const test=new Set(blocked); fill(test,{row:r,col:k},d); if(mrT3dReach(map,test)>parts) ok=false; else fill(blocked,{row:r,col:k},d); } }
+    if(!ok) continue; props.push({id:"a"+Date.now().toString(36)+n+Math.floor(rnd()*999),pid:d.id,col:k,row:r,hp:d.pf||null,auto:1});
+    for(let y=r-1;y<=r+h;y++) for(let x=k-1;x<=k+w;x++) busy.add(y+"_"+x); n++; }
+  return n;
+}
 async function openTable3DView(c,map,tokens,opts){
   // FIX PREVENTIVO (stessa causa di crash trovata e corretta in render3DRoom qui sopra): questa
   // vista usa la STESSA variabile condivisa DUNGEON3D_STATE per il proprio cleanup, e può essere
@@ -24297,7 +24482,9 @@ async function openTable3DView(c,map,tokens,opts){
       ...[...monsterKeys].map(k=>dungeon3dLoadAsset(k,true)),
       ...[...objectKeys].map(k=>dungeon3dLoadAsset(k,false))
     ]);
+    await Promise.all([...new Set([...Object.values(MR_T3D_GLB).map(x=>x[0]),...MR_T3D_GLB_EXTRA])].map(k=>dungeon3dLoadAsset(k,false).catch(()=>null)));
   }catch(e){ status.textContent="Alcune miniature non si sono scaricate (serve internet la prima volta): "+e.message; return; }
+  if(DUNGEON3D_STATE){ DUNGEON3D_STATE.stop(); DUNGEON3D_STATE=null; }
   status.textContent=(canEdit?"Trascina per ruotare, pizzica per lo zoom, trascina una pedina per spostarla.":"Trascina per ruotare, pizzica per lo zoom.")
     +(isDm&&canEdit?" Per i muri usa i pulsanti in alto.":"");
   const w=canvasWrap.clientWidth||800, hgt=canvasWrap.clientHeight||500;
@@ -24315,29 +24502,34 @@ async function openTable3DView(c,map,tokens,opts){
   // ri-verificato sotto in questa stessa sessione con le ombre attive.
   renderer.shadowMap.enabled=table3dTier.shadows; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   canvasWrap.appendChild(renderer.domElement);
-  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x070504);
-  scene.add(new THREE.AmbientLight(0x9a8a76,2.3));
-  scene.add(new THREE.HemisphereLight(0xd8ccb8,0x2a1e12,1.4));
-  const dir=new THREE.DirectionalLight(0xfff2d9,2.0); dir.position.set(20,30,10); scene.add(dir);
+  const temaId=mrT3dThemeId(map), tema=MR_T3D_TEMI[temaId];
+  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.2;
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(tema.bg);
+  scene.add(new THREE.AmbientLight(tema.amb,1.25));
+  scene.add(new THREE.HemisphereLight(0xd8ccb8,0x2a1e12,0.9));
+  const dir=new THREE.DirectionalLight(tema.sun,1.9); scene.add(dir);
   const cell=TABLE3D_CELL, mapW=map.cols*cell, mapD=map.rows*cell;
   const dirTarget=new THREE.Object3D(); dirTarget.position.set(mapW/2,0,mapD/2); scene.add(dirTarget); dir.target=dirTarget;
+  const shadowSize=Math.max(mapW,mapD); dir.position.set(mapW/2+shadowSize*0.45,shadowSize*0.85,mapD/2+shadowSize*0.25);
   dir.castShadow=table3dTier.shadows;
   dir.shadow.mapSize.set(table3dTier.shadowMapSize||512,table3dTier.shadowMapSize||512);
   const shadowHalf=Math.max(mapW,mapD)/2+2;
   dir.shadow.camera.left=-shadowHalf; dir.shadow.camera.right=shadowHalf;
   dir.shadow.camera.top=shadowHalf; dir.shadow.camera.bottom=-shadowHalf;
-  dir.shadow.camera.near=1; dir.shadow.camera.far=60;
+  dir.shadow.camera.near=1; dir.shadow.camera.far=shadowSize*2.5+20; dir.shadow.bias=-0.0006;
   dir.shadow.camera.updateProjectionMatrix();
   const toDispose=[];
   // pavimento: un unico piano (non una piastrella per cella, inutile a questa scala)
   const floorGeo=new THREE.PlaneGeometry(mapW,mapD);
   const floorMat=new THREE.MeshStandardMaterial({color:0x5c4e3c,roughness:0.95});
+  { const bases=["https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/vtt/","https://cdn.jsdelivr.net/gh/CarmineAbbagnale/rollone-desktop@main/assets/vtt/"];
+    const load=(i)=>new THREE.TextureLoader().load(bases[i]+"floor_"+tema.floor+".jpg",(t)=>{ t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(map.cols/4,map.rows/4); if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; floorMat.map=t; floorMat.color.setHex(tema.tint); floorMat.needsUpdate=true; },undefined,()=>{ if(i+1<bases.length) load(i+1); }); if(tema.paint){ const t=mrT3dCanvasTex(THREE,mrT3dFloorCanvas(tema.paint,mrT3dHash(temaId))); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(map.cols/4,map.rows/4); floorMat.map=t; floorMat.color.setHex(0xb8b8b8); } else load(0); }
   const floor=new THREE.Mesh(floorGeo,floorMat); floor.rotation.x=-Math.PI/2; floor.position.set(mapW/2,0,mapD/2);
   floor.receiveShadow=true;
   scene.add(floor); toDispose.push(floor);
   { const pts=[]; for(let c=0;c<=map.cols;c++) pts.push(c*cell,0.015,0, c*cell,0.015,mapD); for(let r=0;r<=map.rows;r++) pts.push(0,0.015,r*cell, mapW,0.015,r*cell);
     const gg=new THREE.BufferGeometry(); gg.setAttribute("position",new THREE.Float32BufferAttribute(pts,3));
-    const grid=new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:0x1c150d,transparent:true,opacity:0.7})); scene.add(grid); toDispose.push(grid); }
+    floorMat.userData.grid=1; const grid=new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:0x000000,transparent:true,opacity:0.38})); scene.add(grid); toDispose.push(grid); }
   // muri: un blocco per ogni cella "1" del layout, su InstancedMesh (anche con migliaia di celle
   // l'istanziazione GPU resta leggera, a differenza di migliaia di mesh separate). L'editor di
   // cancellazione (v1.79.0) deve poter "spegnere" una singola istanza quando l'utente cancella un
@@ -24349,9 +24541,13 @@ async function openTable3DView(c,map,tokens,opts){
   for(let r=0;r<map.rows;r++) for(let cIdx=0;cIdx<map.cols;cIdx++){ if(map.layout[r]&&map.layout[r][cIdx]===1) wallCount++; }
   let originalWallMesh=null; const originalWallIndex=new Map();
   const zeroScaleM4=new THREE.Matrix4().makeScale(0,0,0);
+  /* muratura: fianchi a corsi, sommita' a lastre; una sola coppia di materiali per tutta la mappa */
+  const wallTex=mrT3dCanvasTex(THREE,mrT3dStoneCanvas(tema.wall,11,4)), capTex=mrT3dCanvasTex(THREE,mrT3dStoneCanvas([tema.cap,tema.wall[2]],29,2));
+  const wallSide=new THREE.MeshStandardMaterial({map:wallTex,roughness:0.9}), wallTop=new THREE.MeshStandardMaterial({map:capTex,roughness:0.85});
+  const wallMats=[wallSide,wallSide,wallTop,wallSide,wallSide,wallSide];
   if(wallCount){
-    const wallGeo=new THREE.BoxGeometry(cell*0.98,TABLE3D_WALL_H,cell*0.98);
-    const wallMat=new THREE.MeshStandardMaterial({color:0x8d8271,roughness:0.85});
+    const wallGeo=new THREE.BoxGeometry(cell,TABLE3D_WALL_H,cell);
+    const wallMat=wallMats;
     const wallMesh=new THREE.InstancedMesh(wallGeo,wallMat,wallCount);
     wallMesh.castShadow=true; wallMesh.receiveShadow=true;
     const m4=new THREE.Matrix4(); let i=0;
@@ -24426,29 +24622,18 @@ async function openTable3DView(c,map,tokens,opts){
     // nessun calcolo manuale di rotazione ad ogni frame). Un mostro senza illustrazione ricade
     // SEMPRE sul ramo sotto, invariato: nessuna pedina resta mai senza miniatura in attesa della
     // propria arte.
-    const splashUrl=isMonster?monsterSplashUrl(t.label):null;
+    const splashUrl=isObject?null:mrT3dArt(t);
     let obj=null;
     if(splashUrl){
-      const baseMat=new THREE.MeshStandardMaterial({color:new THREE.Color(t.color||"#7a2b2b"),transparent:isHiddenToDm,opacity:isHiddenToDm?0.45:1});
-      const base=new THREE.Mesh(diskGeo,baseMat); base.position.set(x,0.06,z);
-      const ringGeo=new THREE.RingGeometry(cell*0.3,cell*0.37,24);
-      const ringMat=new THREE.MeshBasicMaterial({color:0xe0a83c,side:THREE.DoubleSide,transparent:true,opacity:isHiddenToDm?0.3:0.85});
-      const ring=new THREE.Mesh(ringGeo,ringMat); ring.rotation.x=-Math.PI/2; ring.position.set(x,0.07,z);
-      if(tScale!==1){ base.scale.set(tScale,1,tScale); ring.scale.set(tScale,1,tScale); }
-      scene.add(base); scene.add(ring); toDispose.push(base,ring);
-      let tex=MONSTER_SPLASH_TEX_CACHE[splashUrl];
-      if(!tex){
-        tex=new THREE.TextureLoader().load(splashUrl);
-        if(THREE.SRGBColorSpace) tex.colorSpace=THREE.SRGBColorSpace; else tex.encoding=THREE.sRGBEncoding;
-        MONSTER_SPLASH_TEX_CACHE[splashUrl]=tex;
-      }
-      const spriteH=cell*1.5*tScale, spriteW=spriteH; // illustrazioni quadrate, stesso formato 180x180 del mini-gioco
-      const spriteMat=new THREE.SpriteMaterial({map:tex,transparent:true,opacity:isHiddenToDm?0.5:1});
-      const sprite=new THREE.Sprite(spriteMat);
-      sprite.scale.set(spriteW,spriteH,1);
-      sprite.position.set(x,spriteH/2,z);
-      scene.add(sprite); toDispose.push(sprite);
-      obj=sprite;
+      const fig=new THREE.Group(); fig.position.set(x,0,z); fig.scale.setScalar(tScale);
+      const op=isHiddenToDm?0.45:1;
+      const stone=new THREE.MeshStandardMaterial({color:0x2c2822,roughness:0.6,transparent:isHiddenToDm,opacity:op});
+      const rim=new THREE.MeshStandardMaterial({color:new THREE.Color(t.color||"#c0392b"),metalness:0.35,roughness:0.4,transparent:isHiddenToDm,opacity:op});
+      const part=(g,m,y)=>{ const o=new THREE.Mesh(g,m); o.position.y=y; o.castShadow=true; o.receiveShadow=true; fig.add(o); toDispose.push(o); };
+      part(new THREE.CylinderGeometry(cell*0.43,cell*0.45,0.16,28),stone,0.08);
+      part(new THREE.CylinderGeometry(cell*0.37,cell*0.4,0.16,28),rim,0.22);
+      const extra=[]; const sp=mrT3dStandee(THREE,splashUrl,t.color||"#c0392b",extra); sp.scale.set(cell*1.16,cell*1.45,1); sp.position.y=0.3; sp.material.opacity=op; fig.add(sp); extra.forEach(e=>toDispose.push({material:e}));
+      scene.add(fig); obj=fig;
     } else if(isMonster || isObject){
       const entry=DUNGEON3D_CACHE[(isMonster?"m:":"d:")+t.icon]; if(!entry) return;
       const inst=dungeon3dInstance(entry,isMonster);
@@ -24506,6 +24691,36 @@ async function openTable3DView(c,map,tokens,opts){
       scene.add(tube); toDispose.push(tube);
     }catch(e){ /* tratto degenere (punti coincidenti): ignorato, non blocca il resto della vista */ }
   });
+  /* oggetti di scena e torce */
+  const K=mrT3dKit(THREE,cell,table3dTier.shadows), glbGet=(n)=>DUNGEON3D_CACHE["d:"+n]||null;
+  const props=mrPropStore(map); const propGroup=new THREE.Group(), torchGroup=new THREE.Group(); scene.add(propGroup,torchGroup);
+  let propAnim=[]; const torchAnim=[], flick=[];
+  function buildProps(){
+    propGroup.children.slice().forEach(g=>{ propGroup.remove(g); (g.userData.own||[]).forEach(o=>o.dispose()); g.traverse(o=>{ if(o.isSprite) o.material.dispose(); }); g.children.forEach(ch=>(ch.userData.own||[]).forEach(o=>o.dispose())); });
+    propAnim=[]; let lights=0;
+    props.forEach(o=>{ const d=mrPropDef(o.pid); if(!d||!(o.col>=0&&o.row>=0&&o.col<map.cols&&o.row<map.rows)) return; if(restrictVisibility&&cellHidden(o.row,o.col)) return;
+      try{ const g=mrT3dProp(THREE,K,cell,d,mrT3dHash(o.id||(o.pid+o.col+"_"+o.row)),tema,glbGet,propAnim);
+        g.position.set((o.col+(d.w||1)/2)*cell,0,(o.row+(d.h||1)/2)*cell); if((d.w||1)===1&&(d.h||1)===1&&!/^porta|^cancello|^specchio|^muro/.test(d.id)) g.rotation.y=(mrT3dHash(o.id||"")%4)*Math.PI/2*0.25;
+        g.userData.o=o; propGroup.add(g); }catch(e){ console.warn("t3d prop",o.pid,e); } });
+  }
+  function buildTorches(){
+    const wall=(r,k)=>r>=0&&k>=0&&r<map.rows&&k<map.cols&&map.layout[r]&&map.layout[r][k]===1;
+    const spots=[]; for(let r=0;r<map.rows;r++) for(let k=0;k<map.cols;k++){ if(wall(r,k)||(restrictVisibility&&cellHidden(r,k))) continue; if(wall(r-1,k)) spots.push([r,k,0,-1]); else if(wall(r,k-1)) spots.push([r,k,-1,0]); else if(wall(r,k+1)) spots.push([r,k,1,0]); }
+    const chosen=[]; const maxL=table3dTier.shadows?8:4;
+    for(const sp of spots){ if(chosen.length>=maxL) break; if(chosen.every(c=>Math.abs(c[0]-sp[0])+Math.abs(c[1]-sp[1])>=6)) chosen.push(sp); }
+    const e=glbGet("torch");
+    chosen.forEach(sp=>{ const x=(sp[1]+0.5+sp[2]*0.4)*cell, z=(sp[0]+0.5+sp[3]*0.4)*cell, y=TABLE3D_WALL_H*0.55;
+      if(temaId!=="bosco"){ if(e){ const t=mrT3dFit(THREE,e,0.22,0.5,cell); t.position.set(x,y,z); torchGroup.add(t); } else K.cyl(torchGroup,0.06,0.09,0.7,"#5c3d23",x,y+0.35,z,6); }
+      const top=temaId==="bosco"?TABLE3D_WALL_H*0.9:y+cell*0.5;
+      const a=K.glow(torchGroup,tema.fire,cell*1.1,x,top,z,0.8), b=K.glow(torchGroup,0xfff0b0,cell*0.4,x,top-0.05,z,0.95);
+      const L=new THREE.PointLight(tema.fire,cell*cell*3.4,cell*6,2); L.position.set(x-sp[2]*cell*0.3,top+0.25,z-sp[3]*cell*0.3); torchGroup.add(L);
+      torchAnim.push({s:a,b:cell*1.1},{s:b,b:cell*0.4}); flick.push({l:L,i:L.intensity}); });
+    if(tema.foliage){ const K2=K; for(let r=0;r<map.rows;r++) for(let k=0;k<map.cols;k++){ if(!wall(r,k)||(restrictVisibility&&cellHidden(r,k))||mrT3dHash(r+":"+k)%3) continue; const o=K2.ico(torchGroup,cell*0.42,mrT3dHash(k+":"+r)%2?"#3f6a2e":"#4f7d36",(k+0.5)*cell,TABLE3D_WALL_H+cell*0.18,(r+0.5)*cell,null,1); o.castShadow=false; } }
+  }
+  buildTorches(); buildProps();
+  function sceneDispose(){ propGroup.children.slice().forEach(g=>{ (g.userData.own||[]).forEach(o=>o.dispose()); g.traverse(o=>{ if(o.isSprite) o.material.dispose(); }); }); K.dispose(); floorMat.map&&floorMat.map.dispose(); document.querySelectorAll(".t3d-ui").forEach(n=>n.remove()); }
+  function flickerScene(now){ const f=0.9+0.07*Math.sin(now/137)+0.05*Math.sin(now/61); flick.forEach((q,i)=>{ q.l.intensity=q.i*(f+0.04*Math.sin(now/90+i*2)); });
+    const pulse=(a,i)=>{ const k=a.b*(0.92+0.12*Math.sin(now/110+i*1.7)); a.s.scale.set(k,k,1); }; torchAnim.forEach(pulse); propAnim.forEach(pulse); }
   // anello giallo mostrato solo mentre una pedina viene trascinata, come indicatore visivo del
   // punto di aggancio alla griglia (stesso colore del contorno "pedina mia" sul Tavolo 2D).
   const dragRing=new THREE.Mesh(new THREE.RingGeometry(cell*0.42,cell*0.52,28),new THREE.MeshBasicMaterial({color:0xf3d16a,side:THREE.DoubleSide,transparent:true,opacity:0.85,depthWrite:false}));
@@ -24521,6 +24736,15 @@ async function openTable3DView(c,map,tokens,opts){
   // map.layout gia' usata dal Tavolo 2D, tramite mpUpdateLayout(map,layout) (stesso schema di
   // mpUpdateFog/mpUpdateDrawings definite piu' in alto, nessuna nuova colonna DB, nessuna nuova
   // policy RLS) sia per creare che per cancellare.
+  let propDown=null;
+  function tapProp(col,row){
+    if(col<0||row<0||col>=map.cols||row>=map.rows) return;
+    if(wallEditMode==="propdel"){ const po=mrPropAt(props,row,col); if(!po){ status.textContent="Qui non c'è nessun oggetto."; return; } mrT3dSnap(map,props); props.splice(props.indexOf(po),1); save(); buildProps(); status.textContent="Oggetto tolto."; return; }
+    const pid=h.querySelector("select[aria-label='Oggetto da piazzare']"), d=pid&&mrPropDef(pid.value); if(!d) return;
+    if(col+(d.w||1)>map.cols||row+(d.h||1)>map.rows){ status.textContent="L'oggetto esce dalla mappa."; return; }
+    for(let r=row;r<row+(d.h||1);r++) for(let k=col;k<col+(d.w||1);k++){ if(map.layout[r]&&map.layout[r][k]===1){ status.textContent="Lì c'è un muro."; return; } if(mrPropAt(props,r,k)){ status.textContent="Lì c'è già un oggetto."; return; } }
+    mrT3dSnap(map,props); props.push({id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,4),pid:d.id,col,row,hp:d.pf||null}); save(); buildProps(); status.textContent=d.nome+" piazzato.";
+  }
   let wallEditMode=null, wallDragging=false, layoutDirty=false, wallEditBtn=null, wallEraseBtn=null;
   const wallPreview=new THREE.Mesh(new THREE.BoxGeometry(cell*0.98,TABLE3D_WALL_H,cell*0.98),new THREE.MeshBasicMaterial({color:0x4aa3e0,transparent:true,opacity:0.45,depthWrite:false}));
   const erasePreview=new THREE.Mesh(new THREE.BoxGeometry(cell*0.98,TABLE3D_WALL_H,cell*0.98),new THREE.MeshBasicMaterial({color:0xd0423a,transparent:true,opacity:0.5,depthWrite:false}));
@@ -24528,8 +24752,8 @@ async function openTable3DView(c,map,tokens,opts){
   scene.add(wallPreview); scene.add(erasePreview); toDispose.push(wallPreview); toDispose.push(erasePreview);
   const newWallMeshes=[]; // mesh singole create in questa sessione con "paint" (geometria/materiale condivisi, mai per-istanza)
   const newWallByCell=new Map(); // cella→mesh: serve a "erase" per rimuovere al volo un muro appena creato in questa stessa sessione
-  const wallGeoSingle=new THREE.BoxGeometry(cell*0.98,TABLE3D_WALL_H,cell*0.98);
-  const wallMatSingle=new THREE.MeshStandardMaterial({color:0x8d8271,roughness:0.85});
+  const wallGeoSingle=new THREE.BoxGeometry(cell,TABLE3D_WALL_H,cell);
+  const wallMatSingle=wallMats;
   function cellToWorld(colIdx,rowIdx){ return {x:(colIdx+0.5)*cell,z:(rowIdx+0.5)*cell}; }
   function paintWallAt(colIdx,rowIdx){
     if(colIdx<0||colIdx>=map.cols||rowIdx<0||rowIdx>=map.rows) return;
@@ -24574,6 +24798,24 @@ async function openTable3DView(c,map,tokens,opts){
   }
   if(isDm&&canEdit){
     const bar=h.children[0]; // barra in alto condivisa fra le viste 3D, vedi dungeon3dHostEl()
+    document.querySelectorAll(".t3d-ui").forEach(n=>n.remove());
+    const reopen=()=>openTable3DView(c,map,tokens,opts);
+    const tray=el("div",{class:"t3d-ui",style:"display:none;gap:8px;padding:8px 10px;align-items:center;flex-wrap:wrap;background:#14161B"});
+    const sel=el("select",{"aria-label":"Oggetto da piazzare",style:"flex:1;min-width:160px"});
+    const cats=[...new Set(MR_PROPS.map(d=>d.cat||"Altro"))]; cats.forEach(k=>{ const og=el("optgroup",{label:k}); MR_PROPS.filter(d=>(d.cat||"Altro")===k).forEach(d=>og.append(el("option",{value:d.id},d.icona+" "+d.nome))); sel.append(og); });
+    const bDel=el("button",{class:"btn ghost sm",onclick:()=>{ wallEditMode=wallEditMode==="propdel"?"prop":"propdel"; bDel.className="btn sm "+(wallEditMode==="propdel"?"gold":"ghost"); status.textContent=wallEditMode==="propdel"?"Tocca un oggetto per toglierlo.":"Tocca una cella per piazzare l'oggetto scelto."; }},"🗑 Togli");
+    const theme=el("select",{"aria-label":"Ambientazione"}); Object.keys(MR_T3D_TEMI).forEach(k=>theme.append(el("option",{value:k},MR_T3D_TEMI[k].nome))); theme.value=temaId;
+    theme.onchange=()=>{ mrT3dSetTheme(map,theme.value); reopen(); };
+    const bUndo=el("button",{class:"btn ghost sm",onclick:()=>{ const st=MR_T3D_UNDO.get(map), q=st&&st.pop(); if(!q){ status.textContent="Non c'è niente da annullare."; return; }
+      props.splice(0,props.length,...JSON.parse(q.p)); save();
+      if(q.l!==JSON.stringify(map.layout)){ JSON.parse(q.l).forEach((row,i)=>{ map.layout[i]=row; }); mpUpdateLayout(map,map.layout); reopen(); } else { buildProps(); status.textContent="Annullato."; } }},"↶ Annulla");
+    tray.append(sel,bDel,bUndo,el("button",{class:"btn ghost sm",onclick:()=>{ mrT3dSnap(map,props); const n=mrT3dArreda(map,props,tokens,temaId); save(); buildProps(); status.textContent=n?"Ho aggiunto "+n+" oggetti lungo le pareti.":"Non c'è spazio libero per altri oggetti."; }},"✨ Arreda"),
+      el("button",{class:"btn ghost sm",onclick:()=>{ mrT3dSnap(map,props); let n=0; for(let i=props.length-1;i>=0;i--) if(props[i].auto){ props.splice(i,1); n++; } save(); buildProps(); status.textContent=n?"Arredo automatico tolto.":"Non c'è arredo automatico da togliere."; }},"↺ Svuota arredo"),
+      el("label",{style:"display:flex;gap:6px;align-items:center;font-size:13px"},"Ambiente",theme));
+    h.insertBefore(tray,bar.nextSibling);
+    const bProp=el("button",{class:"btn sm t3d-ui",onclick:()=>{ const open=tray.style.display==="none"; tray.style.display=open?"flex":"none"; wallEditMode=open?"prop":null; bDel.className="btn ghost sm"; wallPreview.visible=false; erasePreview.visible=false; controls.enabled=true;
+      wallEditBtn.textContent="🧱 Modifica muri"; wallEraseBtn.textContent="🧹 Cancella muri"; bProp.textContent=open?"🪑 Scena (aperta)":"🪑 Scena"; status.textContent=open?"Tocca una cella per piazzare l'oggetto scelto. Trascina per ruotare.":"Trascina per ruotare, pizzica per lo zoom, trascina una pedina per spostarla."; onResize3DTable(); }},"🪑 Scena");
+    bar.insertBefore(bProp,bar.firstChild);
     function setWallMode(mode){
       wallEditMode=(wallEditMode===mode)?null:mode; wallDragging=false; controls.enabled=true;
       wallPreview.visible=false; erasePreview.visible=false;
@@ -24591,9 +24833,9 @@ async function openTable3DView(c,map,tokens,opts){
   const center={x:mapW/2,z:mapD/2}, maxDim=Math.max(mapW,mapD);
   const camera=new THREE.PerspectiveCamera(50,w/hgt,0.1,500);
   /* tutta la mappa nell'inquadratura, anche in verticale */
-  const dist=0.5*Math.hypot(mapW,mapD)/(Math.tan(25*Math.PI/180)*Math.min(1,w/hgt))*0.8;
+  const dist=0.5*Math.hypot(mapW,mapD)/(Math.tan(25*Math.PI/180)*Math.min(1,w/hgt))*(w<hgt?(mapW>mapD*1.1?0.86:0.6):0.72);
   camera.far=dist*4+100; camera.updateProjectionMatrix();
-  camera.position.set(center.x,dist*0.82,center.z+dist*0.57);
+  camera.position.set(center.x,dist*(w<hgt?0.9:0.74),center.z+dist*(w<hgt?0.46:0.64));
   camera.lookAt(center.x,0,center.z);
   const controls=new OrbitControls(camera,renderer.domElement);
   controls.target.set(center.x,0,center.z);
@@ -24630,12 +24872,13 @@ async function openTable3DView(c,map,tokens,opts){
       // cancellare un muro (secondo la modalita' attiva), mai a spostare una pedina o a ruotare la
       // vista (bisogna disattivare la modalita' col pulsante per tornare a orbitare, limite
       // dichiarato nello status qui sopra).
+      if(wallEditMode==="prop"||wallEditMode==="propdel"){ propDown={x:e.clientX,y:e.clientY}; return; }
       if(wallEditMode){
         setNdc(e); raycaster.setFromCamera(ndc,camera);
         if(!raycaster.ray.intersectPlane(groundPlane,hitPt)) return;
         const colIdx=Math.max(0,Math.min(map.cols-1,Math.floor(hitPt.x/cell)));
         const rowIdx=Math.max(0,Math.min(map.rows-1,Math.floor(hitPt.z/cell)));
-        wallDragging=true; controls.enabled=false;
+        mrT3dSnap(map,props); wallDragging=true; controls.enabled=false;
         if(wallEditMode==="erase") eraseWallAt(colIdx,rowIdx); else paintWallAt(colIdx,rowIdx);
         dom.setPointerCapture(e.pointerId);
         e.stopPropagation(); e.preventDefault();
@@ -24650,6 +24893,7 @@ async function openTable3DView(c,map,tokens,opts){
       e.stopPropagation(); e.preventDefault();
     };
     const onMove=(e)=>{
+      if(wallEditMode==="prop"||wallEditMode==="propdel") return;
       if(wallEditMode){
         setNdc(e); raycaster.setFromCamera(ndc,camera);
         if(!raycaster.ray.intersectPlane(groundPlane,hitPt)) return;
@@ -24682,6 +24926,14 @@ async function openTable3DView(c,map,tokens,opts){
       e.stopPropagation(); e.preventDefault();
     };
     const onUp=(e)=>{
+      if(wallEditMode==="prop"||wallEditMode==="propdel"){ const st=propDown; propDown=null;
+        /* un tocco piazza o toglie; un trascinamento ruota la vista come sempre */
+        if(!st||e.type==="pointercancel"||Math.hypot(e.clientX-st.x,e.clientY-st.y)>10) return;
+        setNdc(e); raycaster.setFromCamera(ndc,camera);
+        /* per togliere vale il tocco sull'oggetto stesso, anche in alto */
+        if(wallEditMode==="propdel"){ const hit=raycaster.intersectObjects(propGroup.children,true).find(q=>!q.object.isSprite); if(hit){ let n=hit.object; while(n.parent&&n.parent!==propGroup) n=n.parent; if(n.userData.o){ tapProp(n.userData.o.col,n.userData.o.row); return; } } }
+        if(!raycaster.ray.intersectPlane(groundPlane,hitPt)) return;
+        tapProp(Math.floor(hitPt.x/cell),Math.floor(hitPt.z/cell)); return; }
       if(wallEditMode){
         if(!wallDragging) return;
         wallDragging=false; controls.enabled=true;
@@ -24730,6 +24982,7 @@ async function openTable3DView(c,map,tokens,opts){
     if(stopped) return;
     if(!visPausedTable){
       controls.update();
+      flickerScene(performance.now());
       renderer.render(scene,camera);
       perfWatchdogTable();
     }
@@ -24749,7 +25002,7 @@ async function openTable3DView(c,map,tokens,opts){
     // geometria/materiale condiviso va liberato una sola volta qui; entrambi i pulsanti vanno
     // staccati dalla barra condivisa fra le viste 3D.
     newWallMeshes.forEach(wm=>scene.remove(wm));
-    wallGeoSingle.dispose(); wallMatSingle.dispose();
+    wallGeoSingle.dispose(); wallSide.dispose(); wallTop.dispose(); wallTex.dispose(); capTex.dispose(); sceneDispose();
     if(wallEditBtn&&wallEditBtn.parentNode) wallEditBtn.parentNode.removeChild(wallEditBtn);
     if(wallEraseBtn&&wallEraseBtn.parentNode) wallEraseBtn.parentNode.removeChild(wallEraseBtn);
     renderer.dispose(); try{renderer.forceContextLoss();}catch(_e){}
@@ -39619,7 +39872,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.238.0";
+var ROLLONE_CONTENT_VERSION = "1.239.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
