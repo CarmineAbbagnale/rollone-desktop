@@ -9617,6 +9617,8 @@ function rpgDungeonClue(map){
 /* Cerca: Percezione o Indagare (la migliore), con vantaggio se un compagno schierato aiuta. Un tentativo per cella. */
 function rpgDungeonSearch(){
   const map = STATE.rpg && STATE.rpg.dungeonMap; if(!map || STATE.rpg.combat) return;
+  // chi cerca si ferma: niente cammino verso l'ultimo punto toccato mentre si tira il dado
+  try{ const iso = STATE.rpg._dungeonDom && STATE.rpg._dungeonDom.isoState.iso; if(iso && iso.stop) iso.stop(); }catch(e){}
   const qui = map.playerX+","+map.playerY;
   map.searched = map.searched || {};
   if(map.searched[qui]){ toast("Qui hai già guardato. Spostati di qualche passo."); return; }
@@ -9628,7 +9630,10 @@ function rpgDungeonSearch(){
   const testa = "Cerchi: d20 "+tiro+(aiuto?" (con l'aiuto della Compagnia)":"")+" + "+bonus+" = "+tot+". ";
   const trovate = [];
   const s = map.secret;
-  if(s && !s.found && Math.abs(map.playerX-s.door[0])+Math.abs(map.playerY-s.door[1])<=2 && tot>=s.dc){
+  const vicino = !!(s && !s.found && Math.abs(map.playerX-s.door[0])+Math.abs(map.playerY-s.door[1])<=4); // stessa distanza da cui si sente lo spiffero
+  let aperto = false;
+  if(vicino && tot>=s.dc){
+    aperto = true;
     s.found = true;
     for(const [x,y] of [s.door, ...s.cells]) map.grid[y][x]=1;
     const c = s.cells[2]; map.chests[c[0]+","+c[1]] = s.chest;
@@ -9639,10 +9644,13 @@ function rpgDungeonSearch(){
     for(const k of Object.keys(map.traps||{})){ const [x,y]=k.split(",").map(Number); if(Math.abs(map.playerX-x)+Math.abs(map.playerY-y)<=2){ delete map.traps[k]; trappole++; } }
   }
   if(trappole) trovate.push(trappole===1?"una trappola, che disinneschi":trappole+" trappole, che disinneschi");
-  const esito = testa + (trovate.length ? "Trovi "+trovate.join(" e ")+"." : "Non trovi nulla.");
+  const esito = testa + (trovate.length ? "Trovi "+trovate.join(" e ")+"." : vicino ? "Dietro il muro c'è qualcosa, ma non trovi il meccanismo. Riprova da un altro punto." : "Non trovi nulla.");
   rpgLog(esito); toast(esito);
   if(trovate.length) rpgSfxPlay("rpg-boss");
-  persist(); render();
+  persist();
+  // la schermata si ricostruisce solo se si apre un muro: negli altri casi la mappa resta dov'è
+  if(aperto) render();
+  else { const d = STATE.rpg._dungeonDom; if(d && d.status && d.status.isConnected) d.status.textContent = rpgDungeonStatusText(map); if(d && d.isoState && d.isoState.iso) d.isoState.iso.redraw(); }
 }
 function rpgGenerateDungeonMap(depth, dungeon){
   /* 1.208.0: stanze vere (rettangoli separati) unite da corridoi, con un paio di passaggi in più per non avere una sola strada. */
@@ -39611,7 +39619,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.237.1";
+var ROLLONE_CONTENT_VERSION = "1.238.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
