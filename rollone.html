@@ -7626,7 +7626,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.242.1"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.242.2"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -16958,7 +16958,7 @@ async function mpAddToken(c,map,opts){
       // "size": colonna già esistente nello schema (già letta da mapCanvasWidget per disegnare
       // pedine più grandi, t.size||1, ma mai scritta finora dal client: qui si aggiunge il modo di
       // impostarla davvero, 3/11/2026, richiesta "tavolo come Roll20"). 1=Media (default), 2=Grande, 3=Enorme.
-      size:opts.size&&opts.size>1?opts.size:null
+      size:opts.size&&opts.size>1?opts.size:1
     }).select("*");
     if(error) throw error;
     toast("Pedina aggiunta.");
@@ -17039,7 +17039,7 @@ async function mpDeleteToken(tokenId){
    creazione, senza dover ricreare la pedina (3/11/2026, "tavolo come Roll20"). */
 async function mpSetTokenSize(tokenId,size){
   const sb=mpClient(); if(!sb) return;
-  const r=await vttTrack(sb.from("battle_tokens").update({size:size>1?size:null}).eq("id",tokenId));
+  const r=await vttTrack(sb.from("battle_tokens").update({size:size>1?size:1}).eq("id",tokenId));
   if(r&&r.error) toast("Errore dimensione pedina: "+(r.error.message||r.error));
 }
 async function mpSetTokenControl(tokenId,playerId){
@@ -25453,7 +25453,7 @@ setInterval(mrScenaPubblica,1500);
 let MR_T3D_VIVA=null, MR_T3D_CAM=null, MR_T3D_RIAPRI=0;
 function mrT3dFirma(map,tokens){ const sc=mrScenaCondivisa(map)||{}; return mrScenaStabile([mrScenaFirma(sc),map.layout,map.drawings||[],map.fog||null,(tokens||[]).map(t=>[t.id,t.col,t.row,t.size,t.icon,t.color,t.label,!!t.hidden]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]); }
 function mrT3dSegui(map,tokens){
-  const v=MR_T3D_VIVA; if(!v||!map||v.mapId!==map.id||v.dm||!document.querySelector("#dungeon3dCanvas canvas")||!document.querySelector("#dungeon3dCanvas").offsetParent) return;
+  const v=MR_T3D_VIVA; if(!v||!map||v.mapId!==map.id||v.dm||!document.querySelector("#dungeon3dHost.show #dungeon3dCanvas canvas")) return;
   clearTimeout(MR_T3D_RIAPRI); MR_T3D_RIAPRI=setTimeout(()=>{ const w=MR_T3D_VIVA; if(!w||!w.camera||!w.camera.position) return; const f=mrT3dFirma(map,tokens); if(f===w.firma) return;
     MR_T3D_CAM={mapId:map.id,p:w.camera.position.toArray(),t:w.controls.target.toArray()}; openTable3DView(w.c,map,tokens,w.opts); },900);
 }
@@ -25498,6 +25498,7 @@ async function openTable3DView(c,map,tokens,opts){
   if(existingWallBtn&&existingWallBtn.parentNode) existingWallBtn.parentNode.removeChild(existingWallBtn);
   const existingEraseBtn=document.getElementById("dungeon3dWallEraseBtn");
   if(existingEraseBtn&&existingEraseBtn.parentNode) existingEraseBtn.parentNode.removeChild(existingEraseBtn);
+  if(!map.layout&&!map.image_path&&map.rows&&map.cols) map.layout=Array.from({length:map.rows},()=>Array(map.cols).fill(0));
   if(!map.layout){
     status.textContent="Questa mappa usa un'immagine caricata, senza una griglia di muri nota: la Vista 3D (che ha bisogno di sapere dov'è un muro) non è disponibile qui, resta il Tavolo 2D qui sopra.";
     return;
@@ -40967,7 +40968,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.242.1";
+var ROLLONE_CONTENT_VERSION = "1.242.2";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
