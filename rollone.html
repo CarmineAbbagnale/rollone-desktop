@@ -7626,7 +7626,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.240.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.241.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -24299,10 +24299,77 @@ const MR_T3D_GLB_EXTRA=["torch","chest_common","chest_rare","skull","potA"];
 function mrT3dFit(THREE,entry,maxW,maxH,cell){ const o=entry.template.clone(true); const b=new THREE.Box3().setFromObject(o), s=new THREE.Vector3(); b.getSize(s);
   const k=Math.min(maxW*cell/Math.max(s.x,s.z,0.01), maxH*cell/Math.max(s.y,0.01)); o.scale.setScalar(k); const c=new THREE.Vector3(); b.getCenter(c); o.position.set(-c.x*k,-b.min.y*k,-c.z*k);
   o.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; } }); const g=new THREE.Group(); g.add(o); return g; }
+/* ===== Oggetti di scena veri (Quaternius Fantasy Props MegaKit, CC0). Se il file non arriva restano quelli disegnati. ===== */
+const MR_KIT_URL="https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/kit3d/interni.glb";
+let MR_KIT=null, MR_KIT_P=null;
+function mrKitLoad(){ if(MR_KIT) return Promise.resolve(MR_KIT); if(!MR_KIT_P) MR_KIT_P=(async()=>{ try{
+    const L=await loadGLTFLoader(); const g=await Promise.race([new Promise((ok,ko)=>new L().load(MR_KIT_URL,ok,undefined,ko)), new Promise((_,ko)=>setTimeout(()=>ko(new Error("tempo scaduto")),20000))]);
+    const lib={}; g.scene.children.forEach(n=>{ if(n.name.indexOf("K_")===0) lib[n.name.slice(2)]=n; }); MR_KIT=lib; return lib;
+  }catch(e){ console.warn("kit 3d",e); MR_KIT_P=null; return null; } })(); return MR_KIT_P; }
+/* riflessi per metalli e ceramiche, solo sui materiali del kit: le luci della stanza restano quelle del tema */
+let MR_KIT_ENV=null;
+function mrKitEnv(THREE,renderer){ if(!MR_KIT) return; try{
+    const s=new THREE.Scene(), geo=new THREE.SphereGeometry(10,16,12), cols=[], pos=geo.attributes.position, a=new THREE.Color(0x2a1c10), b=new THREE.Color(0xd8c4a4), c=new THREE.Color();
+    for(let i=0;i<pos.count;i++){ c.copy(a).lerp(b,Math.max(0,Math.min(1,pos.getY(i)/14+0.5))); cols.push(c.r,c.g,c.b); }
+    geo.setAttribute("color",new THREE.Float32BufferAttribute(cols,3));
+    const mat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide}); s.add(new THREE.Mesh(geo,mat));
+    const pm=new THREE.PMREMGenerator(renderer), rt=pm.fromScene(s,0.04); pm.dispose(); geo.dispose(); mat.dispose();
+    const old=MR_KIT_ENV; MR_KIT_ENV=rt; const seen=new Set();
+    Object.values(MR_KIT).forEach(n=>n.traverse(m=>{ if(m.isMesh&&!seen.has(m.material)){ seen.add(m.material); m.material.envMap=rt.texture; m.material.envMapIntensity=0.65; m.material.needsUpdate=true; } }));
+    if(old) old.dispose(); }catch(e){ console.warn("kit env",e); } }
+/* ricette: [modello, x, z, y, rotazione] in metri (una casella = 1,5 m) */
+const MR_KIT_RICETTE={
+  barile_vuoto:[["Barrel"]], barile_pieno:[["Barrel_Apples"]],
+  cassa_piccola:[["Crate_Wooden"]], cassa_grande:[["Crate_Wooden",-.46,-.35],["Crate_Wooden",.46,-.25,0,.25],["Crate_Wooden",-.1,.55,0,-.15],["Crate_Wooden",.02,-.28,.9,.4]],
+  cassa_metallo:[["Crate_Metal"]],
+  tavolo_legno:[["Table_Large"],["Table_Plate",-.7,.18,.81],["Table_Plate",.65,-.16,.81],["Mug",-.35,-.1,.81],["Mug",.9,.22,.81,2],["CandleStick_Triple",.05,0,.81],["Bottle_1",.35,.2,.81]],
+  scrivania:[["Workbench"],["Book_Stack_1",-.7,-.15,.89],["Book_7",-.15,.15,.89,.3],["Scroll_1",.25,.1,.89,.6],["Candle_2",.7,-.25,.89],["CandleStick",.55,.2,.89]],
+  sedia:[["Chair_1"]],
+  armadio:[["Cabinet"],["SmallBottles_1",-.35,0,1],["Vase_4",.3,0,1]],
+  libreria:[["Bookcase_2"],["BookGroup_Medium_1",0,.03,.36],["BookGroup_Medium_2",0,.03,.94],["BookGroup_Medium_3",-.05,.03,1.52],["BookGroup_Small_1",.35,.03,2.1],["Vase_4",-.4,0,2.1]],
+  letto:[["Bed_Twin1"]], panca:[["Bench"]],
+  carro:[["Stall_Cart_Empty"],["FarmCrate_Apple",-.45,0,.95],["Bag",.4,0,.95]],
+  gabbia_piccola:[["Cage_Small"]], catena:[["Chain_Coil",-.5,0],["Chain_Coil",.55,.1,0,1.4]],
+  /* oggetti nuovi */
+  incudine:[["Anvil_Log"]], banco_lavoro:[["Workbench"],["Whetstone",1.55,0],["Pickaxe_Bronze",-.3,.1,.94,1.57]],
+  rastrelliera_armi:[["WeaponStand"]], manichino:[["Dummy"]], banco_mercato:[["Stall_Empty"],["FarmCrate_Apple",-.45,.15,.95],["FarmCrate_Carrot",.4,.15,.95]],
+  forziere:[["Chest_Wood"]], calderone:[["Cauldron"]], mensola_pozioni:[["Shelf_Small_Bottles",0,0,.8],["Cabinet"]],
+  comodino:[["Nightstand_Shelf"],["CandleStick",0,0,1.22]], sgabello:[["Stool"]], candelabro:[["CandleStick_Stand"]],
+  monete:[["Coin_Pile",-.12,0],["Coin_Pile_2",.14,.1],["Coin_Pile",.05,-.16,0,2],["Pouch_Large",-.05,.2]],
+  sacchi:[["Bag",-.25,0],["Bag",.3,.15,0,1.2],["Pouch_Large",.05,.45]], vasellame:[["Vase_2",-.2,-.1],["Vase_4",.35,.2],["Pot_1_Lid",.1,.45]],
+  cocci:[["Vase_Rubble_Medium"]], funi:[["Rope_1",-.3,-.2],["Rope_2",.3,.25,0,1]], secchio:[["Bucket_Wooden_1"]]
+};
+const MR_KIT_NUOVI=[["incudine","Incudine","⚒️","Arredo",1,1],["banco_lavoro","Banco da lavoro","🛠️","Arredo",2,1],["rastrelliera_armi","Rastrelliera di armi","⚔️","Arredo",1,1],["manichino","Manichino da allenamento","🎯","Arredo",1,1],["banco_mercato","Banco del mercato","🏪","Arredo",2,1],["forziere","Forziere","🧰","Contenitori",1,1],["calderone","Calderone","🫕","Arredo",1,1],["mensola_pozioni","Credenza con pozioni","🧪","Arredo",1,1],["comodino","Comodino","🕯️","Arredo",1,1],["sgabello","Sgabello","🪑","Arredo",1,1],["candelabro","Candelabro","🕯️","Luci",1,1],["monete","Mucchio di monete","🪙","Tesori",1,1],["sacchi","Sacchi","👝","Contenitori",1,1],["vasellame","Vasi e pentole","🏺","Contenitori",1,1],["cocci","Cocci","🧱","Detriti",1,1],["funi","Funi","🪢","Detriti",1,1],["secchio","Secchio","🪣","Contenitori",1,1]];
+(function(){ try{ MR_KIT_NUOVI.forEach(function(q){ if(MR_PROPS.some(function(p){ return p.id===q[0]; })) return; const piano=q[0]==="monete"||q[0]==="cocci"||q[0]==="funi"||q[0]==="secchio"||q[0]==="sgabello";
+  MR_PROPS.push({id:q[0],nome:q[1],icona:q[2],cat:q[3],w:q[4],h:q[5],alt:1,pf:12,ca:13,blocca_mov:!piano,blocca_vista:false,copertura:piano?"nessuna":"mezza",distruttibile:true,infiammabile:false,spostabile:true,peso_kg:20,scalabile:false,terreno_difficile:q[0]==="cocci"||q[0]==="funi",danno_contatto:"",nota:""}); }); }catch(e){ console.warn(e); } })();
+/* compone la ricetta e la fa stare nell'impronta (w x h caselle) senza deformarla */
+function mrKitProp(THREE,def,cell){ if(!MR_KIT) return null; const ric=MR_KIT_RICETTE[def.id]; if(!ric) return null;
+  const inner=new THREE.Group(); for(const r of ric){ const src=MR_KIT[r[0]]; if(!src) continue; const o=src.clone(true); const p=new THREE.Group(); p.add(o); p.position.set(r[1]||0,r[3]||0,r[2]||0); p.rotation.y=r[4]||0; inner.add(p); }
+  if(!inner.children.length) return null;
+  const turn=new THREE.Group(); turn.add(inner); let b=new THREE.Box3().setFromObject(turn), s=b.getSize(new THREE.Vector3());
+  const w=def.w||1, h=def.h||1; if((w>h&&s.z>s.x*1.15)||(h>w&&s.x>s.z*1.15)){ turn.rotation.y=Math.PI/2; turn.updateMatrixWorld(true); b=new THREE.Box3().setFromObject(turn); b.getSize(s); }
+  const k=Math.min(cell/1.5, w*cell*0.96/Math.max(s.x,.01), h*cell*0.96/Math.max(s.z,.01)); const c=b.getCenter(new THREE.Vector3());
+  const out=new THREE.Group(), sc=new THREE.Group(); sc.scale.setScalar(k); turn.position.set(-c.x,-b.min.y,-c.z); sc.add(turn); out.add(sc);
+  out.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; } }); return out; }
+/* superfici con rilievo (Quaternius Medieval Village MegaKit, CC0): pavimento, muri e sommita' per ambientazione */
+MR_T3D_TEMI.taverna={nome:"Taverna",floor:"pietra",wall:["#b3a07c","#9c8a68","#c2b08c"],cap:"#6b4a2c",bg:0x0d0905,amb:0xb29c80,sun:0xffe2b8,fire:0xffa84a,tint:0xffffff};
+const MR_SUP={ cripta:{floor:["ciottoli",0x9a93a8],wall:["mattoni",0x8f8a86],cap:["mattoni",0xc4bdb2]},
+  pietra:{floor:["mattoni",0xd2c4ac],wall:["mattoni",0xe6d2b0],cap:["mattoni",0xf0e4cc]},
+  taverna:{floor:["assi",0xffffff],wall:["intonaco",0xe8dcc4],cap:["assi",0xb08a66]},
+  fogna:{floor:["ciottoli",0x8aa078],wall:["mattoni",0x7f9470],cap:["mattoni",0xa4b890]},
+  lava:{floor:["ciottoli",0x8a5a4c],wall:["mattoni",0x70483c],cap:["mattoni",0xa06a54]},
+  gelo:{floor:["ciottoli",0xb4d8f0],wall:["mattoni",0xa8cce8],cap:["intonaco",0xe8f6ff]} };
+const MR_SUP_TEX={};
+function mrSupTex(THREE,nome,colore){ const k=nome; if(!MR_SUP_TEX[k]) MR_SUP_TEX[k]=new Promise((ok,ko)=>new THREE.TextureLoader().load(MR_KIT_URL.replace("interni.glb","sup/"+nome+".jpg"),ok,undefined,ko)).then(t=>{ t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; if(colore&&THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace; return t; }).catch(e=>{ delete MR_SUP_TEX[k]; throw e; });
+  return MR_SUP_TEX[k]; }
+function mrSupApply(THREE,mat,def,rx,ry){ if(!def) return; Promise.all([mrSupTex(THREE,def[0]+"_c",true),mrSupTex(THREE,def[0]+"_n",false)]).then(([c,n])=>{ if(mat.userData.via) return; const a=c.clone(), b=n.clone(); [a,b].forEach(t=>{ t.repeat.set(rx,ry); t.needsUpdate=true; });
+    mat.userData.surf=1; mat.map=a; mat.normalMap=b; mat.normalScale.set(1.1,1.1); mat.color.setHex(def[1]); mat.roughness=0.88; mat.needsUpdate=true; mat.addEventListener("dispose",()=>{ a.dispose(); b.dispose(); }); }).catch(()=>{}); }
+
 /* un oggetto di scena: ritorna un Group centrato sulla sua impronta. glbGet(nome) -> entry o null */
 function mrT3dProp(THREE,K,cell,def,seed,theme,glbGet,anim){
   const id=def.id, w=(def.w||1)*cell, d=(def.h||1)*cell, R=mrT3dRand(seed), g=new THREE.Group(), u=cell;
   const WOOD="#7a5230", WOOD2="#5c3d23", IRON="#4a4d55", STONE="#8f887b", STONE2="#6e685e", GOLD="#c9a45c";
+  const kit=mrKitProp(THREE,def,cell); if(kit){ g.add(kit); return g; }
   const glb=MR_T3D_GLB[id]; if(glb){ const e=glbGet(glb[0]); if(e){ g.add(mrT3dFit(THREE,e,glb[1],glb[2],cell)); return g; } }
   const fire=(x,y,z,s,col)=>{ const c=col||theme.fire; const a=K.glow(g,c,u*s*1.4,x,y+u*s*.25,z,.85), b=K.glow(g,0xfff0b0,u*s*.6,x,y+u*s*.12,z,.95); anim.push({s:a,b:u*s*1.4},{s:b,b:u*s*.6}); };
   const flat=(col,o,r)=>{ K.cyl(g,Math.min(w,d)*(r||.48),Math.min(w,d)*(r||.48),.04,col,0,.03,0,18,o); };
@@ -24713,6 +24780,7 @@ async function openTable3DView(c,map,tokens,opts){
       ...[...monsterKeys].map(k=>dungeon3dLoadAsset(k,true)),
       ...[...objectKeys].map(k=>dungeon3dLoadAsset(k,false))
     ]);
+    await mrKitLoad();
     await Promise.all([...new Set([...Object.values(MR_T3D_GLB).map(x=>x[0]),...MR_T3D_GLB_EXTRA])].map(k=>dungeon3dLoadAsset(k,false).catch(()=>null)));
   }catch(e){ status.textContent="Alcune miniature non si sono scaricate (serve internet la prima volta): "+e.message; return; }
   if(DUNGEON3D_STATE){ DUNGEON3D_STATE.stop(); DUNGEON3D_STATE=null; }
@@ -24758,7 +24826,7 @@ async function openTable3DView(c,map,tokens,opts){
   const floorGeo=new THREE.PlaneGeometry(mapW,mapD);
   const floorMat=new THREE.MeshStandardMaterial({color:0x5c4e3c,roughness:0.95});
   if(!aperto){ const bases=["https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/vtt/","https://cdn.jsdelivr.net/gh/CarmineAbbagnale/rollone-desktop@main/assets/vtt/"];
-    const load=(i)=>new THREE.TextureLoader().load(bases[i]+"floor_"+tema.floor+".jpg",(t)=>{ t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(map.cols/4,map.rows/4); if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; floorMat.map=t; floorMat.color.setHex(tema.tint); floorMat.needsUpdate=true; },undefined,()=>{ if(i+1<bases.length) load(i+1); }); if(tema.paint){ const t=mrT3dCanvasTex(THREE,mrT3dFloorCanvas(tema.paint,mrT3dHash(temaId))); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(map.cols/4,map.rows/4); floorMat.map=t; floorMat.color.setHex(0xb8b8b8); } else load(0); }
+    const load=(i)=>new THREE.TextureLoader().load(bases[i]+"floor_"+tema.floor+".jpg",(t)=>{ t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(map.cols/4,map.rows/4); if(THREE.SRGBColorSpace) t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; if(floorMat.userData.surf) return; floorMat.map=t; floorMat.color.setHex(tema.tint); floorMat.needsUpdate=true; },undefined,()=>{ if(i+1<bases.length) load(i+1); }); if(tema.paint){ const t=mrT3dCanvasTex(THREE,mrT3dFloorCanvas(tema.paint,mrT3dHash(temaId))); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(map.cols/4,map.rows/4); floorMat.map=t; floorMat.color.setHex(0xb8b8b8); } else load(0); }
   const floor=new THREE.Mesh(floorGeo,floorMat); floor.rotation.x=-Math.PI/2; floor.position.set(mapW/2,0,mapD/2);
   floor.receiveShadow=true;
   scene.add(floor); toDispose.push(floor);
@@ -24780,6 +24848,7 @@ async function openTable3DView(c,map,tokens,opts){
   /* muratura: fianchi a corsi, sommita' a lastre; una sola coppia di materiali per tutta la mappa */
   const wallTex=mrT3dCanvasTex(THREE,mrT3dStoneCanvas(tema.wall,11,4)), capTex=mrT3dCanvasTex(THREE,mrT3dStoneCanvas([tema.cap,tema.wall[2]],29,2));
   const wallSide=new THREE.MeshStandardMaterial({map:wallTex,roughness:0.9}), wallTop=new THREE.MeshStandardMaterial({map:capTex,roughness:0.85});
+  if(!aperto){ const su=MR_SUP[temaId]; if(su){ mrSupApply(THREE,floorMat,su.floor,map.cols/2.5,map.rows/2.5); mrSupApply(THREE,wallSide,su.wall,0.5,0.5); mrSupApply(THREE,wallTop,su.cap,0.5,0.5); } }
   const ostacoloMat=aperto?new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.9,flatShading:true}):null, ostacoloGeo=aperto?mrT3dOstacolo(THREE,cell,temaId,TABLE3D_WALL_H):null;
   const wallMats=aperto?ostacoloMat:[wallSide,wallSide,wallTop,wallSide,wallSide,wallSide];
   if(wallCount){
@@ -24943,6 +25012,7 @@ async function openTable3DView(c,map,tokens,opts){
   });
   /* oggetti di scena e torce */
   const K=mrT3dKit(THREE,cell,table3dTier.shadows), glbGet=(n)=>DUNGEON3D_CACHE["d:"+n]||null;
+  mrKitEnv(THREE,renderer);
   const props=mrPropStore(map); const propGroup=new THREE.Group(), torchGroup=new THREE.Group(); scene.add(propGroup,torchGroup);
   let propAnim=[]; const torchAnim=[], flick=[];
   function buildProps(){
@@ -40135,7 +40205,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.240.0";
+var ROLLONE_CONTENT_VERSION = "1.241.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
