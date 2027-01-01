@@ -1,0 +1,5 @@
+Miniature dei personaggi di Mythrender.
+Basate su pacchetti gratuiti di Quaternius (https://quaternius.com) con licenza CC0 1.0:
+Universal Base Characters, Modular Character Outfits Fantasy, Universal Animation Library 1 e 2.
+https://creativecommons.org/publicdomain/zero/1.0/
+Adattamenti, colori e parti aggiuntive (parti.glb) realizzati per Mythrender.
