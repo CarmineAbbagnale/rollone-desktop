@@ -7629,7 +7629,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.248.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.249.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -16646,7 +16646,10 @@ async function mpCombatTurn(c,dir){
   /* 1.140.0: la reazione si recupera all'inizio del proprio turno */
   const ordered=combatSort(cur.combatants||[]); const next=ordered[idx];
   const patch={turn_index:idx,round};
-  if(next&&next.reactionUsed) patch.combatants=ordered.map(x=>x.id===next.id?Object.assign({},x,{reactionUsed:false}):x);
+  /* 1.249.0: le battaglie avviate prima non avevano il proprietario: senza, il giocatore non puo' segnare la reazione */
+  const pedine=(MP_MAP_CACHE[c.cloudId]||{}).tokens||[]; let cambiato=false;
+  const lista=ordered.map(x=>{ const t=!x.owner_id&&x.token_id&&pedine.find(k=>k.id===x.token_id); const y=t&&t.controlled_by?Object.assign({},x,{owner_id:t.controlled_by}):x; const z=next&&x.id===next.id&&y.reactionUsed?Object.assign({},y,{reactionUsed:false}):y; if(z!==x) cambiato=true; return z; });
+  if(cambiato) patch.combatants=lista;
   await mpSaveCombat(c,patch);
 }
 /* ---- Aggiunta al tracker di iniziativa del Tavolo di un mostro/PNG preso dal bestiario
@@ -17501,6 +17504,11 @@ function mrMuriApplica(layout,mode,a,b){
   return g;
 }
 function mrPortaTocca(v){ return v===2?3:2; }
+function mrAvvisaPorte(prima,dopo){
+  if(!Array.isArray(prima)||!Array.isArray(dopo)) return;
+  for(let r=0;r<dopo.length;r++) for(let k=0;k<(dopo[r]||[]).length;k++){ const a=prima[r]&&prima[r][k], b=dopo[r][k];
+    if((a===2&&b===3)||(a===3&&b===2)){ toast("Un giocatore ha "+(b===3?"aperto":"chiuso")+" una porta in "+vttCellName(k,r)+".",{ms:6000}); return; } }
+}
 const MR_PORTE_ERR={"troppo lontano":"Sei troppo lontano: porta la tua pedina accanto alla porta.","chiusa a chiave":"La porta \u00e8 chiusa a chiave.","passaggio occupato":"C'\u00e8 qualcuno sulla soglia.","non consentito":"Ora non puoi agire sul Tavolo.","nessuna porta":"Qui non c'\u00e8 pi\u00f9 una porta."};
 let mrPortaInCorso=false;
 async function mrApriPorta(map,col,row,ridisegna,atteso){
@@ -17731,6 +17739,7 @@ function mpSubscribeMap(c){
       }
       if(payload.new&&payload.new.id===shownId){
         const fogChanged=JSON.stringify((cached.map||{}).fog||null)!==JSON.stringify(payload.new.fog||null);
+        if(c.mpRole==="dm"&&payload.new.updated_by&&payload.new.updated_by!==MP_USER_ID) mrAvvisaPorte((cached.map||{}).layout,payload.new.layout);
         MP_MAP_CACHE[c.cloudId]=Object.assign({tokens:[]},cached,{map:payload.new});
         mrScenaIdrata(payload.new); mrT3dSegui(payload.new,(cached&&cached.tokens)||[]);
         // 1.178.x audit D: il filtro nebbia dei giocatori si applica alla lettura: se la nebbia cambia vanno riletti i token
@@ -18571,6 +18580,7 @@ function mapCanvasWidget(c,map,tokens,opts){
       if(t&&(dragState.col!==dragState.oc||dragState.row!==dragState.or)&&!mrGuardia(map,tokens,t,dragState.col,dragState.row)){ if(!MR_SOSPESA) say("Spostamento non consentito"); dragState.id=null; draw(); return; }
       if(t&&(dragState.col!==dragState.oc||dragState.row!==dragState.or)){
         const oc=dragState.oc, orow=dragState.or;
+        if(cv.mrOnSelect) try{ cv.mrOnSelect(null); }catch(_){}
         t.col=dragState.col; t.row=dragState.row;
         // se la scrittura fallisce la pedina torna alla cella di partenza (e mpMoveToken avvisa con un toast)
         Promise.resolve(mpMoveToken(t.id,t.col,t.row)).then(ok=>{ if(ok===false){ t.col=oc; t.row=orow; draw(); } else { if(cv.mrDopoSposta) cv.mrDopoSposta(t); say((t.label||"Pedina")+" spostato in "+vttCellName(t.col,t.row)); } });
@@ -41450,7 +41460,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.248.0";
+var ROLLONE_CONTENT_VERSION = "1.249.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
