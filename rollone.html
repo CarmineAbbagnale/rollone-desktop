@@ -7629,7 +7629,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.247.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.248.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -16741,7 +16741,7 @@ function mpCombatPanel(c){
           quick.append(el("button",{class:"vtt-btn sm",onclick:()=>{
             if(draft.some(x=>x.token_id===t.id)){ toast((t.label||"Pedina")+" è già in elenco."); return; }
             let bonus=0; try{ const r=mpRosterCached(c).find(x=>x.playerId===t.controlled_by); if(r&&r.character) bonus=derived(r.character).initiative||0; }catch(_){}
-            draft.push({id:uid(),name:t.label,token_id:t.id,initiative:rollDie(20)+bonus,is_pc:!!t.controlled_by,hidden:!!t.hidden,conditions:t.conditions||[]});
+            draft.push({id:uid(),name:t.label,token_id:t.id,initiative:rollDie(20)+bonus,is_pc:!!t.controlled_by,owner_id:t.controlled_by||undefined,hidden:!!t.hidden,conditions:t.conditions||[]});
             renderDraft();
           }},"+ "+t.label));
         });
@@ -16918,6 +16918,7 @@ async function mpFetchTokens(c,mapId){
       const cm=MP_MAP_CACHE[c.cloudId]&&MP_MAP_CACHE[c.cloudId].map, f=cm&&cm.id===mapId?cm.fog:null;
       if(f&&f.enabled&&f.revealed) list=list.filter(t=>(t.controlled_by&&t.controlled_by===MP_USER_ID)||!!(f.revealed[t.row]&&f.revealed[t.row][t.col]));
     }
+    list.forEach(mrAzStacca);
     MP_MAP_CACHE[c.cloudId]=Object.assign({},MP_MAP_CACHE[c.cloudId],{tokens:list});
     return list;
   }catch(e){ return (MP_MAP_CACHE[c.cloudId]&&MP_MAP_CACHE[c.cloudId].tokens)||[]; }
@@ -17086,7 +17087,7 @@ async function mpSetTokenControl(tokenId,playerId){
    controlla la pedina solo sulla propria — coerente col permesso già esistente per lo spostamento). */
 async function mpSetTokenConditions(tokenId,conditions){
   const sb=mpClient(); if(!sb) return;
-  const r=await vttTrack(sb.from("battle_tokens").update({conditions:conditions||[]}).eq("id",tokenId));
+  const r=await vttTrack(sb.from("battle_tokens").update({conditions:(conditions||[]).filter(x=>!(typeof x==="string"&&x.charAt(0)==="~")).concat((mrAzTrova(tokenId)||{}).mrAz||[])}).eq("id",tokenId));
   if(r&&r.error) toast("Errore condizione pedina: "+(r.error.message||r.error));
 }
 /* Livello del DM (mostri nascosti): "hidden" è protetto anche lato RLS (battle_tokens_select_member
@@ -17401,7 +17402,53 @@ function mrGuardia(map,tokens,t,col,row){
   MR_SOSPESA=mrSospendi(c,map,tokens,t,col,row);
   return !MR_SOSPESA;
 }
-const MR_DUE="Scatto e Disimpegno nello stesso turno: servono un'azione e un'azione bonus (per esempio Azione scaltra).";
+/* ---- azione, azione bonus, reazione: segni sulla pedina (stessa colonna delle condizioni, quindi visibili a tutto il
+   tavolo senza modifiche al database). Il segno porta combattente e round: non serve azzerare nulla. */
+function mrAzStacca(t){
+  if(!t) return t; const tutte=Array.isArray(t.conditions)?t.conditions:[];
+  const segno=x=>typeof x==="string"&&x.charAt(0)==="~";
+  if(tutte.some(segno)){ t.mrAz=tutte.filter(segno); t.conditions=tutte.filter(x=>!segno(x)); } else t.mrAz=[];
+  return t;
+}
+function mrAzTrova(id){ for(const k in MP_MAP_CACHE){ const t=((MP_MAP_CACHE[k]||{}).tokens||[]).find(x=>x.id===id); if(t) return t; } return null; }
+function mrAzCombattente(cur,t){ const ord=combatSort(cur.combatants); let i=ord.findIndex(x=>x.token_id===t.id); if(i<0) i=ord.findIndex(x=>!x.token_id&&x.name===t.label); return i<0?null:{cb:ord[i],i}; }
+/* tipo: A azione, B azione bonus. La reazione usa reactionUsed del combattente (gia' sincronizzata e azzerata a inizio turno). */
+function mrAzUsata(c,t,tipo){
+  const cur=MP_COMBAT_CACHE[c.cloudId]; if(!cur) return false; const m=mrAzCombattente(cur,t); if(!m) return false;
+  if(tipo==="R") return !!m.cb.reactionUsed;
+  const v=((t.mrAz||[]).find(x=>x.indexOf("~"+tipo+":"+m.cb.id+":")===0)||"").split(":");
+  return v.length>=3&&+v[2]===cur.round;
+}
+async function mrAzSegna(c,t,tipo,usata){
+  const cur=MP_COMBAT_CACHE[c.cloudId]; if(!cur) return; const m=mrAzCombattente(cur,t); if(!m) return;
+  if(tipo==="R"){
+    if(c.mpRole==="dm") await mpUpdateCombatants(c,combatSort(cur.combatants).map(x=>x.id===m.cb.id?Object.assign({},x,{reactionUsed:usata}):x));
+    else if(m.cb.owner_id&&m.cb.owner_id===MP_USER_ID) await mpPlayerAction(c,m.cb,"reaction",usata?1:0);
+    else toast("La reazione la segna il DM: in questa iniziativa il personaggio non ti è assegnato.",{ms:7000});
+    return;
+  }
+  t.mrAz=(t.mrAz||[]).filter(x=>x.indexOf("~"+tipo+":")!==0);
+  if(usata) t.mrAz.push("~"+tipo+":"+m.cb.id+":"+cur.round);
+  await mpSetTokenConditions(t.id,t.conditions||[]);
+}
+const MR_AZ={A:"Azione",B:"Bonus",R:"Reazione"};
+function mrAzChip(c,t,tipo){
+  const usata=mrAzUsata(c,t,tipo);
+  return el("button",{type:"button",class:"vtt-chip"+(usata?"":" primary"),"data-mr-az":tipo,"aria-pressed":usata?"true":"false",
+    title:MR_AZ[tipo]+(usata?" già usata: tocca per ripristinarla":" disponibile: tocca quando la usi")+(tipo==="R"?" (torna all'inizio del tuo turno)":""),
+    style:usata?"opacity:.55;text-decoration:line-through":"",
+    onclick:async()=>{ await mrAzSegna(c,t,tipo,!usata); render(); }},(usata?"○ ":"● ")+MR_AZ[tipo]);
+}
+/* Scatto e Disimpegno spendono l'azione; se e' gia' usata, l'azione bonus (Azione scaltra e simili) */
+function mrAzSpendi(c,T,campo,isDm){
+  const s=T.s, uso=campo+"Uso";
+  if(s[campo]){ s[campo]=false; const tipo=s[uso]; delete s[uso]; if(tipo) mrAzSegna(c,T.t,tipo,false); return true; }
+  const tipo=!mrAzUsata(c,T.t,"A")?"A":(!mrAzUsata(c,T.t,"B")?"B":null);
+  if(!tipo&&!isDm){ toast("Hai già usato azione e azione bonus in questo turno."); return false; }
+  s[campo]=true; if(tipo){ s[uso]=tipo; mrAzSegna(c,T.t,tipo,true); }
+  if(tipo==="B") toast("Segnata l'azione bonus: serve un tratto che lo permetta (per esempio Azione scaltra).",{ms:7000});
+  return true;
+}
 function mrStrisciaMovimento(c,strip,getCv,getTokens,isDm){
   const data=MP_MAP_CACHE[c.cloudId], map=data&&data.map; if(!map) return;
   const ridisegna=()=>{ const cv=getCv(); if(cv&&cv.mrRedraw) cv.mrRedraw(); };
@@ -17409,18 +17456,23 @@ function mrStrisciaMovimento(c,strip,getCv,getTokens,isDm){
   const b=(txt,title,fn,on)=>el("button",{type:"button",class:"vtt-chip"+(on?" primary":""),title,onclick:fn},txt);
   if(isDm){ const on=!(map.lighting&&map.lighting.regole===false);
     riga.append(b(on?"Regole attive":"Regole spente","Limiti di movimento e avvisi di opportunità: il DM può spegnerli",async()=>{ const l=lightingNormalize(map.lighting); if(on) l.regole=false; else delete l.regole; map.lighting=l; await mpUpdateLighting(map,l); render(); },on)); }
-  const T=mrTurno(c,map,getTokens()); if(!T||!(isDm||T.t.controlled_by===MP_USER_ID)) return;
+  const T=mrTurno(c,map,getTokens());
+  if(!isDm&&mrRegoleAttive(c,map)&&(!T||T.t.controlled_by!==MP_USER_ID)){ /* fuori dal proprio turno resta la reazione */
+    const cur=MP_COMBAT_CACHE[c.cloudId];
+    getTokens().filter(x=>x.controlled_by===MP_USER_ID&&mrAzCombattente(cur,x)).forEach(x=>riga.append(el("span",{style:"font-size:12px;align-self:center"},(x.label||"Pedina")+":"),mrAzChip(c,x,"R")));
+  }
+  if(!T||!(isDm||T.t.controlled_by===MP_USER_ID)) return;
   const stato=el("span",{class:"vtt-chip","data-mr-mov":"1",role:"status"},mrTestoMovimento(T));
   riga.append(stato);
+  ["A","B","R"].forEach(k=>riga.append(mrAzChip(c,T.t,k)));
   const aggiorna=()=>{ mrTurnoSalva(); render(); };
-  riga.append(b("Scatto","Azione Scatto: aggiunge la velocità a questo turno",()=>{ T.s.scatto=!T.s.scatto; aggiorna(); },T.s.scatto));
-  riga.append(b("Disimpegno","Niente attacchi di opportunità fino a fine turno",()=>{ T.s.disimpegno=!T.s.disimpegno; MR_ATTESA=null; aggiorna(); },T.s.disimpegno));
+  riga.append(b("Scatto","Azione Scatto: aggiunge la velocità a questo turno",()=>{ if(mrAzSpendi(c,T,"scatto",isDm)) aggiorna(); },T.s.scatto));
+  riga.append(b("Disimpegno","Niente attacchi di opportunità fino a fine turno",()=>{ if(mrAzSpendi(c,T,"disimpegno",isDm)){ MR_ATTESA=null; aggiorna(); } },T.s.disimpegno));
   const proprie=(T.t.conditions||[]).filter(x=>((typeof x==="string"?x:x&&x.name)||"")!=="Prono");
   const segna=async(lista)=>{ T.t.conditions=lista; mrTurnoSalva(); await mpSetTokenConditions(T.t.id,lista); render(); };
   if(T.prono) riga.append(b("Rialzati","Costa metà della velocità",()=>{ const costo=Math.floor(T.vel/1.5/2); if(!T.vel||mrMassimo(T)-T.s.speso<costo){ toast("Movimento insufficiente per rialzarti."); return; } T.s.rialzato=true; T.s.speso+=costo; if(mrCondizioni(c,{controlled_by:T.t.controlled_by},null).includes("Prono")) toast("Togli Prono anche dalla scheda."); segna(proprie); }));
   else riga.append(b("A terra","Buttati a terra: non costa movimento",()=>{ T.s.rialzato=false; segna(proprie.concat("Prono")); }));
   riga.append(b("↺ Passo","Annulla l'ultimo spostamento e restituisce il movimento",async()=>{ const u=T.s.storia[T.s.storia.length-1]; if(!u){ toast("Nessuno spostamento da annullare in questo turno."); return; } const t=T.t, oc=t.col, orow=t.row; t.col=u.col; t.row=u.row; const ok=await mpMoveToken(t.id,u.col,u.row); if(ok===false){ t.col=oc; t.row=orow; } mrTurnoOsserva(c,map,getTokens()); render(); }));
-  if(T.s.scatto&&T.s.disimpegno) riga.append(el("span",{role:"status",style:"flex:1 0 100%;font-size:12px"},"⚠ "+MR_DUE));
   mrBarraAttesa(c,map,riga,getTokens);
 }
 const mrTestoMovimento=T=>"Movimento "+mrM(Math.max(0,mrMassimo(T)-T.s.speso)*1.5)+" di "+mrM(mrMassimo(T)*1.5)+" m";
@@ -17707,7 +17759,7 @@ function mpSubscribeMap(c){
 }
 function vttOnlyMoved(oldT,newT){
   if(!Array.isArray(oldT)||!Array.isArray(newT)||oldT.length!==newT.length) return false;
-  const sig=t=>JSON.stringify([t.label,t.color,t.size,t.icon,t.hidden,t.controlled_by,t.conditions]);
+  const sig=t=>JSON.stringify([t.label,t.color,t.size,t.icon,t.hidden,t.controlled_by,t.conditions,t.mrAz]);
   const m=new Map(oldT.map(t=>[t.id,sig(t)]));
   return newT.every(t=>m.has(t.id)&&m.get(t.id)===sig(t));
 }
@@ -41398,7 +41450,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.247.0";
+var ROLLONE_CONTENT_VERSION = "1.248.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
