@@ -7627,7 +7627,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.242.5"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.242.6"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -13769,10 +13769,21 @@ function mrUnionById(cloud,local){
 /* Applica una copia scaricata dal cloud allo STATE locale (accesso da un altro dispositivo, o
    ripristino dopo aver scelto "usa i dati del cloud" nel conflitto d'accesso). Non tocca mai
    STATE.ai né STATE.mp.deviceId: restano quelli di QUESTO dispositivo. */
+/* Se i dati del cloud non contengono un personaggio presente qui (per esempio perche' un altro
+   dispositivo rimasto indietro ha sovrascritto il cloud), lo si mette da parte prima di sostituire. */
+function mrCustodisciRimossi(d,gone){
+  const ids=new Set((d.characters||[]).map(x=>x.id));
+  const persi=(STATE.characters||[]).filter(x=>x&&!ids.has(x.id)&&!(gone||{})[x.id]);
+  if(!persi.length) return;
+  const k=SAVEKEY+"_rimossi"; let l=[]; try{ l=JSON.parse(localStorage.getItem(k)||"[]"); }catch(_){}
+  persi.forEach(ch=>{ l=l.filter(v=>v.c.id!==ch.id); l.unshift({t:Date.now(),c:ch}); });
+  try{ localStorage.setItem(k,JSON.stringify(l.slice(0,20))); setTimeout(()=>toast("Un personaggio non era nel cloud: lo trovi in Impostazioni, «Personaggi messi da parte»."),1500); }catch(_){}
+}
 function mpApplyCloudAccountState(row){
   const d=mrAliasMigrate((row&&row.data)||{}); try{ mrMigrateAliases(d); }catch(_m){}
   const gone=Object.assign({},STATE.mrGone,d.mrGone);
   try{ mrMigrateMonsterNames(d); }catch(_e){}
+  try{ mrCustodisciRimossi(d,gone); }catch(_e){}
   Object.assign(STATE,{
     characters:normalizeCharactersToCurrentVersion(d.characters), customItems:d.customItems||[],
     customMonsters:d.customMonsters||[], customSpells:d.customSpells||[],
@@ -19906,6 +19917,13 @@ function viewSettings(){
         el("button",{class:"btn sm",onclick:()=>confirmModal("Ripristina copia","Ripristinare i dati del "+when+"? Quelli attuali su questo dispositivo verranno sostituiti.",()=>{
           try{ const o=JSON.parse(pc.raw); if(o.mp){ delete o.mp.lastAccountSyncAt; delete o.mp.lastSyncedHash; } localStorage.setItem(SAVEKEY,JSON.stringify(o)); }catch(e){ toast("Ripristino non riuscito."); return; }
           mrRicarica(); },"Ripristina")},"Ripristina questa copia"))); } }catch(e){ console.error("[Mythrender] copia prima del cloud:",e); }
+  try{ const k=SAVEKEY+"_rimossi", l=JSON.parse(localStorage.getItem(k)||"[]").filter(v=>v&&v.c&&!(STATE.mrGone||{})[v.c.id]&&!(STATE.characters||[]).some(x=>x.id===v.c.id));
+    if(l.length){ const card=el("div",{class:"card"},el("h3",{style:"color:var(--gold2)"},"Personaggi messi da parte"),
+        el("p",{class:"muted",style:"font-size:13px;margin:6px 0"},"La sincronizzazione li aveva tolti da questo dispositivo. Puoi rimetterli tra i tuoi personaggi."));
+      l.forEach(v=>card.append(el("div",{style:"display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap"},
+        el("span",{style:"font-size:13px"},(v.c.name||"(senza nome)")+" · "+(v.c.cls||"")+" "+(v.c.level||1)+" · "+new Date(v.t).toLocaleString("it-IT")),
+        el("button",{class:"btn sm",onclick:()=>{ if((STATE.characters||[]).some(x=>x.id===v.c.id)) return; STATE.characters.push(v.c); save(); render(); toast((v.c.name||"Personaggio")+" ripristinato."); }},"Ripristina"))));
+      wrap.append(card); } }catch(e){ console.error("[Mythrender] personaggi messi da parte:",e); }
   try{ const _bk=mrBackupInfo(); const bc=el("div",{class:"card"});
     bc.append(el("h3",{style:"color:var(--gold2)"},"Copia di sicurezza automatica"));
     bc.append(el("p",{class:"muted",style:"font-size:13px;margin-top:6px;line-height:1.5"},"Prima di ogni eliminazione o svuotamento confermato, l'app conserva una copia dei tuoi dati."));
@@ -27957,6 +27975,7 @@ function viewSheet(){
     hpNum.append(el("b",{},String(c.hpCur)),el("span",{}," / "+d.hpMax+" PF"),c.hpTemp?el("small",{},"+"+c.hpTemp+" temporanei"):"");
     hpBarI.style.width=Math.max(0,Math.min(100,Math.round(c.hpCur/(d.hpMax||1)*100)))+"%";
     if(hpBarI.parentNode){ const rt=d.hpMax>0?c.hpCur/d.hpMax:0; hpBarI.parentNode.setAttribute("data-state",rt<0.10?"critical":rt<0.25?"bleeding":"normal"); }
+    const vecchie=head.querySelector(".mr-resource-list"); if(vecchie) vecchie.replaceWith(mrResourceBars(c,d));
   };
   const applyHP=(delta)=>{
     let v=Math.abs(parseInt(hpInput.value)||0); if(!v)return;
@@ -28216,7 +28235,7 @@ function viewSheet(){
   foot.append(el("div",{style:"margin-top:14px;text-align:right"},
     el("button",{class:"btn red sm",onclick:()=>confirmModal(
       "Eliminare "+(c.name||"questo personaggio")+"?","L'operazione non è reversibile.",
-      ()=>{STATE.characters=STATE.characters.filter(x=>x.id!==c.id);save();go("home");toast("Personaggio eliminato");})
+      ()=>{STATE.characters=STATE.characters.filter(x=>x.id!==c.id);STATE.mrGone=Object.assign({},STATE.mrGone,{[c.id]:Date.now()});save();go("home");toast("Personaggio eliminato");})
     },"Elimina personaggio")));
   wrap.append(foot);
   return wrap;
@@ -41004,7 +41023,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.242.5";
+var ROLLONE_CONTENT_VERSION = "1.242.6";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
@@ -41754,7 +41773,7 @@ var ROLLONE_CONTENT_VERSION = "1.242.5";
         el("button",{class:"btn ghost sm",onclick:function(){ var e=MR_STORE.dispatch({type:"exhaustion",target:c,delta:-1}); if(window.refreshSheet) refreshSheet(); else render(); }},"−"),
         el("span",{style:"font-size:13px;min-width:230px"},tag()),
         el("button",{class:"btn ghost sm",onclick:function(){ var e=MR_STORE.dispatch({type:"exhaustion",target:c,delta:1}); if(e.info.dead) toast("☠ Esaurimento 6: il personaggio muore."); if(window.refreshSheet) refreshSheet(); else render(); }},"＋")));
-      box.append(el("div",{style:"margin-top:8px"},el("button",{class:"btn "+(c.raging?"red":"ghost")+" sm",onclick:function(){
+      if(c.raging||c.cls==="Barbaro"||(c.multi||[]).some(m=>m.cls==="Barbaro")) box.append(el("div",{style:"margin-top:8px"},el("button",{class:"btn "+(c.raging?"red":"ghost")+" sm",onclick:function(){
         if(!c.raging&&window.MR_RES){ var _it=MR_RES.list(c).filter(function(x){ return x.id==="Barbaro:ira"; })[0];
           if(_it){ if(_it.left<=0){ toast("Nessun uso di Ira rimasto: serve un riposo."); return; } MR_RES.setLeft(c,"Barbaro:ira",_it.left-1); } }
         var e=MR_STORE.dispatch({type:"rage",target:c,on:!c.raging}); if(e.concentrationEnded) toast("Furia: la Concentrazione su «"+e.concentrationEnded+"» termina."); if(window.refreshSheet) refreshSheet(); else render(); }},(c.raging?"🔥 In Furia (termina)":"🔥 Entra in Furia"))));
