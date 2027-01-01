@@ -7627,7 +7627,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.242.7"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.242.8"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -14748,7 +14748,7 @@ function mpDiceLogPanel(c){
   const list=el("div",{style:"display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto"});
   log.forEach(r=>{
     list.append(el("div",{style:"font-size:12px;display:flex;justify-content:space-between;gap:8px"},
-      el("span",{},el("b",{},r.who),": "+(r.label||"")+(r.crit?" ★":r.fumble?" ✖":"")),
+      el("span",{},el("b",{},r.who),": "+(r.label||"")+(r.crit?" · 20 naturale":r.fumble?" · 1 naturale":""),r.ts?el("small",{class:"muted",style:"margin-left:6px"},new Date(r.ts).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})):""),
       el("span",{style:"font-weight:700;color:var(--gold2)"},String(r.total))));
   });
   box.append(list);
@@ -19933,8 +19933,8 @@ function viewSettings(){
           try{ const o=JSON.parse(pc.raw); if(o.mp){ delete o.mp.lastAccountSyncAt; delete o.mp.lastSyncedHash; } localStorage.setItem(SAVEKEY,JSON.stringify(o)); }catch(e){ toast("Ripristino non riuscito."); return; }
           mrRicarica(); },"Ripristina")},"Ripristina questa copia"))); } }catch(e){ console.error("[Mythrender] copia prima del cloud:",e); }
   try{ const k=SAVEKEY+"_rimossi", l=JSON.parse(localStorage.getItem(k)||"[]").filter(v=>v&&v.c&&!(STATE.mrGone||{})[v.c.id]&&!(STATE.characters||[]).some(x=>x.id===v.c.id));
-    if(l.length){ const card=el("div",{class:"card"},el("h3",{style:"color:var(--gold2)"},"Personaggi messi da parte"),
-        el("p",{class:"muted",style:"font-size:13px;margin:6px 0"},"La sincronizzazione li aveva tolti da questo dispositivo. Puoi rimetterli tra i tuoi personaggi."));
+    { const card=el("div",{class:"card"},el("h3",{style:"color:var(--gold2)"},"Personaggi messi da parte"),
+        el("p",{class:"muted",style:"font-size:13px;margin:6px 0"},l.length?"La sincronizzazione li aveva tolti da questo dispositivo. Puoi rimetterli tra i tuoi personaggi.":"Nessuno. Se la sincronizzazione togliesse un personaggio da questo dispositivo, lo ritroveresti qui."));
       l.forEach(v=>card.append(el("div",{style:"display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap"},
         el("span",{style:"font-size:13px"},(v.c.name||"(senza nome)")+" · "+(v.c.cls||"")+" "+(v.c.level||1)+" · "+new Date(v.t).toLocaleString("it-IT")),
         el("button",{class:"btn sm",onclick:()=>{ if((STATE.characters||[]).some(x=>x.id===v.c.id)) return; STATE.characters.push(v.c); save(); render(); toast((v.c.name||"Personaggio")+" ripristinato."); }},"Ripristina"))));
@@ -26749,7 +26749,7 @@ function rollForCharChoice(c,faces,count,modv,label,onResult){
     DICE_ROLLING=true;
     const heroic=faces===20 && c && c.pendingAdvantage && mode!=="disadv";
     const advVal=mode==="disadv"?-1:(mode==="adv"||heroic)?1:0;
-    const r=await doRoll(faces,count,modv,advVal,force);
+    const r=await doRoll(faces,count,modv,advVal,force,label);
     DICE_ROLLING=false;
     showOverlayResult(null,{tot:r.sum,lab:label||("d"+faces),det:(r.adv?"Dadi "+r.rolls.join(" e ")+(r.adv>0?", con vantaggio":", con svantaggio"):(r.rolls.length>1?r.rolls.join(" + "):"d"+faces+": "+r.rolls[0]))+(r.modv?" "+sign(r.modv):""),crit:r.crit,fumble:r.fumble});
     if(!r.physical) playFallback2D((stage)=>playSimpleDiceAnim(stage, r.rolls));
@@ -27990,7 +27990,8 @@ function viewSheet(){
     hpNum.append(el("b",{},String(c.hpCur)),el("span",{}," / "+d.hpMax+" PF"),c.hpTemp?el("small",{},"+"+c.hpTemp+" temporanei"):"");
     hpBarI.style.width=Math.max(0,Math.min(100,Math.round(c.hpCur/(d.hpMax||1)*100)))+"%";
     if(hpBarI.parentNode){ const rt=d.hpMax>0?c.hpCur/d.hpMax:0; hpBarI.parentNode.setAttribute("data-state",rt<0.10?"critical":rt<0.25?"bleeding":"normal"); }
-    const vecchie=head.querySelector(".mr-resource-list"); if(vecchie) vecchie.replaceWith(mrResourceBars(c,d));
+    const barraTesta=head.querySelector(".mr-resource-hp"); if(barraTesta){ barraTesta.querySelector(".mr-resource-value").textContent=(c.hpCur|0).toLocaleString("it-IT")+" / "+(d.hpMax|0).toLocaleString("it-IT"); barraTesta.querySelector(".mr-resource-fill").style.setProperty("--resource-progress",Math.max(0,Math.min(100,100*(c.hpCur|0)/Math.max(1,d.hpMax|0)))+"%"); barraTesta.querySelector(".mr-resource-track").setAttribute("aria-valuenow",String(c.hpCur|0)); }
+    const mini=document.querySelector(".mf-fissa .mini"); if(mini){ const v=mini.querySelector(".v"), i=mini.querySelector(".pf>i"); if(v&&v.firstChild) v.firstChild.textContent=(c.hpCur|0)+"/"+(d.hpMax|0); if(i) i.style.width=Math.max(0,Math.min(100,100*(c.hpCur|0)/Math.max(1,d.hpMax|0)))+"%"; }
   };
   const applyHP=(delta)=>{
     let v=Math.abs(parseInt(hpInput.value)||0); if(!v)return;
@@ -41038,7 +41039,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.242.7";
+var ROLLONE_CONTENT_VERSION = "1.242.8";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
