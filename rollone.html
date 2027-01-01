@@ -7629,7 +7629,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.245.1"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.246.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -16962,7 +16962,7 @@ function mpGenerateLayout(cols,rows){
 async function mpGenerateMapLayout(c,map){
   const sb=mpClient(); if(!sb) return;
   const layout=mpGenerateLayout(map.cols,map.rows);
-  if(map.layout){ if(VTT_WALL_UNDO.mapId!==map.id) VTT_WALL_UNDO={mapId:map.id,stack:[]}; VTT_WALL_UNDO.stack.push(mrLayoutVuoto(map)); }
+  if(map.layout){ if(VTT_WALL_UNDO.mapId!==map.id) VTT_WALL_UNDO={mapId:map.id,stack:[],redo:[]}; VTT_WALL_UNDO.stack.push(mrLayoutVuoto(map)); }
   try{
     const {error}=await sb.from("battle_maps").update({layout,image_path:null,updated_at:new Date().toISOString(),updated_by:MP_USER_ID}).eq("id",map.id);
     if(error) throw error;
@@ -17425,7 +17425,9 @@ function mrStrisciaMovimento(c,strip,getCv,getTokens,isDm){
 }
 const mrTestoMovimento=T=>"Movimento "+mrM(Math.max(0,mrMassimo(T)-T.s.speso)*1.5)+" di "+mrM(mrMassimo(T)*1.5)+" m";
 const mrMuroPieno=v=>v===1||v===2;
-let VTT_WALL_MODE="room", VTT_WALL_UNDO={mapId:null,stack:[]};
+let VTT_WALL_MODE="room", VTT_WALL_UNDO={mapId:null,stack:[],redo:[]}, MR_CATENA=null;
+function mrCatenaChiudi(){ if(!MR_CATENA) return; MR_CATENA=null; const L=VTT_LIVE; if(L&&L.cv&&L.cv.mrRedraw) L.cv.mrRedraw(); }
+if(typeof window!=="undefined") window.addEventListener("keydown",e=>{ if(MR_CATENA&&(e.key==="Escape"||e.key==="Enter")) mrCatenaChiudi(); });
 function mrLayoutVuoto(map){ return Array.from({length:map.rows},(_,r)=>Array.from({length:map.cols},(_,k)=>(map.layout&&map.layout[r]&&map.layout[r][k])||0)); }
 function mrMuriApplica(layout,mode,a,b){
   const g=layout.map(r=>r.slice()), R=g.length, C=R?g[0].length:0;
@@ -17470,15 +17472,20 @@ async function mrSalvaMuri(map){
   if(r&&r.error) toast("Muri non salvati: "+(r.error.message||r.error));
 }
 function mrMuriMetti(map,nuovo){
-  if(VTT_WALL_UNDO.mapId!==map.id) VTT_WALL_UNDO={mapId:map.id,stack:[]};
+  if(VTT_WALL_UNDO.mapId!==map.id) VTT_WALL_UNDO={mapId:map.id,stack:[],redo:[]};
   if(JSON.stringify(nuovo)===JSON.stringify(mrLayoutVuoto(map))) return false;
-  VTT_WALL_UNDO.stack.push(mrLayoutVuoto(map)); if(VTT_WALL_UNDO.stack.length>30) VTT_WALL_UNDO.stack.shift();
+  VTT_WALL_UNDO.stack.push(mrLayoutVuoto(map)); if(VTT_WALL_UNDO.stack.length>30) VTT_WALL_UNDO.stack.shift(); VTT_WALL_UNDO.redo=[];
   map.layout=nuovo; mrSalvaMuri(map); return true;
 }
 function mrMuriAnnulla(){
   const L=VTT_LIVE;
   if(!L||!L.map||VTT_WALL_UNDO.mapId!==L.map.id||!VTT_WALL_UNDO.stack.length){ toast("Niente da annullare."); return; }
-  L.map.layout=VTT_WALL_UNDO.stack.pop(); mrSalvaMuri(L.map); if(L.cv&&L.cv.mrRedraw) L.cv.mrRedraw();
+  MR_CATENA=null; VTT_WALL_UNDO.redo.push(mrLayoutVuoto(L.map)); L.map.layout=VTT_WALL_UNDO.stack.pop(); mrSalvaMuri(L.map); if(L.cv&&L.cv.mrRedraw) L.cv.mrRedraw();
+}
+function mrMuriRipeti(){
+  const L=VTT_LIVE;
+  if(!L||!L.map||VTT_WALL_UNDO.mapId!==L.map.id||!VTT_WALL_UNDO.redo.length){ toast("Niente da ripetere."); return; }
+  MR_CATENA=null; VTT_WALL_UNDO.stack.push(mrLayoutVuoto(L.map)); L.map.layout=VTT_WALL_UNDO.redo.pop(); mrSalvaMuri(L.map); if(L.cv&&L.cv.mrRedraw) L.cv.mrRedraw();
 }
 function mrDisegnaMuri(ctx,map,cell,conImmagine,isDm){
   if(!map.layout) return;
@@ -18190,13 +18197,19 @@ function mapCanvasWidget(c,map,tokens,opts){
       if(t){ const age=(performance.now()-pulse.t0)/1300; ctx.save(); ctx.globalAlpha=Math.max(0,1-age); ctx.strokeStyle="#fff"; ctx.lineWidth=Math.max(3,3*k);
         ctx.beginPath(); ctx.arc((t.col+mrN(t)/2)*cell,(t.row+mrN(t)/2)*cell,tokR(t)+cell*(0.1+age*0.9),0,Math.PI*2); ctx.stroke(); ctx.restore(); }
     }
+    if(MR_CATENA&&!wallDrag&&MR_CATENA.mapId===map.id&&wallPaintable()&&VTT_WALL_MODE==="wall"){
+      const a=MR_CATENA.p, z=MR_CATENA.h; ctx.save();
+      if(z){ const g=mrMuriApplica(Array.from({length:map.rows},()=>Array(map.cols).fill(9)),"wall",a,z); ctx.fillStyle="rgba(243,209,106,.28)"; g.forEach((r,y)=>r.forEach((v,x)=>{ if(v!==9) ctx.fillRect(x*cell,y*cell,cell,cell); }));
+        const n=Math.max(Math.abs(z.col-a.col),Math.abs(z.row-a.row))+1; pill(n+" celle · "+String(n*1.5).replace(".",",")+" m",(z.col+.5)*cell,(z.row-.6)*cell,Math.max(11*k,cell*0.24),"#f3d16a"); }
+      ctx.fillStyle="#f3d16a"; ctx.beginPath(); ctx.arc((a.col+.5)*cell,(a.row+.5)*cell,Math.max(4*k,cell*0.18),0,Math.PI*2); ctx.fill(); ctx.restore();
+    }
     if(wallDrag){
       const a=wallDrag.a,b=wallDrag.b;
       if(wallDrag.mode==="room"){
         const x0=Math.min(a.col,b.col), y0=Math.min(a.row,b.row), nx=Math.abs(a.col-b.col)+1, ny=Math.abs(a.row-b.row)+1;
         const m=v=>String(v*1.5).replace(".",",");
         ctx.save(); ctx.strokeStyle="#f3d16a"; ctx.lineWidth=Math.max(3,3*k); ctx.fillStyle="rgba(243,209,106,.14)"; ctx.fillRect(x0*cell,y0*cell,nx*cell,ny*cell); ctx.strokeRect(x0*cell,y0*cell,nx*cell,ny*cell);
-        pill(nx+"×"+ny+" celle · "+m(nx)+"×"+m(ny)+" m",(x0+nx/2)*cell,(y0+ny/2)*cell,Math.max(11*k,cell*0.24),"#f3d16a"); ctx.restore();
+        const fs=Math.max(11*k,cell*0.24); pill(nx+"×"+ny+" celle",(x0+nx/2)*cell,(y0+ny/2)*cell,fs,"#f3d16a"); pill(m(nx)+" m",(x0+nx/2)*cell,y0*cell-fs*0.9,fs,"#f3d16a"); pill(m(ny)+" m",x0*cell,(y0+ny/2)*cell,fs,"#f3d16a"); ctx.restore();
       } else {
         const g=mrMuriApplica(Array.from({length:map.rows},()=>Array(map.cols).fill(9)),wallDrag.mode,a,b);
         ctx.fillStyle=wallDrag.mode==="erase"?"rgba(224,112,96,.45)":"rgba(243,209,106,.45)";
@@ -18459,6 +18472,7 @@ function mapCanvasWidget(c,map,tokens,opts){
       if(painting){ paintFogAt(e); return; }
       if(fogPaintable()&&e.pointerType==="mouse"){ const hc=cellOf(localPoint(e)); if(!fogHover||hc.col!==fogHover.col||hc.row!==fogHover.row){ fogHover=hc; draw(); } }
       if(currentStroke){ moveDraw(e); return; }
+      if(!wallDrag&&MR_CATENA&&wallPaintable()&&VTT_WALL_MODE==="wall"&&e.pointerType==="mouse"){ const nc=cellOf(localPoint(e)); if(!MR_CATENA.h||nc.col!==MR_CATENA.h.col||nc.row!==MR_CATENA.h.row){ MR_CATENA.h=nc; draw(); } }
       if(wallDrag){ const nc=cellOf(localPoint(e)); if(nc.col!==wallDrag.b.col||nc.row!==wallDrag.b.row){ wallDrag.b=nc; draw(); } return; }
       if(rulerState.active){ const nc=cellOf(localPoint(e)); if(nc.col!==rulerState.to.col||nc.row!==rulerState.to.row){ rulerState.to=nc; draw(); sendRuler(false); } return; }
       if(dragState.id==null){
@@ -18483,7 +18497,10 @@ function mapCanvasWidget(c,map,tokens,opts){
         return;
       }
       if(currentStroke){ finishDraw(); return; }
-      if(wallDrag){ const d=wallDrag; wallDrag=null; if(!(d.mode==="room"&&(d.a.col===d.b.col||d.a.row===d.b.row))) mrMuriMetti(map,mrMuriApplica(mrLayoutVuoto(map),d.mode,d.a,d.b)); else toast("Trascina da un angolo all'altro per creare la stanza."); draw(); return; }
+      if(wallDrag){ const d=wallDrag; wallDrag=null; if(d.mode==="wall"){ const tocco=d.a.col===d.b.col&&d.a.row===d.b.row, c=MR_CATENA&&MR_CATENA.mapId===map.id?MR_CATENA.p:null;
+        if(tocco&&c&&c.col===d.a.col&&c.row===d.a.row){ MR_CATENA=null; draw(); return; }
+        MR_CATENA=tocco?{mapId:map.id,p:d.a,h:null}:null; mrMuriMetti(map,mrMuriApplica(mrLayoutVuoto(map),"wall",tocco&&c?c:d.a,d.b)); draw(); return; }
+        if(!(d.mode==="room"&&(d.a.col===d.b.col||d.a.row===d.b.row))) mrMuriMetti(map,mrMuriApplica(mrLayoutVuoto(map),d.mode,d.a,d.b)); else toast("Trascina da un angolo all'altro per creare la stanza."); draw(); return; }
       if(dragState.id==null) return;
       document.removeEventListener("keydown",escDrag);
       const t=tokens.find(x=>x.id===dragState.id);
@@ -18615,6 +18632,7 @@ function vttFillOptBar(bar){
   } else if(t==="walls"&&dm){
     [["room","Stanza"],["wall","Muro"],["door","Porta"],["erase","Cancella"]].forEach(([m,l])=>bar.append(mkb(l,VTT_WALL_MODE===m,()=>{ VTT_WALL_MODE=m; vttSyncToolUi(); })));
     bar.append(mkb("↺ Annulla",false,()=>mrMuriAnnulla(),{title:"Annulla l'ultima modifica (Ctrl+Z)"}));
+    bar.append(mkb("↻ Ripeti",false,()=>mrMuriRipeti(),{title:"Ripeti (Ctrl+Maiusc+Z)"}));
   } else if(t==="calib"&&dm){
     bar.append(el("span",{class:"vtt-opt-hint"},"Tocca due angoli opposti di una cella nota, poi conferma."),mkb("Esci",false,()=>vttSetTool("select")));
   }
@@ -39092,7 +39110,7 @@ function vttBadgeText(){
   if(VTT_TOOL==="hand") return "Strumento: Mano (trascina la mappa)";
   if(VTT_TOOL==="ping") return "Strumento: Segnala (tocca un punto)";
   if(VTT_TOOL==="calib") return "Calibra: tocca due angoli opposti di una cella";
-  if(VTT_TOOL==="walls") return "Strumento: "+({room:"Stanza (trascina da un angolo all'altro)",wall:"Muro (trascina)",door:"Porta (tocca: chiusa o aperta)",erase:"Cancella muri"}[VTT_WALL_MODE]);
+  if(VTT_TOOL==="walls") return "Strumento: "+({room:"Stanza (trascina da un angolo all'altro)",wall:"Muro (trascina, o tocca punto per punto; ritocca l'ultimo per finire)",door:"Porta (tocca: chiusa o aperta)",erase:"Cancella muri"}[VTT_WALL_MODE]);
   if(VTT_TOOL==="ruler") return "Strumento: "+(VTT_RULER_SHAPE==="line"?"Righello":VTT_SHAPE_NAMES[VTT_RULER_SHAPE])+" ("+(VTT_RULER_MODE==="5105"?"5-10-5":VTT_RULER_MODE==="euclid"?"euclidea":"1-1-1")+")";
   if(VTT_TOOL==="fog") return "Strumento: Nebbia ("+(VTT_FOG_MODE==="hide"?"Nascondi":"Rivela")+", "+VTT_FOG_SIZE+"x"+VTT_FOG_SIZE+")";
   if(VTT_TOOL==="draw") return "Strumento: "+({free:"Disegno",line:"Linea",rect:"Rettangolo",circle:"Cerchio",text:"Testo",erase:"Gomma"}[VTT_DRAW_KIND]||"Disegno")+" ("+VTT_DRAW_WIDTH+" px)";
@@ -39130,7 +39148,7 @@ function vttKey(e){
   if(document.querySelector(".modal-back")) return;
   if((e.ctrlKey)&&(e.key==="z"||e.key==="Z")){
     if(VTT_TOOL==="fog"&&VTT_IS_DM&&typeof vttFogUndo==="function"){ e.preventDefault(); vttFogUndo(); }
-    else if(VTT_TOOL==="walls"&&VTT_IS_DM){ e.preventDefault(); mrMuriAnnulla(); }
+    else if(VTT_TOOL==="walls"&&VTT_IS_DM){ e.preventDefault(); if(e.shiftKey) mrMuriRipeti(); else mrMuriAnnulla(); }
     return;
   }
   if(e.ctrlKey) return;
@@ -41369,7 +41387,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.245.1";
+var ROLLONE_CONTENT_VERSION = "1.246.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
