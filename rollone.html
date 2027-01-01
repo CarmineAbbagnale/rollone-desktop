@@ -7626,7 +7626,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.237.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.237.1"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -16301,7 +16301,7 @@ function socLanding(){
   const f=el("div",{style:"display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;font-size:13px;text-align:left"});
   ["🏠 Feed globale","🔍 Esplora e #hashtag","⭕ Storie da 24 ore","✉️ Chat e file fino a 25 MB","🎲 Inviti a giocare","🙋 Cerco giocatori"].forEach(t=>f.append(el("div",{class:"soc-person",style:"cursor:default;border:0;padding:4px"},t)));
   c.append(f,el("button",{class:"btn",style:"width:100%",onclick:async()=>{ try{ await mpEnsureIdentity(); }catch(e){} render(); }},"Accedi o registrati per entrare"),
-    el("p",{class:"muted",style:"font-size:12px;margin-top:8px"},"L'account è facoltativo: il resto dell'app funziona anche senza. Versione contenuti "+(typeof ROLLONE_CONTENT_VERSION!=="undefined"?ROLLONE_CONTENT_VERSION:"1.111.1")+"."));
+    el("p",{class:"muted",style:"font-size:12px;margin-top:8px"},"L'account è facoltativo: il resto dell'app funziona anche senza. Versione "+MR_APP_VERSION+"."));
   w.append(c); return w;
 }
 
@@ -23802,10 +23802,14 @@ async function render3DRoom(room){
   canvasWrap.appendChild(renderer.domElement);
   const scene=new THREE.Scene(); scene.background=new THREE.Color(0x070504);
   const camera=new THREE.PerspectiveCamera(50,w/hgt,0.1,100);
-  camera.position.set(0,12,18); camera.lookAt(0,2,0);
-  scene.add(new THREE.AmbientLight(0x6a5648,1.7));
-  scene.add(new THREE.HemisphereLight(0x6a564a,0x1a120a,0.85));
-  const torch=new THREE.PointLight(0xff5a3c,3,20); torch.position.set(0,4,0); scene.add(torch);
+  /* inquadratura: la stanza intera anche sui telefoni in verticale (prima il muro davanti ne copriva metà) */
+  const frameRoom=()=>{ const tv=Math.tan(camera.fov*Math.PI/360), d=Math.max(20, 7.2/(tv*camera.aspect), 8/tv);
+    camera.position.set(0,d*0.8,d*0.6); camera.far=d+60; camera.updateProjectionMatrix(); camera.lookAt(0,0,0.6); };
+  frameRoom();
+  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.25;
+  scene.add(new THREE.AmbientLight(0x9a8470,2.4));
+  scene.add(new THREE.HemisphereLight(0xcfc2b0,0x2a1e12,1.5));
+  const torch=new THREE.PointLight(0xff9a62,40,26); torch.position.set(0,4,0); scene.add(torch);
   torch.castShadow=dungeon3dTier.shadows;
   torch.shadow.mapSize.set(dungeon3dTier.shadowMapSize||512,dungeon3dTier.shadowMapSize||512);
   torch.shadow.camera.near=0.5; torch.shadow.camera.far=20;
@@ -23838,7 +23842,7 @@ async function render3DRoom(room){
     for(let ix=0;ix<DUNGEON3D_ROOMSIZE;ix++){
       const x=(ix-mid)*DUNGEON3D_MOD;
       if(ix===mid && hasExit[dir]) place("Arch_Door",x,z,DUNGEON3D_DIR_ANGLE[dir],0);
-      else place("Wall_Modular",x,z,DUNGEON3D_DIR_ANGLE[dir]);
+      else { const w=place("Wall_Modular",x,z,DUNGEON3D_DIR_ANGLE[dir]); if(w&&dir==="sud") w.scale.y=0.16; } // muro davanti ribassato: si vede dentro
     }
   });
   [["ovest",-half],["est",half]].forEach(([dir,x])=>{
@@ -23853,7 +23857,7 @@ async function render3DRoom(room){
   // torce alle due colonne frontali, con luce vera agganciata
   [[-half+0.8,-half+0.8],[half-0.8,-half+0.8]].forEach(([x,z])=>{
     const t=place("Torch",x,z,0);
-    if(t){ const pl=new THREE.PointLight(0xff8a3c,1.8,9); pl.position.set(x,1.6,z); scene.add(pl); }
+    if(t){ const pl=new THREE.PointLight(0xff8a3c,22,12); pl.position.set(x,1.6,z); scene.add(pl); }
   });
   if(stairDirs.length) place("Stairs_Modular",0,half-DUNGEON3D_MOD*0.6,0);
   if(room.isEntrance) place("Banner_wall",0,-half+0.2,0,0);
@@ -23914,7 +23918,7 @@ async function render3DRoom(room){
   // finché non si chiudeva e riapriva la vista. Aggiunto un resize reattivo, rimosso alla chiusura.
   function onResize3D(){
     const nw=canvasWrap.clientWidth||w, nh=canvasWrap.clientHeight||hgt;
-    camera.aspect=nw/nh; camera.updateProjectionMatrix(); renderer.setSize(nw,nh);
+    camera.aspect=nw/nh; frameRoom(); renderer.setSize(nw,nh);
   }
   window.addEventListener("resize",onResize3D);
   // FIX (stessa segnalazione): il loop di rendering continuava a girare anche con la scheda/app in
@@ -24286,11 +24290,8 @@ async function openTable3DView(c,map,tokens,opts){
       ...[...objectKeys].map(k=>dungeon3dLoadAsset(k,false))
     ]);
   }catch(e){ status.textContent="Alcune miniature non si sono scaricate (serve internet la prima volta): "+e.message; return; }
-  status.textContent=(canEdit
-    ? "Trascina per ruotare la vista, rotellina/pizzico per lo zoom: le pedine che puoi controllare si spostano trascinandole direttamente qui."
-    : "Vista di sola consultazione: trascina per ruotare, rotellina per lo zoom (per spostare le pedine serve un permesso che qui non hai).")
-    +(restrictVisibility&&(fogActive||lightingActive)?" Le zone non ancora rivelate/illuminate restano scure, come sul Tavolo 2D.":"")
-    +(isDm&&canEdit?" DM: con «🧱 Modifica muri» attivo, trascinare sul pavimento crea un muro nella cella sotto il puntatore; con «🧹 Cancella muri» attivo, trascinare sul pavimento cancella invece un muro già presente (nessun valore «porta» distinto in questa mappa: cancellare un muro apre semplicemente un passaggio). Le due modalità sono alternative, mai insieme, e mentre una è attiva non si ruota la vista né si spostano pedine: disattivala per tornare a orbitare.":"");
+  status.textContent=(canEdit?"Trascina per ruotare, pizzica per lo zoom, trascina una pedina per spostarla.":"Trascina per ruotare, pizzica per lo zoom.")
+    +(isDm&&canEdit?" Per i muri usa i pulsanti in alto.":"");
   const w=canvasWrap.clientWidth||800, hgt=canvasWrap.clientHeight||500;
   const renderer=new THREE.WebGLRenderer({antialias:true});
   // FIX (v1.83.0, sistema di qualità 3D adattivo, vedi detect3DQualityTier): su una mappa condivisa
@@ -24307,9 +24308,9 @@ async function openTable3DView(c,map,tokens,opts){
   renderer.shadowMap.enabled=table3dTier.shadows; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   canvasWrap.appendChild(renderer.domElement);
   const scene=new THREE.Scene(); scene.background=new THREE.Color(0x070504);
-  scene.add(new THREE.AmbientLight(0x6a5648,1.9));
-  scene.add(new THREE.HemisphereLight(0x6a564a,0x1a120a,0.9));
-  const dir=new THREE.DirectionalLight(0xfff2d9,1.1); dir.position.set(20,30,10); scene.add(dir);
+  scene.add(new THREE.AmbientLight(0x9a8a76,2.3));
+  scene.add(new THREE.HemisphereLight(0xd8ccb8,0x2a1e12,1.4));
+  const dir=new THREE.DirectionalLight(0xfff2d9,2.0); dir.position.set(20,30,10); scene.add(dir);
   const cell=TABLE3D_CELL, mapW=map.cols*cell, mapD=map.rows*cell;
   const dirTarget=new THREE.Object3D(); dirTarget.position.set(mapW/2,0,mapD/2); scene.add(dirTarget); dir.target=dirTarget;
   dir.castShadow=table3dTier.shadows;
@@ -24322,10 +24323,13 @@ async function openTable3DView(c,map,tokens,opts){
   const toDispose=[];
   // pavimento: un unico piano (non una piastrella per cella, inutile a questa scala)
   const floorGeo=new THREE.PlaneGeometry(mapW,mapD);
-  const floorMat=new THREE.MeshStandardMaterial({color:0x332a1f,roughness:0.95});
+  const floorMat=new THREE.MeshStandardMaterial({color:0x5c4e3c,roughness:0.95});
   const floor=new THREE.Mesh(floorGeo,floorMat); floor.rotation.x=-Math.PI/2; floor.position.set(mapW/2,0,mapD/2);
   floor.receiveShadow=true;
   scene.add(floor); toDispose.push(floor);
+  { const pts=[]; for(let c=0;c<=map.cols;c++) pts.push(c*cell,0.015,0, c*cell,0.015,mapD); for(let r=0;r<=map.rows;r++) pts.push(0,0.015,r*cell, mapW,0.015,r*cell);
+    const gg=new THREE.BufferGeometry(); gg.setAttribute("position",new THREE.Float32BufferAttribute(pts,3));
+    const grid=new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:0x1c150d,transparent:true,opacity:0.7})); scene.add(grid); toDispose.push(grid); }
   // muri: un blocco per ogni cella "1" del layout, su InstancedMesh (anche con migliaia di celle
   // l'istanziazione GPU resta leggera, a differenza di migliaia di mesh separate). L'editor di
   // cancellazione (v1.79.0) deve poter "spegnere" una singola istanza quando l'utente cancella un
@@ -24339,7 +24343,7 @@ async function openTable3DView(c,map,tokens,opts){
   const zeroScaleM4=new THREE.Matrix4().makeScale(0,0,0);
   if(wallCount){
     const wallGeo=new THREE.BoxGeometry(cell*0.98,TABLE3D_WALL_H,cell*0.98);
-    const wallMat=new THREE.MeshStandardMaterial({color:0x5a5248,roughness:0.9});
+    const wallMat=new THREE.MeshStandardMaterial({color:0x8d8271,roughness:0.85});
     const wallMesh=new THREE.InstancedMesh(wallGeo,wallMat,wallCount);
     wallMesh.castShadow=true; wallMesh.receiveShadow=true;
     const m4=new THREE.Matrix4(); let i=0;
@@ -24452,9 +24456,20 @@ async function openTable3DView(c,map,tokens,opts){
       scene.add(inst); obj=inst;
     } else {
       const mat=new THREE.MeshStandardMaterial({color:new THREE.Color(t.color||"#c0392b"),transparent:isHiddenToDm,opacity:isHiddenToDm?0.45:1});
-      const disk=new THREE.Mesh(diskGeo,mat); disk.position.set(x,0.06,z);
-      if(tScale!==1) disk.scale.set(tScale,1,tScale);
-      scene.add(disk); toDispose.push(disk); obj=disk;
+      /* pedina a tutto tondo (base, corpo, testa e iniziale) al posto del dischetto piatto */
+      const pawn=new THREE.Group(); pawn.position.set(x,0,z); pawn.scale.setScalar(tScale);
+      const gold=new THREE.MeshStandardMaterial({color:0xc9a45c,metalness:0.6,roughness:0.35,transparent:isHiddenToDm,opacity:isHiddenToDm?0.45:1});
+      const part=(g,m,y)=>{ const o=new THREE.Mesh(g,m); o.position.y=y; o.castShadow=true; o.receiveShadow=true; pawn.add(o); toDispose.push(o); };
+      part(new THREE.CylinderGeometry(cell*0.36,cell*0.39,0.22,28),gold,0.11);
+      part(new THREE.CylinderGeometry(cell*0.14,cell*0.27,cell*0.52,24),mat,0.22+cell*0.26);
+      part(new THREE.SphereGeometry(cell*0.19,24,18),mat,0.22+cell*0.66);
+      const letter=String(t.name||t.label||"").trim().charAt(0).toUpperCase();
+      if(letter){ const cv=document.createElement("canvas"); cv.width=cv.height=96; const g=cv.getContext("2d");
+        g.fillStyle="rgba(16,12,8,.88)"; g.beginPath(); g.arc(48,48,44,0,7); g.fill(); g.lineWidth=5; g.strokeStyle="#c9a45c"; g.stroke();
+        g.fillStyle="#f3e6c4"; g.font="700 52px Georgia,serif"; g.textAlign="center"; g.textBaseline="middle"; g.fillText(letter,48,52);
+        const tx=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace) tx.colorSpace=THREE.SRGBColorSpace;
+        const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,opacity:isHiddenToDm?0.5:1})); sp.scale.set(cell*0.46,cell*0.46,1); sp.position.y=0.22+cell*1.16; pawn.add(sp); toDispose.push(sp); }
+      scene.add(pawn); obj=pawn;
     }
     const pick=new THREE.Mesh(pickGeo,new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
     pick.position.set(x,1.5,z);
@@ -24506,7 +24521,7 @@ async function openTable3DView(c,map,tokens,opts){
   const newWallMeshes=[]; // mesh singole create in questa sessione con "paint" (geometria/materiale condivisi, mai per-istanza)
   const newWallByCell=new Map(); // cella→mesh: serve a "erase" per rimuovere al volo un muro appena creato in questa stessa sessione
   const wallGeoSingle=new THREE.BoxGeometry(cell*0.98,TABLE3D_WALL_H,cell*0.98);
-  const wallMatSingle=new THREE.MeshStandardMaterial({color:0x5a5248,roughness:0.9});
+  const wallMatSingle=new THREE.MeshStandardMaterial({color:0x8d8271,roughness:0.85});
   function cellToWorld(colIdx,rowIdx){ return {x:(colIdx+0.5)*cell,z:(rowIdx+0.5)*cell}; }
   function paintWallAt(colIdx,rowIdx){
     if(colIdx<0||colIdx>=map.cols||rowIdx<0||rowIdx>=map.rows) return;
@@ -24567,14 +24582,16 @@ async function openTable3DView(c,map,tokens,opts){
   // al centro della mappa e l'angolo verticale è limitato per non finire sotto il pavimento.
   const center={x:mapW/2,z:mapD/2}, maxDim=Math.max(mapW,mapD);
   const camera=new THREE.PerspectiveCamera(50,w/hgt,0.1,500);
-  const dist=maxDim*0.95;
-  camera.position.set(center.x+dist*0.55,dist*0.62,center.z+dist*0.55);
+  /* tutta la mappa nell'inquadratura, anche in verticale */
+  const dist=0.5*Math.hypot(mapW,mapD)/(Math.tan(25*Math.PI/180)*Math.min(1,w/hgt))*0.8;
+  camera.far=dist*4+100; camera.updateProjectionMatrix();
+  camera.position.set(center.x,dist*0.82,center.z+dist*0.57);
   camera.lookAt(center.x,0,center.z);
   const controls=new OrbitControls(camera,renderer.domElement);
   controls.target.set(center.x,0,center.z);
   controls.enableDamping=true; controls.dampingFactor=0.09;
   controls.maxPolarAngle=Math.PI/2-0.03;
-  controls.minDistance=cell*1.2; controls.maxDistance=maxDim*2.5;
+  controls.minDistance=cell*1.2; controls.maxDistance=Math.max(maxDim*2.5,dist*1.5);
   controls.update();
   // Trascinamento pedine (v1.74.0): intercettato in FASE DI CAPTURE sull'elemento canvas, prima che
   // OrbitControls (che ascolta gli stessi eventi in fase normale) possa iniziare una rotazione — se
@@ -28421,9 +28438,9 @@ function viewWizard(){
   card.append(WIZ_STEP[w.step](w));
   // nav
   const nav=el("div",{class:"stepbtns"});
-  nav.append(el("button",{class:"btn ghost",onclick:()=>{if(w.step>0){w.step--;persist();render();}else{ confirmModal("Conferma","Annullare la creazione? I dati inseriti verranno scartati.",()=>{STATE.wizard=null;persist();go("home");}) }}},"← "+(w.step>0?"Indietro":"Annulla")));
+  nav.append(el("button",{class:"btn ghost",onclick:()=>{if(w.step>0){w.step--;persist();render();window.scrollTo(0,0); document.querySelectorAll("main,#main,#view").forEach(m=>m.scrollTop=0);}else{ confirmModal("Conferma","Annullare la creazione? I dati inseriti verranno scartati.",()=>{STATE.wizard=null;persist();go("home");}) }}},"← "+(w.step>0?"Indietro":"Annulla")));
   if(w.step<WSTEPS.length-1){
-    nav.append(el("button",{class:"btn",onclick:()=>{ if(validateStep(w)){w.step++;persist();render();} }},"Avanti →"));
+    nav.append(el("button",{class:"btn",onclick:()=>{ if(validateStep(w)){w.step++;persist();render();window.scrollTo(0,0); document.querySelectorAll("main,#main,#view").forEach(m=>m.scrollTop=0);} }},"Avanti →"));
   }else{
     nav.append(el("button",{class:"btn",onclick:()=>finishWizard(w)},"✓ Crea Personaggio"));
   }
@@ -36640,7 +36657,8 @@ function instantiateKnownCampaign(k){
   if(k.opening) c.log.push({role:"model",text:k.opening,ts:Date.now()});
   return c;
 }
-function activeCampaign(){ return (STATE.campaigns||[]).find(c=>c.id===STATE.activeCampaign)||null; }
+/* campagne salvate da versioni vecchie: completa i campi mancanti (solo aggiunte, niente viene riscritto) */
+function activeCampaign(){ const c=(STATE.campaigns||[]).find(c=>c.id===STATE.activeCampaign)||null; if(c){ if(!c.world||typeof c.world!=="object") c.world={location:"",time:"",notes:""}; if(!Array.isArray(c.log)) c.log=[]; } return c; }
 function newCampaignObj(name,source){
   return { id:uid(), name:name||"Nuova campagna", source:source||"new", createdISO:new Date().toISOString(),
     structured:{synopsis:"",tone:"",level:"",hooks:[],npcs:[],locations:[],scenes:[],secrets:[],encounters:[]},
@@ -39593,7 +39611,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.237.0";
+var ROLLONE_CONTENT_VERSION = "1.237.1";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
