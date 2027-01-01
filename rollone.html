@@ -7626,7 +7626,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.241.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.242.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -12157,7 +12157,7 @@ function rpgEncounterLeave(){
   rpgLog("Ti ritiri dallo scontro"+(lost?" e lasci 🪙"+lost+" per coprire la fuga.":".")); rpgGo(toGuild?"guild":(r.dungeonMap?"dungeon":"town"));
 }
 function rpgViewCombat(){
-  const r=STATE.rpg; if(r.tbattle&&rpgTacReady()) return MRTAC.view();
+  const r=STATE.rpg; if(r.tbattle&&rpgTacReady()) return mrTacConPedine(MRTAC.view());
   const hero=rpgDerivedHero(rpgHero(),rpgInv()), ready=rpgTacReady(), c=r.combat;
   if(!r.tbattle&&!(c&&c.enemy)) return rpgScreen(hero, el("div",{class:"pixel-panel frame-ornate rpg-panel"}, el("h3",{class:"rpg-title"},"Nessuno scontro in corso"), el("button",{class:"pixel-btn rpg-cta",onclick:()=>rpgGo(r.dungeonMap?"dungeon":"town")},"Continua")), {bottomnav:false});
   const leave=el("button",{class:"pixel-btn ghost",style:"margin-top:8px",onclick:()=>confirmModal("Ti ritiri?","Perdi il 10% dell'oro. Torni all'ingresso e i mostri perdono le tue tracce, ma restano da sconfiggere.",rpgEncounterLeave,"Ritirati")},"Ritirati");
@@ -16947,7 +16947,7 @@ async function mpGenerateMapLayout(c,map){
 async function mpAddToken(c,map,opts){
   const sb=mpClient(); if(!sb) return;
   try{
-    const {error}=await sb.from("battle_tokens").insert({
+    const {data:nuova,error}=await sb.from("battle_tokens").insert({
       map_id:map.id, campaign_id:c.cloudId, label:opts.label||"?", color:opts.color||"#c0392b",
       col:opts.col!=null?opts.col:Math.floor(map.cols/2), row:opts.row!=null?opts.row:Math.floor(map.rows/2),
       controlled_by:opts.controlledBy||null, hidden:!!opts.hidden,
@@ -16959,9 +16959,10 @@ async function mpAddToken(c,map,opts){
       // pedine più grandi, t.size||1, ma mai scritta finora dal client: qui si aggiunge il modo di
       // impostarla davvero, 3/11/2026, richiesta "tavolo come Roll20"). 1=Media (default), 2=Grande, 3=Enorme.
       size:opts.size&&opts.size>1?opts.size:null
-    });
+    }).select("*");
     if(error) throw error;
     toast("Pedina aggiunta.");
+    return nuova&&nuova[0]||null;
   }catch(e){ toast("Errore pedina: "+(e.message||e)); }
 }
 /* ---- Mostri con miniatura 3D sul Tavolo condiviso (v1.71.0) ---------------------------------
@@ -17695,7 +17696,8 @@ function mapCanvasWidget(c,map,tokens,opts){
       // ha sempre la precedenza sul modello 3D ad archetipo generico — stessa variabile icon3d,
       // nessun altro punto del disegno sotto deve sapere da dove viene l'immagine.
       const splashIcon=(t.icon&&MONSTER3D_ARCHETYPE_SET.has(t.icon))?monsterSplashIconReady(t.label,()=>draw()):null;
-      const icon3d=splashIcon||(t.icon?(MONSTER3D_ARCHETYPE_SET.has(t.icon)?monster3dIconReady(t.icon,()=>draw()):(OBJECT3D_TOKEN_SET.has(t.icon)?object3dIconReady(t.icon,()=>draw()):null)):null);
+      const ritratto=mrGenteLeggi(t.icon)?mrPawnRitratto(t.icon,()=>draw(),true):null;
+      const icon3d=ritratto||splashIcon||(t.icon?(MONSTER3D_ARCHETYPE_SET.has(t.icon)?monster3dIconReady(t.icon,()=>draw()):(OBJECT3D_TOKEN_SET.has(t.icon)?object3dIconReady(t.icon,()=>draw()):null)):null);
       ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2);
       if(icon3d){
         ctx.save(); ctx.clip();
@@ -18432,12 +18434,14 @@ function mapPanel(c,opts){
     body.append(optBar,mapWrap,sheet,live,srList);
     if(!opts.bare) body.append(el("div",{style:"margin-top:6px"},
       el("button",{class:"btn ghost sm",onclick:()=>openTable3DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"👁 Vista 3D del Tavolo"),
+      (!opts.readOnly&&mrPawnMie(c,tokens).length)?mrPawnBottone(c,map,tokens,"btn ghost sm",()=>render()):null,
       el("button",{class:"btn ghost sm",onclick:()=>openTable25DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"◇ Vista 2.5D"),
       isDm?el("button",{class:"btn ghost sm",title:"Oggetti con proprietà fisiche",onclick:()=>mrVttPropPanel()},"🪑 Oggetti"):"",
       isDm?el("button",{class:"btn ghost sm",style:"margin-left:6px",title:"Schermo pieno senza controlli né segreti: da trascinare su TV o secondo monitor",onclick:()=>openProjectionView(c,map)},"📺 Proiezione"):"",isDm?el("button",{class:"btn ghost sm",style:"margin-left:6px",title:"Proietta su un secondo schermo solo ciò che scegli",onclick:()=>mrCastPanel()},"📡 Proietta"):""));
     if(dmSub&&!opts.dmHost) body.append(dmSub.root);
     if(dmSub&&opts.bare) dmSub.panes.scena.append(el("div",{class:"vtt-row"},
       el("button",{class:"vtt-btn",onclick:()=>openTable3DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"👁 Vista 3D"),
+      (!opts.readOnly&&mrPawnMie(c,tokens).length)?mrPawnBottone(c,map,tokens,"vtt-btn",()=>render()):null,
         el("button",{class:"vtt-btn",onclick:()=>openTable25DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"◇ 2.5D"),
       el("button",{class:"vtt-btn",title:"Schermo pieno senza controlli né segreti: da trascinare su TV o secondo monitor",onclick:()=>openProjectionView(c,map)},"📺 Proiezione")));
     if(isDm&&!opts.readOnly){
@@ -18535,7 +18539,8 @@ function mapPanel(c,opts){
       const addHiddenWrap=el("label",{class:"vtt-sheet-chk"},addHidden,"👁 Nascosta ai giocatori");
       const addTokenModal=()=>{
         const form=el("div",{style:"display:grid;gap:10px"},fld("Nome",addLabel),fld("Colore",addColor),fld("Taglia",addSize),fld("Chi la muove",ctrlSel));
-        const go=el("button",{class:"btn",onclick:async()=>{ await mpAddToken(c,map,{label:addLabel.value.trim()||"?",color:addColor.value,size:parseInt(addSize.value,10)||1,controlledBy:ctrlSel.value||null,hidden:addHidden.checked}); addLabel.value=""; addHidden.checked=false; closeModal(); }},"Aggiungi");
+        const go=el("button",{class:"btn",onclick:async()=>{ const nuova=await mpAddToken(c,map,{label:addLabel.value.trim()||"?",color:addColor.value,size:parseInt(addSize.value,10)||1,controlledBy:ctrlSel.value||null,hidden:addHidden.checked}); addLabel.value=""; addHidden.checked=false; closeModal();
+          if(nuova){ const tutte=await mpFetchTokens(c,map.id); mrPawnPerToken(c,map,tutte,tutte.find(x=>x.id===nuova.id)||nuova,()=>render()); } }},"Aggiungi");
         modal("Nuova pedina",form,go);
       };
       dmSub.panes.pedine.append(el("div",{class:"vtt-row"},
@@ -24071,7 +24076,7 @@ async function openCampaignScene3D(c){
    macro-obiettivo resta quindi un editor parziale, non completo, ma e' il primo vero "sposta la
    pedina qui dentro" richiesto da Carmine, non solo una vista. */
 const TABLE3D_CELL=2.2; // metri per cella — unita' di misura indipendente da DUNGEON3D_MOD: qui i muri sono blocchi semplici, non moduli KayKit, scala scelta solo per la leggibilita' della vista d'insieme
-const TABLE3D_WALL_H=1.7;
+const TABLE3D_WALL_H=2.2;
 /* === v1.173.0 VISTA 2.5D DEL TAVOLO (piano GPT): renderer isometrico parallelo, offline, il 2D resta il modello dati === */
 
 /* ---- 1.175: oggetti di scena con proprietà fisiche (catalogo + store per mappa) ---- */
@@ -24144,7 +24149,7 @@ function openCombat25D(){
   return openTable25DView({mpRole:"dm"},map,toks,{onMove:(t,col,row)=>{ bm.pos[t.id]={col,row}; try{ save(); }catch(e){} return true; }});
 }
 const _MR_TOKSPR={};
-function mrTokSprite(t,redraw){ const _h=String(t.cls||t.class||t.classe||t.label||"").toLowerCase(); const k=t.sprite||(t.controlled_by?(/mag|wiz|stregon|warlock|sorc|chierico|cleric|druid/.test(_h)?"mage":/ladr|rogue|ranger|bardo|bard|monaco|monk/.test(_h)?"rogue":"knight"):(t.type==="boss"?"boss":"monster")); let e=_MR_TOKSPR[k]; if(!e){ e=_MR_TOKSPR[k]={ok:false,img:new Image()}; e.img.onload=function(){ e.ok=true; try{redraw&&redraw();}catch(_){} }; e.img.onerror=function(){ e.bad=true; }; e.img.src="https://mythrender.it/assets/tokens/mr-token-"+encodeURIComponent(k)+".webp"; } return e.ok?e.img:null; }
+function mrTokSprite(t,redraw){ if(mrGenteLeggi(t.icon)){ const p=mrPawnRitratto(t.icon,redraw,false); if(p) return p; } const _h=String(t.cls||t.class||t.classe||t.label||"").toLowerCase(); const k=t.sprite||(t.controlled_by?(/mag|wiz|stregon|warlock|sorc|chierico|cleric|druid/.test(_h)?"mage":/ladr|rogue|ranger|bardo|bard|monaco|monk/.test(_h)?"rogue":"knight"):(t.type==="boss"?"boss":"monster")); let e=_MR_TOKSPR[k]; if(!e){ e=_MR_TOKSPR[k]={ok:false,img:new Image()}; e.img.onload=function(){ e.ok=true; try{redraw&&redraw();}catch(_){} }; e.img.onerror=function(){ e.bad=true; }; e.img.src="https://mythrender.it/assets/tokens/mr-token-"+encodeURIComponent(k)+".webp"; } return e.ok?e.img:null; }
 function openTable25DView(c,map,tokens,opts){
   const _tfx=new Map(); window.MR_TOKEN_FX={ attack:function(id){ const s=_tfx.get(id); if(s) s.ev={type:"attack",t0:performance.now()}; }, hit:function(id){ const s=_tfx.get(id); if(s) s.ev={type:"hit",t0:performance.now()}; }, die:function(id){ const s=_tfx.get(id); if(s) s.ev={type:"die",t0:performance.now()}; } };
   opts=opts||{}; const isDm=c.mpRole==="dm"; const canEdit=!opts.readOnly;
@@ -24725,6 +24730,684 @@ function mrT3dMiniMake(THREE,gltf,key,cell,fig,opt){
   play("Idle"); mix.update(Math.random()*2);
   return {mix,own,idle:()=>play("Idle"),cammina:()=>play("Walking_A"),agisci:()=>play(def[3],true),guarda:(dx,dz)=>{ if(dx||dz) o.rotation.y=Math.atan2(dx,dz); }};
 }
+/* ================= PEDINE REALISTICHE (1.242.0): specie, sesso, classe ==================
+   Corpi, teste, abiti e animazioni: pacchetti CC0 (Quaternius, Universal Base Characters,
+   Modular Character Outfits Fantasy, Universal Animation Library). Parti di specie (teste
+   animali, corna, ali, code...) e accessori di classe: originali di Mythrender.
+   Scala: 1 metro = cell/1.5 unita', la stessa degli arredi. */
+const MR_GENTE_BASE=["https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/assets/persone/","https://cdn.jsdelivr.net/gh/CarmineAbbagnale/rollone-desktop@main/assets/persone/"];
+/* specie: [altezza M, altezza F (m), larghezza, pelle, parti, opzioni] */
+const MR_GENTE_SPECIE={
+ "Umano":[1.78,1.65,1,"#c58b68",[]],
+ "Zombi":[1.74,1.62,.96,"#7f9468",[],{occhi:"#f2ffb0",disegno:["chiazze","#46523a"],hair:["#2a2620","#57524a"],stoffa:["#4c4a40","#5d5442"]}],
+ "Elfo":[1.85,1.73,.88,"#d9b99a",["o_lunghe"]],
+ "Mezzelfo":[1.80,1.68,.94,"#cda27f",["o_medie"]],
+ "Nano":[1.38,1.30,1.28,"#b98262",["barbaM"],{testa:1.16,hair:["#8a3d1c","#3b2a1d","#a9a49c","#c9892f"]}],
+ "Halfling":[.98,.92,1.05,"#d3a77f",["o_medie"],{testa:1.18}],
+ "Gnomo":[1.05,.98,.9,"#d6b08d",["o_grandi","naso_gnomo","barbaM"],{testa:1.2,hair:["#d8d4cc","#4fa3a0","#c2553a","#8a5bb0"]}],
+ "Goliath":[2.15,2.00,1.3,"#a8a49b",["mascella"],{capelli:false,disegno:["chiazze","#5d6672"]}],
+ "Orco":[1.95,1.82,1.25,"#72945b",["o_medie","zanne","mascella"],{occhi:"#ffb02a",hair:["#15120f","#2c2018","#4a1d14"]}],
+ "Mezzorco":[1.88,1.76,1.12,"#91a66a",["o_medie","zannine"],{hair:["#15120f","#3a2516","#5a2a16"]}],
+ "Tiefling":[1.80,1.68,1,"#9a557a",["c_tiefling","o_medie","k_diavolo"],{occhi:"#ffd23a",hair:["#1b0f18","#5a1420","#d8d0d8"]}],
+ "Dragonide":[1.95,1.82,1.25,"#4e9b91",["h_drago","k_rettile"],{alt:["#4e9b91","#a8402f","#b08a36","#3f5f9e","#5c7d3a","#d8d6cf"]}],
+ "Semidrago":[1.90,1.78,1.15,"#b66a45",["c_piccole","o_medie","k_rettile"],{occhi:"#ffc21a",disegno:["scaglie","#7c3b28"]}],
+ "Stirpe dell’Alba":[1.82,1.70,1,"#d9b98a",["aureola"],{occhi:"#ffd766",hair:["#efe2b8","#f3f0e6","#d9a34e"]}],
+ "Goblin":[1.05,.98,.88,"#82a64d",["o_goblin","naso_goblin","zannine"],{testa:1.22,capelli:false,occhi:"#ff8a1c"}],
+ "Hobgoblin":[1.80,1.68,1.12,"#b36c43",["o_medie","naso_goblin","zannine"],{hair:["#15120f","#3a1d12"]}],
+ "Bugbear":[2.10,1.95,1.38,"#98704d",["h_bugbear"]],
+ "Kobold":[.95,.88,.82,"#b85d42",["h_coboldo","k_rettile"],{testa:1.25,alt:["#b85d42","#7c8a3a","#8a4a7a","#4a6f8a"]}],
+ "Uomo lucertola":[1.85,1.72,1.12,"#638f70",["h_lucertola","k_rettile"],{alt:["#638f70","#8a8a3a","#3f7d82","#8a5a3a"]}],
+ "Testuggini":[1.65,1.55,1.35,"#8d9a69",["h_testuggine","guscio"]],
+ "Felini":[1.78,1.65,.96,"#c18c62",["h_felino","k_leone"],{alt:["#c18c62","#3c342e","#d8cbb4","#b0622c","#8a8a8e"]}],
+ "Leonidi":[1.95,1.82,1.28,"#b88a49",["h_leone","k_leone"],{criniera:true}],
+ "Aviani":[1.78,1.65,.9,"#9a9c9d",["h_aquila","k_piume","ali_piume"],{alt:["#9a9c9d","#8a5a34","#d8d4ca","#4a6a8a","#a84a2a"]}],
+ "Corvidi":[1.72,1.60,.88,"#343b43",["h_corvo","k_piume"]],
+ "Popolo dei Gufi":[1.75,1.62,1.08,"#a58b6c",["h_gufo","k_piume","ali_piume"],{alt:["#a58b6c","#d8d0be","#6a5a4a","#8a8a92"]}],
+ "Popolo delle Lepri":[1.70,1.58,.88,"#b9a18a",["h_lepre","k_batuffolo"],{alt:["#b9a18a","#e4ded2","#6e5844","#8f8c8a"]}],
+ "Minotauro":[2.15,2.00,1.38,"#79513e",["h_toro","k_leone","zoccolo"],{alt:["#79513e","#2e2622","#a8846a","#8a3f24"]}],
+ "Elefantidi":[2.05,1.90,1.35,"#85877e",["h_elefante"],{alt:["#85877e","#6d6a72","#9a8b7a"]}],
+ "Centauro":[2.25,2.10,1.1,"#a87852",["cavallo"],{alt:["#a87852","#c9a27c","#6e4a34"],cavallo:["#7a4a28","#2c241f","#c9b08a","#8a8684","#9a5a2a"]}],
+ "Fauno":[1.75,1.62,.98,"#b98565",["c_capra","o_capra","zoccolo"],{zampe:"#6a4a30",hair:["#3a2516","#6e4420","#1c1410"]}],
+ "Popolo Fatato":[1.55,1.45,.82,"#c8a6d8",["ali_fata","o_lunghe"],{occhi:"#9ff0ff",hair:["#f0a8d8","#8ad8c0","#f4e6a0","#b0a0f0"],alt:["#c8a6d8","#a8d8c8","#f0c0b0","#b8c8f0"]}],
+ "Silvani":[1.80,1.68,.92,"#8b9b68",["o_foglia","foglie"],{capelli:false,occhi:"#c8ff6a",disegno:["venature","#4f5e34"]}],
+ "Automa Senziente":[1.85,1.72,1.15,"#8b9294",[],{capelli:false,occhi:"#5fe0ff",metallo:true,disegno:["giunture","#33373a"],acc:["nucleo:#5fe0ff","placche:#6d757a"]}],
+ "Popolo del Mare":[1.78,1.65,1.02,"#579c9c",["pinne"],{capelli:false,occhi:"#d8fff0",disegno:["scaglie","#2f6a70"]}],
+ "Ridestato":[1.78,1.65,1,"#aaa69b",[],{occhi:"#bfe8ff",disegno:["cicatrici","#6fd8c8"],hair:["#c9c6bc","#2a2a2c"]}],
+ "Mutavolto":[1.80,1.68,.95,"#b98f78",["o_medie"],{occhi:"#f0f0ff",disegno:["chiazze","#8a9ac0"],hair:["#e8e4f0","#b0b8d8"]}],
+ "Sangue-serpente":[1.82,1.68,1.05,"#789b72",["h_serpente","k_rettile"],{alt:["#789b72","#b0a050","#8a4a3a","#4a5a6a"]}],
+ "Mutaferi":[1.78,1.65,1.1,"#9a795f",["h_lupo","k_pelo","artigli"],{alt:["#9a795f","#b0622c","#4a403a","#d0c4b0"]}],
+ "Anima Onirica":[1.75,1.62,.9,"#a99bcb",[],{occhi:"#ffffff",hair:["#d8c8ff","#a8e8ff","#ffc8e8"],disegno:["stelle","#f0f4ff"],acc:["fuochi:#c8b0ff"]}],
+ "Nomade Astrale":[1.85,1.72,.95,"#8295b9",["o_medie"],{occhi:"#e8f4ff",hair:["#e8e8ff","#2a2a5a","#c9a8ff"],disegno:["stelle","#ffe9a0"]}],
+ "Asceta del Limbo":[1.80,1.68,.9,"#b5a68d",["o_lunghe"],{capelli:false,occhi:"#fff6c0",disegno:["giunture","#6a5a8a"],acc:["fascia:#6a5a8a"]}],
+ "Nani delle Ombre":[1.35,1.28,1.3,"#77717f",["barbaM"],{testa:1.16,occhi:"#d870ff",hair:["#1c1a22","#d8d6e0"],disegno:["cicatrici","#b060e0"]}],
+ "Gnomo Profondo":[1.00,.94,.92,"#777b91",["o_grandi","naso_gnomo"],{testa:1.2,occhi:"#9ff0ff",capelli:false,acc:["cristalli:#7fd8ff"]}],
+ "Progenie del Vento":[1.82,1.70,.85,"#b9c9d0",["cresta_piume"],{capelli:false,occhi:"#f0ffff",disegno:["venature","#e8f8ff"],acc:["fuochi:#dff6ff"]}],
+ "Progenie della Roccia":[1.90,1.78,1.35,"#827d73",["mascella"],{capelli:false,occhi:"#ffb040",disegno:["crepe","#ffa030"],acc:["placche:#6b665c"]}],
+ "Progenie della Fiamma":[1.80,1.68,1,"#c46b43",["o_medie"],{occhi:"#ffd040",hair:["#ff6a1c","#ffb020","#d82a10"],disegno:["crepe","#ffd060"],acc:["fuochi:#ff8a28"]}],
+ "Progenie della Marea":[1.82,1.70,1.05,"#548f9b",["pinne"],{capelli:false,occhi:"#b8fff4",disegno:["scaglie","#8fd8e0"]}],
+ "Redivivo":[1.78,1.65,1,"#9b998e",[],{occhi:"#e8f0e0",hair:["#6a675e","#d0ccc0","#23201c"],disegno:["cicatrici","#5a3a3a"]}],
+ "Sangue Notturno":[1.82,1.68,.95,"#b3a6b8",["o_medie","zannine"],{occhi:"#ff2030",hair:["#0e0a10","#e8e4ea","#4a0e1c"]}],
+ "Lupomorfi":[1.90,1.75,1.18,"#88776c",["h_lupo","k_pelo","artigli"],{alt:["#88776c","#3a3430","#c8bca8","#7a4a2c"]}],
+ "Antico Sotterraneo":[1.85,1.72,1.1,"#777e68",["o_medie","mascella"],{capelli:false,occhi:"#fff090",disegno:["chiazze","#4a503a"],acc:["placche:#5a604a","fuochi:#fff4b0"]}],
+ "Elfo-ragno":[1.82,1.70,.95,"#8b7190",["o_lunghe","ragno"],{occhi:"#ff3050",hair:["#e8e4f0","#1a1420"],acc:["occhi4:#ff3050"]}],
+ "Mente Tentacolata":[1.80,1.68,1,"#987f9f",["h_tentacoli"],{alt:["#987f9f","#7a9a8a","#a87a7a","#6a7aa8"]}],
+ "Abissale Squamoso":[1.88,1.75,1.2,"#456f79",["h_pesce"],{alt:["#456f79","#5a7a3a","#7a4a6a","#a86a3a"]}],
+ "Fungoide":[1.65,1.55,1.1,"#c2bd96",["fungo"],{capelli:false,occhi:"#e8ff90",disegno:["chiazze","#7a7450"]}],
+ "Stirpe di Corallo":[1.78,1.65,1.1,"#d17c70",["pinne"],{capelli:false,occhi:"#bff8ff",acc:["corallo:#e8604a"]}],
+ "Figli della Brace":[1.82,1.70,1.05,"#a94e36",["c_piccole"],{occhi:"#ffb020",hair:["#1a1210","#ff5a10"],disegno:["crepe","#ff9030"],acc:["fuochi:#ff7a20"]}],
+ "Cantore di Pietra":[1.85,1.72,1.25,"#89877f",["mascella","barbaM"],{capelli:false,occhi:"#c8a8ff",hair:["#8f8b80"],acc:["cristalli:#c090ff"]}],
+ "Popolo della Bruma":[1.78,1.65,.9,"#a8b5b9",["o_medie"],{occhi:"#e8ffff",hair:["#dbe6ea"],velo:.72,acc:["fuochi:#d8eef2"]}],
+ "Radicati":[1.90,1.75,1.25,"#827a58",["c_cervo","foglie"],{capelli:false,occhi:"#b8ff60",disegno:["venature","#3e3620"]}],
+ "Segnati dal Baratro":[1.85,1.72,1.08,"#8a7a96",["c_piccole"],{occhi:"#b050ff",hair:["#14101a","#d8d0e0"],disegno:["cicatrici","#2a1438"],acc:["fuochi:#9040e0"]}]
+};
+/* classe: [abito (p popolano, e esploratore), colore 1, colore 2, accessori, gesto] */
+const MR_GENTE_CLASSI={
+ "Barbaro":["e","#873c32","#c18a43",["pelliccia:#6a4a32","ascia2","bracciali:#5a3a24"],"Sword_Heavy_Combo"],
+ "Bardo":["p","#704a8c","#d8b66a",["berretto:#704a8c","mantello:#5a2f6e:c","liuto"],"OverhandThrow"],
+ "Chierico":["p","#d5c9a8","#b58b42",["tunica:#d5c9a8","simbolo:#e8b84a","mazza"],"Spell_Simple_Shoot"],
+ "Druido":["p","#526e45","#a5a66b",["mantello:#3f5a30:l","bastone:nodoso:#8fd060","corna"],"Spell_Simple_Shoot"],
+ "Guerriero":["e","#596a7d","#a47b48",["corazza:#9aa4b0","spada","scudo:#3f5a80"],"Sword_Regular_A"],
+ "Ladro":["e","#343b49","#9b7958",["cappuccio","bandoliera","pugnali"],"Sword_Regular_A"],
+ "Mago":["p","#405a83","#c5b7a0",["cappello:#2c4270","mantello:#2c4270:l","bastone:gemma:#58c8ff"],"Spell_Simple_Shoot"],
+ "Monaco":["p","#9b6848","#d0b58a",["bracciali:#e4d4b0","cintura:#7a2a20","fascia:#7a2a20"],"Punch_Cross"],
+ "Paladino":["e","#d5d0c0","#b18a43",["corazza:#e6e2d4","mantello:#b9a256:l","spada","scudo:#d8d0b8","simbolo:#ffd766"],"Sword_Heavy_Combo"],
+ "Ranger":["e","#536b45","#8d754e",["cappuccio","faretra","arco"],"OverhandThrow"],
+ "Stregone":["p","#694c91","#b46d9b",["mantello:#694c91:c","guanti:#e080ff","cristallo:#e080ff"],"Spell_Simple_Shoot"],
+ "Warlock":["e","#34334f","#9562a1",["cappuccio","simbolo:#b060ff","bracciali:#6a3a8a","mantello:#221f38:l"],"Spell_Simple_Shoot"],
+ "Artefice":["e","#7a5a36","#c28a3a",["occhiali","zaino:#6a4a2a","martello"],"Melee_Hook"],
+ "Mago della Morte":["p","#34313f","#78915d",["tunica:#2a2733","teschio","libro:#2a1c30","bastone:osso:#8aff70"],"Spell_Simple_Shoot"],
+ "Egida":["e","#536879","#b9a77d",["corazza:#8a94a0","scudone:#536879","spallaccio:#b9a77d","mantello:#3a4a5a:c","spada"],"Melee_Hook"],
+ "Pugile":["p","#985b43","#d2a16b",["guantoni:#a83a2a","cintura:#d2a16b"],"Punch_Cross"],
+ "Sfinge":["p","#b28a42","#514a70",["diadema:#ffd766","collare:#d8a83a","mantello:#514a70:l","tunica:#b28a42"],"Spell_Simple_Shoot"],
+ "Eretico Sacro":["e","#743c46","#c6b58b",["cappuccio","simbolo:#d84a3a","libro:#5a2028","mazza"],"Spell_Simple_Shoot"],
+ "Tessitore d'Inverno":["e","#a9c6d4","#526a83",["pelliccia:#e4ecf0","guanti:#9fe8ff","bastone:cristallo:#9fe8ff"],"Spell_Simple_Shoot"],
+ "Vagabondo":["e","#79634b","#a69a7b",["cappuccio","zaino:#8a6a44","bastone:viaggio:#000000"],"Melee_Hook"],
+ "Ingannatore Antico":["p","#51416f","#b9a16c",["maschera:#e8dcc0","mantello:#51416f:l","pugnali"],"OverhandThrow"],
+ "Vincolato dai Desideri":["p","#754b80","#d19a57",["catena:#d19a57","simbolo:#ff9a40","bracciali:#d19a57"],"Spell_Simple_Shoot"],
+ "Ibrido Arcano":["e","#426c83","#a78bc4",["guanti:#b890ff","cristalli:#b890ff","ampolle","spada"],"Sword_Regular_A"],
+ "Portatore della Lama Viva":["e","#773f4d","#a8b9c5",["lamaviva:#ff4a60","bracciali:#773f4d","cintura:#3a1c22"],"Sword_Heavy_Combo"],
+ "Biomanzista":["p","#527b60","#b2a66b",["ampolle","guanti:#80e090","zaino:#55603a"],"OverhandThrow"],
+ "Cultista di Sangue":["p","#762f3a","#b98d80",["tunica:#5a1e28","maschera:#c9b0a0","pugnale","simbolo:#ff2a2a"],"Sword_Regular_A"],
+ "Sciamano":["e","#657344","#c0a56a",["piume","teschio","bastone:totem:#ffb040"],"Spell_Simple_Shoot"],
+ "Lama Runica":["e","#455b78","#b5a36c",["lamaviva:#5ac8ff","bracciali:#b5a36c","mantello:#2c3a52:c"],"Sword_Regular_A"],
+ "Plasmatore":["p","#536f8a","#9ab9b4",["guanti:#a0fff0","cristallo:#a0fff0","cintura:#6a4a2a"],"Spell_Simple_Shoot"],
+ "Strega":["p","#60436f","#9c875b",["cappello_largo:#33243f","tunica:#60436f","bastone:nodoso:#c070ff","simbolo:#c070ff"],"Spell_Simple_Shoot"],
+ "Maledetto":["e","#4a3946","#a05d58",["catena:#6a6a70","fascia:#a05d58","simbolo:#ff3a6a","spada"],"Sword_Regular_A"],
+ "Spadamante del Prisma":["e","#536b91","#c5a9d9",["lamaviva:#e0a0ff","guanti:#a0e0ff","cristallo_petto:#ffd0ff"],"Sword_Heavy_Combo"],
+ "Semidio":["p","#d1b36c","#637a9b",["diadema:#ffe080","mantello:#e8d8a0:l","bracciali:#ffd766"],"Spell_Simple_Shoot"],
+ "Inquisitore":["e","#514b45","#b9a47c",["cappello_largo:#2c2822","mantello:#3a3430:l","simbolo:#e8d090","spada"],"Sword_Regular_A"],
+ "Ipnotista":["p","#426b75","#b68dad",["maschera:#d8c8e0","pendolo","mantello:#426b75:c"],"Spell_Simple_Shoot"],
+ "Cacciatore di Taglie":["e","#5d5143","#9a744b",["cappello_largo:#3a2e22","balestra","catena:#8a8a90","trofei"],"OverhandThrow"],
+ "Spettro Guerriero":["e","#65717d","#a6c3d0",["elmo:#7a8894","mantello:#4a5460:l","spettrale:#a6e8ff"],"Sword_Heavy_Combo"]
+};
+const MR_GENTE_CAPELLI=["#3a2416","#14100d","#a8702c","#7a2c14","#c9c4ba","#e0c070"];
+const MR_GENTE_VARIANTI=8;
+const mrGenteNorm=(s)=>String(s||"").toLowerCase().replace(/\s*\(anteprima homebrew\)/,"").replace(/[’']/g,"'").trim();
+function mrGenteCerca(tab,nome){ const n=mrGenteNorm(nome); if(!n) return null; return Object.keys(tab).find(k=>mrGenteNorm(k)===n)||null; }
+const MR_GENTE_ALIAS={aasimar:"Stirpe dell’Alba",tabaxi:"Felini",aarakocra:"Aviani",firbolg:"Silvani",tortle:"Testuggini",kenku:"Corvidi",changeling:"Mutavolto",forgiato:"Automa Senziente",triton:"Popolo del Mare",satiro:"Fauno",fata:"Popolo Fatato",harengon:"Popolo delle Lepri",owlin:"Popolo dei Gufi",leonino:"Leonidi",loxodon:"Elefantidi",shifter:"Mutaferi",duergar:"Nani delle Ombre","genasi dell'aria":"Progenie del Vento","genasi della terra":"Progenie della Roccia","genasi del fuoco":"Progenie della Fiamma","genasi dell'acqua":"Progenie della Marea",dhampir:"Sangue Notturno",lupin:"Lupomorfi",githyanki:"Asceta del Limbo",githzerai:"Asceta del Limbo","yuan-ti":"Sangue-serpente",kalashtar:"Anima Onirica",svirfneblin:"Gnomo Profondo","kuo-toa":"Abissale Squamoso",drider:"Elfo-ragno","deep imaskari":"Antico Sotterraneo",illithidkin:"Mente Tentacolata",miconide:"Fungoide"};
+function mrGenteSpecie(nome){ return mrGenteCerca(MR_GENTE_SPECIE,nome)||MR_GENTE_ALIAS[mrGenteNorm(nome)]||null; }
+/* --- identita' della pedina ------------------------------------------------ */
+const mrGenteChiave=(s)=>"g:"+[s.sp,s.g,s.cl,s.v||0].join("|");
+function mrGenteLeggi(icon){ if(!icon||String(icon).slice(0,2)!=="g:") return null; const a=String(icon).slice(2).split("|"); const sp=mrGenteCerca(MR_GENTE_SPECIE,a[0]), cl=mrGenteCerca(MR_GENTE_CLASSI,a[2]); if(!sp||!cl) return null; return {sp,g:a[1]==="F"?"F":"M",cl,v:Math.max(0,Math.min(MR_GENTE_VARIANTI-1,parseInt(a[3],10)||0))}; }
+function mrGenteDaPersonaggio(p){
+  if(!p) return null; const sp=mrGenteSpecie(p.race||p.species||p.specie), clsRaw=p.cls||p.class||"", cl=mrGenteCerca(MR_GENTE_CLASSI,clsRaw);
+  if(!sp&&!cl) return null;
+  const armi=(p.weapons||[]).map(w=>typeof w==="string"?w:(w&&w.name)||"").join(" ").toLowerCase();
+  return {sp:sp||"Umano",g:p.gender==="F"?"F":"M",cl:cl||"Guerriero",v:0,armi,scudo:!!p.shield,pesante:/piastre|anelli|stecche|scaglie|maglia|corazza/i.test(String(p.armor||""))};
+}
+const MR_GENTE_MOSTRI=[
+ [/^(zombi|zombie|ghoul|ghast)/,{sp:"Zombi",cl:"Barbaro",popolano:true}],
+ [/^goblin.*(sciaman|stregon)/,{sp:"Goblin",cl:"Sciamano"}],[/^goblin/,{sp:"Goblin",cl:"Ladro"}],[/^hobgoblin/,{sp:"Hobgoblin",cl:"Guerriero"}],[/^bugbear/,{sp:"Bugbear",cl:"Barbaro"}],[/^cobold|^kobold/,{sp:"Kobold",cl:"Ladro"}],
+ [/^orc(o|hi|hessa).*(sciaman|occhio)/,{sp:"Orco",cl:"Sciamano"}],[/^orc(o|hi|hessa)/,{sp:"Orco",cl:"Barbaro"}],[/^minotaur/,{sp:"Minotauro",cl:"Barbaro"}],[/^centaur/,{sp:"Centauro",cl:"Ranger"}],[/^(drow|drider)/,{sp:"Elfo-ragno",cl:"Ladro"}],[/^lucertoloid|^uomo lucertola/,{sp:"Uomo lucertola",cl:"Barbaro"}],
+ [/^(bandit|teppist|ladro)/,{sp:"Umano",cl:"Ladro"}],[/^(guardia|soldat|veteran|capitano|gladiator)/,{sp:"Umano",cl:"Guerriero"}],[/^cavalier/,{sp:"Umano",cl:"Paladino"}],[/^(accolit|sacerdot)/,{sp:"Umano",cl:"Chierico"}],[/^(cultista|fanatico)/,{sp:"Umano",cl:"Cultista di Sangue"}],[/^(mago|arcimago)/,{sp:"Umano",cl:"Mago"}],[/^(berserker|barbaro)/,{sp:"Umano",cl:"Barbaro"}],[/^(esplorat|arcier)/,{sp:"Umano",cl:"Ranger"}],[/^(popolan|villic|contadin|mercant|locandier|nobile)/,{sp:"Umano",cl:"Monaco",popolano:true}],[/^(druid)/,{sp:"Umano",cl:"Druido"}]];
+function mrGenteMostro(label){ const n=mrGenteNorm(label).replace(/\s*#?\d+$/,""); const m=MR_GENTE_MOSTRI.find(x=>x[0].test(n)); return m?Object.assign({g:"M",v:0},m[1]):null; }
+/* la pedina si vede solo se qualcuno l'ha scelta: niente assegnazioni automatiche */
+function mrGenteSpec(t,roster){
+  const scelta=mrGenteLeggi(t.icon); if(!scelta) return null; let da=null;
+  try{ const nome=mrGenteNorm(t.label||t.name);
+    let p=(typeof STATE!=="undefined"&&STATE.characters||[]).find(x=>x&&x.name&&mrGenteNorm(x.name)===nome);
+    if(!p&&t.controlled_by&&roster) p=roster(t.controlled_by);
+    da=mrGenteDaPersonaggio(p); }catch(_){}
+  return da&&da.sp===scelta.sp&&da.cl===scelta.cl?Object.assign({},da,scelta):scelta;
+}
+/* proposta di partenza nella scelta (non viene salvata finche' non la si conferma) */
+function mrGenteProposta(t){
+  let da=null; try{ const nome=mrGenteNorm(t.label||t.name); da=mrGenteDaPersonaggio((typeof STATE!=="undefined"&&STATE.characters||[]).find(x=>x&&x.name&&mrGenteNorm(x.name)===nome)); }catch(_){}
+  return mrGenteLeggi(t.icon)||da||mrGenteMostro(t.label||t.name)||{sp:"Umano",g:"M",cl:"Guerriero",v:0};
+}
+/* due giocatori non hanno mai la stessa pedina: a parita' di specie, sesso e classe cambia la variante */
+function mrGenteUnici(voci){
+  const presi=new Set();
+  voci.filter(v=>v.spec&&v.token.controlled_by).sort((a,b)=>(mrGenteLeggi(b.token.icon)?1:0)-(mrGenteLeggi(a.token.icon)?1:0)||String(a.token.id).localeCompare(String(b.token.id))).forEach(v=>{
+    let s=v.spec, i=0; while(presi.has(mrGenteChiave(s))&&i<MR_GENTE_VARIANTI){ s=Object.assign({},s,{v:((s.v||0)+1)%MR_GENTE_VARIANTI}); i++; }
+    presi.add(mrGenteChiave(s)); v.spec=s; });
+  return voci;
+}
+/* --- caricamento ------------------------------------------------------------ */
+const MR_GENTE_FILE={};
+function mrGenteCarica(Loader,nome,basi){
+  if(!MR_GENTE_FILE[nome]) MR_GENTE_FILE[nome]=(async()=>{ const B=basi||MR_GENTE_BASE, one=(i)=>new Promise((ok,ko)=>new Loader().load(B[i]+nome+".glb",ok,undefined,ko));
+    let tm; return Promise.race([one(0).catch(()=>one(1)), new Promise((_,ko)=>{ tm=setTimeout(()=>ko(new Error("tempo scaduto "+nome)),25000); })]).finally(()=>clearTimeout(tm)); })().catch(e=>{ delete MR_GENTE_FILE[nome]; throw e; });
+  return MR_GENTE_FILE[nome];
+}
+async function mrGentePronti(Loader,specs,basi){
+  const nomi=new Set(["anim_1","anim_2","parti"]);
+  specs.forEach(s=>{ const g=s.g==="F"?"f":"m", c=MR_GENTE_CLASSI[s.cl]; nomi.add("testa_"+g); nomi.add((mrGenteAbito(s,c)==="e"?"esploratore_":"popolano_")+g); });
+  const out={}; await Promise.all([...nomi].map(n=>mrGenteCarica(Loader,n,basi).then(x=>{ out[n]=x; }))); return out;
+}
+function mrGenteAbito(s,c){ return s.popolano?"p":s.pesante?"e":c[0]; }
+/* --- colori ------------------------------------------------------------------ */
+const MR_GENTE_TEX=new Map();
+function mrGenteHex(h){ return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)); }
+function mrGenteRuota(h,gradi,luce){ const [r,g,b]=mrGenteHex(h).map(x=>x/255), mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn; let H=0; if(d){ H=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4; H*=60; } let L=(mx+mn)/2; const S=d?d/(1-Math.abs(2*L-1)):0; H=(H+gradi+720)%360; L=Math.max(.06,Math.min(.92,L*(1+luce)));
+  const C=(1-Math.abs(2*L-1))*S, X=C*(1-Math.abs((H/60)%2-1)), m=L-C/2, q=H<60?[C,X,0]:H<120?[X,C,0]:H<180?[0,C,X]:H<240?[0,X,C]:H<300?[X,0,C]:[C,0,X]; return "#"+q.map(x=>Math.round((x+m)*255).toString(16).padStart(2,"0")).join(""); }
+function mrGenteDisegna(x,W,H,tipo,colore){
+  let s=7; const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  x.strokeStyle=x.fillStyle=colore;
+  if(tipo==="scaglie"){ x.globalAlpha=.55; x.lineWidth=W/700; const r=W/90; for(let j=0;j<H/r;j++) for(let i=0;i<W/(r*1.6);i++){ x.beginPath(); x.arc(i*r*1.6+(j%2)*r*.8,j*r,r*.8,0,Math.PI); x.stroke(); } }
+  else if(tipo==="chiazze"){ x.globalAlpha=.5; for(let i=0;i<90;i++){ x.beginPath(); x.ellipse(rnd()*W,rnd()*H,W/90+rnd()*W/30,W/160+rnd()*W/55,rnd()*3,0,7); x.fill(); } }
+  else if(tipo==="stelle"){ x.globalAlpha=.95; for(let i=0;i<420;i++){ const r=W/900+rnd()*rnd()*W/200; x.beginPath(); x.arc(rnd()*W,rnd()*H,r,0,7); x.fill(); } }
+  else if(tipo==="giunture"){ x.globalAlpha=.8; x.lineWidth=W/200; for(let i=0;i<14;i++){ const y=(i+.5)*H/14; x.beginPath(); x.moveTo(0,y); x.lineTo(W,y+(rnd()-.5)*H/20); x.stroke(); } for(let i=0;i<120;i++){ x.beginPath(); x.arc(rnd()*W,rnd()*H,W/220,0,7); x.fill(); } }
+  else { const n=tipo==="venature"?46:tipo==="crepe"?60:34; x.globalAlpha=.85; x.lineWidth=W/(tipo==="cicatrici"?220:300); for(let i=0;i<n;i++){ let px=rnd()*W,py=rnd()*H,a=rnd()*7; x.beginPath(); x.moveTo(px,py); const passi=tipo==="cicatrici"?3:6; for(let k=0;k<passi;k++){ a+=(rnd()-.5)*(tipo==="crepe"?2.2:.9); px+=Math.cos(a)*W/60; py+=Math.sin(a)*W/60; x.lineTo(px,py); } x.stroke(); } }
+  x.globalAlpha=1;
+}
+/* ricolora una texture tenendo ombre e dettagli: colore x (luminanza/media) */
+function mrGenteTexture(THREE,tex,hex,forza,disegno){
+  if(!tex||!tex.image) return tex;
+  const key=tex.uuid+hex+forza+(disegno?disegno.join():""); if(MR_GENTE_TEX.has(key)) return MR_GENTE_TEX.get(key);
+  const img=tex.image, W=Math.min(512,img.width), H=Math.min(512,img.height), cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+  const x=cv.getContext("2d",{willReadFrequently:true}); x.drawImage(img,0,0,W,H);
+  const d=x.getImageData(0,0,W,H), a=d.data, [tr,tg,tb]=mrGenteHex(hex); let som=0,n=0;
+  for(let i=0;i<a.length;i+=16){ if(a[i+3]<10) continue; const l=a[i]*.3+a[i+1]*.55+a[i+2]*.15; if(l<12) continue; som+=l; n++; }
+  const media=n?som/n:128;
+  for(let i=0;i<a.length;i+=4){ const l=(a[i]*.3+a[i+1]*.55+a[i+2]*.15)/media, k=Math.min(1.55,.22+.78*l);
+    a[i]=a[i]*(1-forza)+Math.min(255,tr*k)*forza; a[i+1]=a[i+1]*(1-forza)+Math.min(255,tg*k)*forza; a[i+2]=a[i+2]*(1-forza)+Math.min(255,tb*k)*forza; }
+  x.putImageData(d,0,0); if(disegno) mrGenteDisegna(x,W,H,disegno[0],disegno[1]);
+  const t=tex.clone(); t.source=new THREE.Source(cv); t.needsUpdate=true; MR_GENTE_TEX.set(key,t); return t;
+}
+/* --- accessori di classe (fatti a codice) ------------------------------------- */
+function mrGenteKit(THREE,own,geos){
+  const mats={};
+  const mat=(c,o)=>{ const k=c+JSON.stringify(o||{}); if(!mats[k]){ const m=new THREE.MeshStandardMaterial(Object.assign({color:new THREE.Color(c),roughness:.6,metalness:.1},o||{})); mats[k]=m; own.push(m); } return mats[k]; };
+  const ferro=()=>mat("#aab2bd",{metalness:.85,roughness:.32}), legno=()=>mat("#5a3a20",{roughness:.85}), cuoio=()=>mat("#4a3020",{roughness:.8}), oro=()=>mat("#d8a83a",{metalness:.8,roughness:.35}), luce=(c)=>mat(c,{emissive:new THREE.Color(c),emissiveIntensity:1.6,roughness:.3});
+  const M=(g,m,x,y,z,rx,ry,rz)=>{ geos.push(g); const o=new THREE.Mesh(g,m); o.position.set(x||0,y||0,z||0); o.rotation.set(rx||0,ry||0,rz||0); o.castShadow=true; return o; };
+  const G=(...c)=>{ const g=new THREE.Group(); c.forEach(o=>g.add(o)); return g; };
+  const cil=(a,b,h,n)=>new THREE.CylinderGeometry(a,b,h,n||10), sfera=(r,d)=>new THREE.IcosahedronGeometry(r,d==null?1:d), box=(a,b,c)=>new THREE.BoxGeometry(a,b,c), cono=(r,h,n)=>new THREE.ConeGeometry(r,h,n||10), toro=(r,t,arc)=>new THREE.TorusGeometry(r,t,8,24,arc||Math.PI*2);
+  return {THREE,mat,ferro,legno,cuoio,oro,luce,M,G,cil,sfera,box,cono,toro};
+}
+/* armi: costruite con l'impugnatura nell'origine, asse +y */
+function mrGenteArma(K,tipo,arg,col){
+  const {THREE,M,G,cil,sfera,box,cono,toro,mat,ferro,legno,cuoio,oro,luce}=K;
+  const lama=(L,l,m)=>G(M(cil(.016,.016,.14),cuoio(),0,0,0),M(box(.15,.025,.04),oro(),0,.08,0),M(box(l,L,.012),m,0,.09+L/2,0),M(cono(l*.71,.09,4),m,0,.09+L+.045,0,0,Math.PI/4,0),M(sfera(.025),oro(),0,-.085,0));
+  if(tipo==="spada") return lama(.62,.055,ferro());
+  if(tipo==="pugnale") return lama(.2,.04,ferro());
+  if(tipo==="lamaviva") return lama(.66,.06,luce(arg));
+  if(tipo==="spettrale") return lama(.74,.07,mat(arg,{emissive:mat(arg).color.clone(),emissiveIntensity:1,transparent:true,opacity:.65}));
+  if(tipo==="mazza") return G(M(cil(.018,.02,.5),legno(),0,.16,0),M(sfera(.075,0),ferro(),0,.45,0),M(toro(.06,.012),oro(),0,.4,0,Math.PI/2));
+  if(tipo==="martello") return G(M(cil(.019,.019,.5),legno(),0,.16,0),M(box(.18,.1,.1),ferro(),0,.44,0));
+  if(tipo==="ascia") return G(M(cil(.022,.022,.9),legno(),0,.28,0),M(new THREE.CylinderGeometry(.19,.19,.022,12,1,false,Math.PI/2-.75,1.5),ferro(),.015,.66,0,Math.PI/2),M(new THREE.CylinderGeometry(.19,.19,.022,12,1,false,-Math.PI/2-.75,1.5),ferro(),-.015,.66,0,Math.PI/2),M(cono(.03,.1),ferro(),0,.78,0));
+  if(tipo==="bastone"){ const g=G(M(cil(.022,.027,1.55),legno(),0,.2,0)); const y=1.02, c=col||"#8fd0ff";
+    if(arg==="gemma"){ g.add(M(sfera(.07,0),luce(c),0,y,0),M(toro(.075,.012,Math.PI*1.4),oro(),0,y,0,0,0,Math.PI*.8)); }
+    else if(arg==="cristallo"){ g.add(M(cono(.055,.16,6),luce(c),0,y+.07,0),M(cono(.055,.09,6),luce(c),0,y-.055,0,Math.PI)); }
+    else if(arg==="osso"){ g.children[0].material=mat("#d8d0b8"); g.add(M(sfera(.075),mat("#e4dcc4"),0,y,0),M(sfera(.017),luce(c),-.028,y,.066),M(sfera(.017),luce(c),.028,y,.066)); }
+    else if(arg==="totem"){ g.add(M(box(.11,.13,.09),mat("#8a5a30"),0,y-.02,0),M(cono(.02,.16),mat("#c4562c"),-.07,y+.06,0,0,0,.9),M(cono(.02,.16),mat("#d8c890"),.07,y+.06,0,0,0,-.9),M(sfera(.02),luce(c),0,y-.01,.05)); }
+    else if(arg==="nodoso"){ g.add(M(toro(.07,.024,Math.PI*1.5),legno(),0,y,0),M(sfera(.035),luce(c),0,y,0)); }
+    else g.add(M(sfera(.038),legno(),0,y-.03,0));
+    return g; }
+  if(tipo==="arco") return G(M(toro(.46,.016,Math.PI*.7),legno(),-.46,0,0,0,0,-Math.PI*.35),M(cil(.003,.003,.82),mat("#d8d0c0"),-.25,0,0),M(cil(.024,.024,.12),cuoio()));
+  if(tipo==="balestra") return G(M(box(.05,.07,.46),legno(),0,0,.1),M(toro(.24,.018,Math.PI*.6),ferro(),0,0,.08,Math.PI/2,0,Math.PI*.2),M(cil(.003,.003,.4),mat("#d8d0c0"),0,0,.22,0,0,Math.PI/2));
+  if(tipo==="liuto") { const cassa=M(sfera(.16,2),mat("#a8702c",{roughness:.4}),0,0,0); cassa.scale.set(1,1.18,.42); return G(cassa,M(box(.05,.4,.03),legno(),0,.3,0),M(box(.09,.08,.035),legno(),0,.52,0),M(cil(.045,.045,.005,14),mat("#2a1a10"),0,.02,.07,Math.PI/2)); }
+  if(tipo==="libro") return G(M(box(.16,.2,.05),mat(arg||"#5a2028")),M(box(.145,.185,.055),mat("#e8dcc0"),.012,0,0),M(box(.165,.205,.012),mat(arg||"#5a2028"),0,0,.032),M(sfera(.022,0),oro(),0,0,.044));
+  if(tipo==="pendolo") return G(M(cil(.003,.003,.2),oro(),0,-.1,0),M(sfera(.04),luce("#d890ff"),0,-.22,0));
+  return G();
+}
+/* --- la pedina ------------------------------------------------------------------ */
+const MR_GENTE_OSSO={h:"Head",o:"Head",c:"Head",n:"Head",z:"Head",b:"Head",m:"Head",f:"Head",p:"Head",a:"Head"};
+function mrGenteFai(THREE,clona,gltf,spec,cell,opt){
+  opt=opt||{};
+  const sp=MR_GENTE_SPECIE[spec.sp]||MR_GENTE_SPECIE["Umano"], cl=MR_GENTE_CLASSI[spec.cl]||MR_GENTE_CLASSI["Guerriero"];
+  const F=spec.g==="F", g=F?"f":"m", o2=sp[5]||{}, v=spec.v||0, own=[], geos=[];
+  const parti=sp[4].filter(p=>p!=="barbaM"||!F).map(p=>p==="barbaM"?"barba":p);
+  const testaAnimale=parti.some(p=>p.slice(0,2)==="h_"), haCorna=parti.some(p=>p.slice(0,2)==="c_");
+  let acc=cl[3].slice(); if(spec.popolano) acc=[]; if(o2.acc) acc=acc.concat(o2.acc);
+  const pelle=o2.alt?o2.alt[v%o2.alt.length]:mrGenteRuota(sp[3],0,[0,-.12,.08,-.2,.04,-.06,.12,-.16][v]);
+  const rot=[0,0,0,0,40,-45,150,205][v], lum=[0,-.25,.3,.05,0,0,0,0][v];
+  const c1=mrGenteRuota(o2.stoffa?o2.stoffa[0]:cl[1],rot,lum), c2=mrGenteRuota(o2.stoffa?o2.stoffa[1]:cl[2],rot,lum);
+  const capelli=o2.hair?o2.hair[v%o2.hair.length]:MR_GENTE_CAPELLI[v%MR_GENTE_CAPELLI.length];
+  const abito=mrGenteAbito(spec,cl)==="e"?"esploratore_":"popolano_";
+  const radice=new THREE.Group(), corpo=clona(gltf[abito+g].scene); radice.add(corpo);
+  const ossa={}; corpo.traverse(n=>{ if(n.isBone||n.name) ossa[n.name]=ossa[n.name]||n; });
+  /* la testa si lega allo stesso scheletro dell'abito */
+  const meshTutte=[]; corpo.traverse(m=>{ if(m.isMesh) meshTutte.push(m); });
+  const primaSkin=meshTutte.find(m=>m.isSkinnedMesh);
+  if(!testaAnimale){ const t=clona(gltf["testa_"+g].scene); const lega=[]; t.traverse(m=>{ if(m.isSkinnedMesh) lega.push(m); });
+    lega.forEach(m=>{ const bones=m.skeleton.bones.map(b=>ossa[b.name]); if(bones.some(b=>!b)) return; m.bind(new THREE.Skeleton(bones,m.skeleton.boneInverses),m.bindMatrix); corpo.add(m); meshTutte.push(m); }); }
+  const nascondi=parti.includes("cavallo")||parti.includes("ragno"), zoccoli=parti.includes("zoccolo");
+  const capuccio=acc.includes("cappuccio")&&!testaAnimale&&!haCorna&&!parti.includes("fungo");
+  const conCappello=acc.some(a=>/^(cappello|cappello_largo|berretto|elmo)/.test(a));
+  const senzaCapelli=o2.capelli===false||capuccio||acc.some(a=>/^elmo/.test(a));
+  meshTutte.forEach(m=>{
+    const nm=m.name||"", padre=(m.parent&&m.parent.name)||"", tutto=nm+" "+padre;
+    if(/Head_Hood/.test(tutto)) m.visible=capuccio;
+    if(nascondi&&/Legs|Feet/.test(tutto)) m.visible=false;
+    if(zoccoli&&/Feet/.test(tutto)) m.visible=false;
+    m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false;
+    const mt=m.material.clone(); own.push(mt); m.material=mt;
+    const n=mt.name||"";
+    if(/^MI_Human/.test(n)){ mt.map=mrGenteTexture(THREE,mt.map,pelle,.94,o2.disegno); if(o2.metallo){ mt.metalness=.75; mt.roughness=.35; } }
+    else if(n==="MI_mani"){ mt.map=mrGenteTexture(THREE,mt.map,pelle,.94,o2.disegno); mt.metalness=o2.metallo?.75:0; }
+    else if(/Hair/.test(n)){ if(senzaCapelli&&!/brow|lash/i.test(tutto)&&!/Eyebrow|Eyelash/i.test((m.geometry&&m.geometry.name)||"")) { if(/Hair_(SimpleParted|Long|Buzzed|Buns)|^Hair/i.test(tutto)) m.visible=false; } mt.color.set(0xffffff); mt.map=mrGenteTexture(THREE,mt.map,capelli,.97); }
+    else if(/Eyes/.test(n)){ if(o2.occhi){ mt.emissive=new THREE.Color(o2.occhi); mt.emissiveIntensity=.9; mt.color.set(o2.occhi); } }
+    else { mt.map=mrGenteTexture(THREE,mt.map,/Legs|Feet|Belt/.test(tutto)?c2:c1,/Belt|Feet/.test(tutto)?.45:.78); }
+    if(o2.velo){ mt.transparent=true; mt.opacity=o2.velo; }
+  });
+  /* altezza vera: si misura lo scheletro a riposo */
+  radice.updateMatrixWorld(true);
+  const sk=primaSkin.skeleton, indice={}; sk.bones.forEach((b,i)=>indice[b.name]=i);
+  const riposo={}; sk.bones.forEach((b,i)=>{ riposo[b.name]=sk.boneInverses[i].clone().invert(); });
+  const posa=(nome)=>new THREE.Vector3().setFromMatrixPosition(riposo[nome]);
+  /* aggancia un oggetto scritto in coordinate "modello attorno all'osso" */
+  const attacca=(obj,osso,dx,dy,dz,s)=>{ const b=ossa[osso]; if(!b||!riposo[osso]) return; const p=posa(osso);
+    const W=new THREE.Matrix4().compose(new THREE.Vector3(p.x+(dx||0),p.y+(dy||0),p.z+(dz||0)),obj.quaternion.clone(),new THREE.Vector3(s||1,s||1,s||1));
+    const L=riposo[osso].clone().invert().multiply(W); L.decompose(obj.position,obj.quaternion,obj.scale); b.add(obj); };
+  const pz={}; gltf.parti.scene.traverse(m=>{ if(m.isMesh){ const k=m.name.split("__"); (pz[k[0]]=pz[k[0]]||[]).push([k[1]||"f",m]); } });
+  const pellicciaZampe=o2.zampe||pelle;
+  const metti=(nome,osso,dx,dy,dz,s,tinta,fisso)=>{ (pz[nome]||[]).forEach(([tipo,m])=>{ const mt=m.material.clone(); mt.vertexColors=true; own.push(mt); if(tipo==="t") mt.color.set(tinta||pelle); else if(fisso) mt.color.set(fisso);
+      if(/^aureola/.test(nome)){ mt.emissive=new THREE.Color("#ffd766"); mt.emissiveIntensity=1.4; }
+      if(/^ali_fata/.test(nome)){ mt.transparent=true; mt.opacity=.62; mt.side=THREE.DoubleSide; mt.emissive=new THREE.Color("#3a5a70"); mt.depthWrite=false; }
+      if(/^ali_/.test(nome)) mt.side=THREE.DoubleSide;
+      if(o2.velo){ mt.transparent=true; mt.opacity=o2.velo; }
+      const c=new THREE.Mesh(m.geometry,mt); c.castShadow=true; c.frustumCulled=false; attacca(c,osso,dx,dy,dz,s); }); };
+  const sf=F?.95:1;
+  parti.forEach(p=>{
+    if(p==="cavallo"){ const m=o2.cavallo[v%o2.cavallo.length]; metti("cavallo","pelvis",0,0,0,posa("pelvis").y/.955,m); }
+    else if(p==="ragno") metti("ragno","pelvis",0,0,0,posa("pelvis").y/.955);
+    else if(p==="zoccolo"){ const pelo=new THREE.MeshStandardMaterial({color:new THREE.Color(pellicciaZampe),roughness:.95}); own.push(pelo);
+      ["l","r"].forEach(q=>{ const c="calf_"+q, f="foot_"+q; if(!riposo[c]||!riposo[f]) return; metti("zoccolo",f,0,0,0,sf*1.05);
+        const a=posa(c), b=posa(f), mz=a.clone().add(b).multiplyScalar(.5), d=a.distanceTo(b), geo=new THREE.CylinderGeometry(.105,.052,d+.09,12); geos.push(geo); const gin=new THREE.Mesh(new THREE.SphereGeometry(.105,12,8),pelo); geos.push(gin.geometry); attacca(gin,c,0,0,0);
+        const stinco=new THREE.Mesh(geo,pelo); stinco.castShadow=true; stinco.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),a.clone().sub(b).normalize()); attacca(stinco,c,mz.x-a.x,mz.y-a.y+.02,mz.z-a.z); }); }
+    else if(p==="artigli"){ ["foot_l","foot_r"].forEach(f=>metti("artigli",f,0,.01,.04,sf)); }
+    else if(/^k_/.test(p)) metti(p,"pelvis",0,0,0,sf);
+    else if(/^(ali_|guscio)/.test(p)) metti(p,"spine_03",0,0,0,p==="ali_fata"?.9:sf,p==="ali_piume"?mrGenteRuota(pelle,0,-.15):null);
+    else if(p==="barba") metti("barba","Head",0,0,0,1,null,capelli);
+    else metti(p,"Head",0,0,0,testaAnimale&&/^h_/.test(p)?1.08*sf:sf);
+  });
+  /* accessori */
+  const K=mrGenteKit(THREE,own,geos), {M,G,cil,sfera,box,cono,toro,mat,ferro,legno,cuoio,oro,luce}=K;
+  const armiMano=[], armiSin=[], mantelli=[];
+  const H=(obj,x,y,z,s)=>attacca(obj,"Head",x,y,z,(s||1)*sf), P=(obj,x,y,z,s)=>attacca(obj,"spine_03",x,y,z,s), B=(obj,x,y,z,s)=>attacca(obj,"pelvis",x,y,z,s);
+  const petto=F?.115:.135, schiena=-.14;
+  acc.forEach(a=>{ const [t,c,e]=a.split(":");
+    if(t==="cappello"&&!testaAnimale) H(G(M(cil(.17,.17,.018,20),mat(c),0,.17,0),M(cono(.115,.34,16),mat(c),0,.345,-.012,-.1),M(toro(.11,.014),oro(),0,.185,0,Math.PI/2)));
+    else if(t==="cappello_largo"&&!testaAnimale) H(G(M(cil(.2,.2,.016,22),mat(c),0,.175,0),M(cil(.095,.11,.1,16),mat(c),0,.23,0),M(toro(.108,.013),cuoio(),0,.19,0,Math.PI/2)));
+    else if(t==="berretto"&&!testaAnimale) { const b=M(sfera(.125,2),mat(c),.012,.19,-.012,0,0,-.18); b.scale.set(1,.42,1); H(G(b,M(cono(.02,.24),mat("#e8d8a0"),.1,.26,-.03,-.5,0,-.6))); }
+    else if(t==="elmo"&&!testaAnimale) H(G(M(new THREE.SphereGeometry(.118,18,10,0,Math.PI*2,0,Math.PI*.55),mat(c,{metalness:.8,roughness:.35}),0,.115,0),M(box(.022,.09,.02),mat(c,{metalness:.8}),0,.085,.115),M(box(.02,.07,.19),oro(),0,.235,-.01)));
+    else if(t==="diadema") H(G(M(toro(.098,.011),mat(c,{metalness:.85,roughness:.3}),0,.17,0,Math.PI/2),M(sfera(.024,0),luce("#8fd8ff"),0,.182,.098)));
+    else if(t==="fascia") H(G(M(toro(.094,.016),mat(c),0,.15,0,Math.PI/2),M(box(.035,.16,.01),mat(c),.02,.08,-.105,.2)));
+    else if(t==="corna"&&!haCorna&&!testaAnimale) metti("c_cervo","Head",0,0,0,.85*sf);
+    else if(t==="piume") metti("cresta_piume","Head",0,.02,0,sf);
+    else if(t==="maschera"&&!testaAnimale) H(G(M(new THREE.SphereGeometry(.082,16,10,-.9+Math.PI/2,1.8,Math.PI*.3,Math.PI*.38),mat(c,{side:THREE.DoubleSide,roughness:.4}),0,.085,.018),M(box(.028,.009,.004),mat("#14100c"),-.03,.1,.099),M(box(.028,.009,.004),mat("#14100c"),.03,.1,.099)));
+    else if(t==="occhiali"&&!testaAnimale) H(G(M(toro(.022,.007),oro(),-.028,.165,.085,-.3),M(toro(.022,.007),oro(),.028,.165,.085,-.3),M(toro(.096,.007),cuoio(),0,.16,0,Math.PI/2)));
+    else if(t==="mantello"){ const L=e==="c"?.62:1.12, geo=new THREE.CylinderGeometry(.19,e==="c"?.27:.36,L,18,6,true,Math.PI*.62,Math.PI*.76); const m=mat(c,{side:THREE.DoubleSide,roughness:.85}); const telo=G(M(geo,m,0,.18-L/2,.07)); P(telo,0,0,0); mantelli.push(telo); [-1,1].forEach(q=>P(M(sfera(.022,0),oro()),q*.085,.155,petto-.04)); }
+    else if(t==="tunica"&&!nascondi){ B(M(new THREE.CylinderGeometry(F?.17:.165,.25,.6,20,3,true),mat(c,{side:THREE.DoubleSide,roughness:.9})),0,-.28,-.005); B(M(toro(F?.165:.16,.02),oro(),0,0,0,Math.PI/2),0,.02,0); }
+    else if(t==="pelliccia"){ [-1,1].forEach(s=>{ const gr=G(); gr.add(M(sfera(.085,2),mat(c,{roughness:1}))); for(let i=0;i<46;i++){ const fi=i*2.39996, cy=1-(i/45)*1.35, rr=Math.sqrt(Math.max(0,1-cy*cy)), d=new THREE.Vector3(Math.cos(fi)*rr,cy,Math.sin(fi)*rr); const ciuffo=M(cono(.022,.085+((i*7)%5)*.012,4),mat(mrGenteRuota(c,0,((i%3)-1)*.2),{roughness:1}),d.x*.085,d.y*.055,d.z*.095); ciuffo.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().add(new THREE.Vector3(s*.35,-.55,0)).normalize()); gr.add(ciuffo); } P(gr,s*.17,.125,-.02); }); }
+    else if(t==="corazza"){ P(G(M(new THREE.SphereGeometry(1,20,14,0,Math.PI*2,0,Math.PI),mat(c,{metalness:.8,roughness:.34,side:THREE.DoubleSide}))),0,-.04,0,1); const q=ossa.spine_03.children[ossa.spine_03.children.length-1]; q.scale.multiply(new THREE.Vector3(F?.15:.18,F?.14:.16,petto)); [-1,1].forEach(s=>{ const q=M(sfera(.068,2),mat(c,{metalness:.65,roughness:.5})); q.scale.set(1.1,.75,1.1); P(q,s*(F?.17:.21),.125,-.04); }); P(M(box(.022,.2,.012),oro()),0,-.04,petto+.004); }
+    else if(t==="spallaccio"){ [-1,1].forEach(s=>P(G(M(sfera(.1,1),mat(c,{metalness:.75,roughness:.35})),M(cono(.028,.1),ferro(),s*.02,.1,0,0,0,-s*.4)),s*(F?.19:.23),.12,-.04)); }
+    else if(t==="simbolo") P(G(M(cil(.048,.048,.014,16),oro(),0,0,0,Math.PI/2),M(sfera(.022,0),luce(c),0,0,.012)),0,-.015,petto+(acc.includes("corazza:#e6e2d4")?.03:.012));
+    else if(t==="teschio") P(G(M(toro(.11,.006),cuoio(),0,.08,-.08,1.15),M(sfera(.036),mat("#e4dcc4"),0,0,0),M(sfera(.009),mat("#14100c"),-.013,.004,.033),M(sfera(.009),mat("#14100c"),.013,.004,.033)),0,-.01,petto+.02);
+    else if(t==="collare") P(M(new THREE.CylinderGeometry(.09,.2,.09,22,1,true),mat(c,{metalness:.7,roughness:.35,side:THREE.DoubleSide})),0,.13,-.02);
+    else if(t==="cristallo_petto") P(M(sfera(.042,0),luce(c)),0,0,petto+.02);
+    else if(t==="nucleo") P(G(M(toro(.045,.011),ferro()),M(sfera(.032),luce(c))),0,-.02,petto+.012);
+    else if(t==="cristalli"){ [[-.19,.15,-.06,.6],[-.13,.1,-.13,.3],[.19,.16,-.06,-.6],[.07,.06,-.16,-.2]].forEach(q=>P(M(cono(.032,.16,5),luce(c),0,0,0,-.5,0,q[3]),q[0],q[1],q[2])); }
+    else if(t==="placche"){ [[-.2,.13,-.04],[.2,.13,-.04],[-.07,.08,-.15],[.08,-.04,-.15],[0,.14,-.14]].forEach((q,i)=>P(M(new THREE.DodecahedronGeometry(.062+(i%2)*.022,0),mat(c,{roughness:.9,flatShading:true})),q[0],q[1],q[2])); }
+    else if(t==="corallo"){ [[-.2,.16,-.04],[.2,.15,-.05]].forEach(q=>{ const gr=G(); for(let i=0;i<6;i++) gr.add(M(cil(.006,.017,.1+(i%3)*.04,6),mat(c),Math.cos(i*2.1)*.04,.05+(i%3)*.012,Math.sin(i*2.1)*.04,Math.sin(i*2.1)*.5,0,-Math.cos(i*2.1)*.5)); P(gr,q[0],q[1],q[2]); }); H(G(M(cil(.005,.018,.14,6),mat(c),.03,.25,-.03,-.2,0,-.3),M(cil(.005,.015,.11,6),mat(c),-.045,.23,-.02,0,0,.5))); }
+    else if(t==="fuochi"){ for(let i=0;i<7;i++){ const an=i/7*Math.PI*2, gr=G(M(sfera(.016+(i%3)*.005,0),luce(c))); gr.userData.fuoco=[an,.36+(i%3)*.06,.05+i*.09]; B(gr,Math.cos(an)*gr.userData.fuoco[1],gr.userData.fuoco[2],Math.sin(an)*gr.userData.fuoco[1]); } }
+    else if(t==="occhi4") H(G(M(sfera(.008),luce(c),-.052,.125,.083),M(sfera(.008),luce(c),.052,.125,.083),M(sfera(.006),luce(c),-.022,.135,.096),M(sfera(.006),luce(c),.022,.135,.096)));
+    else if(t==="bracciali"){ ["lowerarm_l","lowerarm_r"].forEach(b=>{ if(!riposo[b]) return; const s=b.endsWith("_r")?-1:1; attacca(M(cil(.05,.043,.13,14),mat(c,{metalness:.35,roughness:.5}),0,0,0,0,0,Math.PI/2),b,s*.16,0,0); }); }
+    else if(t==="guanti"){ ["hand_l","hand_r"].forEach(b=>{ const s=b.endsWith("_r")?-1:1; attacca(M(toro(.052,.009),luce(c),0,0,0,0,Math.PI/2),b,s*.04,0,0); attacca(M(sfera(.022,0),luce(c)),b,s*.08,.07,0); }); }
+    else if(t==="guantoni"){ ["hand_l","hand_r"].forEach(b=>attacca(M(sfera(.085,2),mat(c,{roughness:.45})),b,(b.endsWith("_r")?-1:1)*.085,-.005,0)); }
+    else if(t==="cintura"){ B(M(toro(.165,.028),mat(c),0,0,0,Math.PI/2),0,.09,-.005); B(M(box(.07,.06,.02),oro()),0,.09,.19); }
+    else if(t==="bandoliera"){ P(M(toro(.19,.016),cuoio(),0,0,0,Math.PI/2,.75),0,-.07,0); for(let i=0;i<3;i++) P(M(box(.035,.05,.025),cuoio()),-.07+i*.065,-.1+i*.05,petto+.02); }
+    else if(t==="ampolle"){ [[-.14,"#6fe070"],[-.08,"#e05a5a"],[.13,"#5ac8ff"]].forEach(q=>B(G(M(sfera(.032),luce(q[1])),M(cil(.012,.012,.04),mat("#c8d0d8"),0,.04,0)),q[0],.03,.165)); }
+    else if(t==="zaino") P(G(M(box(.26,.3,.15),mat(c)),M(box(.27,.07,.16),cuoio(),0,.13,0),M(cil(.06,.06,.3),mat("#8a6a4a"),0,.21,0,0,0,Math.PI/2)),0,-.09,-.2);
+    else if(t==="faretra"){ const gr=G(M(cil(.055,.045,.46),cuoio())); for(let i=0;i<5;i++){ gr.add(M(cil(.005,.005,.16),legno(),Math.cos(i*1.3)*.022,.29,Math.sin(i*1.3)*.022),M(cono(.018,.06,4),mat("#c4462c"),Math.cos(i*1.3)*.022,.37,Math.sin(i*1.3)*.022)); } gr.rotation.z=-.5; P(gr,.02,-.03,-.17); }
+    else if(t==="trofei") B(G(M(cono(.02,.1),mat("#e4dcc4"),0,0,0,Math.PI),M(cono(.018,.08),mat("#e4dcc4"),.06,.01,0,Math.PI),M(sfera(.03),mat("#d8d0b8"),-.06,0,0)),-.13,0,.17);
+    else if(t==="catena"){ const gr=G(); for(let i=0;i<13;i++) gr.add(M(toro(.021,.006),mat(c,{metalness:.9,roughness:.35}),-.17+i*.028,.1-i*.022,0,i%2?1.2:0,0,.7)); P(gr,0,-.03,petto+.022); }
+    else if(t==="scudo") armiSin.push({o:G(M(cil(.27,.27,.035,24),mat(c,{metalness:.5,roughness:.4}),0,0,0,Math.PI/2),M(toro(.27,.022),ferro()),M(sfera(.06),oro(),0,0,.025)),tipo:"scudo"});
+    else if(t==="scudone") armiSin.push({o:G(M(box(.42,.78,.045),mat(c,{metalness:.5,roughness:.4})),M(box(.45,.06,.055),ferro(),0,.37,0),M(box(.45,.06,.055),ferro(),0,-.37,0),M(box(.06,.78,.055),oro())),tipo:"scudo"});
+    else if(t==="spada"||t==="mazza"||t==="martello"||t==="spettrale"||t==="lamaviva"||t==="pugnale") armiMano.push({o:mrGenteArma(K,t,c),tipo:t});
+    else if(t==="ascia2") armiMano.push({o:mrGenteArma(K,"ascia"),tipo:"ascia"});
+    else if(t==="pugnali"){ armiMano.push({o:mrGenteArma(K,"pugnale"),tipo:"pugnale"}); armiSin.push({o:mrGenteArma(K,"pugnale"),tipo:"pugnale"}); }
+    else if(t==="bastone") armiMano.push({o:mrGenteArma(K,"bastone",c,e),tipo:"bastone"});
+    else if(t==="arco") armiSin.push({o:mrGenteArma(K,"arco"),tipo:"arco"});
+    else if(t==="balestra") armiMano.push({o:mrGenteArma(K,"balestra"),tipo:"balestra"});
+    else if(t==="liuto") armiSin.push({o:mrGenteArma(K,"liuto"),tipo:"liuto"});
+    else if(t==="libro") armiSin.push({o:mrGenteArma(K,"libro",c),tipo:"libro"});
+    else if(t==="pendolo") armiMano.push({o:mrGenteArma(K,"pendolo"),tipo:"pendolo"});
+  });
+  /* quello che il personaggio impugna davvero prevale sulla dotazione di classe */
+  if(spec.armi){ const a=spec.armi, w=/balestra/.test(a)?"balestra":/arco/.test(a)?"arco":/ascia/.test(a)?"ascia":/martello/.test(a)?"martello":/mazza|morning|randello|clava|flagello/.test(a)?"mazza":/bastone/.test(a)?"bastone":/pugnale|stiletto/.test(a)?"pugnale":/spada|stocco|scimitarra|lama/.test(a)?"spada":null;
+    if(w&&!armiMano.concat(armiSin).some(x=>x.tipo===w||(w==="spada"&&/lamaviva|spettrale/.test(x.tipo)))){ armiMano.length=0; if(w==="arco") armiSin.push({o:mrGenteArma(K,"arco"),tipo:"arco"}); else armiMano.push({o:mrGenteArma(K,w,w==="bastone"?"nodoso":null,"#8fd0ff"),tipo:w}); } }
+  if(spec.scudo&&!armiSin.some(x=>x.tipo==="scudo")&&!armiSin.length) armiSin.push({o:G(M(cil(.25,.25,.035,24),mat(c2),0,0,0,Math.PI/2),M(toro(.25,.02),ferro())),tipo:"scudo"});
+  /* animazioni: rotazioni (e bacino) sui nostri ossi */
+  const clips={}; [gltf.anim_1,gltf.anim_2].forEach(a=>a.animations.forEach(c=>clips[c.name]=c));
+  const mix=new THREE.AnimationMixer(corpo), acts={};
+  const act=(n)=>{ if(acts[n]) return acts[n]; const c=clips[n]; if(!c) return null; const k=c.clone(); k.tracks=k.tracks.filter(tr=>{ const [nm,pr]=tr.name.split("."); return ossa[nm]&&(pr==="quaternion"||(pr==="position"&&nm==="pelvis")); }); return (acts[n]=mix.clipAction(k)); };
+  let cur=null;
+  const play=(n,once)=>{ const a=act(n); if(!a||(cur===a&&!once)) return; a.reset(); a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity); a.clampWhenFinished=!!once; if(cur&&cur!==a) a.crossFadeFrom(cur,.18,false); a.play(); cur=a; };
+  let morta=false; mix.addEventListener("finished",()=>{ if(!morta) play("Idle_Loop"); });
+  /* le armi si appoggiano alle mani nella posa di riposo animata, cosi' stanno dritte */
+  play("Idle_Loop"); mix.update(.001); radice.updateMatrixWorld(true);
+  const impugna=(x,lato)=>{ const h=ossa["hand_"+lato], dito=ossa["middle_01_"+lato]; if(!h) return; const p=new THREE.Vector3(), q=new THREE.Vector3(); h.getWorldPosition(p); (dito||h).getWorldPosition(q); p.lerp(q,.75);
+    const s=lato==="r"?-1:1, e=new THREE.Euler(), off=new THREE.Vector3(s*.015,0,.015);
+    if(x.tipo==="bastone") e.set(.04,0,0); else if(x.tipo==="spada"||x.tipo==="lamaviva"||x.tipo==="spettrale") e.set(.72,0,s*.1); else if(x.tipo==="pugnale") e.set(1.35,0,s*.2); else if(x.tipo==="ascia"||x.tipo==="mazza"||x.tipo==="martello") e.set(.55,0,s*.15);
+    else if(x.tipo==="scudo"){ e.set(0,s*.75,0); off.set(s*.09,.09,.06); } else if(x.tipo==="arco"){ e.set(0,-Math.PI/2,0); off.set(s*.05,.02,.04); } else if(x.tipo==="liuto"){ e.set(0,0,-.9); off.set(-.14,.14,.17); } else if(x.tipo==="libro"){ e.set(-.4,s*.5,0); off.set(s*.06,.05,.09); } else if(x.tipo==="balestra"){ e.set(.5,0,0); }
+    const W=new THREE.Matrix4().compose(p.add(off),new THREE.Quaternion().setFromEuler(e),new THREE.Vector3(1,1,1));
+    h.matrixWorld.clone().invert().multiply(W).decompose(x.o.position,x.o.quaternion,x.o.scale); h.add(x.o); };
+  if(armiMano.length) impugna(armiMano[0],"r"); if(armiSin.length) impugna(armiSin[0],"l");
+  if(o2.testa&&ossa.Head) ossa.Head.scale.setScalar(o2.testa);
+  /* scala reale */
+  const metri=sp[F?1:0], larg=1+(sp[2]-1)*.65;
+  const cima=testaAnimale||parti.includes("fungo")?posa("Head").y+.2:posa("Head").y+.215;
+  const u=cell/1.5, hNaturale=cima*(o2.testa?1.03:1);
+  const centauro=parti.includes("cavallo");
+  const s=(centauro?metri/(hNaturale*1.04):metri/hNaturale)*u;
+  radice.scale.set(s*larg,s,s*larg);
+  if(opt.nascosta) own.forEach(m=>{ m.transparent=true; m.opacity=.45; });
+  const fuochi=[]; radice.traverse(n=>{ if(n.userData.fuoco) fuochi.push([n,n.position.clone()]); });
+  const gesto=cl[4];
+  mix.update(Math.random()*2);
+  let tm=0;
+  /* il mantello resta appeso anche quando il busto si piega */
+  const qa=new THREE.Quaternion(), qb=new THREE.Quaternion(), fermi=mantelli.map(m=>{ radice.updateMatrixWorld(true); m.parent.getWorldQuaternion(qa); radice.getWorldQuaternion(qb); return qb.invert().multiply(qa).multiply(m.quaternion).clone(); });
+  const appendi=()=>{ for(let i=0;i<mantelli.length;i++){ const m=mantelli[i]; m.parent.updateWorldMatrix(true,false); m.parent.getWorldQuaternion(qa); radice.getWorldQuaternion(qb); m.quaternion.copy(qa.invert().multiply(qb).multiply(fermi[i])); } };
+  return {root:radice,mix,own,geos,alto:metri*u,
+    aggiorna:(dt)=>{ mix.update(dt); appendi(); tm+=dt; for(let i=0;i<fuochi.length;i++){ fuochi[i][0].position.y=fuochi[i][1].y+Math.sin(tm*2+i)*.03; } },
+    idle:()=>{ morta=false; play("Idle_Loop"); },cammina:()=>{ morta=false; play("Walk_Loop"); },agisci:()=>{ morta=false; play(gesto,true); },
+    colpita:()=>{ morta=false; play("Hit_Chest",true); },muori:()=>{ morta=true; play("Death01",true); },
+    guarda:(dx,dz)=>{ if(dx||dz) radice.rotation.y=Math.atan2(dx,dz); },
+    libera:()=>{ mix.stopAllAction(); own.forEach(x=>x.dispose()); geos.forEach(x=>x.dispose()); }};
+}
+
+/* ================= SCELTA DELLA PEDINA (1.242.0) =================
+   La scelgono sempre giocatori e DM. Due giocatori non possono avere la stessa pedina
+   (specie, sesso, classe e variante); le creature mosse dal DM si possono ripetere. */
+let MR_STUDIO=null;
+async function mrStudio(){
+  if(MR_STUDIO) return MR_STUDIO;
+  MR_STUDIO=(async()=>{
+    const THREE=await loadThreeJS(); await loadGLTFLoader();
+    const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+    r.toneMapping=THREE.ACESFilmicToneMapping; r.toneMappingExposure=1.15; r.setClearColor(0x000000,0);
+    const sc=new THREE.Scene();
+    sc.add(new THREE.HemisphereLight(0xc4d2f0,0x3a2a1c,1.5));
+    const key=new THREE.DirectionalLight(0xffdcb4,2.4); key.position.set(3,6,5); sc.add(key);
+    const rim=new THREE.DirectionalLight(0x9fc0ff,1.8); rim.position.set(-4,4,-5); sc.add(rim);
+    const cam=new THREE.PerspectiveCamera(24,2/3,.1,100);
+    return {THREE,r,sc,cam};
+  })().catch(e=>{ MR_STUDIO=null; throw e; });
+  return MR_STUDIO;
+}
+async function mrStudioFigura(spec){
+  const S=await mrStudio(), dati=await mrGentePronti(GLTFLOADER_CLS,[spec]);
+  return {S,m:mrGenteFai(S.THREE,SKELETONUTILS_CLONE,dati,spec,2.2,{})};
+}
+/* inquadratura: intera (piedi al 92%) oppure busto */
+function mrStudioScatta(S,m,w,h,busto,vicino){
+  const {r,cam}=S; r.setPixelRatio(1); r.setSize(w,h,false); cam.aspect=w/h;
+  const u=2.2/1.5, alto=m.alto;
+  const vista=busto?alto*.42:vicino?Math.max(1.75*u,alto*1.22):Math.max(2.55*u,alto*1.14), cy=busto?alto*.83:vista*.42;
+  const dist=vista/(2*Math.tan(cam.fov*Math.PI/360));
+  cam.position.set(0,cy+(busto?0:dist*.09),dist); cam.lookAt(0,cy,0); cam.updateProjectionMatrix();
+  r.render(S.sc,cam);
+}
+const MR_RITRATTI=new Map(); let MR_RITRATTO_CODA=Promise.resolve();
+/* ritorna il canvas se pronto; altrimenti null e chiama ridisegna quando arriva */
+function mrPawnRitratto(icon,ridisegna,busto){
+  const spec=mrGenteLeggi(icon); if(!spec) return null;
+  const k=icon+(busto?"#b":""); let v=MR_RITRATTI.get(k);
+  if(v){ if(v.cv) return v.cv; if(ridisegna) v.attesa.add(ridisegna); return null; }
+  v={cv:null,attesa:new Set(ridisegna?[ridisegna]:[])}; MR_RITRATTI.set(k,v);
+  MR_RITRATTO_CODA=MR_RITRATTO_CODA.then(async()=>{
+    const {S,m}=await mrStudioFigura(spec);
+    try{ S.sc.add(m.root); m.root.rotation.y=.32; m.aggiorna(.4);
+      const w=busto?192:256, h=busto?192:384; mrStudioScatta(S,m,w,h,busto);
+      const cv=document.createElement("canvas"); cv.width=w; cv.height=h; cv.getContext("2d").drawImage(S.r.domElement,0,0); v.cv=cv;
+    } finally { S.sc.remove(m.root); m.libera(); }
+    v.attesa.forEach(f=>{ try{ f(); }catch(_){} }); v.attesa.clear();
+  }).catch(e=>{ console.warn("pedina",e); setTimeout(()=>MR_RITRATTI.delete(k),15000); });
+  return null;
+}
+async function mpSetTokenIcon(tokenId,icon){
+  const sb=mpClient(); if(!sb) return false;
+  const r=await vttTrack(sb.from("battle_tokens").update({icon,updated_at:new Date().toISOString()}).eq("id",tokenId).select("id"));
+  if(!r||r.error||!(r.data&&r.data.length)){ toast("Non ho potuto salvare la pedina"+(r&&r.error?": "+(r.error.message||r.error):".")); return false; }
+  return true;
+}
+function mrPawnStile(){
+  if(document.getElementById("mrPedCss")) return;
+  document.head.appendChild(el("style",{id:"mrPedCss"},".mrped-sfondo{position:fixed;inset:0;z-index:100000;background:rgba(6,5,10,.82);display:flex;align-items:center;justify-content:center;padding:10px}"
+    +".mrped{background:linear-gradient(180deg,#1d1a24,#121017);border:1px solid #a88a4a;border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.7);width:min(760px,100%);max-height:96vh;overflow:auto;padding:14px 16px;color:var(--ink,#efe6d2)}"
+    +".mrped h3{margin:0 0 10px;font-family:Cinzel,Georgia,serif;color:#e8cd8a;font-size:18px;display:flex;justify-content:space-between;gap:10px;align-items:center}"
+    +".mrped-corpo{display:grid;grid-template-columns:minmax(200px,1fr) minmax(220px,1.1fr);gap:14px}@media(max-width:620px){.mrped-corpo{grid-template-columns:1fr}}"
+    +".mrped-scena{position:relative;border-radius:12px;background:radial-gradient(ellipse at 50% 78%,#5a4630 0,#241d2a 46%,#100e16 100%);display:flex;justify-content:center;align-items:flex-end;min-height:280px}"
+    +".mrped-scena canvas{width:auto;height:min(46vh,390px);max-width:100%}.mrped-scena span{position:absolute;top:8px;left:10px;font-size:12px;opacity:.75}"
+    +".mrped label{display:block;font-size:12px;margin:0 0 8px;opacity:.9}.mrped select{display:block;width:100%;margin-top:3px;padding:8px;border-radius:8px;background:#26222f;color:inherit;border:1px solid #4a4356}"
+    +".mrped-var{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.mrped-var button{width:40px;height:40px;border-radius:9px;border:2px solid #4a4356;color:#fff;font-weight:700;cursor:pointer;text-shadow:0 1px 2px #000}"
+    +".mrped-var button[aria-pressed=true]{border-color:#ffd66a;box-shadow:0 0 10px rgba(255,214,106,.6)}.mrped-var button[disabled]{opacity:.28;cursor:not-allowed}"
+    +".mrped-piede{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap}"
+    +".mrped-riga{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #332e3e}.mrped-riga canvas,.mrped-riga i{width:46px;height:46px;border-radius:50%;flex:0 0 auto;background:#2a2533}.mrped-riga div{flex:1;min-width:0;font-size:13px}.mrped-riga small{display:block;opacity:.7;font-size:12px}"));
+}
+function mrPawnFinestra(titolo,onChiudi){
+  mrPawnStile();
+  const box=el("div",{class:"mrped",role:"dialog","aria-modal":"true","aria-label":titolo}), sf=el("div",{class:"mrped-sfondo"},box);
+  const chiudi=()=>{ sf.remove(); document.removeEventListener("keydown",tasto,true); onChiudi&&onChiudi(); };
+  const tasto=(e)=>{ if(e.key==="Escape"){ e.stopPropagation(); chiudi(); } };
+  document.addEventListener("keydown",tasto,true);
+  box.append(el("h3",{},titolo,el("button",{class:"btn ghost sm","aria-label":"Chiudi",onclick:chiudi},"✕")));
+  document.body.appendChild(sf);
+  return {box,chiudi,aperta:()=>sf.isConnected};
+}
+const mrPawnNome=(s)=>s?s.sp+" · "+(s.g==="F"?"femmina":"maschio")+" · "+s.cl:"";
+/* chi ha già preso una pedina: solo le pedine dei giocatori */
+function mrPawnPrese(tokens,tranne){ const p=new Map(); (tokens||[]).forEach(t=>{ const s=mrGenteLeggi(t.icon); if(s&&t.controlled_by&&t.id!==tranne) p.set(mrGenteChiave(s),t.label||"un altro giocatore"); }); return p; }
+function mrPawnScegli(o){
+  const prese=o.prese||new Map(), s=Object.assign({v:0},o.parti);
+  let viva=true, fig=null, giro=0, richiesta=0, raf=0;
+  const f=mrPawnFinestra(o.titolo||"Scegli la pedina",()=>{ viva=false; cancelAnimationFrame(raf); if(fig){ fig.S.sc.remove(fig.m.root); fig.m.libera(); fig=null; } });
+  const vista=el("canvas",{width:360,height:540,"aria-label":"Anteprima 3D della pedina"}), stato=el("span",{},"");
+  const scegli=(etichetta,voci,val,cambia)=>{ const x=el("select",{}); voci.forEach(v=>x.append(el("option",{value:v[0]},v[1]))); x.value=val; x.onchange=()=>{ cambia(x.value); aggiorna(); }; return el("label",{},etichetta,x); };
+  const nomi=(tab)=>Object.keys(tab).sort((a,b)=>a.localeCompare(b,"it")).map(k=>[k,k]);
+  const varianti=el("div",{class:"mrped-var"}), avviso=el("p",{style:"font-size:12px;min-height:16px;color:#ff9c86;margin:6px 0 0"});
+  const ok=el("button",{class:"btn",onclick:async()=>{ ok.disabled=true; let esito=false; try{ esito=await o.conferma(mrGenteChiave(s),avviso); }catch(e){ avviso.textContent=String(e.message||e); } if(esito) f.chiudi(); else { ok.disabled=false; } }},"Usa questa pedina");
+  function bottoni(){
+    varianti.innerHTML=""; const cl=MR_GENTE_CLASSI[s.cl];
+    for(let v=0;v<MR_GENTE_VARIANTI;v++){ const chi=prese.get(mrGenteChiave(Object.assign({},s,{v})));
+      const rot=[0,0,0,0,40,-45,150,205][v], lum=[0,-.25,.3,.05,0,0,0,0][v];
+      varianti.append(el("button",{type:"button",style:"background:linear-gradient(135deg,"+mrGenteRuota(cl[1],rot,lum)+" 55%,"+mrGenteRuota(cl[2],rot,lum)+" 55%)","aria-pressed":String(s.v===v),title:chi?"Presa da "+chi:"Variante "+(v+1),"aria-label":"Variante "+(v+1)+(chi?", presa da "+chi:""),disabled:chi?true:null,onclick:()=>{ s.v=v; aggiorna(); }},String(v+1))); }
+    const chi=prese.get(mrGenteChiave(s)); ok.disabled=!!chi; avviso.textContent=chi?"Questa pedina è di "+chi+": scegli un'altra variante.":"";
+  }
+  async function aggiorna(){
+    const chiave=mrGenteChiave(s); if(prese.has(chiave)){ const libera=[...Array(MR_GENTE_VARIANTI).keys()].find(v=>!prese.has(mrGenteChiave(Object.assign({},s,{v})))); if(libera!=null) s.v=libera; }
+    bottoni(); const n=++richiesta; stato.textContent="Preparo la miniatura…";
+    try{ const nuova=await mrStudioFigura(Object.assign({},s)); if(!viva||n!==richiesta){ nuova.m.libera(); return; }
+      if(fig){ fig.S.sc.remove(fig.m.root); fig.m.libera(); } fig=nuova; fig.t=performance.now(); stato.textContent="";
+    }catch(e){ console.warn("pedina",e); stato.textContent="Anteprima non disponibile (serve internet la prima volta)."; }
+  }
+  let prima=performance.now(), tAz=0;
+  (function ciclo(){ if(!viva||!f.aperta()) return; raf=requestAnimationFrame(ciclo);
+    const ora=performance.now(), dt=Math.min(.05,(ora-prima)/1000); prima=ora; if(!fig) return;
+    giro+=dt*.45; tAz+=dt; if(tAz>5){ tAz=0; fig.m.agisci(); }
+    fig.m.aggiorna(dt); fig.m.root.rotation.y=Math.sin(giro)*.75+.2; fig.S.sc.add(fig.m.root);
+    /* lo studio è condiviso con i ritratti: la figura resta in scena solo mentre scatto */
+    mrStudioScatta(fig.S,fig.m,360,540,false,true); const g=vista.getContext("2d"); g.clearRect(0,0,360,540); g.drawImage(fig.S.r.domElement,0,0); fig.S.sc.remove(fig.m.root); })();
+  f.box.append(el("div",{class:"mrped-corpo"},
+    el("div",{class:"mrped-scena"},vista,stato),
+    el("div",{},
+      scegli("Specie",nomi(MR_GENTE_SPECIE),s.sp,v=>{ s.sp=v; }),
+      scegli("Sesso",[["M","Maschio"],["F","Femmina"]],s.g,v=>{ s.g=v; }),
+      scegli("Classe",nomi(MR_GENTE_CLASSI),s.cl,v=>{ s.cl=v; }),
+      el("div",{style:"font-size:12px;opacity:.9"},"Colori"),varianti,avviso,
+      el("p",{style:"font-size:12px;opacity:.65;margin:8px 0 0"},"I personaggi dei giocatori non possono avere due pedine uguali. Le creature del DM sì."))),
+    el("div",{class:"mrped-piede"},el("button",{class:"btn ghost",onclick:f.chiudi},"Annulla"),ok));
+  aggiorna();
+}
+/* pedine che questa persona può scegliere */
+const mrPawnMie=(c,tokens)=>(tokens||[]).filter(t=>!(t.icon&&OBJECT3D_TOKEN_SET.has(t.icon))&&(c.mpRole==="dm"||(t.controlled_by&&t.controlled_by===MP_USER_ID)));
+function mrPawnPerToken(c,map,tokens,t,dopo){
+  mrPawnScegli({titolo:"Pedina di "+(t.label||"?"),parti:mrGenteProposta(t),prese:t.controlled_by?mrPawnPrese(tokens,t.id):new Map(),
+    conferma:async(icon,avviso)=>{
+      /* ricontrollo sul server: un altro giocatore può averla presa nel frattempo */
+      if(t.controlled_by){ const freschi=await mpFetchTokens(c,map.id), chi=mrPawnPrese(freschi,t.id).get(icon); if(chi){ avviso.textContent="Nel frattempo l'ha presa "+chi+": scegli un'altra variante."; return false; } }
+      const prima=t.icon||null;
+      if(!(await mpSetTokenIcon(t.id,icon))) return false;
+      /* due salvataggi nello stesso istante: tiene la pedina uno solo (id più basso), l'altro risceglie */
+      if(t.controlled_by){ await new Promise(r=>setTimeout(r,900)); const dopoSalva=await mpFetchTokens(c,map.id), doppio=dopoSalva.find(x=>x.id!==t.id&&x.controlled_by&&x.icon===icon);
+        if(doppio&&String(doppio.id)<String(t.id)){ await mpSetTokenIcon(t.id,prima); avviso.textContent="L'ha presa nello stesso momento "+(doppio.label||"un altro giocatore")+": scegli un'altra variante."; return false; } }
+      t.icon=icon; toast("Pedina salvata."); dopo&&dopo(t); return true; }});
+}
+function mrPawnElenco(c,map,tokens,dopo){
+  const mie=mrPawnMie(c,tokens); if(!mie.length){ toast(c.mpRole==="dm"?"Aggiungi prima una pedina sulla mappa.":"Il DM non ti ha ancora assegnato una pedina."); return; }
+  if(mie.length===1&&c.mpRole!=="dm") return mrPawnPerToken(c,map,tokens,mie[0],()=>{ dopo&&dopo(); });
+  let cambiato=false; const f=mrPawnFinestra("Pedine sul tavolo",()=>{ if(cambiato) dopo&&dopo(); }), lista=el("div",{});
+  const disegna=()=>{ lista.innerHTML=""; mie.forEach(t=>{ const s=mrGenteLeggi(t.icon); let img=el("i",{});
+      if(s){ const cv=mrPawnRitratto(t.icon,()=>{ if(f.aperta()) disegna(); },true); if(cv){ img=el("canvas",{width:cv.width,height:cv.height}); img.getContext("2d").drawImage(cv,0,0); } }
+      lista.append(el("div",{class:"mrped-riga"},img,el("div",{},t.label||"?",el("small",{},s?mrPawnNome(s):(t.icon?"Miniatura del bestiario":"Nessuna pedina scelta"))),
+        el("button",{class:"btn sm"+(s?" ghost":""),onclick:()=>mrPawnPerToken(c,map,tokens,t,()=>{ cambiato=true; disegna(); })},s?"Cambia":"Scegli"))); }); };
+  disegna(); f.box.append(lista);
+}
+/* pulsante per il Tavolo: se manca la scelta lo dice */
+function mrPawnBottone(c,map,tokens,classe,dopo){
+  const manca=mrPawnMie(c,tokens).filter(t=>!t.icon&&(c.mpRole!=="dm"||!t.controlled_by)).length;
+  return el("button",{class:classe,onclick:()=>mrPawnElenco(c,map,tokens,dopo)},(c.mpRole==="dm"?"♟ Pedine 3D":"♟ La mia pedina")+(manca?" (da scegliere)":""));
+}
+/* avviso nella Forgia prima di creare una classe o un mostro */
+function mrAvvisoPedina(fa){
+  return function(ev){
+    const f=mrPawnFinestra("Pedina al Tavolo");
+    f.box.style.width="min(440px,100%)";
+    f.box.append(el("p",{style:"font-size:14px;line-height:1.5"},"La tua creazione non genera una pedina 3D personalizzata. Quando la userai al Tavolo, dovrai scegliere una delle miniature compatibili disponibili. Potrai comunque assegnarle nome, statistiche e caratteristiche della tua creazione."),
+      el("div",{class:"mrped-piede"},el("button",{class:"btn ghost",onclick:f.chiudi},"Annulla"),el("button",{class:"btn",onclick:()=>{ f.chiudi(); fa.call(this,ev); }},"Ho capito")));
+  };
+}
+/* ---- mini gioco «Il richiamo dell'abisso»: stesse miniature nell'arena 3D ---- */
+const MR_TAC_SPECIE={human:"Umano",elf:"Elfo",dwarf:"Nano",halfling:"Halfling",dragonborn:"Dragonide",tiefling:"Tiefling"};
+const MR_TAC_CLASSE={fighter:"Guerriero",wizard:"Mago",rogue:"Ladro",cleric:"Chierico",ranger:"Ranger",barbarian:"Barbaro",paladin:"Paladino",sorcerer:"Stregone",warlock:"Warlock",druid:"Druido",monk:"Monaco",bard:"Bardo",artificer:"Artefice"};
+const MR_TAC_MOSTRI={goblin:"goblin",orc:"orco",hobgoblin:"hobgoblin",bugbear:"bugbear",kobold:"coboldo",bandit:"bandito",guard:"guardia",veteran:"veterano",knight:"cavaliere",priest:"sacerdote",acolyte:"accolito",cultist:"cultista",mage:"mago",berserker:"berserker",scout:"esploratore",thug:"teppista",minotaur:"minotauro",centaur:"centauro",drow:"drow",lizardfolk:"lucertoloide",druid:"druido",gladiator:"gladiatore",zombie:"zombi",ghoul:"ghoul",ghast:"ghast"};
+function mrTacParti(u){
+  if(!u) return null;
+  if(u.sprite==="hero"){
+    const scelta=mrGenteLeggi(STATE.rpg&&STATE.rpg.pedine&&STATE.rpg.pedine[u.name]); if(scelta) return scelta;
+    return {sp:MR_TAC_SPECIE[String(u.race||"").toLowerCase()]||mrGenteSpecie(u.race)||"Umano",g:u.gender==="F"?"F":"M",cl:MR_TAC_CLASSE[String(u.klass||"").toLowerCase()]||"Guerriero",v:0};
+  }
+  const base=String((u.ref&&u.ref.baseName)||u.baseName||"").toLowerCase();
+  return mrGenteMostro(MR_TAC_MOSTRI[base]||"")||mrGenteMostro(u.name);
+}
+window.MR_TAC3D={
+  /* due eroi della stessa compagnia non hanno mai la stessa miniatura */
+  spec(u,tutti){
+    const s=mrTacParti(u); if(!s||u.sprite!=="hero") return s;
+    const voci=(tutti||[u]).filter(x=>x.sprite==="hero").map(x=>({token:{id:x.id,controlled_by:"io",icon:STATE.rpg&&STATE.rpg.pedine&&STATE.rpg.pedine[x.name]},spec:mrTacParti(x)}));
+    mrGenteUnici(voci); const mia=voci.find(v=>v.token.id===u.id); return mia?mia.spec:s;
+  },
+  async crea(T,spec){ await loadGLTFLoader(); const dati=await mrGentePronti(GLTFLOADER_CLS,[spec]); return mrGenteFai(T,SKELETONUTILS_CLONE,dati,spec,1,{}); }
+};
+function mrTacPedine(){
+  const st=STATE.rpg&&STATE.rpg.tbattle&&STATE.rpg.tbattle.st, eroi=st?st.units.filter(u=>u.sprite==="hero"):[]; if(!eroi.length) return;
+  const f=mrPawnFinestra("Miniature della compagnia"), lista=el("div",{});
+  const disegna=()=>{ lista.innerHTML=""; eroi.forEach(u=>{ const s=window.MR_TAC3D.spec(u,st.units), icona=mrGenteChiave(s); let img=el("i",{});
+      const cv=mrPawnRitratto(icona,()=>{ if(f.aperta()) disegna(); },true); if(cv){ img=el("canvas",{width:cv.width,height:cv.height}); img.getContext("2d").drawImage(cv,0,0); }
+      lista.append(el("div",{class:"mrped-riga"},img,el("div",{},u.name,el("small",{},mrPawnNome(s))),
+        el("button",{class:"btn sm ghost",onclick:()=>{ const prese=new Map(); eroi.filter(x=>x!==u).forEach(x=>prese.set(mrGenteChiave(window.MR_TAC3D.spec(x,st.units)),x.name));
+          mrPawnScegli({titolo:"Miniatura di "+u.name,parti:s,prese,conferma:async(icon)=>{ (STATE.rpg.pedine=STATE.rpg.pedine||{})[u.name]=icon; save(); disegna(); return true; }}); }},"Cambia"))); }); };
+  disegna(); f.box.append(lista,el("p",{style:"font-size:12px;opacity:.65"},"Le miniature si vedono nell'arena 3D."));
+}
+function mrTacConPedine(nodo){
+  return el("div",{},el("div",{style:"display:flex;justify-content:flex-end;margin:0 0 6px"},el("button",{class:"btn ghost sm",onclick:mrTacPedine},"♟ Miniature")),nodo);
+}
+
+/* ================= LUCI ED EFFETTI DEL TAVOLO 3D (1.242.0) ================= */
+function mrFxSprite(THREE){ const cv=document.createElement("canvas"); cv.width=cv.height=64; const g=cv.getContext("2d"), gr=g.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,"rgba(255,255,255,1)"); gr.addColorStop(.25,"rgba(255,255,255,.75)"); gr.addColorStop(1,"rgba(255,255,255,0)"); g.fillStyle=gr; g.fillRect(0,0,64,64); return new THREE.CanvasTexture(cv); }
+/* torce alle pareti (solo al chiuso), pulviscolo e scintille: ritorna {update, effetto, dispose} */
+function mrFxCrea(THREE,scene,o){
+  const {map,cell,altezza,chiuso,qualita}=o, own=[], cose=[], keep=(x)=>{ own.push(x); return x; };
+  const tondo=keep(mrFxSprite(THREE)), grp=new THREE.Group(); scene.add(grp);
+  const add=(x)=>{ grp.add(x); return x; };
+  const alone=(col,size,op)=>{ const m=keep(new THREE.SpriteMaterial({map:tondo,color:col,transparent:true,opacity:op,depthWrite:false,blending:THREE.AdditiveBlending})), s=new THREE.Sprite(m); s.scale.setScalar(size); return s; };
+  /* ---- torce ---- */
+  const fiamme=[];
+  if(chiuso){
+    const posti=[], muro=(r,c)=>map.layout[r]&&map.layout[r][c]===1, vuoto=(r,c)=>map.layout[r]&&map.layout[r][c]===0;
+    for(let r=0;r<map.rows;r++) for(let c=0;c<map.cols;c++){ if(!muro(r,c)||(o.nascosta&&o.nascosta(r,c))) continue;
+      const lato=vuoto(r+1,c)?[0,1]:vuoto(r,c+1)?[1,0]:vuoto(r,c-1)?[-1,0]:null; if(lato) posti.push([(c+.5+lato[0]*.56)*cell,(r+.5+lato[1]*.56)*cell]); }
+    const scelti=[], passo=cell*4.5;
+    posti.forEach(p=>{ if(scelti.length<(qualita?10:6)&&scelti.every(q=>Math.hypot(p[0]-q[0],p[1]-q[1])>passo)) scelti.push(p); });
+    const legno=keep(new THREE.MeshStandardMaterial({color:0x3b2718,roughness:.9})), ferro=keep(new THREE.MeshStandardMaterial({color:0x2a2a30,roughness:.5,metalness:.7}));
+    const gAsta=keep(new THREE.CylinderGeometry(.05,.035,.55,6)), gCoppa=keep(new THREE.CylinderGeometry(.11,.06,.12,8)), gFiamma=keep(new THREE.ConeGeometry(.1,.34,7));
+    const mFiamma=keep(new THREE.MeshBasicMaterial({color:0xffb347}));
+    scelti.forEach((p,i)=>{ const y=altezza*.72, a=new THREE.Mesh(gAsta,legno), b=new THREE.Mesh(gCoppa,ferro), f=new THREE.Mesh(gFiamma,mFiamma);
+      a.position.set(p[0],y,p[1]); b.position.set(p[0],y+.3,p[1]); f.position.set(p[0],y+.52,p[1]); add(a); add(b); add(f);
+      const al=add(alone(0xff8a30,cell*.85,.75)); al.position.set(p[0],y+.52,p[1]);
+      const terra=add(new THREE.Mesh(keep(new THREE.PlaneGeometry(cell*3.2,cell*3.2)),keep(new THREE.MeshBasicMaterial({map:tondo,color:0xff7a22,transparent:true,opacity:.16,depthWrite:false,blending:THREE.AdditiveBlending})))); terra.rotation.x=-Math.PI/2; terra.position.set(p[0],.03,p[1]);
+      let luce=null; if(i<(qualita?4:2)){ luce=add(new THREE.PointLight(0xffa04a,9,cell*5.5,1.5)); luce.position.set(p[0],y+.75,p[1]); }
+      fiamme.push({f,al,terra,luce,fase:i*2.1}); });
+  }
+  /* ---- pulviscolo sospeso ---- */
+  let polv=null;
+  if(chiuso&&qualita){ const N=110, W=map.cols*cell, D=map.rows*cell, pos=new Float32Array(N*3);
+    for(let i=0;i<N;i++){ pos[i*3]=Math.random()*W; pos[i*3+1]=Math.random()*altezza*1.6; pos[i*3+2]=Math.random()*D; }
+    const geo=keep(new THREE.BufferGeometry()); geo.setAttribute("position",new THREE.BufferAttribute(pos,3));
+    polv=add(new THREE.Points(geo,keep(new THREE.PointsMaterial({map:tondo,color:0xffd9a8,size:.09,transparent:true,opacity:.45,depthWrite:false,blending:THREE.AdditiveBlending})))); polv.userData={pos,N,D,W}; }
+  /* ---- particelle dei colpi: un solo buffer ---- */
+  const MAX=360, pPos=new Float32Array(MAX*3), pCol=new Float32Array(MAX*3), pVel=new Float32Array(MAX*3), vita=new Float32Array(MAX), dur=new Float32Array(MAX), base=new Float32Array(MAX*3), grav=new Float32Array(MAX);
+  pPos.fill(-999);
+  const pg=keep(new THREE.BufferGeometry()); pg.setAttribute("position",new THREE.BufferAttribute(pPos,3)); pg.setAttribute("color",new THREE.BufferAttribute(pCol,3));
+  const punti=add(new THREE.Points(pg,keep(new THREE.PointsMaterial({map:tondo,size:.26,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})))); punti.frustumCulled=false;
+  let prossima=0; const C=new THREE.Color();
+  function p(x,y,z,vx,vy,vz,col,t,g){ const i=prossima; prossima=(prossima+1)%MAX; pPos.set([x,y,z],i*3); pVel.set([vx,vy,vz],i*3); C.set(col); base.set([C.r,C.g,C.b],i*3); vita[i]=dur[i]=t; grav[i]=g||0; }
+  function scoppio(x,y,z,col,n,vel,t,g){ for(let i=0;i<n;i++){ const a=Math.random()*6.283, b=Math.random()*2-1, v=vel*(.4+Math.random()*.8), r=Math.sqrt(1-b*b); p(x,y,z,Math.cos(a)*r*v,Math.abs(b)*v*(g?1:.6),Math.sin(a)*r*v,col,t*(.6+Math.random()*.6),g); } }
+  const lampo=qualita?add(new THREE.PointLight(0xffffff,0,cell*4,1.6)):null; let lampoT=0;
+  function accendi(x,y,z,col,forza){ if(!lampo) return; lampo.color.set(col); lampo.position.set(x,y,z); lampo.intensity=forza; lampoT=1; }
+  function anello(x,z,col,r,t,y){ const m=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}), g=new THREE.RingGeometry(.82,1,40), a=new THREE.Mesh(g,m); a.rotation.x=-Math.PI/2; a.position.set(x,y||.09,z); add(a); cose.push({o:a,t:0,d:t,muovi:(k)=>{ a.scale.setScalar(.15+r*(1-Math.pow(1-k,3))); m.opacity=.9*(1-k); },via:()=>{ g.dispose(); m.dispose(); }}); }
+  function arco(x,y,z,ang,col){ const m=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}), g=new THREE.RingGeometry(cell*.38,cell*.5,26,1,-1.1,2.2), a=new THREE.Mesh(g,m); a.position.set(x,y,z); a.rotation.set(-Math.PI/2,0,ang-Math.PI/2); add(a); cose.push({o:a,t:-.25,d:.32,muovi:(k)=>{ a.visible=k>=0; a.rotation.z=ang-Math.PI/2+(k-.5)*1.9; m.opacity=.95*(1-Math.max(0,k)); },via:()=>{ g.dispose(); m.dispose(); }}); }
+  function proiettile(da,a,col,arc,fine){ const s=alone(col,.55,1); add(s); const d=Math.max(.22,Math.hypot(a.x-da.x,a.z-da.z)/(cell*7)); cose.push({o:s,t:-.3,d,muovi:(k)=>{ s.visible=k>=0; if(k<0) return; const x=da.x+(a.x-da.x)*k, y=da.y+(a.y-da.y)*k+Math.sin(k*Math.PI)*arc, z=da.z+(a.z-da.z)*k; s.position.set(x,y,z); for(let i=0;i<2;i++) p(x,y,z,(Math.random()-.5)*.5,(Math.random()-.5)*.5,(Math.random()-.5)*.5,col,.3,0); },via:()=>{ s.material.dispose(); },fine}); }
+  const dopo=(s,fa)=>cose.push({o:null,t:0,d:s,muovi:()=>{},via:()=>{},fine:fa});
+  /* da, a = {x,z}; tipo secondo la classe */
+  function effetto(tipo,da,a){
+    const h=cell*.6, dx=a.x-da.x, dz=a.z-da.z, ang=Math.atan2(-dz,dx), ux=dx/(Math.hypot(dx,dz)||1), uz=dz/(Math.hypot(dx,dz)||1);
+    const colpo=(col,n)=>{ scoppio(a.x,h,a.z,col,n,3.4,.55,6); accendi(a.x,h+.4,a.z,col,14); };
+    const P0={x:da.x+ux*.4,y:h,z:da.z+uz*.4}, P1={x:a.x,y:h,z:a.z};
+    if(tipo==="mischia"||tipo==="pesante"){ arco(da.x+ux*cell*.18,h,da.z+uz*cell*.18,ang,tipo==="pesante"?0xffb070:0xdfe8ff);
+      dopo(.3,()=>{ colpo(0xffd08a,34); if(tipo==="pesante"){ anello(a.x,a.z,0xff9a4a,cell*1.05,.55); scoppio(a.x,.1,a.z,0x8a7358,40,2.2,.9,3); o.scossa&&o.scossa(.09); } }); }
+    else if(tipo==="furtivo"){ arco(da.x+ux*cell*.2,h*.9,da.z+uz*cell*.2,ang,0x9affd0); dopo(.18,()=>{ arco(da.x+ux*cell*.2,h*1.1,da.z+uz*cell*.2,ang+.5,0x9affd0); }); dopo(.34,()=>colpo(0xbfffe0,26)); }
+    else if(tipo==="tiro"){ proiettile(P0,P1,0xffe9b8,.5,()=>colpo(0xffd08a,26)); }
+    else if(tipo==="cura"){ anello(da.x,da.z,0x8affb0,cell*.9,.8); anello(a.x,a.z,0xffe08a,cell*.8,1); for(let i=0;i<60;i++){ const q=Math.random()*6.28, r=Math.random()*cell*.4, t=i%2?a:da; p(t.x+Math.cos(q)*r,Math.random()*.5,t.z+Math.sin(q)*r,0,.9+Math.random()*1.2,0,i%3?0x9affb8:0xffe9a0,1+Math.random()*.5,-.3); } accendi(a.x,h,a.z,0x9affb0,9); }
+    else if(tipo==="suono"){ [0,.14,.28].forEach((t,i)=>dopo(t,()=>anello(da.x,da.z,[0xff8ad0,0xffd06a,0x8ad0ff][i],cell*1.5,.7,h*.6))); for(let i=0;i<30;i++){ const q=Math.random()*6.28; p(da.x,h,da.z,Math.cos(q)*1.6,.5+Math.random(),Math.sin(q)*1.6,[0xff8ad0,0xffd06a,0x8ad0ff][i%3],1,0); } }
+    else if(tipo==="ki"){ [0,.12,.24].forEach(t=>dopo(t,()=>{ anello(da.x+ux*cell*.4,da.z+uz*cell*.4,0x8affff,cell*.55,.35,h); })); dopo(.3,()=>colpo(0x9ff2ff,28)); }
+    else { const col=tipo==="fuoco"?0xff6a20:tipo==="natura"?0x86e060:tipo==="ombra"?0xa060ff:tipo==="sacro"?0xffe28a:0x6ab8ff;
+      anello(da.x,da.z,col,cell*.75,.7); accendi(da.x,h+.3,da.z,col,8);
+      proiettile(P0,P1,col,.35,()=>{ colpo(col,48); anello(a.x,a.z,col,cell*.9,.5); }); }
+  }
+  let t=0;
+  return {
+    effetto, polvere:(x,z)=>scoppio(x,.08,z,0x7a6a58,14,1.1,.5,1.5),
+    update(dt){ t+=dt;
+      fiamme.forEach(f=>{ const k=.82+Math.sin(t*11+f.fase)*.09+Math.sin(t*23+f.fase*2)*.06+Math.random()*.04; f.f.scale.set(1,k*1.15,1); f.al.scale.setScalar(cell*.85*k); f.terra.material.opacity=.17*k; if(f.luce) f.luce.intensity=9*k; if(qualita&&Math.random()<dt*2.5) p(f.f.position.x,f.f.position.y,f.f.position.z,(Math.random()-.5)*.25,.6+Math.random()*.5,(Math.random()-.5)*.25,0xff9030,.9,-.1); });
+      if(polv){ const q=polv.userData; for(let i=0;i<q.N;i++){ q.pos[i*3]+=Math.sin(t*.4+i)*dt*.12; q.pos[i*3+1]+=dt*(.05+(i%5)*.012); if(q.pos[i*3+1]>altezza*1.6) q.pos[i*3+1]=0; } polv.geometry.attributes.position.needsUpdate=true; }
+      for(let i=0;i<MAX;i++){ if(vita[i]<=0) continue; vita[i]-=dt; if(vita[i]<=0){ pPos[i*3+1]=-999; continue; } pVel[i*3+1]-=grav[i]*dt; for(let j=0;j<3;j++) pPos[i*3+j]+=pVel[i*3+j]*dt; if(pPos[i*3+1]<.04&&grav[i]>0){ pPos[i*3+1]=.04; pVel[i*3]*=.8; pVel[i*3+2]*=.8; pVel[i*3+1]=0; } const k=Math.min(1,vita[i]/dur[i]*1.6); for(let j=0;j<3;j++) pCol[i*3+j]=base[i*3+j]*k; }
+      pg.attributes.position.needsUpdate=true; pg.attributes.color.needsUpdate=true;
+      if(lampo&&lampoT>0){ lampoT-=dt*3.2; lampo.intensity=lampoT>0?lampo.intensity*Math.pow(.04,dt):0; }
+      for(let i=cose.length-1;i>=0;i--){ const c=cose[i]; c.t+=dt; const k=c.t<0?c.t:Math.min(1,c.t/c.d); c.muovi(k); if(c.t>=c.d){ if(c.o) grp.remove(c.o); c.via(); cose.splice(i,1); if(c.fine) c.fine(); } }
+    },
+    leggero(){ if(polv) polv.visible=false; fiamme.forEach(f=>{ if(f.luce) f.luce.visible=false; }); },
+    dispose(){ cose.forEach(c=>c.via()); cose.length=0; scene.remove(grp); own.forEach(x=>x.dispose()); }
+  };
+}
+/* che effetto fa una classe */
+function mrFxTipo(cl){ const t={Barbaro:"pesante",Guerriero:"mischia",Paladino:"sacro",Chierico:"cura",Druido:"natura",Ladro:"furtivo",Ranger:"tiro",Monaco:"ki",Bardo:"suono",Mago:"arcano",Stregone:"fuoco",Warlock:"ombra",Artefice:"arcano"}[cl]; if(t) return t;
+  const n=String(cl||"").toLowerCase(); return /sciaman|druid|natur/.test(n)?"natura":/sacer|guaritor|alchimist/.test(n)?"cura":/necro|ombra|sangue|cultist|vuoto/.test(n)?"ombra":/fuoco|piro/.test(n)?"fuoco":/runa|arcan|mag|psion|crono|stell|elemental|evocator/.test(n)?"arcano":/arc|tirator|pistol|cacciator/.test(n)?"tiro":"mischia"; }
+
 async function openTable3DView(c,map,tokens,opts){
   // FIX PREVENTIVO (stessa causa di crash trovata e corretta in render3DRoom qui sopra): questa
   // vista usa la STESSA variabile condivisa DUNGEON3D_STATE per il proprio cleanup, e può essere
@@ -24898,8 +25581,13 @@ async function openTable3DView(c,map,tokens,opts){
   // quanto basta da coprire anche le miniature più alte) usata solo per il raycasting del
   // trascinamento: il raycaster di three.js ignora gli oggetti con visible=false, quindi
   // un'opacità 0 con visible=true è l'unico modo per restare invisibile ma restare "colpibile".
-  const minis=[], miniPronte={};
-  await Promise.all([...new Set(tokens.map(t=>mrT3dMiniKey(t)).filter(Boolean).map(k=>MR_T3D_MINI[k][0]))].map(m=>mrT3dMiniLoad(m).then(g=>{ miniPronte[m]=g; }).catch(e=>console.warn("t3d mini",m,e))));
+  const minis=[], miniPronte={}; let fx=null, scossa=0, gDati=null;
+  const gSpec=new Map();
+  mrGenteUnici(tokens.map(t=>({token:t,spec:mrGenteSpec(t)})).filter(v=>v.spec)).forEach(v=>gSpec.set(v.token.id,v.spec));
+  if(gSpec.size){ try{ gDati=await mrGentePronti(GLTFLOADER_CLS,[...gSpec.values()]); }
+    catch(e){ console.warn("t3d pedine",e);
+      await Promise.all([...new Set(tokens.filter(t=>gSpec.has(t.id)).map(t=>mrT3dMiniKey(Object.assign({},t,{icon:null}))).filter(Boolean).map(k=>MR_T3D_MINI[k][0]))].map(m=>mrT3dMiniLoad(m).then(g=>{ miniPronte[m]=g; }).catch(()=>{}))); }
+    if(!renderer.domElement.isConnected) return; }
   const diskGeo=new THREE.CylinderGeometry(cell*0.32,cell*0.32,0.12,20);
   const pickGeo=new THREE.CylinderGeometry(cell*0.46,cell*0.46,3,12);
   const tokenEntries=[];
@@ -24931,9 +25619,10 @@ async function openTable3DView(c,map,tokens,opts){
     // SEMPRE sul ramo sotto, invariato: nessuna pedina resta mai senza miniatura in attesa della
     // propria arte.
     const splashUrl=isObject?null:mrT3dArt(t);
-    const mk=isObject?null:mrT3dMiniKey(t), mg=mk&&minis.length<12?miniPronte[MR_T3D_MINI[mk][0]]:null;
+    const gs=gSpec.get(t.id)||null, gente=gs&&gDati&&minis.length<(table3dTier.shadows?16:10)?gs:null;
+    const mk=gs&&!gDati?mrT3dMiniKey(Object.assign({},t,{icon:null})):null, mg=mk&&minis.length<12?miniPronte[MR_T3D_MINI[mk][0]]:null;
     let obj=null, mini=null;
-    if(mg){
+    if(mg||gente){
       const fig=new THREE.Group(); fig.position.set(x,0,z); fig.scale.setScalar(tScale);
       const op=isHiddenToDm?0.45:1;
       const stone=new THREE.MeshStandardMaterial({color:0x2c2822,roughness:0.6,transparent:isHiddenToDm,opacity:op});
@@ -24941,7 +25630,10 @@ async function openTable3DView(c,map,tokens,opts){
       const part=(g,m,y)=>{ const o=new THREE.Mesh(g,m); o.position.y=y; o.castShadow=true; o.receiveShadow=true; fig.add(o); toDispose.push(o); };
       part(new THREE.CylinderGeometry(cell*0.43,cell*0.45,0.16,28),stone,0.08);
       part(new THREE.CylinderGeometry(cell*0.37,cell*0.4,0.16,28),rim,0.22);
-      mini=mrT3dMiniMake(THREE,mg,mk,cell,fig,{nascosta:isHiddenToDm}); minis.push(mini);
+      if(gente){ try{ mini=mrGenteFai(THREE,SKELETONUTILS_CLONE,gDati,gente,cell,{nascosta:isHiddenToDm}); mini.root.position.y=0.28; mini.root.scale.multiplyScalar(1.24); fig.add(mini.root); mini.spec=gente;
+        mini.own.forEach(m=>{ if(m.emissive&&m.map){ m.emissive.set(0xffffff); m.emissiveMap=m.map; m.emissiveIntensity=aperto?0.08:0.2; } }); }catch(e){ console.warn("t3d pedina",e); mini=null; } }
+      else { mini=mrT3dMiniMake(THREE,mg,mk,cell,fig,{nascosta:isHiddenToDm}); const km=mini; km.aggiorna=(d)=>km.mix.update(d); km.libera=()=>{ km.mix.stopAllAction(); km.own.forEach(x=>x.dispose()); }; }
+      if(mini) minis.push(mini);
       scene.add(fig); obj=fig;
     } else if(splashUrl){
       const fig=new THREE.Group(); fig.position.set(x,0,z); fig.scale.setScalar(tScale);
@@ -25154,15 +25846,19 @@ async function openTable3DView(c,map,tokens,opts){
     bar.insertBefore(wallEraseBtn,bar.firstChild);
     bar.insertBefore(wallEditBtn,bar.firstChild);
   }
+  { const bar=h.children[0]; document.querySelectorAll(".t3d-ped").forEach(n=>n.remove());
+    if(canEdit&&mrPawnMie(c,tokens).length){ const b=mrPawnBottone(c,map,tokens,"btn sm t3d-ui t3d-ped",()=>openTable3DView(c,map,tokens,opts)); bar.insertBefore(b,bar.firstChild); } }
   // camera e OrbitControls (v1.74.0): inquadratura iniziale identica a prima (automatica sull'intera
   // mappa), ma ora l'utente può ruotare/inclinare/zoomare liberamente; il bersaglio resta ancorato
   // al centro della mappa e l'angolo verticale è limitato per non finire sotto il pavimento.
   const center={x:mapW/2,z:mapD/2}, maxDim=Math.max(mapW,mapD);
   const camera=new THREE.PerspectiveCamera(50,w/hgt,0.1,500);
   /* tutta la mappa nell'inquadratura, anche in verticale */
-  const dist=0.5*Math.hypot(mapW,mapD)/(Math.tan(25*Math.PI/180)*Math.min(1,w/hgt))*(w<hgt?(mapW>mapD*1.1?0.86:0.6):0.72);
+  const dist=0.5*Math.hypot(mapW,mapD)/(Math.tan(25*Math.PI/180)*Math.min(1,w/hgt))*(w<hgt?(mapW>mapD*1.1?0.84:0.6):(mondo?0.72:0.62));
   camera.far=mondo?Math.max(mondo.far,dist*4+100):dist*4+100; camera.updateProjectionMatrix();
   camera.position.set(center.x,dist*(mondo?(w<hgt?0.72:0.56):(w<hgt?0.9:0.74)),center.z+dist*(mondo?(w<hgt?0.74:0.8):(w<hgt?0.46:0.64)));
+  /* schermo verticale e mappa larga: si guarda dal lato corto, cosi le pedine sono piu grandi */
+  if(w<hgt&&mapW>mapD*1.15){ const d2=dist*0.8; camera.position.set(center.x+d2*(mondo?0.74:0.5),d2*(mondo?0.72:0.9),center.z); camera.far=mondo?mondo.far:d2*4+100; camera.updateProjectionMatrix(); }
   camera.lookAt(center.x,0,center.z);
   const controls=new OrbitControls(camera,renderer.domElement);
   controls.target.set(center.x,0,center.z);
@@ -25191,6 +25887,14 @@ async function openTable3DView(c,map,tokens,opts){
       const hits=raycaster.intersectObjects(tokenEntries.map(te=>te.pick),false);
       if(!hits.length) return null;
       return tokenEntries.find(te=>te.pick===hits[0].object)||null;
+    }
+    function azione(en){
+      const m=en.mini, qui=en.obj.position, tipo=mrFxTipo(m.spec&&m.spec.cl), vicino=tipo==="mischia"||tipo==="pesante"||tipo==="furtivo"||tipo==="ki";
+      let bersaglio=null, dm=cell*(vicino?1.6:8);
+      tokenEntries.forEach(o=>{ if(o===en) return; const d=Math.hypot(o.obj.position.x-qui.x,o.obj.position.z-qui.z); if(d<dm){ dm=d; bersaglio=o.obj.position; } });
+      if(bersaglio) m.guarda(bersaglio.x-qui.x,bersaglio.z-qui.z);
+      const r=(m.root||en.obj).rotation.y, a=bersaglio?{x:bersaglio.x,z:bersaglio.z}:{x:qui.x+Math.sin(r)*cell*1.1,z:qui.z+Math.cos(r)*cell*1.1};
+      m.agisci(); fx&&fx.effetto(tipo,{x:qui.x,z:qui.z},a);
     }
     const onDown=(e)=>{
       // editor muri (v1.77.0 creazione, v1.79.0 cancellazione): mutex con trascinamento pedine/
@@ -25275,7 +25979,7 @@ async function openTable3DView(c,map,tokens,opts){
       const mosso=t.col!==dragEntry.col || t.row!==dragEntry.row;
       if(mosso){ t.col=dragEntry.col; t.row=dragEntry.row; mpMoveToken(t.id,t.col,t.row); }
       /* un tocco senza spostare fa eseguire l'azione alla miniatura */
-      if(dragEntry.mini){ if(mosso||e.type==="pointercancel") dragEntry.mini.idle(); else dragEntry.mini.agisci(); }
+      if(dragEntry.mini){ if(mosso||e.type==="pointercancel"){ dragEntry.mini.idle(); if(mosso&&fx) fx.polvere(dragEntry.obj.position.x,dragEntry.obj.position.z); } else azione(dragEntry); }
       try{ dom.releasePointerCapture(e.pointerId); }catch(err){}
       dragEntry=null; controls.enabled=true; dragRing.visible=false;
       e.stopPropagation();
@@ -25308,15 +26012,21 @@ async function openTable3DView(c,map,tokens,opts){
   document.addEventListener("visibilitychange",onVis3DTable);
   // FIX (v1.83.0): stesso guardiano prestazioni/calore della Vista 3D del dungeon - qui ancora più
   // rilevante, dato che una mappa grande (fino a 60x60 celle) è già il caso più pesante dell'app.
-  const perfWatchdogTable=createPerfWatchdog(renderer, ()=>{ dir.castShadow=false; mondo&&mondo.leggero(); });
+  const perfWatchdogTable=createPerfWatchdog(renderer, ()=>{ dir.castShadow=false; mondo&&mondo.leggero(); fx&&fx.leggero(); });
   renderer.domElement.addEventListener("webglcontextlost",(e)=>{ e.preventDefault(); status.textContent="La vista 3D si è interrotta: chiudila e riaprila."; });
+  /* luci (1.242.0): al chiuso ambiente freddo, chiave calda e controluce azzurro */
+  if(!aperto){ ambL.intensity=0.4; hemiL.color.set(0x8a9ac0); hemiL.groundColor.set(0x2c1d10); hemiL.intensity=0.9; dir.color.set(0xffd6a8); dir.intensity=1.85; renderer.toneMappingExposure=1.15; }
+  { const rim=new THREE.DirectionalLight(aperto&&cielo.ora==="notte"?0x8fa8ff:0xc4d8ff,aperto?0.55:0.75); rim.position.set(mapW*0.1,Math.max(mapW,mapD)*0.4,-mapD*0.6); rim.target=dirTarget; scene.add(rim); }
+  try{ fx=mrFxCrea(THREE,scene,{map,cell,altezza:TABLE3D_WALL_H,chiuso:!aperto,qualita:!!table3dTier.shadows,nascosta:cellHidden,scossa:(v)=>{ scossa=v; }}); }catch(e){ console.warn("t3d fx",e); }
+  if(!document.getElementById("mrT3dCss")) document.head.appendChild(el("style",{id:"mrT3dCss"},"#dungeon3dHost>div:first-child{flex-wrap:wrap;gap:6px}@media(max-width:560px){#dungeon3dHost>div:first-child .btn{font-size:12px;padding:6px 9px;min-height:36px}}#dungeon3dCanvas{position:relative}#dungeon3dCanvas::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 56%,rgba(0,0,0,.46) 100%)}"));
   (function animate(){
     if(stopped) return;
     if(!visPausedTable){
       controls.update();
       const ora=performance.now(), dt=Math.min(0.05,(ora-(animate.u||ora))/1000); animate.u=ora;
-      flickerScene(ora); mondo&&mondo.update(ora); minis.forEach(m=>m.mix.update(dt));
-      renderer.render(scene,camera);
+      flickerScene(ora); mondo&&mondo.update(ora); minis.forEach(m=>m.aggiorna(dt)); fx&&fx.update(dt);
+      const sx=(Math.random()-0.5)*scossa, sy=(Math.random()-0.5)*scossa; scossa=scossa>0.004?scossa*0.86:0;
+      camera.position.x+=sx; camera.position.y+=sy; renderer.render(scene,camera); camera.position.x-=sx; camera.position.y-=sy;
       perfWatchdogTable();
     }
     requestAnimationFrame(animate);
@@ -25335,7 +26045,7 @@ async function openTable3DView(c,map,tokens,opts){
     // geometria/materiale condiviso va liberato una sola volta qui; entrambi i pulsanti vanno
     // staccati dalla barra condivisa fra le viste 3D.
     newWallMeshes.forEach(wm=>scene.remove(wm));
-    wallGeoSingle.dispose(); mondo&&mondo.dispose(); ostacoloMat&&ostacoloMat.dispose(); ostacoloGeo&&ostacoloGeo.dispose(); minis.forEach(m=>{ m.mix.stopAllAction(); m.own.forEach(x=>x.dispose()); }); wallSide.dispose(); wallTop.dispose(); wallTex.dispose(); capTex.dispose(); sceneDispose();
+    wallGeoSingle.dispose(); mondo&&mondo.dispose(); ostacoloMat&&ostacoloMat.dispose(); ostacoloGeo&&ostacoloGeo.dispose(); minis.forEach(m=>m.libera()); fx&&fx.dispose(); document.querySelectorAll(".t3d-ped").forEach(n=>n.remove()); wallSide.dispose(); wallTop.dispose(); wallTex.dispose(); capTex.dispose(); sceneDispose();
     if(wallEditBtn&&wallEditBtn.parentNode) wallEditBtn.parentNode.removeChild(wallEditBtn);
     if(wallEraseBtn&&wallEraseBtn.parentNode) wallEraseBtn.parentNode.removeChild(wallEraseBtn);
     renderer.dispose(); try{renderer.forceContextLoss();}catch(_e){}
@@ -30539,7 +31249,7 @@ function forgeMonster(){
     el("div",{class:"twocol"},fld("Abilità",skills),fld("Sensi",senses)),
     fld("Tratti",traits),fld("Azioni",actions),fld("Azioni Leggendarie",legend),el("div",{class:"fld"},el("span",{},"Descrizione"),desc.node),extra.node);
   const imm=FIMG.campo(editing);box.append(imm.node);
-  box.append(el("button",{class:"btn",onclick:()=>{
+  box.append(el("button",{class:"btn",onclick:(editing?(f)=>f:mrAvvisoPedina)(()=>{
     if(!n.value.trim()){toast("Inserisci un nome");return;}
     const parseLines=(t,withName)=>t.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{
       const i=l.indexOf(":"); if(withName&&i>0)return {n:l.slice(0,i).trim(),d:l.slice(i+1).trim()};
@@ -30558,7 +31268,7 @@ function forgeMonster(){
     Object.assign(m,base,Object.assign({},m),_i,_x,_d.text?{desc:_d.text}:{},Object.keys(rich).length?{rich}:{});
     if(editing)STATE.customMonsters[FORGE_EDIT.index]=m; else STATE.customMonsters.push(m);
     FORGE_EDIT=null; save();toast((editing?"Mostro aggiornato: ":"Mostro forgiato: ")+m.n);render();
-  }},editing?"💾 Salva modifiche":"⚒ Forgia il mostro"));
+  })},editing?"💾 Salva modifiche":"⚒ Forgia il mostro"));
   return box;
 }
 let FORGE_SUB_FEATS=[];
@@ -30710,7 +31420,7 @@ function forgeClass(){
 
   const imm=FIMG.campo(editing);box.append(imm.node);
   box.append(el("div",{style:"margin-top:16px"},
-    el("button",{class:"btn",onclick:()=>{
+    el("button",{class:"btn",onclick:(editing?(f)=>f:mrAvvisoPedina)(()=>{
       const nm=name.value.trim();
       if(!nm){toast("Inserisci un nome per la classe");return;}
       if(CLASSES[nm]&&!(editing&&editing.name===nm)){toast("Esiste già una classe con questo nome");return;}
@@ -30753,7 +31463,7 @@ function forgeClass(){
       } else STATE.customClasses.push(rec);
       applyCustomClassRecord(rec);
       save(); toast((editing?"Classe aggiornata: ":"Classe forgiata: ")+nm); FORGE_CLASS_FEATS=[]; FORGE_CLASS_EQUIP=[]; FORGE_EDIT=null; render();
-    }},editing?"💾 Salva modifiche":"⚒ Forgia la classe")));
+    })},editing?"💾 Salva modifiche":"⚒ Forgia la classe")));
   return box;
 }
 /* Ricostruisce le entry globali (CLASSES/CLASS_DETAIL/CLASS_GUIDE/STARTING_EQUIP/HOMEBREW_CLASSES/
@@ -40205,7 +40915,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.241.0";
+var ROLLONE_CONTENT_VERSION = "1.242.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
