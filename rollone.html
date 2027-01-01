@@ -7627,7 +7627,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.242.3"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.242.4"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -14725,10 +14725,11 @@ function mpBroadcastRoll(c,info){
   const payload=Object.assign({who:STATE.mp.playerName||"?",ts:Date.now()},info);
   const log=MP_DICE_LOG[c.cloudId]=(MP_DICE_LOG[c.cloudId]||[]);
   log.push(payload); if(log.length>40) log.shift(); // così lo vede anche chi tira, nel proprio log
+  try{ document.querySelectorAll("[data-dicelog]").forEach(n=>n.replaceWith(mpDiceLogPanel(c))); }catch(_){}
   try{ MP_DICE_CHANNEL.send({type:"broadcast",event:"roll",payload}); }catch(e){}
 }
 function mpDiceLogPanel(c){
-  const box=el("div",{class:"card",style:"background:rgba(0,0,0,.15)"});
+  const box=el("div",{class:"card",style:"background:rgba(0,0,0,.15)","data-dicelog":"1"});
   box.append(el("div",{class:"section-title",style:"font-size:13px"},"🎲 Dadi del tavolo",el("span",{class:"ln"})));
   const log=(MP_DICE_LOG[c.cloudId]||[]).slice(-12).reverse();
   if(!log.length){ box.append(el("div",{class:"muted",style:"font-size:12px"},"Nessun tiro ancora in questa sessione.")); return box; }
@@ -17875,7 +17876,7 @@ function mapCanvasWidget(c,map,tokens,opts){
       ctx.restore();
     };
     remoteRulers.forEach(r=>drawRuler(r.shape,r.from,r.to,r.mode,r.color,r.name));
-    if(rulerState.active&&rulerState.from) drawRuler(VTT_RULER_SHAPE,rulerState.from,rulerState.to,VTT_RULER_MODE,"#f3d16a","");
+    if((rulerState.active||(rulerState.resta&&VTT_TOOL==="ruler"))&&rulerState.from) drawRuler(VTT_RULER_SHAPE,rulerState.from,rulerState.to,VTT_RULER_MODE,"#f3d16a","");
     // Segnalazioni (ping): anelli che si allargano per 3 secondi; con «riduci animazioni» un anello fermo.
     if(pings.length){
       const now=performance.now();
@@ -18109,7 +18110,7 @@ function mapCanvasWidget(c,map,tokens,opts){
       if(drawPaintable()){ beginDraw(e); return; }
       if(rulerActive()){
         const start=cellOf(localPoint(e));
-        rulerState.active=true; rulerState.from=start; rulerState.to=start;
+        rulerState.resta=false; rulerState.active=true; rulerState.from=start; rulerState.to=start;
         try{cv.setPointerCapture(e.pointerId);}catch(_){} draw(); sendRuler(false); return;
       }
       if(VTT_PROPMODE&&isDm){ const cc=cellOf(localPoint(e)); mrVttPropAct(map,cc.col,cc.row,draw); return; }
@@ -18151,7 +18152,7 @@ function mapCanvasWidget(c,map,tokens,opts){
       draw();
     });
     const endDrag=()=>{
-      if(rulerState.active){ rulerState.active=false; rulerState.from=null; rulerState.to=null; sendRuler(true); draw(); return; }
+      if(rulerState.active){ rulerState.active=false; const f=rulerState.from,q=rulerState.to; rulerState.resta=!!(f&&q&&(f.col!==q.col||f.row!==q.row)); if(!rulerState.resta){ rulerState.from=null; rulerState.to=null; } sendRuler(true); draw(); return; }
       if(painting){
         painting=false; fogLast=null;
         if(fogChanged){ mpUpdateFog(map,map.fog); vttSyncFogUndoUi(); }
@@ -18167,7 +18168,7 @@ function mapCanvasWidget(c,map,tokens,opts){
         const oc=dragState.oc, orow=dragState.or;
         t.col=dragState.col; t.row=dragState.row;
         // se la scrittura fallisce la pedina torna alla cella di partenza (e mpMoveToken avvisa con un toast)
-        Promise.resolve(mpMoveToken(t.id,t.col,t.row)).then(ok=>{ if(ok===false){ t.col=oc; t.row=orow; draw(); } else say((t.label||"Pedina")+" spostato in "+vttCellName(t.col,t.row)); });
+        Promise.resolve(mpMoveToken(t.id,t.col,t.row)).then(ok=>{ if(ok===false){ t.col=oc; t.row=orow; draw(); } else { fillSr(); say((t.label||"Pedina")+" spostato in "+vttCellName(t.col,t.row)); } });
       }
       dragState.id=null; draw();
     };
@@ -25266,8 +25267,15 @@ function mrPawnScegli(o){
 }
 /* pedine che questa persona può scegliere */
 const mrPawnMie=(c,tokens)=>(tokens||[]).filter(t=>!(t.icon&&OBJECT3D_TOKEN_SET.has(t.icon))&&(c.mpRole==="dm"||(t.controlled_by&&t.controlled_by===MP_USER_ID)));
+/* la proposta parte dal personaggio di chi muove la pedina, non dal nome scritto sopra */
+function mrPawnParti(c,t){
+  let da=null; try{ if(!mrGenteLeggi(t.icon)&&t.controlled_by){ const r=mpRosterCached(c).find(x=>x.playerId===t.controlled_by); let ch=r&&r.character;
+    if(!ch&&t.controlled_by===MP_USER_ID){ const b=mpMyBinding(c); ch=b&&mpFindLocalChar(b.localCharId); }
+    if(ch) da=mrGenteDaPersonaggio(ch); } }catch(_){}
+  return da||mrGenteProposta(t);
+}
 function mrPawnPerToken(c,map,tokens,t,dopo){
-  mrPawnScegli({titolo:"Pedina di "+(t.label||"?"),parti:mrGenteProposta(t),prese:t.controlled_by?mrPawnPrese(tokens,t.id):new Map(),
+  mrPawnScegli({titolo:"Pedina di "+(t.label||"?"),parti:mrPawnParti(c,t),prese:t.controlled_by?mrPawnPrese(tokens,t.id):new Map(),
     conferma:async(icon,avviso)=>{
       /* ricontrollo sul server: un altro giocatore può averla presa nel frattempo */
       if(t.controlled_by){ const freschi=await mpFetchTokens(c,map.id), chi=mrPawnPrese(freschi,t.id).get(icon); if(chi){ avviso.textContent="Nel frattempo l'ha presa "+chi+": scegli un'altra variante."; return false; } }
@@ -25468,6 +25476,17 @@ function mrT3dSegui(map,tokens){
     MR_T3D_CAM={mapId:map.id,p:w.camera.position.toArray(),t:w.controls.target.toArray()}; openTable3DView(w.c,map,tokens,w.opts); },900);
 }
 
+function mrT3dNome(THREE,obj,t,cell,tScale,toDispose){
+  const nome=String(t.label||t.name||"").trim().slice(0,22); if(!nome) return;
+  const cv=document.createElement("canvas"), g=cv.getContext("2d"), f="600 34px Georgia,serif"; g.font=f;
+  cv.width=Math.ceil(g.measureText(nome).width)+36; cv.height=52; g.font=f; g.textAlign="center"; g.textBaseline="middle";
+  g.fillStyle="rgba(14,10,6,.82)"; g.fillRect(0,0,cv.width,cv.height); g.strokeStyle="#c9a45c"; g.lineWidth=3; g.strokeRect(1.5,1.5,cv.width-3,cv.height-3);
+  g.fillStyle="#f6ead0"; g.fillText(nome,cv.width/2,28);
+  const tx=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace) tx.colorSpace=THREE.SRGBColorSpace;
+  const m=new THREE.SpriteMaterial({map:tx,transparent:true,depthTest:false,depthWrite:false}); const sp=new THREE.Sprite(m); sp.renderOrder=20;
+  const s=obj.scale.x||1, h=cell*0.24; sp.scale.set(h*cv.width/cv.height/s,h/s,1); sp.position.y=(cell*1.72*tScale-obj.position.y)/s;
+  obj.add(sp); toDispose.push({material:m},{material:tx});
+}
 async function openTable3DView(c,map,tokens,opts){
   // FIX PREVENTIVO (stessa causa di crash trovata e corretta in render3DRoom qui sopra): questa
   // vista usa la STESSA variabile condivisa DUNGEON3D_STATE per il proprio cleanup, e può essere
@@ -25736,6 +25755,7 @@ async function openTable3DView(c,map,tokens,opts){
         const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,opacity:isHiddenToDm?0.5:1})); sp.scale.set(cell*0.46,cell*0.46,1); sp.position.y=0.22+cell*1.16; pawn.add(sp); toDispose.push(sp); }
       scene.add(pawn); obj=pawn;
     }
+    if(obj&&!isObject) try{ mrT3dNome(THREE,obj,t,cell,tScale,toDispose); }catch(_){}
     const pick=new THREE.Mesh(pickGeo,new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
     pick.position.set(x,1.5,z);
     if(tScale!==1) pick.scale.set(tScale,1,tScale);
@@ -40978,7 +40998,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.242.3";
+var ROLLONE_CONTENT_VERSION = "1.242.4";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
