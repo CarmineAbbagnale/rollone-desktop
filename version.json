@@ -1,11 +1,11 @@
 {
- "version": "1.245.1",
+ "version": "1.246.0",
  "htmlUrl": "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/rollone.html",
- "sha256": "317b98c360090eacb5c11e1da2bc8ab1a4cd38dc693f8450a1f1198f6f9cf660",
+ "sha256": "a3ca68035c46b2c177623813b8f4650bde8ab3661240d931a0f9248af1838653",
  "apk": {
   "minVersionName": "1.16.0",
   "downloadUrl": "https://mythrender.it/la-mia-app/#download",
   "notice": "Nuova app Android: link che si aprono nell'app, condivisione, blocco con impronta o PIN e promemoria della sessione. Scaricala dal sito e installala sopra alla vecchia (prima fai un backup dei tuoi dati)"
  },
- "size": 5506907
+ "size": 5509275
 }
