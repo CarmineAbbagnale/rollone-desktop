@@ -7629,7 +7629,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.245.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.245.1"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -17367,7 +17367,7 @@ function mrMossaVietata(c,map,tokens,t,col,row){
 }
 
 /* mossa sospesa: provocherebbe un attacco di opportunita' e il giocatore deve poter ripensarci */
-let MR_ATTESA=null;
+let MR_ATTESA=null, MR_SOSPESA=false;
 function mrBarraAttesa(c,map,riga,getTokens){
   if(!riga) return; const vecchia=riga.querySelector("[data-mr-attesa]"); if(vecchia) vecchia.remove();
   const a=MR_ATTESA; if(!a||!MR_TURNO||a.key!==MR_TURNO.key) return;
@@ -17392,12 +17392,14 @@ function mrSospendi(c,map,tokens,t,col,row){
   return true;
 }
 function mrGuardia(map,tokens,t,col,row){
+  MR_SOSPESA=false;
   const c=(STATE.campaigns||[]).find(x=>x.cloudId&&x.cloudId===map.campaign_id);
   if(!c) return true;
   const perche=mrMossaVietata(c,map,tokens,t,col,row);
   if(c.mpRole==="dm"){ if(perche) toast("Da DM puoi, un giocatore no. "+perche); return true; }
   if(perche){ toast(perche); return false; }
-  return !mrSospendi(c,map,tokens,t,col,row);
+  MR_SOSPESA=mrSospendi(c,map,tokens,t,col,row);
+  return !MR_SOSPESA;
 }
 const MR_DUE="Scatto e Disimpegno nello stesso turno: servono un'azione e un'azione bonus (per esempio Azione scaltra).";
 function mrStrisciaMovimento(c,strip,getCv,getTokens,isDm){
@@ -17411,13 +17413,14 @@ function mrStrisciaMovimento(c,strip,getCv,getTokens,isDm){
   const stato=el("span",{class:"vtt-chip","data-mr-mov":"1",role:"status"},mrTestoMovimento(T));
   riga.append(stato);
   const aggiorna=()=>{ mrTurnoSalva(); render(); };
-  riga.append(b("Scatto","Azione Scatto: aggiunge la velocità a questo turno",()=>{ T.s.scatto=!T.s.scatto; if(T.s.scatto&&T.s.disimpegno) toast(MR_DUE); aggiorna(); },T.s.scatto));
-  riga.append(b("Disimpegno","Niente attacchi di opportunità fino a fine turno",()=>{ T.s.disimpegno=!T.s.disimpegno; MR_ATTESA=null; if(T.s.scatto&&T.s.disimpegno) toast(MR_DUE); aggiorna(); },T.s.disimpegno));
+  riga.append(b("Scatto","Azione Scatto: aggiunge la velocità a questo turno",()=>{ T.s.scatto=!T.s.scatto; aggiorna(); },T.s.scatto));
+  riga.append(b("Disimpegno","Niente attacchi di opportunità fino a fine turno",()=>{ T.s.disimpegno=!T.s.disimpegno; MR_ATTESA=null; aggiorna(); },T.s.disimpegno));
   const proprie=(T.t.conditions||[]).filter(x=>((typeof x==="string"?x:x&&x.name)||"")!=="Prono");
   const segna=async(lista)=>{ T.t.conditions=lista; mrTurnoSalva(); await mpSetTokenConditions(T.t.id,lista); render(); };
   if(T.prono) riga.append(b("Rialzati","Costa metà della velocità",()=>{ const costo=Math.floor(T.vel/1.5/2); if(!T.vel||mrMassimo(T)-T.s.speso<costo){ toast("Movimento insufficiente per rialzarti."); return; } T.s.rialzato=true; T.s.speso+=costo; if(mrCondizioni(c,{controlled_by:T.t.controlled_by},null).includes("Prono")) toast("Togli Prono anche dalla scheda."); segna(proprie); }));
   else riga.append(b("A terra","Buttati a terra: non costa movimento",()=>{ T.s.rialzato=false; segna(proprie.concat("Prono")); }));
   riga.append(b("↺ Passo","Annulla l'ultimo spostamento e restituisce il movimento",async()=>{ const u=T.s.storia[T.s.storia.length-1]; if(!u){ toast("Nessuno spostamento da annullare in questo turno."); return; } const t=T.t, oc=t.col, orow=t.row; t.col=u.col; t.row=u.row; const ok=await mpMoveToken(t.id,u.col,u.row); if(ok===false){ t.col=oc; t.row=orow; } mrTurnoOsserva(c,map,getTokens()); render(); }));
+  if(T.s.scatto&&T.s.disimpegno) riga.append(el("span",{role:"status",style:"flex:1 0 100%;font-size:12px"},"⚠ "+MR_DUE));
   mrBarraAttesa(c,map,riga,getTokens);
 }
 const mrTestoMovimento=T=>"Movimento "+mrM(Math.max(0,mrMassimo(T)-T.s.speso)*1.5)+" di "+mrM(mrMassimo(T)*1.5)+" m";
@@ -18394,7 +18397,7 @@ function mapCanvasWidget(c,map,tokens,opts){
   function moveTokenTo(t,col,row){
     col=Math.max(0,Math.min(map.cols-1,col)); row=Math.max(0,Math.min(map.rows-1,row));
     if(col===t.col&&row===t.row) return;
-    if(!mrGuardia(map,tokens,t,col,row)){ say("Spostamento non consentito"); return; }
+    if(!mrGuardia(map,tokens,t,col,row)){ if(!MR_SOSPESA) say("Spostamento non consentito"); return; }
     const oc=t.col, orow=t.row; t.col=col; t.row=row; draw();
     Promise.resolve(mpMoveToken(t.id,col,row)).then(ok=>{
       if(ok===false){ t.col=oc; t.row=orow; draw(); say((t.label||"Pedina")+": spostamento non salvato"); }
@@ -18485,7 +18488,7 @@ function mapCanvasWidget(c,map,tokens,opts){
       document.removeEventListener("keydown",escDrag);
       const t=tokens.find(x=>x.id===dragState.id);
       if(t&&(dragState.col!==dragState.oc||dragState.row!==dragState.or)&&mrPropBlocks(mrPropStore(map),dragState.col,dragState.row)){ say(mrPropDef(mrPropBlocks(mrPropStore(map),dragState.col,dragState.row).pid).nome+" blocca il movimento."); dragState.col=dragState.oc; dragState.row=dragState.or; draw(); dragState.id=null; return; }
-      if(t&&(dragState.col!==dragState.oc||dragState.row!==dragState.or)&&!mrGuardia(map,tokens,t,dragState.col,dragState.row)){ say("Spostamento non consentito"); dragState.id=null; draw(); return; }
+      if(t&&(dragState.col!==dragState.oc||dragState.row!==dragState.or)&&!mrGuardia(map,tokens,t,dragState.col,dragState.row)){ if(!MR_SOSPESA) say("Spostamento non consentito"); dragState.id=null; draw(); return; }
       if(t&&(dragState.col!==dragState.oc||dragState.row!==dragState.or)){
         const oc=dragState.oc, orow=dragState.or;
         t.col=dragState.col; t.row=dragState.row;
@@ -24604,7 +24607,7 @@ function openTable25DView(c,map,tokens,opts){
     if(here){ sel=(canCtl(here)&&canEdit)?here:null; info.textContent=(here.label||"Pedina")+(sel?": tocca una cella per muoverla.":" (non puoi muoverla)."); draw(); return; }
     if(sel&&canEdit&&canCtl(sel)){ const t=sel,oc=t.col,orow=t.row; if(hidden(cell.row,cell.col)&&!isDm){ info.textContent="Quella cella è nascosta."; return; }
       const dz=Math.abs(E(cell.row,cell.col)-E(orow,oc)); if(dz>1&&!isDm){ info.textContent="Dislivello troppo alto: serve una rampa o un salto (max 1 livello)."; return; }
-      if(!opts.onMove&&!mrGuardia(map,tokens,t,cell.col,cell.row)){ info.textContent="Spostamento non consentito."; return; }
+      if(!opts.onMove&&!mrGuardia(map,tokens,t,cell.col,cell.row)){ if(!MR_SOSPESA) info.textContent="Spostamento non consentito."; return; }
       t.col=cell.col; t.row=cell.row; draw(); Promise.resolve(opts.onMove?opts.onMove(t,cell.col,cell.row):mpMoveToken(t.id,cell.col,cell.row)).then(ok=>{ if(ok===false){ t.col=oc; t.row=orow; draw(); info.textContent="Spostamento non salvato."; } else info.textContent=(t.label||"Pedina")+" spostato in "+vttCellName(cell.col,cell.row); }); } });
   cv.addEventListener("wheel",e=>{ e.preventDefault(); zoom=Math.max(.5,Math.min(4,zoom*Math.exp(-e.deltaY*.0015))); draw(); },{passive:false});
   window.addEventListener("resize",draw); setTimeout(draw,30); setTimeout(draw,300);
@@ -41366,7 +41369,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.245.0";
+var ROLLONE_CONTENT_VERSION = "1.245.1";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
