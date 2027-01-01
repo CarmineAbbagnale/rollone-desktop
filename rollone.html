@@ -7629,7 +7629,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.255.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.256.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -30440,7 +30440,7 @@ function startWizard(){
   // equipCustomized:true la mostra fin da subito, così la dotazione standard resta un'opzione
   // raggiungibile ("Usa la dotazione standard suggerita", vedi passo Equipaggiamento) invece di
   // essere l'unica cosa visibile all'apertura del passo.
-  STATE.wizard={step:0, c:newCharacter(), method:"roll", rollPool:rollSixValues(), rollPick:{}, pickedSkills:[], raceASI:{}, equipCustomized:true};
+  STATE.wizard={step:0, c:newCharacter(), method:"array", rollPool:STD_ARRAY.slice(), rollPick:{}, pickedSkills:[], raceASI:{}, equipCustomized:true};
   // reset scores base
   ABIL.forEach(a=>STATE.wizard.c.scores[a.k]=8);
   go("wizard");
@@ -41715,7 +41715,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.255.0";
+var ROLLONE_CONTENT_VERSION = "1.256.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
@@ -42770,6 +42770,28 @@ var ROLLONE_CONTENT_VERSION = "1.255.0";
   }
   function pactReset(c){ if(classesOf(c).some(function(x){ return CLASSES[x.cls]&&CLASSES[x.cls].caster==="pact"; })){ if(!Array.isArray(c.slotsUsed)) c.slotsUsed=[0,0,0,0,0,0,0,0,0]; c.slotsUsed[9]=0; return true; } return false; }
 
+function mrRecuperoArcano(c,risorse){
+  var mago=classesOf(c).filter(function(x){ return x.cls==="Mago"; })[0]; if(!mago) return null;
+  var it=(risorse||[]).filter(function(x){ return x.id==="Mago:arcano"; })[0];
+  var budget=Math.ceil((mago.level|0)/2), nota=function(t){ return el("div",{class:"muted",style:"font-size:12px;margin-top:8px"},t); };
+  if(it&&it.left<1) return {node:nota("Recupero arcano già usato: torna con il riposo lungo."),leggi:function(){ return null; }};
+  var d=derived(c), max=Array.isArray(d.slots)?d.slots:((d.slots&&d.slots.arr)||[]), spesi=c.slotsUsed||[], campi=[];
+  for(var i=0;i<5;i++){ var u=Math.max(0,Math.min(max[i]|0,spesi[i]|0)); if(u>0&&i+1<=budget) campi.push({i:i,u:u}); }
+  if(!campi.length) return {node:nota("Recupero arcano: nessuno slot dal 1° al 5° livello da recuperare."),leggi:function(){ return null; }};
+  var box=el("div",{class:"mr-arc",style:"margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px"});
+  box.append(el("div",{style:"font-size:13px;color:var(--gold2)"},"Recupero arcano: fino a "+budget+" livelli di slot"));
+  campi.forEach(function(o){
+    o.inp=el("input",{type:"number",min:"0",max:String(Math.min(o.u,Math.floor(budget/(o.i+1)))),value:"0",style:"width:80px","aria-label":"Slot di livello "+(o.i+1)+" da recuperare"});
+    box.append(el("label",{class:"fld"},el("span",{},"Liv. "+(o.i+1)+": "+o.u+" spesi, quanti recuperare"),o.inp));
+  });
+  var conto=el("div",{class:"muted",style:"font-size:12px",role:"status","aria-live":"polite"});
+  function calcola(){ var n=[0,0,0,0,0], tot=0, parti=[];
+    campi.forEach(function(o){ var q=Math.max(0,Math.min(o.u,parseInt(o.inp.value)||0)); n[o.i]=q; tot+=q*(o.i+1); if(q) parti.push(q+" di liv. "+(o.i+1)); });
+    return {n:n,tot:tot,testo:parti.join(", ")}; }
+  function aggiorna(){ var r=calcola(); conto.textContent="Scelti "+r.tot+" livelli su "+budget+"."; }
+  campi.forEach(function(o){ o.inp.addEventListener("input",aggiorna); }); aggiorna(); box.append(conto);
+  return {node:box,leggi:function(){ var r=calcola(); if(r.tot>budget){ toast("Recupero arcano: al massimo "+budget+" livelli di slot."); return false; } return r; }};
+}
   window.shortRest=function(c){
     var d=derived(c), pools=hdPools(c);
     var body=el("div",{});
@@ -42786,9 +42808,12 @@ var ROLLONE_CONTENT_VERSION = "1.255.0";
     });
     var rec=recover(c,"short",true), pact=classesOf(c).some(function(x){ return CLASSES[x.cls]&&CLASSES[x.cls].caster==="pact"; });
     var info=[]; if(pact) info.push("Slot di Patto ripristinati"); rec.forEach(function(l){ info.push(l); });
-    if(classesOf(c).some(function(x){ return x.cls==="Mago"; })) info.push("Recupero arcano: scegli a mano gli slot da ripristinare (caselle nella scheda)");
-    body.append(el("div",{class:"muted",style:"font-size:12px;margin-top:8px"},info.length?("Con questo riposo recuperi: "+info.join(" · ")+"."):"Nessuna risorsa da recuperare con un riposo breve."));
+    /* 1.256.0: Recupero arcano (SRD 5.2.1): slot spesi fino a metà livello da Mago (per eccesso), nessuno di 6° o più, una volta per riposo lungo */
+    var arc=mrRecuperoArcano(c,list(c));
+    if(info.length||!arc) body.append(el("div",{class:"muted",style:"font-size:12px;margin-top:8px"},info.length?("Con questo riposo recuperi: "+info.join(" · ")+"."):"Nessuna risorsa da recuperare con un riposo breve."));
+    if(arc) body.append(arc.node);
     var btn=el("button",{class:"btn",onclick:function(){
+      var scelta=arc?arc.leggi():null; if(scelta===false) return;
       snap(c,"breve");
       var healed=0, spent=0;
       inputs.forEach(function(o){
@@ -42798,6 +42823,7 @@ var ROLLONE_CONTENT_VERSION = "1.255.0";
       saveHd(c,pools);
       c.hpCur=Math.min(d.hpMax,(c.hpCur|0)+healed);
       var lines=recover(c,"short",false); var pr=pactReset(c); if(pr) lines.unshift("Slot di Patto");
+      if(scelta&&scelta.tot){ scelta.n.forEach(function(q,i){ if(q) c.slotsUsed[i]=Math.max(0,(c.slotsUsed[i]|0)-q); }); obj(c,"res")["Mago:arcano"]=1; lines.push("Recupero arcano: "+scelta.testo); }
       persist(); hit("rest_short"); closeModal(); render();
       toast("Riposo breve: +"+healed+" PF"+(spent?" ("+spent+(spent===1?" dado":" dadi")+")":"")+(lines.length?". Recuperi: "+lines.join(", "):"")+".");
     }},"Riposa");
