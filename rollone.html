@@ -7627,7 +7627,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.242.6"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.242.7"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -14831,6 +14831,7 @@ function mpSubscribeChat(c){
       const log=MP_CHAT_CACHE[c.cloudId]=(MP_CHAT_CACHE[c.cloudId]||[]);
       // Evita il doppio in chi ha appena inviato (già aggiunto in locale in mpSendChatMessage).
       if(!log.find(m=>m.id===payload.new.id)){ log.push(payload.new); if(log.length>200) log.shift(); }
+      if(c.mpRole==="dm"&&payload.new.sender_id!==MP_USER_ID&&String(payload.new.text||"").startsWith("🏁")){ try{ const cur=MP_COMBAT_CACHE[c.cloudId], ord=cur&&cur.active?combatSort(cur.combatants||[]):[], att=ord[cur&&cur.turn_index||0], tk=att&&((MP_MAP_CACHE[c.cloudId]||{}).tokens||[]).find(x=>x.id===att.token_id); if(tk&&tk.controlled_by===payload.new.sender_id) toast(String(payload.new.text).slice(0,120)+" Premi ▶ per passare il turno."); }catch(_){} }
       if(STATE.view==="tavolo"||(STATE.mode==="dm"&&DM_TAB==="Campagna AI")) render();
     })
     .subscribe();
@@ -18334,21 +18335,35 @@ function vttInitStrip(c,isDm,getCv,getTokens){
     if(isDm||cb.is_pc&&cb.owner_id===MP_USER_ID) return " "+hp+"/"+cb.hpMax;
     return hp<=0?" · caduto":hp>=cb.hpMax?" · illeso":hp*2>cb.hpMax?" · ferito":" · grave";
   };
+  /* PF e condizioni dei personaggi: si leggono dalla scheda condivisa del giocatore che controlla la pedina */
+  const schedaDi=(cb)=>{ if(!cb.is_pc) return null; const t=getTokens().find(x=>x.id===cb.token_id); if(!t||!t.controlled_by) return null;
+    const r=mpRosterCached(c).find(x=>x.playerId===t.controlled_by); return r&&r.character?{ch:r.character,owner:t.controlled_by}:null; };
+  const dallaScheda=(cb)=>{ const s=schedaDi(cb); if(!s||!(s.ch.hpMax>0)) return null; const hp=s.ch.hpCur||0, m=s.ch.hpMax;
+    const pf=(isDm||s.owner===MP_USER_ID)?hp+"/"+m:hp<=0?"caduto":hp>=m?"illeso":hp*2>m?"ferito":"grave";
+    const co=(s.ch.conditions||[]).map(x=>typeof x==="string"?x:(x&&x.name)||"").filter(Boolean).slice(0,3);
+    return " · PF "+pf+(co.length?" · "+co.join(", "):""); };
   list.forEach(cb=>{
     const turn=cb.id===activeId;
     const chip=el("button",{type:"button",role:"listitem",class:"vtt-chip"+(turn?" turn":""),"aria-current":turn?"true":null,title:"Mostra "+cb.name+" sulla mappa",
       onclick:()=>{ const cv=getCv(); const tk=getTokens(); const t=tk.find(x=>x.id===cb.token_id)||tk.find(x=>x.label===cb.name); if(cv&&t&&cv.mrCenterOnToken) cv.mrCenterOnToken(t.id); else toast(cb.name+" non ha una pedina visibile sulla mappa."); }},
-      (turn?"▶ ":"")+cb.name+status(cb));
+      (turn?"▶ ":"")+cb.name+(dallaScheda(cb)||status(cb)));
     strip.append(chip);
   });
   if(isDm) strip.append(el("span",{class:"vtt-init-nav"},
     el("button",{type:"button",class:"vtt-chip",title:"Turno precedente (B)","aria-label":"Turno precedente",onclick:()=>mpCombatTurn(c,-1)},"◀"),
     el("button",{type:"button",class:"vtt-chip primary",title:"Turno successivo (N)","aria-label":"Turno successivo",onclick:()=>mpCombatTurn(c,1)},"▶")));
   const cb0=ordered[cur.turn_index||0];
+  const tk0=!isDm&&cb0&&getTokens().find(x=>x.id===cb0.token_id);
+  if(tk0&&tk0.controlled_by&&tk0.controlled_by===MP_USER_ID){
+    const chiave=c.cloudId+":"+cur.round+":"+cb0.id, fatto=!!VTT_FINE_TURNO[chiave];
+    strip.append(el("button",{type:"button",class:"vtt-chip primary",disabled:fatto?"disabled":null,title:"Avvisa il master che hai finito",
+      onclick:async(ev)=>{ const b=ev.currentTarget; b.disabled=true; VTT_FINE_TURNO[chiave]=1; await mpSendChatMessage(c,"🏁 "+cb0.name+": ho finito il mio turno."); toast("Il master è stato avvisato."); }},fatto?"✓ Turno finito":"✓ Fine turno"));
+  }
   if(cb0){ const key=c.cloudId+":"+cur.round+":"+cb0.id; if(VTT_LAST_TURN!==key){ VTT_LAST_TURN=key; setTimeout(()=>{ const L=VTT_LIVE; if(L&&L.cv&&L.cv.mrAnnounce) L.cv.mrAnnounce("Turno di "+cb0.name); },200); } }
   return strip;
 }
 let VTT_LAST_TURN="";
+const VTT_FINE_TURNO={};
 function mapPanel(c,opts){
   opts=opts||{};
   const isDm=c.mpRole==="dm";
@@ -39139,7 +39154,7 @@ function campaignChat(c){
   sections.push({id:"narrazione",label:"Narrazione",node:el("div",{class:"vtt-sb-section"},campaignChatLogAndInput(c,{vtt:true}))},
     {id:"iniziativa",label:"Iniziativa",node:el("div",{class:"vtt-sb-section"},mpCombatPanel(c))},
     {id:"tavolo",label:"Tavolo",node:tabTavolo},
-    {id:"chat",label:"Chat",node:el("div",{class:"vtt-sb-section"},mpChatPanel(c))});
+    {id:"chat",label:"Chat",node:el("div",{class:"vtt-sb-section"},mpDiceLogPanel(c),mpChatPanel(c))});
   outer.append(vttShell(stage,vttSidebarTabs(sections),c));
   return outer;
 }
@@ -39279,7 +39294,7 @@ function viewTavolo(){
   sections.push({id:"tavolo",label:"Tavolo",node:tabTavolo},
     {id:"iniziativa",label:"Iniziativa",node:el("div",{class:"vtt-sb-section"},mpCombatPanel(c))},
     {id:"narrazione",label:"Narrazione",node:logSection},
-    {id:"chat",label:"Chat",node:el("div",{class:"vtt-sb-section"},mpChatPanel(c))});
+    {id:"chat",label:"Chat",node:el("div",{class:"vtt-sb-section"},mpDiceLogPanel(c),mpChatPanel(c))});
   wrap.append(vttShell(stage,vttSidebarTabs(sections),c));
   return wrap;
 }
@@ -41023,7 +41038,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.242.6";
+var ROLLONE_CONTENT_VERSION = "1.242.7";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
