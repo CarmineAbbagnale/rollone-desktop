@@ -7629,7 +7629,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.252.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.253.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -17527,6 +17527,7 @@ function mrPasso(map,da,a){
   const v=da.pop();
   if(Array.isArray(v)){ a.push(mrLayoutVuoto(map)); map.layout=v; mrSalvaMuri(map); }
   else if(v.lay){ a.push({lay:mrLayoutVuoto(map),porte:mrPortePulisci((map.lighting||{}).porte,map.layout)}); map.layout=v.lay; mrSalvaMuriPorte(map,v.porte); }
+  else if(v.props!=null){ a.push({props:JSON.stringify(mrPropStore(map))}); mrArrRimetti(map,v.props); }
   else { a.push({pav:mrPavPulisci((map.lighting||{}).pavimenti)}); mrSalvaLuce(map,"pavimenti",v.pav); }
 }
 function mrNomeStanza(map,cella,ridisegna){
@@ -17582,6 +17583,63 @@ function mrDisegnaSegnoPorta(ctx,map,k,r,cell,v){
   else { const s=cell*0.34, cx=x+cell/2, cy=y+cell/2; ctx.fillStyle="rgba(12,9,5,.9)"; ctx.fillRect(cx-s*0.8,cy-s*0.8,s*1.6,s*1.6);
     ctx.strokeStyle="#ffe7a3"; ctx.lineWidth=Math.max(1.5,cell*0.06); ctx.beginPath(); ctx.arc(cx,cy-s*0.12,s*0.34,Math.PI,0); ctx.stroke(); ctx.fillStyle="#ffe7a3"; ctx.fillRect(cx-s*0.5,cy-s*0.12,s,s*0.72); }
   ctx.restore();
+}
+/* ---- 1.253.0: Arredo nello strumento Muri: anteprima, sposta trascinando, ruota, togli, annulla.
+   Usa gli stessi oggetti di «Oggetti di scena» (condivisi con il tavolo); o.rot=1 scambia larghezza e profondita'. ---- */
+let VTT_ARR="posa", VTT_ARRH=null;
+function mrPropDi(o){ const d=o&&mrPropDef(o.pid); return d&&o.rot?Object.assign({},d,{w:d.h||1,h:d.w||1}):d; }
+const mrArrSel=()=>mrPropDef(VTT_PROPID)||MR_PROPS[0];
+function mrArrPerche(map,list,tokens,o,salta){
+  const d=mrPropDi(o); if(!d) return "Oggetto sconosciuto.";
+  if(o.col<0||o.row<0||o.col+(d.w||1)>map.cols||o.row+(d.h||1)>map.rows) return "L'oggetto esce dalla mappa.";
+  for(let r=o.row;r<o.row+(d.h||1);r++) for(let k=o.col;k<o.col+(d.w||1);k++){
+    if(map.layout&&mrMuroPieno(map.layout[r]&&map.layout[r][k])) return "Lì c'è un muro o una porta.";
+    const a=mrPropAt(list,r,k); if(a&&a!==salta) return "Lì c'è già un oggetto.";
+    if(d.blocca_mov&&tokens.some(t=>mrSovrap(k,r,1,t.col,t.row,mrN(t)))) return "Lì c'è una pedina.";
+  }
+  return null;
+}
+/* cosa succederebbe lasciando ora: oggetto spostato o nuovo */
+function mrArrBozza(map,a,b){
+  const list=mrPropStore(map), preso=mrPropAt(list,a.row,a.col);
+  if(preso) return {preso,o:Object.assign({},preso,{col:preso.col+b.col-a.col,row:preso.row+b.row-a.row})};
+  const d=mrArrSel(); return {preso:null,o:{id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,4),pid:d.id,col:b.col,row:b.row,hp:d.pf||null}};
+}
+function mrArrSalva(map,list,prima){
+  if(VTT_WALL_UNDO.mapId!==map.id) VTT_WALL_UNDO={mapId:map.id,stack:[],redo:[]};
+  VTT_WALL_UNDO.stack.push({props:prima}); if(VTT_WALL_UNDO.stack.length>30) VTT_WALL_UNDO.stack.shift(); VTT_WALL_UNDO.redo=[];
+  save(); mrScenaPubblica();
+}
+function mrArrFine(map,tokens,a,b){
+  const list=mrPropStore(map), prima=JSON.stringify(list), sotto=mrPropAt(list,a.row,a.col);
+  if(VTT_ARR==="togli"){ if(!sotto){ toast("Nessun oggetto qui."); return; } list.splice(list.indexOf(sotto),1); mrArrSalva(map,list,prima); return; }
+  if(VTT_ARR==="ruota"){
+    if(!sotto){ toast("Tocca un oggetto per ruotarlo."); return; }
+    const d=mrPropDef(sotto.pid); if((d.w||1)===(d.h||1)){ toast(d.nome+" è quadrato: ruotarlo non cambia nulla."); return; }
+    const o=Object.assign({},sotto); if(o.rot) delete o.rot; else o.rot=1;
+    const no=mrArrPerche(map,list,tokens,o,sotto); if(no){ toast("Non si può ruotare. "+no); return; }
+    list.splice(list.indexOf(sotto),1,o); mrArrSalva(map,list,prima); return;
+  }
+  const z=mrArrBozza(map,a,b);
+  if(z.preso&&z.o.col===z.preso.col&&z.o.row===z.preso.row){ toast(mrPropSheet(z.preso)); return; }
+  const no=mrArrPerche(map,list,tokens,z.o,z.preso); if(no){ toast(no); return; }
+  if(z.preso) list.splice(list.indexOf(z.preso),1,z.o); else list.push(z.o);
+  mrArrSalva(map,list,prima);
+}
+function mrArrRimetti(map,json){ const list=mrPropStore(map); list.splice(0,list.length,...JSON.parse(json)); save(); mrScenaPubblica(); }
+function mrArrDisegna(ctx,map,tokens,cell,a,b,ridisegna){
+  const list=mrPropStore(map), z=VTT_ARR==="posa"?mrArrBozza(map,a,b):{preso:mrPropAt(list,a.row,a.col)};
+  const o=z.o||z.preso; if(!o) return; const d=mrPropDi(o); if(!d) return;
+  const ok=VTT_ARR==="posa"&&!mrArrPerche(map,list,tokens,o,z.preso), x=o.col*cell, y=o.row*cell, w=(d.w||1)*cell, h=(d.h||1)*cell;
+  ctx.save(); ctx.fillStyle=ok?"rgba(106,208,138,.28)":"rgba(224,112,96,.34)"; ctx.strokeStyle=ok?"#6ad08a":"#e07060"; ctx.lineWidth=Math.max(2,cell*0.06); ctx.setLineDash([cell*0.16,cell*0.1]);
+  ctx.fillRect(x,y,w,h); ctx.strokeRect(x,y,w,h); ctx.setLineDash([]); ctx.globalAlpha=.75; if(VTT_ARR==="posa") mrDrawPropIcon(ctx,d,x+w/2,y+h/2,Math.min(w,h)*0.72,false,ridisegna); ctx.restore();
+}
+function mrArrBarra(bar,mkb){
+  [["posa","Posa / sposta"],["ruota","↻ Ruota"],["togli","Togli"]].forEach(([m,l])=>bar.append(mkb(l,VTT_ARR===m,()=>{ VTT_ARR=m; vttSyncToolUi(); })));
+  if(VTT_ARR!=="posa") return;
+  const s=el("select",{class:"vtt-opt","aria-label":"Oggetto da posare",onchange:()=>{ VTT_PROPID=s.value; }});
+  [...new Set(MR_PROPS.map(p=>p.cat))].forEach(cat=>s.append(el("optgroup",{label:cat},...MR_PROPS.filter(p=>p.cat===cat).map(p=>el("option",{value:p.id},p.nome+((p.w||1)*(p.h||1)>1?" ("+p.w+"×"+p.h+")":""))))));
+  s.value=mrArrSel().id; bar.append(s);
 }
 function mrPortaTocca(v){ return v===2?3:2; }
 function mrAvvisaPorte(prima,dopo){
@@ -18136,7 +18194,7 @@ function mapCanvasWidget(c,map,tokens,opts){
       ctx.textAlign="left";
       for(let r=0;r<map.rows;r++){ const y=r*cell+cell/2-fs/2; if(y>=cam.y-cell&&y<=cam.y+h/cam.z+cell) ctx.fillText(String(r+1),cam.x+3*k,y); }
     }
-    mrPropStore(map).forEach(o=>{ const d=mrPropDef(o.pid); if(!d) return; const x=o.col*cell, y=o.row*cell, pw=(d.w||1)*cell, ph=(d.h||1)*cell;
+    mrPropStore(map).forEach(o=>{ const d=mrPropDi(o); if(!d) return; const x=o.col*cell, y=o.row*cell, pw=(d.w||1)*cell, ph=(d.h||1)*cell;
       ctx.fillStyle="rgba(120,90,50,.35)"; ctx.fillRect(x+cell*.04,y+cell*.04,pw-cell*.08,ph-cell*.08); ctx.strokeStyle=d.blocca_mov?"rgba(232,209,155,.7)":"rgba(141,150,167,.6)"; ctx.lineWidth=2*k; ctx.strokeRect(x+cell*.06,y+cell*.06,pw-cell*.12,ph-cell*.12);
       mrDrawPropIcon(ctx,d,x+pw/2,y+ph/2,Math.min(pw,ph)*0.72,false,draw);
       if(d.pf&&o.hp!=null&&o.hp<d.pf){ ctx.fillStyle="#000a"; ctx.fillRect(x+cell*.1,y+ph-cell*.16,pw-cell*.2,cell*.08); ctx.fillStyle="#d47770"; ctx.fillRect(x+cell*.1,y+ph-cell*.16,(pw-cell*.2)*Math.max(0,o.hp/d.pf),cell*.08); } });
@@ -18367,7 +18425,8 @@ function mapCanvasWidget(c,map,tokens,opts){
     }
     if(wallDrag){
       const a=wallDrag.a,b=wallDrag.b;
-      if(wallDrag.mode==="room"||wallDrag.mode==="floor"){
+      if(wallDrag.mode==="prop"){ mrArrDisegna(ctx,map,tokens,cell,a,b,draw); }
+      else if(wallDrag.mode==="room"||wallDrag.mode==="floor"){
         const x0=Math.min(a.col,b.col), y0=Math.min(a.row,b.row), nx=Math.abs(a.col-b.col)+1, ny=Math.abs(a.row-b.row)+1;
         const m=v=>String(v*1.5).replace(".",",");
         ctx.save(); ctx.strokeStyle="#f3d16a"; ctx.lineWidth=Math.max(3,3*k); ctx.fillStyle="rgba(243,209,106,.14)"; ctx.fillRect(x0*cell,y0*cell,nx*cell,ny*cell); ctx.strokeRect(x0*cell,y0*cell,nx*cell,ny*cell);
@@ -18662,7 +18721,7 @@ function mapCanvasWidget(c,map,tokens,opts){
         return;
       }
       if(currentStroke){ finishDraw(); return; }
-      if(wallDrag){ const d=wallDrag; wallDrag=null; if(d.mode==="floor"){ mrPavimenta(map,d.a,d.b); draw(); return; } if(d.mode==="wall"){ const tocco=d.a.col===d.b.col&&d.a.row===d.b.row, c=MR_CATENA&&MR_CATENA.mapId===map.id?MR_CATENA.p:null;
+      if(wallDrag){ const d=wallDrag; wallDrag=null; if(d.mode==="prop"){ mrArrFine(map,tokens,d.a,d.b); draw(); return; } if(d.mode==="floor"){ mrPavimenta(map,d.a,d.b); draw(); return; } if(d.mode==="wall"){ const tocco=d.a.col===d.b.col&&d.a.row===d.b.row, c=MR_CATENA&&MR_CATENA.mapId===map.id?MR_CATENA.p:null;
         if(tocco&&c&&c.col===d.a.col&&c.row===d.a.row){ MR_CATENA=null; draw(); return; }
         MR_CATENA=tocco?{mapId:map.id,p:d.a,h:null}:null; mrMuriMetti(map,mrMuriApplica(mrLayoutVuoto(map),"wall",tocco&&c?c:d.a,d.b)); draw(); return; }
         if(!(d.mode==="room"&&(d.a.col===d.b.col||d.a.row===d.b.row))) mrMuriMetti(map,mrMuriApplica(mrLayoutVuoto(map),d.mode,d.a,d.b)); else toast("Trascina da un angolo all'altro per creare la stanza."); draw(); return; }
@@ -18798,8 +18857,9 @@ function vttFillOptBar(bar){
   } else if(t==="target"){
     mrBersBarra(bar,mkb);
   } else if(t==="walls"&&dm){
-    [["room","Stanza"],["wall","Muro"],["door","Porta"],["floor","Pavimento"],["name","Nome"],["erase","Cancella"]].forEach(([m,l])=>bar.append(mkb(l,VTT_WALL_MODE===m,()=>{ VTT_WALL_MODE=m; vttSyncToolUi(); })));
+    [["room","Stanza"],["wall","Muro"],["door","Porta"],["floor","Pavimento"],["name","Nome"],["prop","Arredo"],["erase","Cancella"]].forEach(([m,l])=>bar.append(mkb(l,VTT_WALL_MODE===m,()=>{ VTT_WALL_MODE=m; vttSyncToolUi(); })));
     if(VTT_WALL_MODE==="door") Object.keys(MR_DOOR).forEach(m=>{ const x=mkb(MR_DOOR[m],VTT_DOOR===m,()=>{ VTT_DOOR=m; vttSyncToolUi(); }); if(m==="segreta") x.title="I giocatori vedono un muro finché non la apri (chi ispeziona i dati della partita può comunque scoprirla)"; bar.append(x); });
+    if(VTT_WALL_MODE==="prop") mrArrBarra(bar,mkb);
     if(VTT_WALL_MODE==="floor") Object.keys(MR_PAV).concat("togli").forEach(m=>bar.append(mkb(m==="togli"?"Togli":MR_PAV[m].n,VTT_FLOOR===m,()=>{ VTT_FLOOR=m; vttSyncToolUi(); })));
     bar.append(mkb("↺ Annulla",false,()=>mrMuriAnnulla(),{title:"Annulla l'ultima modifica (Ctrl+Z)"}));
     bar.append(mkb("↻ Ripeti",false,()=>mrMuriRipeti(),{title:"Ripeti (Ctrl+Maiusc+Z)"}));
@@ -24646,7 +24706,7 @@ function mrDrawPropIcon(ctx,d,cx,cy,sz,bottom,cb){ mrPropPreload(); if(cb) MR_IC
   if(!e.bad) return;
   ctx.font=Math.round(sz*.9)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillStyle="#fff"; ctx.fillText(d.icona,cx,top+sz/2); }
 function mrPropDef(id){ return MR_PROPS.find(p=>p.id===id); }
-function mrPropAt(list,r,k){ return list.find(o=>{ const d=mrPropDef(o.pid); if(!d) return false; return k>=o.col&&k<o.col+(d.w||1)&&r>=o.row&&r<o.row+(d.h||1); }); }
+function mrPropAt(list,r,k){ return list.find(o=>{ const d=mrPropDi(o); if(!d) return false; return k>=o.col&&k<o.col+(d.w||1)&&r>=o.row&&r<o.row+(d.h||1); }); }
 function mrPropBlocks(list,col,row){ const o=mrPropAt(list||[],row,col); if(!o) return null; const d=mrPropDef(o.pid); return d&&d.blocca_mov?o:null; }
 function mrPropCover(list,col,row){ const o=mrPropAt(list||[],row,col); if(!o) return null; const d=mrPropDef(o.pid); if(!d) return null; const m={mezza:[2,"mezza"],tre_quarti:[5,"tre quarti"],totale:[5,"totale"]}[d.copertura]; return m?{ac:m[0],ts:m[0],label:d.nome+" (copertura "+m[1]+")"}:null; }
 function mrPropHit(list,o,dmg){ const d=mrPropDef(o.pid); if(!d||!d.pf||!d.distruttibile) return "indistruttibile"; o.hp=Math.min(d.pf,(o.hp==null?d.pf:o.hp)-dmg); if(o.hp<=0){ list.splice(list.indexOf(o),1); return "distrutto"; } return o.hp+"/"+d.pf+" PF"; }
@@ -24753,7 +24813,7 @@ function openTable25DView(c,map,tokens,opts){
         x.fillStyle="#33281c"; x.beginPath(); x.moveTo(dd[0],dd[1]); x.lineTo(b[0],b[1]); x.lineTo(c0[0],c0[1]); x.lineTo(b0[0],b0[1]); x.closePath(); x.fill();
         diamond(k,r,top); x.fillStyle=((r+k)%2)?"#3a4a6c":"#33425f"; x.fill(); texCell(k,r,top); if(img&&imgOk){ x.save(); diamond(k,r,top); x.clip(); x.globalAlpha=.9; drawImg(top); x.restore(); }
         diamond(k,r,top); x.strokeStyle="rgba(232,209,155,.55)"; x.stroke(); }
-      props.forEach(o=>{ const df=mrPropDef(o.pid); if(!df) return; const ac=o.col+(df.w||1)-1, ar=o.row+(df.h||1)-1; if(ac+ar!==d) return; if(fogOn&&hidden(o.row,o.col)) return; const z=E(o.row,o.col); const cc=P(g,o.col+(df.w||1)/2,o.row+(df.h||1)/2,z); const sz=Math.max(18,TH*1.05*g.s*Math.max(df.w||1,df.h||1)); x.fillStyle="rgba(0,0,0,.4)"; x.beginPath(); x.ellipse(cc[0],cc[1],sz*.55,sz*.25,0,0,7); x.fill(); x.globalAlpha=(df.pf&&o.hp!=null&&o.hp<df.pf)?.55+.45*(o.hp/df.pf):1; mrDrawPropIcon(x,df,cc[0],cc[1]+sz*.1-(df.alt||0)*ZH*g.s*.35,sz*.95,true,draw); x.globalAlpha=1; if(df.pf&&o.hp!=null&&o.hp<df.pf){ const bw=sz*.8; x.fillStyle="#000a"; x.fillRect(cc[0]-bw/2,cc[1]+4,bw,5); x.fillStyle="#d47770"; x.fillRect(cc[0]-bw/2,cc[1]+4,bw*Math.max(0,o.hp/df.pf),5); } });
+      props.forEach(o=>{ const df=mrPropDi(o); if(!df) return; const ac=o.col+(df.w||1)-1, ar=o.row+(df.h||1)-1; if(ac+ar!==d) return; if(fogOn&&hidden(o.row,o.col)) return; const z=E(o.row,o.col); const cc=P(g,o.col+(df.w||1)/2,o.row+(df.h||1)/2,z); const sz=Math.max(18,TH*1.05*g.s*Math.max(df.w||1,df.h||1)); x.fillStyle="rgba(0,0,0,.4)"; x.beginPath(); x.ellipse(cc[0],cc[1],sz*.55,sz*.25,0,0,7); x.fill(); x.globalAlpha=(df.pf&&o.hp!=null&&o.hp<df.pf)?.55+.45*(o.hp/df.pf):1; mrDrawPropIcon(x,df,cc[0],cc[1]+sz*.1-(df.alt||0)*ZH*g.s*.35,sz*.95,true,draw); x.globalAlpha=1; if(df.pf&&o.hp!=null&&o.hp<df.pf){ const bw=sz*.8; x.fillStyle="#000a"; x.fillRect(cc[0]-bw/2,cc[1]+4,bw,5); x.fillStyle="#d47770"; x.fillRect(cc[0]-bw/2,cc[1]+4,bw*Math.max(0,o.hp/df.pf),5); } });
       (byDepth[d]||[]).forEach(t=>{ const z=E(t.row,t.col); const _now=performance.now(); const st=_tfx.get(t.id)||(_tfx.set(t.id,{c:t.col,r:t.row,fc:t.col,fr:t.row,from:null,t0:0,dur:0,ev:null,selT:0,wasSel:false}),_tfx.get(t.id));
         if(st.c!==t.col||st.r!==t.row){ st.from={c:st.fc,r:st.fr}; st.c=t.col; st.r=t.row; st.t0=_now; st.dur=Math.min(360,Math.max(220,110*Math.hypot(t.col-st.from.c,t.row-st.from.r))); }
         let dc=t.col,dr=t.row; if(st.from){ const k=(_now-st.t0)/st.dur; if(k>=1) st.from=null; else { const e=1-Math.pow(1-k,3); dc=st.from.c+(t.col-st.from.c)*e; dr=st.from.r+(t.row-st.from.r)*e; } } st.fc=dc; st.fr=dr;
@@ -25037,11 +25097,11 @@ function mrT3dArreda(map,props,tokens,theme){
   const rnd=mrT3dRand((Date.now()&0xffffff)^mrT3dHash(map.id||"m")), list=MR_T3D_ARREDO[theme]||MR_T3D_ARREDO.cripta;
   const wall=(r,k)=>r<0||k<0||r>=map.rows||k>=map.cols||(map.layout[r]&&mrMuroPieno(map.layout[r][k]));
   const busy=new Set(); tokens.forEach(t=>{ for(let dr=-1;dr<=1;dr++) for(let dk=-1;dk<=1;dk++) busy.add((t.row+dr)+"_"+(t.col+dk)); });
-  props.forEach(o=>{ const d=mrPropDef(o.pid); if(!d) return; for(let r=o.row-1;r<=o.row+(d.h||1);r++) for(let k=o.col-1;k<=o.col+(d.w||1);k++) busy.add(r+"_"+k); });
+  props.forEach(o=>{ const d=mrPropDi(o); if(!d) return; for(let r=o.row-1;r<=o.row+(d.h||1);r++) for(let k=o.col-1;k<=o.col+(d.w||1);k++) busy.add(r+"_"+k); });
   const spots=[]; for(let r=0;r<map.rows;r++) for(let k=0;k<map.cols;k++) if(!wall(r,k)&&(wall(r-1,k)||wall(r+1,k)||wall(r,k-1)||wall(r,k+1)||theme==="bosco")) spots.push([rnd(),r,k]);
   spots.sort((a,b)=>a[0]-b[0]);
   const blocked=new Set(); const fill=(set,o,d)=>{ for(let y=o.row;y<o.row+(d.h||1);y++) for(let x=o.col;x<o.col+(d.w||1);x++) set.add(y+"_"+x); };
-  props.forEach(o=>{ const d=mrPropDef(o.pid); if(d&&d.blocca_mov) fill(blocked,o,d); });
+  props.forEach(o=>{ const d=mrPropDi(o); if(d&&d.blocca_mov) fill(blocked,o,d); });
   const parts=mrT3dReach(map,blocked);
   /* davanti a un varco largo una cella non si mette niente che blocchi */
   const gap=(r,k)=>!wall(r,k)&&((wall(r-1,k)&&wall(r+1,k))||(wall(r,k-1)&&wall(r,k+1))); const target=Math.max(4,Math.min(34,Math.round(spots.length*0.2))); let n=0;
@@ -26345,7 +26405,7 @@ async function openTable3DView(c,map,tokens,opts){
     propAnim=[]; let lights=0;
     props.forEach(o=>{ const d=mrPropDef(o.pid); if(!d||!(o.col>=0&&o.row>=0&&o.col<map.cols&&o.row<map.rows)) return; if(restrictVisibility&&cellHidden(o.row,o.col)) return;
       try{ const g=mrT3dProp(THREE,K,cell,d,mrT3dHash(o.id||(o.pid+o.col+"_"+o.row)),tema,glbGet,propAnim);
-        g.position.set((o.col+(d.w||1)/2)*cell,0,(o.row+(d.h||1)/2)*cell); if((d.w||1)===1&&(d.h||1)===1&&!/^porta|^cancello|^specchio|^muro/.test(d.id)) g.rotation.y=(mrT3dHash(o.id||"")%4)*Math.PI/2*0.25;
+        const di=mrPropDi(o); g.position.set((o.col+(di.w||1)/2)*cell,0,(o.row+(di.h||1)/2)*cell); if(o.rot) g.rotation.y=Math.PI/2; if((d.w||1)===1&&(d.h||1)===1&&!/^porta|^cancello|^specchio|^muro/.test(d.id)) g.rotation.y=(mrT3dHash(o.id||"")%4)*Math.PI/2*0.25;
         g.userData.o=o; propGroup.add(g); }catch(e){ console.warn("t3d prop",o.pid,e); } });
   }
   function buildTorches(){
@@ -39335,7 +39395,7 @@ function vttBadgeText(){
   if(VTT_TOOL==="ping") return "Strumento: Segnala (tocca un punto)";
   if(VTT_TOOL==="target") return "Strumento: Bersaglio (tocca una pedina)";
   if(VTT_TOOL==="calib") return "Calibra: tocca due angoli opposti di una cella";
-  if(VTT_TOOL==="walls") return "Strumento: "+({room:"Stanza (trascina da un angolo all'altro)",wall:"Muro (trascina, o tocca punto per punto; ritocca l'ultimo per finire)",door:"Porta (tocca: chiusa o aperta)",erase:"Cancella muri",floor:"Pavimento (scegli il materiale e trascina)",name:"Nome della stanza (tocca e scrivi)"}[VTT_WALL_MODE]);
+  if(VTT_TOOL==="walls") return "Strumento: "+({room:"Stanza (trascina da un angolo all'altro)",wall:"Muro (trascina, o tocca punto per punto; ritocca l'ultimo per finire)",door:"Porta (tocca: chiusa o aperta)",erase:"Cancella muri",prop:"Arredo (tieni premuto per l'anteprima, trascina per spostare)",floor:"Pavimento (scegli il materiale e trascina)",name:"Nome della stanza (tocca e scrivi)"}[VTT_WALL_MODE]);
   if(VTT_TOOL==="ruler") return "Strumento: "+(VTT_RULER_SHAPE==="line"?"Righello":VTT_SHAPE_NAMES[VTT_RULER_SHAPE])+" ("+(VTT_RULER_MODE==="5105"?"5-10-5":VTT_RULER_MODE==="euclid"?"euclidea":"1-1-1")+")";
   if(VTT_TOOL==="fog") return "Strumento: Nebbia ("+(VTT_FOG_MODE==="hide"?"Nascondi":"Rivela")+", "+VTT_FOG_SIZE+"x"+VTT_FOG_SIZE+")";
   if(VTT_TOOL==="draw") return "Strumento: "+({free:"Disegno",line:"Linea",rect:"Rettangolo",circle:"Cerchio",text:"Testo",erase:"Gomma"}[VTT_DRAW_KIND]||"Disegno")+" ("+VTT_DRAW_WIDTH+" px)";
@@ -41612,7 +41672,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.252.0";
+var ROLLONE_CONTENT_VERSION = "1.253.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
