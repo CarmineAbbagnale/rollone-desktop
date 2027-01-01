@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.23.0",
+ "version": "1.23.1",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,11 +11,11 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1304731,
-   "sha256": "9739187663b86e1a1381c559ab072c693234c232cc9cd8e9a7cffbdd04c59b67"
+   "size": 1305716,
+   "sha256": "3598d0c3058516637c385f5de8b7f55f22fe0e9239abbc17d3eb2bbd75f09567"
   }
  ],
- "totalSize": 1304731,
+ "totalSize": 1305716,
  "publishedAt": "2027-01-01",
  "releaseNotes": "Nuova arena 3D in battaglia: rilievi veri, luci e ombre, torce, colonne e alberi che coprono le pedine senza nasconderle, rotazione animata. Sui telefoni in difficoltà torna da sola al disegno di prima.",
  "integrityAlgorithm": "sha256"
