@@ -2759,6 +2759,7 @@ html.mr-hc .muted{color:#e4e8f0!important}
 .vtt-init{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;overflow-x:auto;margin:0 0 6px;padding:4px 2px}
 .vtt-init-round{font-size:12px;font-weight:700;color:var(--vtt-accent);white-space:nowrap}
 .vtt-init-nav{display:flex;gap:4px;margin-left:auto}
+.vtt-mov{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px;padding:0 2px}
 .vtt-chip{min-height:34px;padding:2px 10px;border-radius:999px;border:1px solid var(--vtt-line2,#3d3d3d);background:var(--vtt-panel2,#262626);color:var(--vtt-ink,#e8e6e1);font-size:12px;white-space:nowrap;cursor:pointer;font-family:inherit}
 .vtt-chip.turn{border-color:var(--vtt-accent);background:rgba(201,162,74,.22);color:#f3d16a;font-weight:700}
 .vtt-chip.primary{background:var(--vtt-accent);color:#211705;border-color:var(--vtt-accent)}
@@ -7627,7 +7628,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.244.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.244.1"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -17374,17 +17375,18 @@ function mrGuardia(map,tokens,t,col,row){
 function mrStrisciaMovimento(c,strip,getCv,getTokens,isDm){
   const data=MP_MAP_CACHE[c.cloudId], map=data&&data.map; if(!map) return;
   const ridisegna=()=>{ const cv=getCv(); if(cv&&cv.mrRedraw) cv.mrRedraw(); };
+  const riga=el("div",{class:"vtt-mov",role:"group","aria-label":"Movimento del turno"}); strip.mrMov=riga;
   const b=(txt,title,fn,on)=>el("button",{type:"button",class:"vtt-chip"+(on?" primary":""),title,onclick:fn},txt);
   if(isDm){ const on=!(map.lighting&&map.lighting.regole===false);
-    strip.append(b(on?"Regole attive":"Regole spente","Limiti di movimento e avvisi di opportunità: il DM può spegnerli",async()=>{ const l=lightingNormalize(map.lighting); if(on) l.regole=false; else delete l.regole; map.lighting=l; await mpUpdateLighting(map,l); render(); },on)); }
+    riga.append(b(on?"Regole attive":"Regole spente","Limiti di movimento e avvisi di opportunità: il DM può spegnerli",async()=>{ const l=lightingNormalize(map.lighting); if(on) l.regole=false; else delete l.regole; map.lighting=l; await mpUpdateLighting(map,l); render(); },on)); }
   const T=mrTurno(c,map,getTokens()); if(!T||!(isDm||T.t.controlled_by===MP_USER_ID)) return;
   const stato=el("span",{class:"vtt-chip","data-mr-mov":"1",role:"status"},mrTestoMovimento(T));
-  strip.append(stato);
+  riga.append(stato);
   const aggiorna=()=>{ mrTurnoSalva(); render(); };
-  strip.append(b("Scatto","Azione Scatto: aggiunge la velocità a questo turno",()=>{ T.s.scatto=!T.s.scatto; aggiorna(); },T.s.scatto));
-  strip.append(b("Disimpegno","Niente attacchi di opportunità fino a fine turno",()=>{ T.s.disimpegno=!T.s.disimpegno; aggiorna(); },T.s.disimpegno));
-  if(T.prono&&!T.s.rialzato) strip.append(b("Rialzati","Costa metà velocità; poi togli Prono dalla scheda",()=>{ T.s.rialzato=true; T.s.speso+=Math.floor(T.vel/1.5/2); aggiorna(); }));
-  strip.append(b("↺ Passo","Annulla l'ultimo spostamento e restituisce il movimento",async()=>{ const u=T.s.storia[T.s.storia.length-1]; if(!u){ toast("Nessuno spostamento da annullare in questo turno."); return; } const t=T.t, oc=t.col, orow=t.row; t.col=u.col; t.row=u.row; const ok=await mpMoveToken(t.id,u.col,u.row); if(ok===false){ t.col=oc; t.row=orow; } mrTurnoOsserva(c,map,getTokens()); render(); }));
+  riga.append(b("Scatto","Azione Scatto: aggiunge la velocità a questo turno",()=>{ T.s.scatto=!T.s.scatto; aggiorna(); },T.s.scatto));
+  riga.append(b("Disimpegno","Niente attacchi di opportunità fino a fine turno",()=>{ T.s.disimpegno=!T.s.disimpegno; aggiorna(); },T.s.disimpegno));
+  if(T.prono&&!T.s.rialzato) riga.append(b("Rialzati","Costa metà velocità; poi togli Prono dalla scheda",()=>{ T.s.rialzato=true; T.s.speso+=Math.floor(T.vel/1.5/2); aggiorna(); }));
+  riga.append(b("↺ Passo","Annulla l'ultimo spostamento e restituisce il movimento",async()=>{ const u=T.s.storia[T.s.storia.length-1]; if(!u){ toast("Nessuno spostamento da annullare in questo turno."); return; } const t=T.t, oc=t.col, orow=t.row; t.col=u.col; t.row=u.row; const ok=await mpMoveToken(t.id,u.col,u.row); if(ok===false){ t.col=oc; t.row=orow; } mrTurnoOsserva(c,map,getTokens()); render(); }));
 }
 const mrTestoMovimento=T=>"Movimento "+mrM(Math.max(0,mrMassimo(T)-T.s.speso)*1.5)+" di "+mrM(mrMassimo(T)*1.5)+" m";
 const mrMuroPieno=v=>v===1||v===2;
@@ -18684,6 +18686,7 @@ function mapPanel(c,opts){
     const mapBadge=el("div",{class:"vtt-badge","aria-live":"polite"},vttBadgeText()); if(!vttBadgeText()) mapBadge.style.display="none";
     const strip=vttInitStrip(c,isDm,()=>mapCv,()=>tokens);
     if(strip) body.append(strip);
+    if(strip&&strip.mrMov&&strip.mrMov.childNodes.length) body.append(strip.mrMov);
     const mapWrap=el("div",{class:"vtt-mapwrap","data-tool":VTT_TOOL},mapCv,mapBadge);
     const live=el("div",{class:"vtt-sr",role:"status","aria-live":"polite"});
     mapCv.mrAnnounce=(m)=>{ live.textContent=""; setTimeout(()=>{ live.textContent=m; },30); };
@@ -41329,7 +41332,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.244.0";
+var ROLLONE_CONTENT_VERSION = "1.244.1";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
