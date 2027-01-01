@@ -7629,7 +7629,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.249.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.250.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -17223,7 +17223,7 @@ async function mpUpdateLayout(map,layout){
    cerchio di raggio fisso senza blocco muri.
    ========================================================================= */
 function lightingNormalize(lighting){
-  if(lighting&&typeof lighting==="object") return {enabled:!!lighting.enabled, radius:Math.max(1,Math.min(20,parseInt(lighting.radius,10)||4)), ...(lighting.scena?{scena:lighting.scena}:{}), ...(lighting.regole===false?{regole:false}:{}), ...(lighting.porte?{porte:lighting.porte}:{})};
+  if(lighting&&typeof lighting==="object") return {enabled:!!lighting.enabled, radius:Math.max(1,Math.min(20,parseInt(lighting.radius,10)||4)), ...(lighting.scena?{scena:lighting.scena}:{}), ...(lighting.regole===false?{regole:false}:{}), ...(lighting.porte?{porte:lighting.porte}:{}), ...(lighting.pavimenti?{pavimenti:mrPavPulisci(lighting.pavimenti)}:{}), ...(lighting.nomi?{nomi:mrNomiPulisci(lighting.nomi)}:{})};
   return {enabled:false, radius:4};
 }
 async function mpUpdateLighting(map,lighting){
@@ -17503,6 +17503,58 @@ function mrMuriApplica(layout,mode,a,b){
   }
   return g;
 }
+/* ---- 1.250.0: pavimenti e nomi delle stanze (map.lighting.pavimenti e .nomi: facoltativi, le mappe vecchie restano come sono) ---- */
+const MR_PAV={legno:{n:"Legno",c:"#6e4a2a",l:"#4a3019"},pietra:{n:"Pietra",c:"#5d5d63",l:"#3f3f45"},terra:{n:"Terra",c:"#5a4630",l:"#7a6444"},acqua:{n:"Acqua",c:"#2b5670",l:"#6ba3bd"}};
+let VTT_FLOOR="legno";
+function mrPavPulisci(p){ const out={}; if(p&&typeof p==="object") for(const k in p) if(/^\d{1,3},\d{1,3}$/.test(k)&&Object.prototype.hasOwnProperty.call(MR_PAV,p[k])) out[k]=p[k]; return out; }
+function mrNomiPulisci(a){ return Array.isArray(a)?a.filter(x=>x&&typeof x.testo==="string"&&x.testo.trim()&&x.col>=0&&x.row>=0).slice(0,60).map(x=>({id:String(x.id||uid()),col:x.col|0,row:x.row|0,testo:x.testo.trim().slice(0,30)})):[]; }
+async function mrSalvaLuce(map,campo,valore){
+  const l=lightingNormalize(map.lighting); if(valore&&Object.keys(valore).length) l[campo]=valore; else delete l[campo];
+  map.lighting=l; await mpUpdateLighting(map,l);
+}
+function mrPavimenta(map,a,b){
+  if(VTT_WALL_UNDO.mapId!==map.id) VTT_WALL_UNDO={mapId:map.id,stack:[],redo:[]};
+  const prima=mrPavPulisci((map.lighting||{}).pavimenti), dopo=Object.assign({},prima);
+  for(let r=Math.min(a.row,b.row);r<=Math.max(a.row,b.row);r++) for(let k=Math.min(a.col,b.col);k<=Math.max(a.col,b.col);k++){
+    if(r<0||k<0||r>=map.rows||k>=map.cols) continue;
+    if(VTT_FLOOR==="togli") delete dopo[k+","+r]; else dopo[k+","+r]=VTT_FLOOR; }
+  if(JSON.stringify(dopo)===JSON.stringify(prima)) return;
+  VTT_WALL_UNDO.stack.push({pav:prima}); if(VTT_WALL_UNDO.stack.length>30) VTT_WALL_UNDO.stack.shift(); VTT_WALL_UNDO.redo=[];
+  mrSalvaLuce(map,"pavimenti",dopo);
+}
+/* un passo di annulla o ripeti: muri (matrice) oppure pavimenti */
+function mrPasso(map,da,a){
+  const v=da.pop();
+  if(Array.isArray(v)){ a.push(mrLayoutVuoto(map)); map.layout=v; mrSalvaMuri(map); }
+  else { a.push({pav:mrPavPulisci((map.lighting||{}).pavimenti)}); mrSalvaLuce(map,"pavimenti",v.pav); }
+}
+function mrNomeStanza(map,cella,ridisegna){
+  const nomi=mrNomiPulisci((map.lighting||{}).nomi), c=nomi.find(x=>x.row===cella.row&&Math.abs(x.col-cella.col)<=1);
+  textPromptModal(c?"Nome della stanza (vuoto per toglierlo)":"Nome della stanza",c?c.testo:"",v=>{
+    const t=String(v||"").trim().slice(0,30), lista=mrNomiPulisci((map.lighting||{}).nomi).filter(x=>!c||x.id!==c.id);
+    if(t) lista.push({id:c?c.id:uid(),col:c?c.col:cella.col,row:c?c.row:cella.row,testo:t});
+    mrSalvaLuce(map,"nomi",lista.length?lista:null); ridisegna();
+  });
+}
+function mrDisegnaPavimenti(ctx,map,cell){
+  const p=(map.lighting||{}).pavimenti; if(!p) return;
+  ctx.save(); ctx.lineWidth=Math.max(1,cell*0.03);
+  for(const key in p){ const m=MR_PAV[p[key]]; if(!m) continue; const [k,r]=key.split(",").map(Number); if(k>=map.cols||r>=map.rows) continue;
+    const x=k*cell, y=r*cell; ctx.fillStyle=m.c; ctx.fillRect(x,y,cell,cell); ctx.strokeStyle=m.l; ctx.fillStyle=m.l; ctx.beginPath();
+    if(p[key]==="legno"){ for(let i=1;i<3;i++){ ctx.moveTo(x,y+cell*i/3); ctx.lineTo(x+cell,y+cell*i/3); } const g=x+cell*(((k+r)%3)+1)/4; ctx.moveTo(g,y); ctx.lineTo(g,y+cell/3); ctx.stroke(); }
+    else if(p[key]==="pietra"){ ctx.moveTo(x,y+cell/2); ctx.lineTo(x+cell,y+cell/2); const g=x+(r%2?cell*0.3:cell*0.65); ctx.moveTo(g,y); ctx.lineTo(g,y+cell/2); ctx.moveTo(x+cell-(g-x),y+cell/2); ctx.lineTo(x+cell-(g-x),y+cell); ctx.strokeRect(x+.5,y+.5,cell-1,cell-1); ctx.stroke(); }
+    else if(p[key]==="terra"){ for(let i=0;i<4;i++){ const dx=((k*37+r*17+i*29)%80+10)/100, dy=((k*13+r*41+i*53)%80+10)/100; ctx.fillRect(x+cell*dx,y+cell*dy,Math.max(1,cell*0.07),Math.max(1,cell*0.07)); } }
+    else { for(let i=1;i<3;i++){ const yy=y+cell*i/3; ctx.moveTo(x+cell*0.15,yy); ctx.quadraticCurveTo(x+cell*0.32,yy-cell*0.12,x+cell*0.5,yy); ctx.quadraticCurveTo(x+cell*0.68,yy+cell*0.12,x+cell*0.85,yy); } ctx.stroke(); }
+  }
+  ctx.restore();
+}
+function mrDisegnaNomi(ctx,map,cell){
+  const nomi=(map.lighting||{}).nomi; if(!Array.isArray(nomi)) return;
+  ctx.save(); const fs=Math.max(11,cell*0.34); ctx.font="bold "+fs+"px serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.lineJoin="round";
+  ctx.lineWidth=Math.max(3,fs*0.28); ctx.strokeStyle="rgba(12,9,5,.85)"; ctx.fillStyle="#f3e8d6";
+  nomi.forEach(n=>{ if(!n||!n.testo||n.col>=map.cols||n.row>=map.rows) return; const x=(n.col+.5)*cell, y=(n.row+.5)*cell; ctx.strokeText(n.testo,x,y); ctx.fillText(n.testo,x,y); });
+  ctx.restore();
+}
 function mrPortaTocca(v){ return v===2?3:2; }
 function mrAvvisaPorte(prima,dopo){
   if(!Array.isArray(prima)||!Array.isArray(dopo)) return;
@@ -17551,12 +17603,12 @@ function mrMuriMetti(map,nuovo){
 function mrMuriAnnulla(){
   const L=VTT_LIVE;
   if(!L||!L.map||VTT_WALL_UNDO.mapId!==L.map.id||!VTT_WALL_UNDO.stack.length){ toast("Niente da annullare."); return; }
-  MR_CATENA=null; VTT_WALL_UNDO.redo.push(mrLayoutVuoto(L.map)); L.map.layout=VTT_WALL_UNDO.stack.pop(); mrSalvaMuri(L.map); if(L.cv&&L.cv.mrRedraw) L.cv.mrRedraw();
+  MR_CATENA=null; mrPasso(L.map,VTT_WALL_UNDO.stack,VTT_WALL_UNDO.redo); if(L.cv&&L.cv.mrRedraw) L.cv.mrRedraw();
 }
 function mrMuriRipeti(){
   const L=VTT_LIVE;
   if(!L||!L.map||VTT_WALL_UNDO.mapId!==L.map.id||!VTT_WALL_UNDO.redo.length){ toast("Niente da ripetere."); return; }
-  MR_CATENA=null; VTT_WALL_UNDO.stack.push(mrLayoutVuoto(L.map)); L.map.layout=VTT_WALL_UNDO.redo.pop(); mrSalvaMuri(L.map); if(L.cv&&L.cv.mrRedraw) L.cv.mrRedraw();
+  MR_CATENA=null; mrPasso(L.map,VTT_WALL_UNDO.redo,VTT_WALL_UNDO.stack); if(L.cv&&L.cv.mrRedraw) L.cv.mrRedraw();
 }
 function mrDisegnaMuri(ctx,map,cell,conImmagine,isDm){
   if(!map.layout) return;
@@ -18034,7 +18086,9 @@ function mapCanvasWidget(c,map,tokens,opts){
         ctx.fillRect(cIdx*cell,r*cell,cell,cell);
       }
     } else { ctx.fillStyle="#2a2416"; ctx.fillRect(0,0,w,h); }
+    mrDisegnaPavimenti(ctx,map,cell);
     mrDisegnaMuri(ctx,map,cell,!!(img&&imgReady),isDm&&!opts.simulatePlayerView);
+    mrDisegnaNomi(ctx,map,cell);
     if(map.grid_visible!==false){
       ctx.strokeStyle="rgba(224,200,140,.18)"; ctx.lineWidth=1;
       for(let x=0;x<=map.cols;x++){ ctx.beginPath(); ctx.moveTo(x*cell,0); ctx.lineTo(x*cell,h); ctx.stroke(); }
@@ -18277,7 +18331,7 @@ function mapCanvasWidget(c,map,tokens,opts){
     }
     if(wallDrag){
       const a=wallDrag.a,b=wallDrag.b;
-      if(wallDrag.mode==="room"){
+      if(wallDrag.mode==="room"||wallDrag.mode==="floor"){
         const x0=Math.min(a.col,b.col), y0=Math.min(a.row,b.row), nx=Math.abs(a.col-b.col)+1, ny=Math.abs(a.row-b.row)+1;
         const m=v=>String(v*1.5).replace(".",",");
         ctx.save(); ctx.strokeStyle="#f3d16a"; ctx.lineWidth=Math.max(3,3*k); ctx.fillStyle="rgba(243,209,106,.14)"; ctx.fillRect(x0*cell,y0*cell,nx*cell,ny*cell); ctx.strokeRect(x0*cell,y0*cell,nx*cell,ny*cell);
@@ -18508,6 +18562,7 @@ function mapCanvasWidget(c,map,tokens,opts){
       if(drawPaintable()){ beginDraw(e); return; }
       if(wallPaintable()){
         const c0=cellOf(localPoint(e));
+        if(VTT_WALL_MODE==="name"){ mrNomeStanza(map,c0,draw); return; }
         if(VTT_WALL_MODE==="door"){ const g=mrLayoutVuoto(map); g[c0.row][c0.col]=mrPortaTocca(g[c0.row][c0.col]); mrMuriMetti(map,g); draw(); return; }
         wallDrag={mode:VTT_WALL_MODE,a:c0,b:c0}; try{cv.setPointerCapture(e.pointerId);}catch(_){} draw(); return;
       }
@@ -18569,7 +18624,7 @@ function mapCanvasWidget(c,map,tokens,opts){
         return;
       }
       if(currentStroke){ finishDraw(); return; }
-      if(wallDrag){ const d=wallDrag; wallDrag=null; if(d.mode==="wall"){ const tocco=d.a.col===d.b.col&&d.a.row===d.b.row, c=MR_CATENA&&MR_CATENA.mapId===map.id?MR_CATENA.p:null;
+      if(wallDrag){ const d=wallDrag; wallDrag=null; if(d.mode==="floor"){ mrPavimenta(map,d.a,d.b); draw(); return; } if(d.mode==="wall"){ const tocco=d.a.col===d.b.col&&d.a.row===d.b.row, c=MR_CATENA&&MR_CATENA.mapId===map.id?MR_CATENA.p:null;
         if(tocco&&c&&c.col===d.a.col&&c.row===d.a.row){ MR_CATENA=null; draw(); return; }
         MR_CATENA=tocco?{mapId:map.id,p:d.a,h:null}:null; mrMuriMetti(map,mrMuriApplica(mrLayoutVuoto(map),"wall",tocco&&c?c:d.a,d.b)); draw(); return; }
         if(!(d.mode==="room"&&(d.a.col===d.b.col||d.a.row===d.b.row))) mrMuriMetti(map,mrMuriApplica(mrLayoutVuoto(map),d.mode,d.a,d.b)); else toast("Trascina da un angolo all'altro per creare la stanza."); draw(); return; }
@@ -18703,7 +18758,8 @@ function vttFillOptBar(bar){
     [1,2,3,5].forEach(n=>bar.append(mkb(n+"x"+n,VTT_FOG_SIZE===n,()=>{ VTT_FOG_SIZE=n; vttPrefSave(); vttSyncToolUi(); },{"aria-label":"Pennello "+n+" per "+n+" celle"})));
     bar.append(mkb("↺ Annulla",false,()=>vttFogUndo(),{title:"Annulla l'ultimo gesto (Ctrl+Z)"}));
   } else if(t==="walls"&&dm){
-    [["room","Stanza"],["wall","Muro"],["door","Porta"],["erase","Cancella"]].forEach(([m,l])=>bar.append(mkb(l,VTT_WALL_MODE===m,()=>{ VTT_WALL_MODE=m; vttSyncToolUi(); })));
+    [["room","Stanza"],["wall","Muro"],["door","Porta"],["floor","Pavimento"],["name","Nome"],["erase","Cancella"]].forEach(([m,l])=>bar.append(mkb(l,VTT_WALL_MODE===m,()=>{ VTT_WALL_MODE=m; vttSyncToolUi(); })));
+    if(VTT_WALL_MODE==="floor") Object.keys(MR_PAV).concat("togli").forEach(m=>bar.append(mkb(m==="togli"?"Togli":MR_PAV[m].n,VTT_FLOOR===m,()=>{ VTT_FLOOR=m; vttSyncToolUi(); })));
     bar.append(mkb("↺ Annulla",false,()=>mrMuriAnnulla(),{title:"Annulla l'ultima modifica (Ctrl+Z)"}));
     bar.append(mkb("↻ Ripeti",false,()=>mrMuriRipeti(),{title:"Ripeti (Ctrl+Maiusc+Z)"}));
   } else if(t==="calib"&&dm){
@@ -39183,7 +39239,7 @@ function vttBadgeText(){
   if(VTT_TOOL==="hand") return "Strumento: Mano (trascina la mappa)";
   if(VTT_TOOL==="ping") return "Strumento: Segnala (tocca un punto)";
   if(VTT_TOOL==="calib") return "Calibra: tocca due angoli opposti di una cella";
-  if(VTT_TOOL==="walls") return "Strumento: "+({room:"Stanza (trascina da un angolo all'altro)",wall:"Muro (trascina, o tocca punto per punto; ritocca l'ultimo per finire)",door:"Porta (tocca: chiusa o aperta)",erase:"Cancella muri"}[VTT_WALL_MODE]);
+  if(VTT_TOOL==="walls") return "Strumento: "+({room:"Stanza (trascina da un angolo all'altro)",wall:"Muro (trascina, o tocca punto per punto; ritocca l'ultimo per finire)",door:"Porta (tocca: chiusa o aperta)",erase:"Cancella muri",floor:"Pavimento (scegli il materiale e trascina)",name:"Nome della stanza (tocca e scrivi)"}[VTT_WALL_MODE]);
   if(VTT_TOOL==="ruler") return "Strumento: "+(VTT_RULER_SHAPE==="line"?"Righello":VTT_SHAPE_NAMES[VTT_RULER_SHAPE])+" ("+(VTT_RULER_MODE==="5105"?"5-10-5":VTT_RULER_MODE==="euclid"?"euclidea":"1-1-1")+")";
   if(VTT_TOOL==="fog") return "Strumento: Nebbia ("+(VTT_FOG_MODE==="hide"?"Nascondi":"Rivela")+", "+VTT_FOG_SIZE+"x"+VTT_FOG_SIZE+")";
   if(VTT_TOOL==="draw") return "Strumento: "+({free:"Disegno",line:"Linea",rect:"Rettangolo",circle:"Cerchio",text:"Testo",erase:"Gomma"}[VTT_DRAW_KIND]||"Disegno")+" ("+VTT_DRAW_WIDTH+" px)";
@@ -41460,7 +41516,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.249.0";
+var ROLLONE_CONTENT_VERSION = "1.250.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
