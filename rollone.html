@@ -7627,7 +7627,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.242.4"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.242.5"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -13892,7 +13892,7 @@ function mpNotifyRemoteAccountUpdate(row){
   const b=el("div",{id:"remoteSyncBar",style:"position:fixed;left:0;right:0;bottom:0;z-index:9000;background:var(--gold);color:#2a1e08;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:13px;box-shadow:0 -2px 10px rgba(0,0,0,.25)"},
     el("span",{},"📥 I tuoi dati sono stati aggiornati da un altro dispositivo."),
     el("button",{class:"btn sm",onclick:()=>{ if(mpUseCloudVersion(row)) b.remove(); }},"Ricarica ora"),
-    el("button",{class:"btn ghost sm",onclick:()=>{ b.remove(); accountSyncConflictModal(row); }},"Scegli"));
+    el("button",{class:"btn ghost sm",onclick:()=>{ b.remove(); accountSyncConflictModal(row,true); }},"Scegli"));
   document.body.append(b);
 }
 /* Orchestrazione completa da chiamare subito dopo un accesso riuscito (nuovo login o ripristino
@@ -14006,8 +14006,9 @@ function mpDownloadCloudCopy(row){
   const data=Object.assign({_app:"Mythrender",_v:2,schemaV:3,appV:MR_APP_VERSION,exported:new Date().toISOString()},row.data||{});
   saveBytesChoosingLocation(new TextEncoder().encode(JSON.stringify(data,null,2)),"mythrender-copia-cloud.json","application/json","Copia dei dati nel cloud");
 }
-function accountSyncConflictModal(cloudRow){
+function accountSyncConflictModal(cloudRow,richiesta){
   ACCOUNT_CONFLICT=cloudRow; clearTimeout(ACCOUNT_SYNC_PUSH_TIMER);
+  try{ const chiave=String(MP_USER_ID)+"|"+String(cloudRow&&cloudRow.updated_at); if(!richiesta&&sessionStorage.getItem("mrConflittoVisto")===chiave){ toast("Sincronizzazione ferma: scegli da Impostazioni, «Sincronizza ora»."); return; } sessionStorage.setItem("mrConflittoVisto",chiave); }catch(_){}
   const body=el("div",{});
   body.append(el("p",{style:"font-size:13px;line-height:1.6"},
     "I dati di questo dispositivo sono diversi da quelli salvati nel cloud. Scegli quali tenere. Finché non scegli, la sincronizzazione resta ferma e non viene sovrascritto nulla."));
@@ -16689,7 +16690,9 @@ function mpCombatPanel(c){
       // DM: form per avviare un combattimento, con aggiunta rapida dalle pedine sulla mappa attiva.
       const draft=(cur&&cur.combatants&&cur.combatants.length)?cur.combatants.slice():[];
       const list=el("div",{});
+      let avvia=null;
       const renderDraft=()=>{
+        if(avvia) avvia.disabled=!draft.length;
         list.innerHTML="";
         if(!draft.length) list.append(el("div",{class:"muted",style:"font-size:12px"},"Nessun combattente ancora. Aggiungine uno sotto."));
         draft.forEach((cb,i)=>{
@@ -16718,7 +16721,9 @@ function mpCombatPanel(c){
         const quick=el("div",{style:"display:flex;gap:5px;flex-wrap:wrap;margin-top:4px"});
         tokens.forEach(t=>{
           quick.append(el("button",{class:"vtt-btn sm",onclick:()=>{
-            draft.push({id:uid(),name:t.label,token_id:t.id,initiative:10,is_pc:!!t.controlled_by,hidden:!!t.hidden,conditions:t.conditions||[]});
+            if(draft.some(x=>x.token_id===t.id)){ toast((t.label||"Pedina")+" è già in elenco."); return; }
+            let bonus=0; try{ const r=mpRosterCached(c).find(x=>x.playerId===t.controlled_by); if(r&&r.character) bonus=derived(r.character).initiative||0; }catch(_){}
+            draft.push({id:uid(),name:t.label,token_id:t.id,initiative:rollDie(20)+bonus,is_pc:!!t.controlled_by,hidden:!!t.hidden,conditions:t.conditions||[]});
             renderDraft();
           }},"+ "+t.label));
         });
@@ -16728,7 +16733,7 @@ function mpCombatPanel(c){
         el("button",{class:"btn ghost sm",onclick:()=>mpAddFromBestiaryModal(draft,renderDraft)},
           "📖 Aggiungi dal Bestiario")));
       body.append(el("div",{style:"margin-top:10px"},
-        el("button",{class:"vtt-btn primary",disabled:draft.length?null:"disabled",onclick:()=>mpStartCombat(c,draft)},"▶ Avvia combattimento")));
+        (avvia=el("button",{class:"vtt-btn primary",disabled:draft.length?null:"disabled",onclick:()=>mpStartCombat(c,draft)},"▶ Avvia combattimento"))));
       return;
     }
     // Combattimento attivo.
@@ -18088,7 +18093,7 @@ function mapCanvasWidget(c,map,tokens,opts){
     const oc=t.col, orow=t.row; t.col=col; t.row=row; draw();
     Promise.resolve(mpMoveToken(t.id,col,row)).then(ok=>{
       if(ok===false){ t.col=oc; t.row=orow; draw(); say((t.label||"Pedina")+": spostamento non salvato"); }
-      else say((t.label||"Pedina")+" spostato in "+vttCellName(col,row));
+      else { if(cv.mrDopoSposta) cv.mrDopoSposta(t); say((t.label||"Pedina")+" spostato in "+vttCellName(col,row)); }
     });
   }
   // la mappa (readOnly o no) risponde alla rotellina; il resto dei gesti solo se non e' in sola lettura
@@ -18168,7 +18173,7 @@ function mapCanvasWidget(c,map,tokens,opts){
         const oc=dragState.oc, orow=dragState.or;
         t.col=dragState.col; t.row=dragState.row;
         // se la scrittura fallisce la pedina torna alla cella di partenza (e mpMoveToken avvisa con un toast)
-        Promise.resolve(mpMoveToken(t.id,t.col,t.row)).then(ok=>{ if(ok===false){ t.col=oc; t.row=orow; draw(); } else { fillSr(); say((t.label||"Pedina")+" spostato in "+vttCellName(t.col,t.row)); } });
+        Promise.resolve(mpMoveToken(t.id,t.col,t.row)).then(ok=>{ if(ok===false){ t.col=oc; t.row=orow; draw(); } else { if(cv.mrDopoSposta) cv.mrDopoSposta(t); say((t.label||"Pedina")+" spostato in "+vttCellName(t.col,t.row)); } });
       }
       dragState.id=null; draw();
     };
@@ -18385,6 +18390,7 @@ function mapPanel(c,opts){
     const srList=el("ul",{class:"vtt-sr","aria-label":"Pedine sulla mappa"});
     const fillSr=()=>{ srList.innerHTML=""; mapCv.mrVisibleTokens().forEach(t=>srList.append(el("li",{},(t.label||"Pedina")+" in "+vttCellName(t.col,t.row)+((t.conditions||[]).length?", "+t.conditions.join(", "):"")))); };
     fillSr();
+    mapCv.mrDopoSposta=(t)=>{ fillSr(); if(!sheet.hidden&&sheet.dataset.tok===String(t.id)) renderSheet(t,{}); };
     const zb=(label,title,fn,extra)=>el("button",Object.assign({type:"button",class:"vtt-zbtn",title,"aria-label":title,onclick:fn},extra||{}),label);
     const centerMine=()=>{
       const mine=tokens.find(t=>t.controlled_by&&t.controlled_by===MP_USER_ID)||(()=>{ const cur=MP_COMBAT_CACHE[c.cloudId]; if(!cur||!cur.active) return null; const cb=combatSort(cur.combatants||[])[cur.turn_index||0]; return cb&&(tokens.find(t=>t.id===cb.token_id)||tokens.find(t=>t.label===cb.name)); })();
@@ -18400,7 +18406,7 @@ function mapPanel(c,opts){
     const sheet=el("div",{class:"vtt-sheet",hidden:true,role:"dialog","aria-label":"Scheda della pedina"});
     const combatantOf=(t)=>{ const cur=MP_COMBAT_CACHE[c.cloudId]; return cur&&Array.isArray(cur.combatants)?cur.combatants.find(x=>(x.token_id&&x.token_id===t.id)||(!x.token_id&&x.name===t.label)):null; };
     const renderSheet=(t,info)=>{
-      sheet.innerHTML=""; sheet.hidden=false;
+      sheet.innerHTML=""; sheet.hidden=false; sheet.dataset.tok=String(t.id);
       const cb=combatantOf(t), cur=MP_COMBAT_CACHE[c.cloudId];
       sheet.append(el("div",{class:"vtt-sheet-head"},el("b",{},t.label||"Pedina"),el("button",{type:"button",class:"vtt-zbtn","aria-label":"Chiudi la scheda",onclick:()=>{ sheet.hidden=true; mapCv.mrSelect(null); }},"✕")));
       let hpTxt=null,hpPct=null;
@@ -19969,7 +19975,7 @@ function viewSettings(){
       }else{
         const last=STATE.mp.lastAccountSyncAt?new Date(STATE.mp.lastAccountSyncAt).toLocaleString():"mai su questo dispositivo";
         syncCard.append(el("p",{class:"muted",style:"font-size:12px"},"Dispositivo: "+mpDeviceLabel()+" · Ultima sincronizzazione: "+last+". Personaggi, campagne (anche non condivise), contenuti creati e impostazioni viaggiano con il tuo account; la chiave IA resta configurata separatamente su ogni dispositivo per sicurezza."));
-        syncCard.append(el("button",{class:"btn ghost sm",onclick:async()=>{ if(ACCOUNT_CONFLICT){ accountSyncConflictModal(ACCOUNT_CONFLICT); return; } if(!ACCOUNT_SYNC_DONE){ await mpSyncAccountOnLogin(); if(ACCOUNT_CONFLICT) return; } const ok=await mpPushAccountState(true); toast(ok?"Dati sincronizzati sul cloud.":"Sincronizzazione non riuscita (sei offline?)."); drawMpSettings(); }},"🔄 Sincronizza ora"));
+        syncCard.append(el("button",{class:"btn ghost sm",onclick:async()=>{ if(ACCOUNT_CONFLICT){ accountSyncConflictModal(ACCOUNT_CONFLICT,true); return; } if(!ACCOUNT_SYNC_DONE){ await mpSyncAccountOnLogin(); if(ACCOUNT_CONFLICT) return; } const ok=await mpPushAccountState(true); toast(ok?"Dati sincronizzati sul cloud.":"Sincronizzazione non riuscita (sei offline?)."); drawMpSettings(); }},"🔄 Sincronizza ora"));
       }
       mpBody.append(syncCard);
     }else{
@@ -25480,11 +25486,11 @@ function mrT3dNome(THREE,obj,t,cell,tScale,toDispose){
   const nome=String(t.label||t.name||"").trim().slice(0,22); if(!nome) return;
   const cv=document.createElement("canvas"), g=cv.getContext("2d"), f="600 34px Georgia,serif"; g.font=f;
   cv.width=Math.ceil(g.measureText(nome).width)+36; cv.height=52; g.font=f; g.textAlign="center"; g.textBaseline="middle";
-  g.fillStyle="rgba(14,10,6,.82)"; g.fillRect(0,0,cv.width,cv.height); g.strokeStyle="#c9a45c"; g.lineWidth=3; g.strokeRect(1.5,1.5,cv.width-3,cv.height-3);
+  g.fillStyle="rgba(14,10,6,.82)"; g.fillRect(0,0,cv.width,cv.height); g.strokeStyle="#e6c47a"; g.lineWidth=5; g.strokeRect(2.5,2.5,cv.width-5,cv.height-5);
   g.fillStyle="#f6ead0"; g.fillText(nome,cv.width/2,28);
   const tx=new THREE.CanvasTexture(cv); if(THREE.SRGBColorSpace) tx.colorSpace=THREE.SRGBColorSpace;
   const m=new THREE.SpriteMaterial({map:tx,transparent:true,depthTest:false,depthWrite:false}); const sp=new THREE.Sprite(m); sp.renderOrder=20;
-  const s=obj.scale.x||1, h=cell*0.24; sp.scale.set(h*cv.width/cv.height/s,h/s,1); sp.position.y=(cell*1.72*tScale-obj.position.y)/s;
+  const s=obj.scale.x||1, h=cell*0.36; sp.scale.set(h*cv.width/cv.height/s,h/s,1); sp.position.y=(cell*1.72*tScale-obj.position.y)/s;
   obj.add(sp); toDispose.push({material:m},{material:tx});
 }
 async function openTable3DView(c,map,tokens,opts){
@@ -40998,7 +41004,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.242.4";
+var ROLLONE_CONTENT_VERSION = "1.242.5";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
