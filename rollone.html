@@ -7627,7 +7627,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.242.8"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.242.9"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -14719,11 +14719,11 @@ function mpSubscribeDice(c){
   const sb=mpClient(); if(!sb) return;
   if(MP_DICE_CHANNEL_CAMPAIGN_ID===c.cloudId) return;
   mpUnsubscribeDice();
-  if(!MP_DICE_LOG[c.cloudId]) MP_DICE_LOG[c.cloudId]=[];
+  mrDadiRiprendi(c.cloudId);
   MP_DICE_CHANNEL=sb.channel("campaign-dice:"+c.cloudId,{config:{broadcast:{self:false}}})
     .on("broadcast",{event:"roll"},({payload})=>{
       const log=MP_DICE_LOG[c.cloudId]=(MP_DICE_LOG[c.cloudId]||[]);
-      log.push(payload); if(log.length>40) log.shift();
+      log.push(payload); if(log.length>40) log.shift(); mrDadiSalva(c.cloudId);
       if(STATE.view==="tavolo"||(STATE.mode==="dm"&&(DM_TAB==="Campagna AI"||DM_TAB==="Dadi"))) render();
     })
     .subscribe();
@@ -14732,11 +14732,15 @@ function mpSubscribeDice(c){
 function mpUnsubscribeDice(){
   if(MP_DICE_CHANNEL){ try{ MP_DICE_CHANNEL.unsubscribe(); }catch(e){} MP_DICE_CHANNEL=null; MP_DICE_CHANNEL_CAMPAIGN_ID=null; }
 }
+function mrDadiSalva(id){ try{ sessionStorage.setItem("mrDadi:"+(MP_USER_ID||"")+":"+id,JSON.stringify((MP_DICE_LOG[id]||[]).slice(-40))); }catch(_){} }
+function mrDadiRiprendi(id){ if(MP_DICE_LOG[id]&&MP_DICE_LOG[id].length) return; try{ const l=JSON.parse(sessionStorage.getItem("mrDadi:"+(MP_USER_ID||"")+":"+id)||"[]"); MP_DICE_LOG[id]=Array.isArray(l)?l:[]; }catch(_){ MP_DICE_LOG[id]=[]; } }
 function mpBroadcastRoll(c,info){
-  if(!c||!c.cloudId||MP_DICE_CHANNEL_CAMPAIGN_ID!==c.cloudId||!MP_DICE_CHANNEL) return;
+  if(!c||!c.cloudId) return;
+  if(MP_DICE_CHANNEL_CAMPAIGN_ID!==c.cloudId) mpSubscribeDice(c);
+  if(MP_DICE_CHANNEL_CAMPAIGN_ID!==c.cloudId||!MP_DICE_CHANNEL) return;
   const payload=Object.assign({who:STATE.mp.playerName||"?",ts:Date.now()},info);
   const log=MP_DICE_LOG[c.cloudId]=(MP_DICE_LOG[c.cloudId]||[]);
-  log.push(payload); if(log.length>40) log.shift(); // così lo vede anche chi tira, nel proprio log
+  log.push(payload); if(log.length>40) log.shift(); mrDadiSalva(c.cloudId); // così lo vede anche chi tira, nel proprio log
   try{ document.querySelectorAll("[data-dicelog]").forEach(n=>n.replaceWith(mpDiceLogPanel(c))); }catch(_){}
   try{ MP_DICE_CHANNEL.send({type:"broadcast",event:"roll",payload}); }catch(e){}
 }
@@ -41039,7 +41043,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.242.8";
+var ROLLONE_CONTENT_VERSION = "1.242.9";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
