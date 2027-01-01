@@ -7629,7 +7629,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.250.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.251.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -18342,6 +18342,7 @@ function mapCanvasWidget(c,map,tokens,opts){
         for(let r=0;r<map.rows;r++) for(let q=0;q<map.cols;q++) if(g[r][q]!==9) ctx.fillRect(q*cell,r*cell,cell,cell);
       }
     }
+    if(VTT_TOOL==="target") mrBersDisegna(ctx,map,tokens,cell,pill,k);
     if(calibPts.length){
       ctx.save(); ctx.strokeStyle="#6ad08a"; ctx.lineWidth=Math.max(2,2*k);
       calibPts.forEach(p=>{ ctx.beginPath(); ctx.moveTo(p.x-12*k,p.y); ctx.lineTo(p.x+12*k,p.y); ctx.moveTo(p.x,p.y-12*k); ctx.lineTo(p.x,p.y+12*k); ctx.stroke(); });
@@ -18573,6 +18574,7 @@ function mapCanvasWidget(c,map,tokens,opts){
       }
       if(VTT_PROPMODE&&isDm){ const cc=cellOf(localPoint(e)); mrVttPropAct(map,cc.col,cc.row,draw); return; }
       if(VTT_TOOL==="ping"){ doPing(cellOf(localPoint(e)),true); return; }
+      if(VTT_TOOL==="target"){ mrBersTocca(map,tokens,hitToken(localPoint(e),e.pointerType),canControl); vttSyncToolUi(); draw(); return; }
       if(VTT_TOOL==="calib"){ calibClick(localPoint(e)); return; }
       const pt=localPoint(e); const t=hitToken(pt,e.pointerType);
       if(!t&&!isDm&&VTT_TOOL==="select"&&map.layout){ const pc=cellOf(pt), pv=map.layout[pc.row]&&map.layout[pc.row][pc.col]; if(pv===2||pv===3){ mrApriPorta(map,pc.col,pc.row,draw,pv); return; } }
@@ -18757,6 +18759,8 @@ function vttFillOptBar(bar){
     bar.append(mkb("Rivela",VTT_FOG_MODE!=="hide",()=>{ VTT_FOG_MODE="reveal"; vttSyncToolUi(); }),mkb("Nascondi",VTT_FOG_MODE==="hide",()=>{ VTT_FOG_MODE="hide"; vttSyncToolUi(); }));
     [1,2,3,5].forEach(n=>bar.append(mkb(n+"x"+n,VTT_FOG_SIZE===n,()=>{ VTT_FOG_SIZE=n; vttPrefSave(); vttSyncToolUi(); },{"aria-label":"Pennello "+n+" per "+n+" celle"})));
     bar.append(mkb("↺ Annulla",false,()=>vttFogUndo(),{title:"Annulla l'ultimo gesto (Ctrl+Z)"}));
+  } else if(t==="target"){
+    mrBersBarra(bar,mkb);
   } else if(t==="walls"&&dm){
     [["room","Stanza"],["wall","Muro"],["door","Porta"],["floor","Pavimento"],["name","Nome"],["erase","Cancella"]].forEach(([m,l])=>bar.append(mkb(l,VTT_WALL_MODE===m,()=>{ VTT_WALL_MODE=m; vttSyncToolUi(); })));
     if(VTT_WALL_MODE==="floor") Object.keys(MR_PAV).concat("togli").forEach(m=>bar.append(mkb(m==="togli"?"Togli":MR_PAV[m].n,VTT_FLOOR===m,()=>{ VTT_FLOOR=m; vttSyncToolUi(); })));
@@ -39207,6 +39211,7 @@ function vttRecv(p){
   }catch(_){}
 }
 const VTT_TOOL_ICONS={
+  target:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg>',
   walls:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 10h18M3 14.5h18M9 5v5M15 10v4.5M9 14.5V19"/></svg>',
   select:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l6 16 2.2-6.8L20 10 5 3z"/></svg>',
   ruler:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l5-5 12-12M8 11l2 2M11 8l2 2M14 5l2 2"/><path d="M3 16l5 5L21 8l-5-5-13 13z"/></svg>',
@@ -39221,11 +39226,64 @@ const VTT_TOOL_ICONS={
    non potrebbe usare), stato attivo con aria-pressed, etichetta sotto l'icona su tablet/telefono,
    scorciatoie da tastiera (V, R, F, D) e cambio strumento SENZA render() globale: si aggiornano solo
    classi e testi, il canvas legge VTT_TOOL a ogni gesto. */
+/* ---- 1.251.0: Bersaglio: distanza, portata, copertura, vantaggio. Solo consultazione, sul proprio schermo: niente danni. ---- */
+let MR_BERS={map:null,a:null,b:null,portata:1.5,cop:0,tiro:0};
+const MR_COP=[["Nessuna",""],["Mezza","+2 alla CA"],["Tre quarti","+5 alla CA"],["Totale","non si può bersagliare"]];
+function mrBersTocca(map,tokens,t,puo){
+  if(MR_BERS.map!==map.id) Object.assign(MR_BERS,{map:map.id,a:null,b:null,cop:0,tiro:0});
+  if(!t) return;
+  const B=MR_BERS; if(B.a&&!tokens.some(x=>x.id===B.a)) B.a=B.b=null;
+  if(!B.a){
+    let mio=null; const L=VTT_LIVE, cur=L&&L.c&&MP_COMBAT_CACHE[L.c.cloudId];
+    if(cur&&cur.active&&cur.combatants&&cur.combatants.length){ const cb=combatSort(cur.combatants)[cur.turn_index||0], x=cb&&(tokens.find(k=>k.id===cb.token_id)||tokens.find(k=>k.label===cb.name)); if(x&&puo(x)) mio=x; }
+    if(!mio) mio=tokens.find(x=>x.controlled_by&&x.controlled_by===MP_USER_ID);
+    if(mio&&mio.id!==t.id){ B.a=mio.id; B.b=t.id; } else B.a=t.id;
+  } else if(t.id===B.a){ B.a=B.b=null; }
+  else B.b=t.id;
+  B.cop=0; B.tiro=0;
+}
+function mrBersDati(map,tokens){
+  const B=MR_BERS; if(!map||B.map!==map.id) return null;
+  const a=tokens.find(x=>x.id===B.a), b=tokens.find(x=>x.id===B.b); if(!a) return null; if(!b) return {a};
+  const dx=Math.max(b.col-(a.col+mrN(a)-1),a.col-(b.col+mrN(b)-1),0), dy=Math.max(b.row-(a.row+mrN(a)-1),a.row-(b.row+mrN(b)-1),0);
+  const celle=vttDistCells({col:0,row:0},{col:dx,row:dy},VTT_RULER_MODE), metri=Math.round(celle*15)/10;
+  return {a,b,metri,dentro:metri<=B.portata+1e-9,muro:!!map.layout&&!lightingHasLineOfSight(map,a.row,a.col,b.row,b.col)};
+}
+function mrBersBarra(bar,mkb){
+  const L=VTT_LIVE, map=L&&L.map, tokens=(L&&((MP_MAP_CACHE[(L.c||{}).cloudId]||{}).tokens||L.tokens))||[];
+  const d=mrBersDati(map,tokens), B=MR_BERS, testo=x=>el("span",{class:"vtt-opt-hint",role:"status",style:"flex:1 0 100%"},x);
+  if(!d){ bar.append(testo("Tocca la pedina che vuoi bersagliare.")); return; }
+  if(!d.b){ bar.append(testo("Attacca "+(d.a.label||"la pedina")+": ora tocca il bersaglio.")); return; }
+  const m=v=>String(v).replace(".",",")+" m";
+  const parti=[(d.a.label||"Pedina")+" → "+(d.b.label||"bersaglio"), m(d.metri), B.cop===3?"NON SI PUÒ BERSAGLIARE (copertura totale)":(d.dentro?"in portata":"FUORI PORTATA")];
+  if(B.cop&&B.cop!==3) parti.push("copertura "+MR_COP[B.cop][0].toLowerCase()+": "+MR_COP[B.cop][1]);
+  if(B.tiro) parti.push(B.tiro>0?"tiro con vantaggio":"tiro con svantaggio");
+  if(d.muro) parti.push("⚠ c'è un muro o una porta chiusa in mezzo");
+  if((d.b.conditions||[]).includes("Prono")) parti.push("bersaglio prono: vantaggio entro 1,5 m, svantaggio oltre");
+  bar.append(testo(parti.join(" · ")));
+  const gruppo=(nome,voci,attuale,fn)=>{ const s=el("select",{class:"vtt-opt","aria-label":nome,onchange:()=>{ fn(s.value); vttSyncToolUi(); }},...voci.map(([v,t])=>el("option",{value:v},t))); s.value=String(attuale); bar.append(s); };
+  gruppo("Portata",[["1.5","Portata 1,5 m"],["3","Portata 3 m"],["9","Portata 9 m"],["18","Portata 18 m"],["36","Portata 36 m"]],B.portata,v=>{ B.portata=parseFloat(v); });
+  gruppo("Copertura",MR_COP.map((x,i)=>[String(i),"Copertura: "+x[0].toLowerCase()]),B.cop,v=>{ B.cop=+v; });
+  gruppo("Tiro",[["0","Tiro normale"],["1","Vantaggio"],["-1","Svantaggio"]],B.tiro,v=>{ B.tiro=+v; });
+  bar.append(mkb("Azzera",false,()=>{ B.a=B.b=null; vttSyncToolUi(); }));
+}
+function mrBersDisegna(ctx,map,tokens,cell,pill,k){
+  const d=mrBersDati(map,tokens); if(!d) return;
+  const centro=t=>[(t.col+mrN(t)/2)*cell,(t.row+mrN(t)/2)*cell];
+  ctx.save(); ctx.lineWidth=Math.max(3,3*k);
+  const anello=(t,col)=>{ const [x,y]=centro(t); ctx.strokeStyle=col; ctx.beginPath(); ctx.arc(x,y,cell*mrN(t)*0.52,0,Math.PI*2); ctx.stroke(); };
+  anello(d.a,"#6ad0ff");
+  if(d.b){ const col=d.dentro&&MR_BERS.cop!==3?"#f3d16a":"#e07060", p=centro(d.a), q=centro(d.b); anello(d.b,col);
+    ctx.strokeStyle=col; ctx.setLineDash([cell*0.18,cell*0.12]); ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]); ctx.stroke(); ctx.setLineDash([]);
+    pill(String(d.metri).replace(".",",")+" m",(p[0]+q[0])/2,(p[1]+q[1])/2,Math.max(11*k,cell*0.24),col); }
+  ctx.restore();
+}
 const VTT_TOOL_DEFS=[
   {id:"select",label:"Seleziona",long:"Seleziona/Muovi pedina",key:"V",dm:false},
   {id:"hand",label:"Mano",long:"Mano (trascina la mappa)",key:"H",dm:false},
   {id:"ruler",label:"Righello",long:"Righello e aree d'effetto",key:"R",dm:false},
   {id:"ping",label:"Segnala",long:"Segnala un punto a tutti",key:"P",dm:false},
+  {id:"target",label:"Bersaglio",long:"Bersaglio: distanza, portata e copertura",key:"T",dm:false},
   {id:"fog",label:"Nebbia",long:"Nebbia di guerra",key:"F",dm:true},
   {id:"draw",label:"Disegno",long:"Disegno, forme e testo",key:"D",dm:true},
   {id:"walls",label:"Muri",long:"Muri, stanze e porte",key:"M",dm:true},
@@ -39238,6 +39296,7 @@ function vttToolAllowed(id){ const d=VTT_TOOL_DEFS.find(x=>x.id===id); return !!
 function vttBadgeText(){
   if(VTT_TOOL==="hand") return "Strumento: Mano (trascina la mappa)";
   if(VTT_TOOL==="ping") return "Strumento: Segnala (tocca un punto)";
+  if(VTT_TOOL==="target") return "Strumento: Bersaglio (tocca una pedina)";
   if(VTT_TOOL==="calib") return "Calibra: tocca due angoli opposti di una cella";
   if(VTT_TOOL==="walls") return "Strumento: "+({room:"Stanza (trascina da un angolo all'altro)",wall:"Muro (trascina, o tocca punto per punto; ritocca l'ultimo per finire)",door:"Porta (tocca: chiusa o aperta)",erase:"Cancella muri",floor:"Pavimento (scegli il materiale e trascina)",name:"Nome della stanza (tocca e scrivi)"}[VTT_WALL_MODE]);
   if(VTT_TOOL==="ruler") return "Strumento: "+(VTT_RULER_SHAPE==="line"?"Righello":VTT_SHAPE_NAMES[VTT_RULER_SHAPE])+" ("+(VTT_RULER_MODE==="5105"?"5-10-5":VTT_RULER_MODE==="euclid"?"euclidea":"1-1-1")+")";
@@ -41516,7 +41575,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.250.0";
+var ROLLONE_CONTENT_VERSION = "1.251.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
@@ -42305,7 +42364,7 @@ var ROLLONE_CONTENT_VERSION = "1.250.0";
   /* finestre: role=dialog, aria-modal, Esc chiude, focus dentro */
   function dlg(){
     try{ var ms=document.querySelectorAll(".modal-back"); ms.forEach(function(m){ if(m.getAttribute("data-mra")) return; m.setAttribute("data-mra","1");
-      var box=m.firstElementChild; if(box){ box.setAttribute("role","dialog"); box.setAttribute("aria-modal","true"); var h=box.querySelector("h1,h2,h3"); if(h){ if(!h.id) h.id="mrd"+Math.random().toString(36).slice(2,7); box.setAttribute("aria-labelledby",h.id); } if(!box.hasAttribute("tabindex")) box.setAttribute("tabindex","-1"); try{ box.focus({preventScroll:true}); }catch(_){} } }); }catch(e){}
+      var box=m.firstElementChild; if(box){ box.setAttribute("role","dialog"); box.setAttribute("aria-modal","true"); var h=box.querySelector("h1,h2,h3"); if(h){ if(!h.id) h.id="mrd"+Math.random().toString(36).slice(2,7); box.setAttribute("aria-labelledby",h.id); } if(!box.hasAttribute("tabindex")) box.setAttribute("tabindex","-1"); try{ if(!box.contains(document.activeElement)) box.focus({preventScroll:true}); }catch(_){} } }); }catch(e){}
   }
   try{ new MutationObserver(sched).observe(document.body,{childList:true,subtree:true}); }catch(e){}
   document.addEventListener("keydown",function(e){
