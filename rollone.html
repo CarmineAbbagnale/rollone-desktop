@@ -3608,6 +3608,7 @@ button.rpg-comp-card:active{transform:scale(.98)}
 .vtt{--vtt-bg:#090A0D;--vtt-bg2:#07080B;--vtt-panel:#14161B;--vtt-panel2:#22252C;--vtt-line:rgba(182,154,98,.25);--vtt-line2:rgba(182,154,98,.4);--vtt-ink:#D8CFBD;--vtt-muted:#96918A;--vtt-accent:#B69A62;--vtt-accent-d:#80683D;--vtt-danger:#C45C54;--vtt-ok:#6D9876;--amber-d:#D9BC7E;--amber-l:#D9BC7E;--chipbg:#22252C;--optB:#22252C;--cardB:#14161B;--inputbg:#22252C;border-radius:14px;font-family:Manrope,system-ui,sans-serif;box-shadow:0 10px 35px rgba(0,0,0,.55)}
 .vtt .vtt-toolbar{flex-basis:56px;background:#14161B;gap:8px;padding:8px}
 .vtt .vtt-tool{width:44px;height:44px}.vtt .vtt-tool svg{width:22px;height:22px}
+@media(max-width:1040px){.vtt .vtt-tool{width:auto;min-width:54px;height:auto;min-height:52px;padding:4px 6px;flex:0 0 auto}}
 .vtt .vtt-tool:hover{background:#2D3038;color:#D9BC7E}
 .vtt .vtt-tool.on,.vtt .vtt-tool.active{background:rgba(182,154,98,.12);border-color:rgba(182,154,98,.7);color:#D9BC7E}
 .vtt .vtt-btn{min-height:36px;border-radius:8px;background:#22252C;border-color:var(--vtt-line)}
@@ -7626,7 +7627,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.242.2"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.242.3"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -14634,7 +14635,7 @@ async function mpFetchRoster(c){
     return members2.map(m=>{
       const ch=(chars||[]).find(x=>x.owner_id===m.player_id);
       return { playerId:m.player_id, displayName:(pMap[m.player_id]&&pMap[m.player_id].display_name)||"?",
-        canAct:m.can_act!==false, online:mpIsOnline(m.player_id), status:mpPresenceStatus(m.player_id), character:ch?ch.data:null };
+        canAct:m.can_act!==false, dm:!!(own&&own.owner_id===m.player_id), online:mpIsOnline(m.player_id), status:mpPresenceStatus(m.player_id), character:ch?ch.data:null };
     });
   }catch(e){ return []; }
 }
@@ -16944,12 +16945,20 @@ async function mpGenerateMapLayout(c,map){
     toast("Nuovo layout generato."); render();
   }catch(e){ toast("Errore generazione layout: "+(e.message||e)); }
 }
+async function mrCellaLibera(c,map,size){
+  const cx=Math.floor(map.cols/2), cy=Math.floor(map.rows/2), n=size>1?size:1, occ=new Set();
+  try{ (await mpFetchTokens(c,map.id)||[]).forEach(t=>{ const d=t.size>1?t.size:1; for(let i=0;i<d;i++) for(let j=0;j<d;j++) occ.add((Number(t.col)+i)+","+(Number(t.row)+j)); }); }catch(_){}
+  const libera=(x,y)=>{ if(x<0||y<0||x+n>map.cols||y+n>map.rows) return false; for(let i=0;i<n;i++) for(let j=0;j<n;j++){ if(occ.has((x+i)+","+(y+j))||(map.layout&&map.layout[y+j]&&map.layout[y+j][x+i])) return false; } return true; };
+  for(let r=0;r<Math.max(map.cols,map.rows);r++) for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++)
+    if(Math.max(Math.abs(dx),Math.abs(dy))===r&&libera(cx+dx,cy+dy)) return {col:cx+dx,row:cy+dy};
+  return {col:cx,row:cy};
+}
 async function mpAddToken(c,map,opts){
   const sb=mpClient(); if(!sb) return;
   try{
     const {data:nuova,error}=await sb.from("battle_tokens").insert({
       map_id:map.id, campaign_id:c.cloudId, label:opts.label||"?", color:opts.color||"#c0392b",
-      col:opts.col!=null?opts.col:Math.floor(map.cols/2), row:opts.row!=null?opts.row:Math.floor(map.rows/2),
+      ...(opts.col!=null&&opts.row!=null?{col:opts.col,row:opts.row}:await mrCellaLibera(c,map,opts.size)),
       controlled_by:opts.controlledBy||null, hidden:!!opts.hidden,
       // "icon": colonna già esistente nello schema (mai letta/scritta finora dal client) — qui
       // riusata, senza nessuna migrazione DB, per la chiave dell'archetipo miniatura 3D (v1.71.0,
@@ -18433,6 +18442,7 @@ function mapPanel(c,opts){
       const cols=Math.max(5,Math.min(60,Math.round(sz.w/sm))), rows=Math.max(5,Math.min(60,Math.round(sz.h/sm)));
       confirmModal("Applicare la calibrazione?","La cella misurata è di circa "+Math.round(sm)+" px sulla mappa: la griglia diventa "+cols+" × "+rows+" celle. I disegni vengono riproiettati, la nebbia riparte da capo.",()=>mpApplyGrid(map,cols,rows,map.cell_px||48),"Applica");
     };
+    if(!isDm&&!opts.readOnly&&!tokens.some(t=>t.controlled_by===MP_USER_ID)) body.append(el("div",{role:"status",style:"margin:0 0 8px;padding:10px 12px;border-radius:8px;border:1px solid rgba(201,162,74,.6);background:rgba(201,162,74,.12);font-size:13px;max-width:640px"},"La tua pedina non è ancora sul tavolo. La aggiunge il DM: chiedigli di assegnartela, poi da qui sceglierai specie, classe e colori."));
     body.append(optBar,mapWrap,sheet,live,srList);
     if(!opts.bare) body.append(el("div",{style:"margin-top:6px"},
       el("button",{class:"btn ghost sm",onclick:()=>openTable3DView(c,map,tokens,{readOnly:opts.readOnly,simulatePlayerView:simView})},"👁 Vista 3D del Tavolo"),
@@ -38847,10 +38857,10 @@ function mpTablePanel(c){
       const pd=mpPresenceDot(r.online,r.status);
       const dot=el("span",{title:pd.label,style:"display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:"+pd.color});
       const ch=r.character;
-      const chInfo=ch? (ch.name||"?")+" · liv."+(ch.level||1)+" · "+(ch.gold||0)+" mo"+(ch.ac?" · CA "+ch.ac:"") : "non ha ancora scelto un personaggio";
+      const chInfo=r.dm?"conduce la partita":ch? (ch.name||"?")+" · liv."+(ch.level||1)+" · "+(ch.gold||0)+" mo"+(ch.ac?" · CA "+ch.ac:"") : "non ha ancora scelto un personaggio";
       const row=el("div",{style:"padding:8px;border-radius:8px;background:rgba(0,0,0,.12);margin-bottom:6px"});
       row.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"},
-        el("span",{style:"font-size:13px"},dot,el("b",{},r.displayName),r.canAct?"":el("span",{style:"color:#e0a34c;font-size:12px;margin-left:6px"},"👁 osservatore")),
+        el("span",{style:"font-size:13px"},dot,el("b",{},r.displayName),r.dm?el("span",{style:"margin-left:6px;font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:#B69A62;color:#090A0D"},"DM"):"",r.canAct?"":el("span",{style:"color:#e0a34c;font-size:12px;margin-left:6px"},"👁 osservatore")),
         isDm?el("label",{style:"display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"},
           (()=>{const cb=el("input",{type:"checkbox"}); cb.checked=r.canAct; cb.onchange=async()=>{ cb.disabled=true; await mpSetCanAct(c.cloudId,r.playerId,cb.checked); cb.disabled=false; toast(cb.checked?"Può agire":"Ora è osservatore: vede ma non agisce"); }; return cb;})(),
           "può agire (altrimenti osservatore)"):null,
@@ -40968,7 +40978,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.242.2";
+var ROLLONE_CONTENT_VERSION = "1.242.3";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
