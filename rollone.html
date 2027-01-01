@@ -7629,7 +7629,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.254.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.255.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -16912,7 +16912,7 @@ async function mpFetchTokens(c,mapId){
     const {data,error}=await sb.from("battle_tokens").select("*").eq("map_id",mapId);
     if(error) throw error;
     // 1.178.x audit D: risposte fuori ordine (piu eventi ravvicinati): vale solo l'ultima richiesta partita
-    if(MP_TOKFETCH_SEQ[c.cloudId]!==seq) return (MP_MAP_CACHE[c.cloudId]&&MP_MAP_CACHE[c.cloudId].tokens)||data||[];
+    { const k=MP_MAP_CACHE[c.cloudId]; if(MP_TOKFETCH_SEQ[c.cloudId]!==seq&&k&&k.tokensDi===mapId) return k.tokens; }
     let list=data||[];
     // 1.144.0 (intervento 18, parte client): ai giocatori non si consegnano (ne' si elencano o si disegnano, ne' arrivano
     // alla Vista 3D) le pedine sotto la nebbia. NON e' una protezione dei dati: il browser le ha comunque ricevute dal server;
@@ -16922,7 +16922,7 @@ async function mpFetchTokens(c,mapId){
       if(f&&f.enabled&&f.revealed) list=list.filter(t=>(t.controlled_by&&t.controlled_by===MP_USER_ID)||!!(f.revealed[t.row]&&f.revealed[t.row][t.col]));
     }
     list.forEach(mrAzStacca);
-    MP_MAP_CACHE[c.cloudId]=Object.assign({},MP_MAP_CACHE[c.cloudId],{tokens:list});
+    MP_MAP_CACHE[c.cloudId]=Object.assign({},MP_MAP_CACHE[c.cloudId],{tokens:list,tokensDi:mapId});
     return list;
   }catch(e){ return (MP_MAP_CACHE[c.cloudId]&&MP_MAP_CACHE[c.cloudId].tokens)||[]; }
 }
@@ -41715,7 +41715,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.254.0";
+var ROLLONE_CONTENT_VERSION = "1.255.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
