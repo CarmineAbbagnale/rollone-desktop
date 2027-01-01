@@ -7627,7 +7627,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.242.10"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.243.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -16960,6 +16960,7 @@ function mpGenerateLayout(cols,rows){
 async function mpGenerateMapLayout(c,map){
   const sb=mpClient(); if(!sb) return;
   const layout=mpGenerateLayout(map.cols,map.rows);
+  if(map.layout){ if(VTT_WALL_UNDO.mapId!==map.id) VTT_WALL_UNDO={mapId:map.id,stack:[]}; VTT_WALL_UNDO.stack.push(mrLayoutVuoto(map)); }
   try{
     const {error}=await sb.from("battle_maps").update({layout,image_path:null,updated_at:new Date().toISOString(),updated_by:MP_USER_ID}).eq("id",map.id);
     if(error) throw error;
@@ -17237,6 +17238,81 @@ async function mpSetLightingRadius(map,radius){
 // attraversate, muro escluso il punto di partenza, sono pavimento (layout[r][c]===0). Se non c'è
 // un layout a griglia (mappa con immagine caricata), la vista non viene mai bloccata dai muri —
 // ricade sul solo raggio, come documentato nella migration.
+const mrMuroPieno=v=>v===1||v===2;
+let VTT_WALL_MODE="room", VTT_WALL_UNDO={mapId:null,stack:[]};
+function mrLayoutVuoto(map){ return Array.from({length:map.rows},(_,r)=>Array.from({length:map.cols},(_,k)=>(map.layout&&map.layout[r]&&map.layout[r][k])||0)); }
+function mrMuriApplica(layout,mode,a,b){
+  const g=layout.map(r=>r.slice()), R=g.length, C=R?g[0].length:0;
+  const set=(k,r,v)=>{ if(r>=0&&k>=0&&r<R&&k<C) g[r][k]=v; };
+  if(mode==="room"){
+    const x0=Math.min(a.col,b.col), x1=Math.max(a.col,b.col), y0=Math.min(a.row,b.row), y1=Math.max(a.row,b.row);
+    for(let r=y0;r<=y1;r++) for(let k=x0;k<=x1;k++){
+      const bordo=r===y0||r===y1||k===x0||k===x1, v=(g[r]&&g[r][k])||0;
+      set(k,r,bordo?(v>=2?v:1):0);
+    }
+  } else {
+    let x=a.col,y=a.row; const dx=Math.abs(b.col-x), dy=Math.abs(b.row-y), sx=x<b.col?1:-1, sy=y<b.row?1:-1; let err=dx-dy;
+    for(;;){
+      set(x,y,mode==="erase"?0:1);
+      if(x===b.col&&y===b.row) break;
+      const e2=2*err; if(e2>-dy){ err-=dy; x+=sx; } if(e2<dx){ err+=dx; y+=sy; }
+    }
+  }
+  return g;
+}
+function mrPortaTocca(v){ return v===2?3:2; }
+function mrRaggiungibile(map,c0,r0,c1,r1){
+  if(!map.layout) return true;
+  const ok=(k,r)=>r>=0&&k>=0&&r<map.rows&&k<map.cols&&!mrMuroPieno(map.layout[r]&&map.layout[r][k]);
+  if(!ok(c1,r1)) return false;
+  if(!ok(c0,r0)) return true;
+  const seen=new Set([c0+","+r0]), q=[[c0,r0]];
+  for(let i=0;i<q.length;i++){
+    const [k,r]=q[i]; if(k===c1&&r===r1) return true;
+    for(let dr=-1;dr<=1;dr++) for(let dk=-1;dk<=1;dk++){
+      const nk=k+dk, nr=r+dr, key=nk+","+nr;
+      if(seen.has(key)||!ok(nk,nr)) continue;
+      if(dk&&dr&&(!ok(k+dk,r)||!ok(k,r+dr))) continue;
+      seen.add(key); q.push([nk,nr]);
+    }
+  }
+  return false;
+}
+async function mrSalvaMuri(map){
+  const sb=mpClient(); if(!sb) return;
+  const r=await vttTrack(sb.from("battle_maps").update({layout:map.layout,updated_at:new Date().toISOString(),updated_by:MP_USER_ID}).eq("id",map.id));
+  if(r&&r.error) toast("Muri non salvati: "+(r.error.message||r.error));
+}
+function mrMuriMetti(map,nuovo){
+  if(VTT_WALL_UNDO.mapId!==map.id) VTT_WALL_UNDO={mapId:map.id,stack:[]};
+  if(JSON.stringify(nuovo)===JSON.stringify(mrLayoutVuoto(map))) return false;
+  VTT_WALL_UNDO.stack.push(mrLayoutVuoto(map)); if(VTT_WALL_UNDO.stack.length>30) VTT_WALL_UNDO.stack.shift();
+  map.layout=nuovo; mrSalvaMuri(map); return true;
+}
+function mrMuriAnnulla(){
+  const L=VTT_LIVE;
+  if(!L||!L.map||VTT_WALL_UNDO.mapId!==L.map.id||!VTT_WALL_UNDO.stack.length){ toast("Niente da annullare."); return; }
+  L.map.layout=VTT_WALL_UNDO.stack.pop(); mrSalvaMuri(L.map); if(L.cv&&L.cv.mrRedraw) L.cv.mrRedraw();
+}
+function mrDisegnaMuri(ctx,map,cell,conImmagine,isDm){
+  if(!map.layout) return;
+  const at=(k,r)=>(map.layout[r]&&map.layout[r][k])||0;
+  for(let r=0;r<map.rows;r++) for(let k=0;k<map.cols;k++){
+    const v=at(k,r), x=k*cell, y=r*cell;
+    if(v===1){
+      if(conImmagine){ if(isDm){ ctx.fillStyle="rgba(224,168,60,.28)"; ctx.fillRect(x,y,cell,cell); } continue; }
+      ctx.fillStyle="#6b5c46"; ctx.fillRect(x+1,y+1,cell-2,cell-2);
+      ctx.fillStyle="#8a775a"; ctx.fillRect(x+1,y+1,cell-2,Math.max(2,cell*0.12));
+    } else if(v===2||v===3){
+      const orizz=mrMuroPieno(at(k-1,r))||mrMuroPieno(at(k+1,r))||at(k-1,r)===3||at(k+1,r)===3;
+      const sp=cell*0.26;
+      ctx.fillStyle=v===2?"#b5762f":"rgba(181,118,47,.9)";
+      if(v===2){ if(orizz) ctx.fillRect(x,y+(cell-sp)/2,cell,sp); else ctx.fillRect(x+(cell-sp)/2,y,sp,cell);
+        ctx.fillStyle="#f3d16a"; ctx.beginPath(); ctx.arc(x+cell/2,y+cell/2,Math.max(2,cell*0.06),0,Math.PI*2); ctx.fill(); }
+      else { if(orizz) ctx.fillRect(x,y,sp*0.6,cell*0.8); else ctx.fillRect(x,y,cell*0.8,sp*0.6); }
+    }
+  }
+}
 function lightingHasLineOfSight(map,r0,c0,r1,c1){
   if(!map.layout) return true;
   let x0=c0,y0=r0,x1=c1,y1=r1;
@@ -17247,7 +17323,7 @@ function lightingHasLineOfSight(map,r0,c0,r1,c1){
     if(!(x0===c0&&y0===r0)){
       const row=map.layout[y0];
       if(!row||row[x0]===undefined) return false; // fuori griglia: tratta come muro
-      if(row[x0]!==0) return false; // muro: blocca la vista
+      if(mrMuroPieno(row[x0])&&!(x0===c1&&y0===r1)) return false; // muro o porta chiusa: si vede la faccia, non oltre
     }
     if(x0===x1&&y0===y1) break;
     const e2=2*err;
@@ -17688,10 +17764,11 @@ function mapCanvasWidget(c,map,tokens,opts){
     if(img&&imgReady){ ctx.drawImage(img,0,0,w,h); }
     else if(map.layout){
       for(let r=0;r<map.rows;r++) for(let cIdx=0;cIdx<map.cols;cIdx++){
-        ctx.fillStyle=(map.layout[r]&&map.layout[r][cIdx]===0)?"#3a3020":"#161208";
+        ctx.fillStyle="#3a3020";
         ctx.fillRect(cIdx*cell,r*cell,cell,cell);
       }
     } else { ctx.fillStyle="#2a2416"; ctx.fillRect(0,0,w,h); }
+    mrDisegnaMuri(ctx,map,cell,!!(img&&imgReady),isDm&&!opts.simulatePlayerView);
     if(map.grid_visible!==false){
       ctx.strokeStyle="rgba(224,200,140,.18)"; ctx.lineWidth=1;
       for(let x=0;x<=map.cols;x++){ ctx.beginPath(); ctx.moveTo(x*cell,0); ctx.lineTo(x*cell,h); ctx.stroke(); }
@@ -17916,6 +17993,19 @@ function mapCanvasWidget(c,map,tokens,opts){
       if(t){ const age=(performance.now()-pulse.t0)/1300; ctx.save(); ctx.globalAlpha=Math.max(0,1-age); ctx.strokeStyle="#fff"; ctx.lineWidth=Math.max(3,3*k);
         ctx.beginPath(); ctx.arc(t.col*cell+cell/2,t.row*cell+cell/2,tokR(t)+cell*(0.1+age*0.9),0,Math.PI*2); ctx.stroke(); ctx.restore(); }
     }
+    if(wallDrag){
+      const a=wallDrag.a,b=wallDrag.b;
+      if(wallDrag.mode==="room"){
+        const x0=Math.min(a.col,b.col), y0=Math.min(a.row,b.row), nx=Math.abs(a.col-b.col)+1, ny=Math.abs(a.row-b.row)+1;
+        const m=v=>String(v*1.5).replace(".",",");
+        ctx.save(); ctx.strokeStyle="#f3d16a"; ctx.lineWidth=Math.max(3,3*k); ctx.fillStyle="rgba(243,209,106,.14)"; ctx.fillRect(x0*cell,y0*cell,nx*cell,ny*cell); ctx.strokeRect(x0*cell,y0*cell,nx*cell,ny*cell);
+        pill(nx+"×"+ny+" celle · "+m(nx)+"×"+m(ny)+" m",(x0+nx/2)*cell,(y0+ny/2)*cell,Math.max(11*k,cell*0.24),"#f3d16a"); ctx.restore();
+      } else {
+        const g=mrMuriApplica(Array.from({length:map.rows},()=>Array(map.cols).fill(9)),wallDrag.mode,a,b);
+        ctx.fillStyle=wallDrag.mode==="erase"?"rgba(224,112,96,.45)":"rgba(243,209,106,.45)";
+        for(let r=0;r<map.rows;r++) for(let q=0;q<map.cols;q++) if(g[r][q]!==9) ctx.fillRect(q*cell,r*cell,cell,cell);
+      }
+    }
     if(calibPts.length){
       ctx.save(); ctx.strokeStyle="#6ad08a"; ctx.lineWidth=Math.max(2,2*k);
       calibPts.forEach(p=>{ ctx.beginPath(); ctx.moveTo(p.x-12*k,p.y); ctx.lineTo(p.x+12*k,p.y); ctx.moveTo(p.x,p.y-12*k); ctx.lineTo(p.x,p.y+12*k); ctx.stroke(); });
@@ -17942,7 +18032,8 @@ function mapCanvasWidget(c,map,tokens,opts){
       const bx=(fogHover.col-a)*cell, by=(fogHover.row-a)*cell; ctx.fillRect(bx,by,n*cell,n*cell); ctx.strokeRect(bx,by,n*cell,n*cell); ctx.restore();
     }
   }
-  let hoverId=null, selId=null, calibPts=[];
+  let hoverId=null, selId=null, calibPts=[], wallDrag=null;
+  function wallPaintable(){ return isDm && VTT_TOOL==="walls" && !opts.readOnly; }
   if(typeof ResizeObserver!=="undefined"){
     let lastW=0; const ro=new ResizeObserver(()=>{ const rw=Math.round(cv.getBoundingClientRect().width); if(rw&&rw!==lastW){ lastW=rw; draw(); } });
     ro.observe(cv);
@@ -18106,6 +18197,7 @@ function mapCanvasWidget(c,map,tokens,opts){
   function moveTokenTo(t,col,row){
     col=Math.max(0,Math.min(map.cols-1,col)); row=Math.max(0,Math.min(map.rows-1,row));
     if(col===t.col&&row===t.row) return;
+    if(!isDm&&!mrRaggiungibile(map,t.col,t.row,col,row)){ say("Un muro o una porta chiusa blocca il passaggio."); return; }
     const oc=t.col, orow=t.row; t.col=col; t.row=row; draw();
     Promise.resolve(mpMoveToken(t.id,col,row)).then(ok=>{
       if(ok===false){ t.col=oc; t.row=orow; draw(); say((t.label||"Pedina")+": spostamento non salvato"); }
@@ -18129,6 +18221,11 @@ function mapCanvasWidget(c,map,tokens,opts){
       if(VTT_TOOL==="hand"||e.button===1||VTT_SPACE){ startPan(e); e.preventDefault(); return; }
       if(fogPaintable()){ vttFogSnapshot(map); fogLast=null; fogChanged=false; painting=true; try{cv.setPointerCapture(e.pointerId);}catch(_){} paintFogAt(e); return; }
       if(drawPaintable()){ beginDraw(e); return; }
+      if(wallPaintable()){
+        const c0=cellOf(localPoint(e));
+        if(VTT_WALL_MODE==="door"){ const g=mrLayoutVuoto(map); g[c0.row][c0.col]=mrPortaTocca(g[c0.row][c0.col]); mrMuriMetti(map,g); draw(); return; }
+        wallDrag={mode:VTT_WALL_MODE,a:c0,b:c0}; try{cv.setPointerCapture(e.pointerId);}catch(_){} draw(); return;
+      }
       if(rulerActive()){
         const start=cellOf(localPoint(e));
         rulerState.resta=false; rulerState.active=true; rulerState.from=start; rulerState.to=start;
@@ -18138,6 +18235,7 @@ function mapCanvasWidget(c,map,tokens,opts){
       if(VTT_TOOL==="ping"){ doPing(cellOf(localPoint(e)),true); return; }
       if(VTT_TOOL==="calib"){ calibClick(localPoint(e)); return; }
       const pt=localPoint(e); const t=hitToken(pt,e.pointerType);
+      if(!t&&isDm&&VTT_TOOL==="select"&&map.layout){ const pc=cellOf(pt), pv=map.layout[pc.row]&&map.layout[pc.row][pc.col]; if(pv===2||pv===3){ const g=mrLayoutVuoto(map); g[pc.row][pc.col]=mrPortaTocca(pv); mrMuriMetti(map,g); draw(); toast(pv===2?"Porta aperta.":"Porta chiusa."); return; } }
       const now=Date.now();
       const dbl=!!t&&lastTap.id===t.id&&now-lastTap.t<380; lastTap={id:t?t.id:null,t:now};
       if((t?t.id:null)!==selId||dbl) selectToken(t,{dbl});
@@ -18159,6 +18257,7 @@ function mapCanvasWidget(c,map,tokens,opts){
       if(painting){ paintFogAt(e); return; }
       if(fogPaintable()&&e.pointerType==="mouse"){ const hc=cellOf(localPoint(e)); if(!fogHover||hc.col!==fogHover.col||hc.row!==fogHover.row){ fogHover=hc; draw(); } }
       if(currentStroke){ moveDraw(e); return; }
+      if(wallDrag){ const nc=cellOf(localPoint(e)); if(nc.col!==wallDrag.b.col||nc.row!==wallDrag.b.row){ wallDrag.b=nc; draw(); } return; }
       if(rulerState.active){ const nc=cellOf(localPoint(e)); if(nc.col!==rulerState.to.col||nc.row!==rulerState.to.row){ rulerState.to=nc; draw(); sendRuler(false); } return; }
       if(dragState.id==null){
         if(e.pointerType==="mouse"){
@@ -18181,10 +18280,12 @@ function mapCanvasWidget(c,map,tokens,opts){
         return;
       }
       if(currentStroke){ finishDraw(); return; }
+      if(wallDrag){ const d=wallDrag; wallDrag=null; if(!(d.mode==="room"&&(d.a.col===d.b.col||d.a.row===d.b.row))) mrMuriMetti(map,mrMuriApplica(mrLayoutVuoto(map),d.mode,d.a,d.b)); else toast("Trascina da un angolo all'altro per creare la stanza."); draw(); return; }
       if(dragState.id==null) return;
       document.removeEventListener("keydown",escDrag);
       const t=tokens.find(x=>x.id===dragState.id);
       if(t&&(dragState.col!==dragState.oc||dragState.row!==dragState.or)&&mrPropBlocks(mrPropStore(map),dragState.col,dragState.row)){ say(mrPropDef(mrPropBlocks(mrPropStore(map),dragState.col,dragState.row).pid).nome+" blocca il movimento."); dragState.col=dragState.oc; dragState.row=dragState.or; draw(); dragState.id=null; return; }
+      if(t&&!isDm&&(dragState.col!==dragState.oc||dragState.row!==dragState.or)&&!mrRaggiungibile(map,dragState.oc,dragState.or,dragState.col,dragState.row)){ toast("Un muro o una porta chiusa blocca il passaggio."); say("Passaggio bloccato"); dragState.id=null; draw(); return; }
       if(t&&(dragState.col!==dragState.oc||dragState.row!==dragState.or)){
         const oc=dragState.oc, orow=dragState.or;
         t.col=dragState.col; t.row=dragState.row;
@@ -18202,13 +18303,14 @@ function mapCanvasWidget(c,map,tokens,opts){
       if(!e.touches||!e.cancelable) return;
       if(e.touches.length===2){ e.preventDefault(); return; }
       if(e.touches.length!==1) return;
-      let need=fogPaintable()||drawPaintable()||rulerActive()||VTT_TOOL==="ping"||VTT_TOOL==="calib";
+      let need=fogPaintable()||drawPaintable()||wallPaintable()||rulerActive()||VTT_TOOL==="ping"||VTT_TOOL==="calib";
       if(!need){ const t=hitToken(localPoint(e),"touch"); need=!!(t&&canControl(t)); }
       if(need) e.preventDefault();
     },{passive:false});
     // pointercancel (il browser ha annullato il gesto, es. e' partito lo scroll): si torna allo stato di
     // prima SENZA salvare. Prima endDrag confermava comunque lo spostamento/la pennellata.
     function abortGesture(){
+      wallDrag=null;
       if(rulerState.active){ rulerState.active=false; rulerState.from=null; rulerState.to=null; sendRuler(true); }
       if(painting){
         painting=false; fogLast=null;
@@ -18307,6 +18409,9 @@ function vttFillOptBar(bar){
     bar.append(mkb("Rivela",VTT_FOG_MODE!=="hide",()=>{ VTT_FOG_MODE="reveal"; vttSyncToolUi(); }),mkb("Nascondi",VTT_FOG_MODE==="hide",()=>{ VTT_FOG_MODE="hide"; vttSyncToolUi(); }));
     [1,2,3,5].forEach(n=>bar.append(mkb(n+"x"+n,VTT_FOG_SIZE===n,()=>{ VTT_FOG_SIZE=n; vttPrefSave(); vttSyncToolUi(); },{"aria-label":"Pennello "+n+" per "+n+" celle"})));
     bar.append(mkb("↺ Annulla",false,()=>vttFogUndo(),{title:"Annulla l'ultimo gesto (Ctrl+Z)"}));
+  } else if(t==="walls"&&dm){
+    [["room","Stanza"],["wall","Muro"],["door","Porta"],["erase","Cancella"]].forEach(([m,l])=>bar.append(mkb(l,VTT_WALL_MODE===m,()=>{ VTT_WALL_MODE=m; vttSyncToolUi(); })));
+    bar.append(mkb("↺ Annulla",false,()=>mrMuriAnnulla(),{title:"Annulla l'ultima modifica (Ctrl+Z)"}));
   } else if(t==="calib"&&dm){
     bar.append(el("span",{class:"vtt-opt-hint"},"Tocca due angoli opposti di una cella nota, poi conferma."),mkb("Esci",false,()=>vttSetTool("select")));
   }
@@ -24524,7 +24629,7 @@ const MR_T3D_UNDO=new WeakMap();
 function mrT3dSnap(map,props){ const st=MR_T3D_UNDO.get(map)||[]; st.push({p:JSON.stringify(props),l:JSON.stringify(map.layout)}); if(st.length>30) st.shift(); MR_T3D_UNDO.set(map,st); }
 /* celle libere raggiungibili, per non chiudere mai un passaggio */
 function mrT3dReach(map,blocked){
-  const free=(r,k)=>r>=0&&k>=0&&r<map.rows&&k<map.cols&&map.layout[r]&&map.layout[r][k]!==1&&!blocked.has(r+"_"+k);
+  const free=(r,k)=>r>=0&&k>=0&&r<map.rows&&k<map.cols&&map.layout[r]&&!mrMuroPieno(map.layout[r][k])&&!blocked.has(r+"_"+k);
   const seen=new Set(); let parts=0;
   for(let r=0;r<map.rows;r++) for(let k=0;k<map.cols;k++){ if(!free(r,k)||seen.has(r+"_"+k)) continue; parts++; const q=[[r,k]]; seen.add(r+"_"+k);
     while(q.length){ const c=q.pop(); [[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>{ const y=c[0]+d[0],x=c[1]+d[1],key=y+"_"+x; if(free(y,x)&&!seen.has(key)){ seen.add(key); q.push([y,x]); } }); } }
@@ -24536,7 +24641,7 @@ const MR_T3D_ARREDO={cripta:["sarcofago","tomba","colonna_pietra","colonna_rotta
   lava:["pozzo_lava","roccia_piccola","masso","stalagmite","braciere","colonna_rotta","cassa_metallo","gabbia_piccola"],gelo:["cristallo_ghiaccio","stalagmite","ghiaccio","roccia_piccola","colonna_rotta","statua_piccola"]};
 function mrT3dArreda(map,props,tokens,theme){
   const rnd=mrT3dRand((Date.now()&0xffffff)^mrT3dHash(map.id||"m")), list=MR_T3D_ARREDO[theme]||MR_T3D_ARREDO.cripta;
-  const wall=(r,k)=>r<0||k<0||r>=map.rows||k>=map.cols||(map.layout[r]&&map.layout[r][k]===1);
+  const wall=(r,k)=>r<0||k<0||r>=map.rows||k>=map.cols||(map.layout[r]&&mrMuroPieno(map.layout[r][k]));
   const busy=new Set(); tokens.forEach(t=>{ for(let dr=-1;dr<=1;dr++) for(let dk=-1;dk<=1;dk++) busy.add((t.row+dr)+"_"+(t.col+dk)); });
   props.forEach(o=>{ const d=mrPropDef(o.pid); if(!d) return; for(let r=o.row-1;r<=o.row+(d.h||1);r++) for(let k=o.col-1;k<=o.col+(d.w||1);k++) busy.add(r+"_"+k); });
   const spots=[]; for(let r=0;r<map.rows;r++) for(let k=0;k<map.cols;k++) if(!wall(r,k)&&(wall(r-1,k)||wall(r+1,k)||wall(r,k-1)||wall(r,k+1)||theme==="bosco")) spots.push([rnd(),r,k]);
@@ -25673,6 +25778,16 @@ async function openTable3DView(c,map,tokens,opts){
     wallMesh.instanceMatrix.needsUpdate=true;
     scene.add(wallMesh); toDispose.push(wallMesh);
     originalWallMesh=wallMesh;
+  }
+  for(let r=0;r<map.rows;r++) for(let q=0;q<map.cols;q++){
+    const v=map.layout[r]&&map.layout[r][q]; if(v!==2&&v!==3) continue;
+    const solido=(a,b)=>{ const x=map.layout[b]&&map.layout[b][a]; return x===1||x===2||x===3; };
+    const orizz=solido(q-1,r)||solido(q+1,r), h=TABLE3D_WALL_H*0.9;
+    const geo=new THREE.BoxGeometry(cell*0.96,h,cell*0.14), mat=new THREE.MeshStandardMaterial({color:0x8a5a28,roughness:0.8});
+    const porta=new THREE.Mesh(geo,mat); porta.castShadow=true; porta.receiveShadow=true;
+    let x=(q+0.5)*cell, z=(r+0.5)*cell, giro=orizz?0:Math.PI/2;
+    if(v===3){ giro+=Math.PI/2; if(orizz){ x-=cell*0.43; z+=cell*0.43; } else { z-=cell*0.43; x+=cell*0.43; } }
+    porta.position.set(x,h/2,z); porta.rotation.y=giro; scene.add(porta); toDispose.push(geo,mat);
   }
   // occlusori di nebbia/illuminazione (v1.75.0): un blocco scuro e opaco su ogni cella non rivelata/
   // non illuminata per chi ha restrictVisibility attivo, alto quanto basta da coprire muro e
@@ -38738,6 +38853,7 @@ function vttRecv(p){
   }catch(_){}
 }
 const VTT_TOOL_ICONS={
+  walls:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 10h18M3 14.5h18M9 5v5M15 10v4.5M9 14.5V19"/></svg>',
   select:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l6 16 2.2-6.8L20 10 5 3z"/></svg>',
   ruler:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l5-5 12-12M8 11l2 2M11 8l2 2M14 5l2 2"/><path d="M3 16l5 5L21 8l-5-5-13 13z"/></svg>',
   fog:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16M2 13h16M6 17h14"/></svg>',
@@ -38758,6 +38874,7 @@ const VTT_TOOL_DEFS=[
   {id:"ping",label:"Segnala",long:"Segnala un punto a tutti",key:"P",dm:false},
   {id:"fog",label:"Nebbia",long:"Nebbia di guerra",key:"F",dm:true},
   {id:"draw",label:"Disegno",long:"Disegno, forme e testo",key:"D",dm:true},
+  {id:"walls",label:"Muri",long:"Muri, stanze e porte",key:"M",dm:true},
   {id:"calib",label:"Calibra",long:"Calibra la griglia sull'immagine",key:"",dm:true,hidden:true}
 ];
 let VTT_IS_DM=false;
@@ -38768,6 +38885,7 @@ function vttBadgeText(){
   if(VTT_TOOL==="hand") return "Strumento: Mano (trascina la mappa)";
   if(VTT_TOOL==="ping") return "Strumento: Segnala (tocca un punto)";
   if(VTT_TOOL==="calib") return "Calibra: tocca due angoli opposti di una cella";
+  if(VTT_TOOL==="walls") return "Strumento: "+({room:"Stanza (trascina da un angolo all'altro)",wall:"Muro (trascina)",door:"Porta (tocca: chiusa o aperta)",erase:"Cancella muri"}[VTT_WALL_MODE]);
   if(VTT_TOOL==="ruler") return "Strumento: "+(VTT_RULER_SHAPE==="line"?"Righello":VTT_SHAPE_NAMES[VTT_RULER_SHAPE])+" ("+(VTT_RULER_MODE==="5105"?"5-10-5":VTT_RULER_MODE==="euclid"?"euclidea":"1-1-1")+")";
   if(VTT_TOOL==="fog") return "Strumento: Nebbia ("+(VTT_FOG_MODE==="hide"?"Nascondi":"Rivela")+", "+VTT_FOG_SIZE+"x"+VTT_FOG_SIZE+")";
   if(VTT_TOOL==="draw") return "Strumento: "+({free:"Disegno",line:"Linea",rect:"Rettangolo",circle:"Cerchio",text:"Testo",erase:"Gomma"}[VTT_DRAW_KIND]||"Disegno")+" ("+VTT_DRAW_WIDTH+" px)";
@@ -38805,6 +38923,7 @@ function vttKey(e){
   if(document.querySelector(".modal-back")) return;
   if((e.ctrlKey)&&(e.key==="z"||e.key==="Z")){
     if(VTT_TOOL==="fog"&&VTT_IS_DM&&typeof vttFogUndo==="function"){ e.preventDefault(); vttFogUndo(); }
+    else if(VTT_TOOL==="walls"&&VTT_IS_DM){ e.preventDefault(); mrMuriAnnulla(); }
     return;
   }
   if(e.ctrlKey) return;
@@ -41043,7 +41162,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.242.10";
+var ROLLONE_CONTENT_VERSION = "1.243.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
