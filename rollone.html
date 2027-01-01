@@ -7629,7 +7629,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.251.0"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.252.0"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -16818,7 +16818,7 @@ async function mpEnsureMap(c){
   try{
     const {data,error}=await sb.from("battle_maps").select("*").eq("campaign_id",c.cloudId).eq("active",true).limit(1).maybeSingle();
     if(error) throw error;
-    if(data){ MP_MAP_CACHE[c.cloudId]=Object.assign({tokens:[]},MP_MAP_CACHE[c.cloudId],{map:data}); return data; }
+    if(data){ MP_MAP_CACHE[c.cloudId]=Object.assign({tokens:[]},MP_MAP_CACHE[c.cloudId],{map:mrMaschera(c,data)}); return MP_MAP_CACHE[c.cloudId].map; }
     // Nessuna scena attiva trovata: o è la primissima volta, oppure un cambio scena è
     // stato interrotto a metà (vedi mpActivateScene). Prima di crearne una nuova a caso,
     // recupera l'ultima scena esistente e riattivala — non perdere mai lavoro del DM.
@@ -16829,7 +16829,7 @@ async function mpEnsureMap(c){
         const {error:e1}=await sb.from("battle_maps").update({active:true}).eq("id",any.id);
         if(!e1) any.active=true;
       }
-      MP_MAP_CACHE[c.cloudId]=Object.assign({tokens:[]},MP_MAP_CACHE[c.cloudId],{map:any});
+      MP_MAP_CACHE[c.cloudId]=Object.assign({tokens:[]},MP_MAP_CACHE[c.cloudId],{map:mrMaschera(c,any)});
       return any;
     }
     if(c.mpRole!=="dm") return null; // solo il DM può creare la scena
@@ -17469,8 +17469,8 @@ function mrStrisciaMovimento(c,strip,getCv,getTokens,isDm){
   riga.append(stato);
   ["A","B","R"].forEach(k=>riga.append(mrAzChip(c,T.t,k)));
   const aggiorna=()=>{ mrTurnoSalva(); render(); };
-  riga.append(b("Scatto","Azione Scatto: aggiunge la velocità a questo turno",()=>{ if(mrAzSpendi(c,T,"scatto",isDm)) aggiorna(); },T.s.scatto));
-  riga.append(b("Disimpegno","Niente attacchi di opportunità fino a fine turno",()=>{ if(mrAzSpendi(c,T,"disimpegno",isDm)){ MR_ATTESA=null; aggiorna(); } },T.s.disimpegno));
+  riga.append(b(T.s.scatto?"✓ Scatto attivo":"Scatto","Azione Scatto: aggiunge la velocità a questo turno",()=>{ if(mrAzSpendi(c,T,"scatto",isDm)) aggiorna(); },T.s.scatto));
+  riga.append(b(T.s.disimpegno?"✓ Disimpegno attivo":"Disimpegno","Niente attacchi di opportunità fino a fine turno",()=>{ if(mrAzSpendi(c,T,"disimpegno",isDm)){ MR_ATTESA=null; aggiorna(); } },T.s.disimpegno));
   const proprie=(T.t.conditions||[]).filter(x=>((typeof x==="string"?x:x&&x.name)||"")!=="Prono");
   const segna=async(lista)=>{ T.t.conditions=lista; mrTurnoSalva(); await mpSetTokenConditions(T.t.id,lista); render(); };
   if(T.prono) riga.append(b("Rialzati","Costa metà della velocità",()=>{ const costo=Math.floor(T.vel/1.5/2); if(!T.vel||mrMassimo(T)-T.s.speso<costo){ toast("Movimento insufficiente per rialzarti."); return; } T.s.rialzato=true; T.s.speso+=costo; if(mrCondizioni(c,{controlled_by:T.t.controlled_by},null).includes("Prono")) toast("Togli Prono anche dalla scheda."); segna(proprie); }));
@@ -17526,6 +17526,7 @@ function mrPavimenta(map,a,b){
 function mrPasso(map,da,a){
   const v=da.pop();
   if(Array.isArray(v)){ a.push(mrLayoutVuoto(map)); map.layout=v; mrSalvaMuri(map); }
+  else if(v.lay){ a.push({lay:mrLayoutVuoto(map),porte:mrPortePulisci((map.lighting||{}).porte,map.layout)}); map.layout=v.lay; mrSalvaMuriPorte(map,v.porte); }
   else { a.push({pav:mrPavPulisci((map.lighting||{}).pavimenti)}); mrSalvaLuce(map,"pavimenti",v.pav); }
 }
 function mrNomeStanza(map,cella,ridisegna){
@@ -17553,6 +17554,33 @@ function mrDisegnaNomi(ctx,map,cell){
   ctx.save(); const fs=Math.max(11,cell*0.34); ctx.font="bold "+fs+"px serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.lineJoin="round";
   ctx.lineWidth=Math.max(3,fs*0.28); ctx.strokeStyle="rgba(12,9,5,.85)"; ctx.fillStyle="#f3e8d6";
   nomi.forEach(n=>{ if(!n||!n.testo||n.col>=map.cols||n.row>=map.rows) return; const x=(n.col+.5)*cell, y=(n.row+.5)*cell; ctx.strokeText(n.testo,x,y); ctx.fillText(n.testo,x,y); });
+  ctx.restore();
+}
+/* ---- 1.252.0: porte a chiave e segrete. Il tipo sta in lighting.porte {"col,riga":"chiave"|"segreta"}.
+   Ai giocatori la porta segreta chiusa arriva sul tavolo come muro (il dato resta pero' leggibile a chi ispeziona la partita). ---- */
+let VTT_DOOR="normale";
+const MR_DOOR={normale:"Normale",chiave:"A chiave",segreta:"Segreta"};
+function mrPortePulisci(p,layout){ const out={}; if(p&&typeof p==="object") for(const k in p){ if(p[k]!=="chiave"&&p[k]!=="segreta") continue; const [x,y]=k.split(",").map(Number); const v=layout&&layout[y]&&layout[y][x]; if(v===2||v===3) out[k]=p[k]; } return out; }
+function mrMaschera(c,map){
+  const p=map&&map.lighting&&map.lighting.porte; if(!p||!map.layout||(c&&c.mpRole==="dm")) return map;
+  const g=map.layout.map(r=>r.slice()); for(const k in p){ if(p[k]!=="segreta") continue; const [x,y]=k.split(",").map(Number); if(g[y]&&g[y][x]===2) g[y][x]=1; }
+  return Object.assign({},map,{layout:g});
+}
+function mrPortaMetti(map,cella){
+  const g=mrLayoutVuoto(map), k=cella.col+","+cella.row, p=mrPortePulisci((map.lighting||{}).porte,g), v=g[cella.row][cella.col];
+  const porta=v===2||v===3, ora=p[k]||"normale";
+  if(!porta||ora!==VTT_DOOR){ g[cella.row][cella.col]=2; if(VTT_DOOR==="normale") delete p[k]; else p[k]=VTT_DOOR; if(porta) toast("Porta ora: "+MR_DOOR[VTT_DOOR].toLowerCase()+"."); }
+  else g[cella.row][cella.col]=mrPortaTocca(v);
+  mrMuriMetti(map,g,p);
+}
+/* segni visibili solo al DM */
+function mrDisegnaSegnoPorta(ctx,map,k,r,cell,v){
+  const tipo=((map.lighting||{}).porte||{})[k+","+r]; if(!tipo) return;
+  const x=k*cell, y=r*cell; ctx.save();
+  if(tipo==="segreta"){ ctx.strokeStyle="#c9a2ff"; ctx.lineWidth=Math.max(2,cell*0.06); ctx.setLineDash([cell*0.14,cell*0.09]); ctx.strokeRect(x+3,y+3,cell-6,cell-6); ctx.setLineDash([]);
+    ctx.font="bold "+Math.max(11,cell*0.42)+"px serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.lineWidth=Math.max(3,cell*0.1); ctx.strokeStyle="rgba(12,9,5,.9)"; ctx.strokeText("S",x+cell/2,y+cell/2); ctx.fillStyle="#e4d2ff"; ctx.fillText("S",x+cell/2,y+cell/2); }
+  else { const s=cell*0.34, cx=x+cell/2, cy=y+cell/2; ctx.fillStyle="rgba(12,9,5,.9)"; ctx.fillRect(cx-s*0.8,cy-s*0.8,s*1.6,s*1.6);
+    ctx.strokeStyle="#ffe7a3"; ctx.lineWidth=Math.max(1.5,cell*0.06); ctx.beginPath(); ctx.arc(cx,cy-s*0.12,s*0.34,Math.PI,0); ctx.stroke(); ctx.fillStyle="#ffe7a3"; ctx.fillRect(cx-s*0.5,cy-s*0.12,s,s*0.72); }
   ctx.restore();
 }
 function mrPortaTocca(v){ return v===2?3:2; }
@@ -17594,11 +17622,19 @@ async function mrSalvaMuri(map){
   const r=await vttTrack(sb.from("battle_maps").update({layout:map.layout,updated_at:new Date().toISOString(),updated_by:MP_USER_ID}).eq("id",map.id));
   if(r&&r.error) toast("Muri non salvati: "+(r.error.message||r.error));
 }
-function mrMuriMetti(map,nuovo){
+/* muri e tipo delle porte in un solo aggiornamento: una porta segreta non compare mai nemmeno per un attimo */
+async function mrSalvaMuriPorte(map,porte){
+  const l=lightingNormalize(map.lighting); if(Object.keys(porte).length) l.porte=porte; else delete l.porte; map.lighting=l;
+  const sb=mpClient(); if(!sb) return;
+  const r=await vttTrack(sb.from("battle_maps").update({layout:map.layout,lighting:l,updated_at:new Date().toISOString(),updated_by:MP_USER_ID}).eq("id",map.id));
+  if(r&&r.error) toast("Muri non salvati: "+(r.error.message||r.error));
+}
+function mrMuriMetti(map,nuovo,porte){
   if(VTT_WALL_UNDO.mapId!==map.id) VTT_WALL_UNDO={mapId:map.id,stack:[],redo:[]};
-  if(JSON.stringify(nuovo)===JSON.stringify(mrLayoutVuoto(map))) return false;
-  VTT_WALL_UNDO.stack.push(mrLayoutVuoto(map)); if(VTT_WALL_UNDO.stack.length>30) VTT_WALL_UNDO.stack.shift(); VTT_WALL_UNDO.redo=[];
-  map.layout=nuovo; mrSalvaMuri(map); return true;
+  const prima=mrLayoutVuoto(map), pp=mrPortePulisci((map.lighting||{}).porte,prima), pn=mrPortePulisci(porte||pp,nuovo), cambiaP=JSON.stringify(pp)!==JSON.stringify(pn);
+  if(!cambiaP&&JSON.stringify(nuovo)===JSON.stringify(prima)) return false;
+  VTT_WALL_UNDO.stack.push(cambiaP?{lay:prima,porte:pp}:prima); if(VTT_WALL_UNDO.stack.length>30) VTT_WALL_UNDO.stack.shift(); VTT_WALL_UNDO.redo=[];
+  map.layout=nuovo; if(cambiaP) mrSalvaMuriPorte(map,pn); else mrSalvaMuri(map); return true;
 }
 function mrMuriAnnulla(){
   const L=VTT_LIVE;
@@ -17625,7 +17661,7 @@ function mrDisegnaMuri(ctx,map,cell,conImmagine,isDm){
       ctx.fillStyle=v===2?"#b5762f":"rgba(181,118,47,.9)";
       if(v===2){ const px=orizz?x:x+(cell-sp*1.3)/2, py=orizz?y+(cell-sp*1.3)/2:y, pw=orizz?cell:sp*1.3, ph=orizz?sp*1.3:cell; ctx.fillRect(px,py,pw,ph);
         ctx.strokeStyle="#ffe7a3"; ctx.lineWidth=Math.max(1.5,cell*0.05); ctx.strokeRect(px+1,py+1,pw-2,ph-2);
-        ctx.fillStyle="#2a1c0c"; ctx.beginPath(); ctx.arc(x+cell/2,y+cell/2,Math.max(2.5,cell*0.09),0,Math.PI*2); ctx.fill(); }
+        ctx.fillStyle="#2a1c0c"; ctx.beginPath(); ctx.arc(x+cell/2,y+cell/2,Math.max(2.5,cell*0.09),0,Math.PI*2); ctx.fill(); if(isDm) mrDisegnaSegnoPorta(ctx,map,k,r,cell,v); }
       else { if(orizz) ctx.fillRect(x,y,sp*0.6,cell*0.8); else ctx.fillRect(x,y,cell*0.8,sp*0.6); }
     }
   }
@@ -17792,7 +17828,7 @@ function mpSubscribeMap(c){
       if(payload.new&&payload.new.id===shownId){
         const fogChanged=JSON.stringify((cached.map||{}).fog||null)!==JSON.stringify(payload.new.fog||null);
         if(c.mpRole==="dm"&&payload.new.updated_by&&payload.new.updated_by!==MP_USER_ID) mrAvvisaPorte((cached.map||{}).layout,payload.new.layout);
-        MP_MAP_CACHE[c.cloudId]=Object.assign({tokens:[]},cached,{map:payload.new});
+        MP_MAP_CACHE[c.cloudId]=Object.assign({tokens:[]},cached,{map:mrMaschera(c,payload.new)});
         mrScenaIdrata(payload.new); mrT3dSegui(payload.new,(cached&&cached.tokens)||[]);
         // 1.178.x audit D: il filtro nebbia dei giocatori si applica alla lettura: se la nebbia cambia vanno riletti i token
         if(fogChanged&&c.mpRole!=="dm") mpFetchTokens(c,shownId).then(()=>{ if(VTT_PROJ_REFRESH) VTT_PROJ_REFRESH(); if(STATE.view==="tavolo"||(STATE.mode==="dm"&&DM_TAB==="Campagna AI")) render(); });
@@ -18564,7 +18600,7 @@ function mapCanvasWidget(c,map,tokens,opts){
       if(wallPaintable()){
         const c0=cellOf(localPoint(e));
         if(VTT_WALL_MODE==="name"){ mrNomeStanza(map,c0,draw); return; }
-        if(VTT_WALL_MODE==="door"){ const g=mrLayoutVuoto(map); g[c0.row][c0.col]=mrPortaTocca(g[c0.row][c0.col]); mrMuriMetti(map,g); draw(); return; }
+        if(VTT_WALL_MODE==="door"){ mrPortaMetti(map,c0); draw(); return; }
         wallDrag={mode:VTT_WALL_MODE,a:c0,b:c0}; try{cv.setPointerCapture(e.pointerId);}catch(_){} draw(); return;
       }
       if(rulerActive()){
@@ -18763,6 +18799,7 @@ function vttFillOptBar(bar){
     mrBersBarra(bar,mkb);
   } else if(t==="walls"&&dm){
     [["room","Stanza"],["wall","Muro"],["door","Porta"],["floor","Pavimento"],["name","Nome"],["erase","Cancella"]].forEach(([m,l])=>bar.append(mkb(l,VTT_WALL_MODE===m,()=>{ VTT_WALL_MODE=m; vttSyncToolUi(); })));
+    if(VTT_WALL_MODE==="door") Object.keys(MR_DOOR).forEach(m=>{ const x=mkb(MR_DOOR[m],VTT_DOOR===m,()=>{ VTT_DOOR=m; vttSyncToolUi(); }); if(m==="segreta") x.title="I giocatori vedono un muro finché non la apri (chi ispeziona i dati della partita può comunque scoprirla)"; bar.append(x); });
     if(VTT_WALL_MODE==="floor") Object.keys(MR_PAV).concat("togli").forEach(m=>bar.append(mkb(m==="togli"?"Togli":MR_PAV[m].n,VTT_FLOOR===m,()=>{ VTT_FLOOR=m; vttSyncToolUi(); })));
     bar.append(mkb("↺ Annulla",false,()=>mrMuriAnnulla(),{title:"Annulla l'ultima modifica (Ctrl+Z)"}));
     bar.append(mkb("↻ Ripeti",false,()=>mrMuriRipeti(),{title:"Ripeti (Ctrl+Maiusc+Z)"}));
@@ -41575,7 +41612,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.251.0";
+var ROLLONE_CONTENT_VERSION = "1.252.0";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
