@@ -7619,7 +7619,7 @@ async function migrateLegacyFreeKey(aiState){
   }
 }
 const AI_MODEL_SUGGESTIONS=[...AI_FREE_FALLBACK_MODELS,"google/gemini-2.5-flash","anthropic/claude-sonnet-4.5","openai/gpt-4o-mini","deepseek/deepseek-chat-v3.1","gpt-4o-mini","gpt-4o","claude-sonnet-4-5","gemini-2.5-flash","deepseek-chat","llama3.1"];
-const MR_APP_VERSION = "1.236.1"; // versione scritta nei backup (la var __me non è globale)
+const MR_APP_VERSION = "1.236.2"; // versione scritta nei backup (la var __me non è globale)
 let STATE = { characters:[], customItems:[], customMonsters:[], customSpells:[], customSubclasses:[], customClasses:[], customFeats:[], customSpecies:[], customHorrorDomains:[],
   pfCharacters:[], pfWizard:null, pfHowtoSection:0, pfCurrent:null,
   pfCustomMonsters:[], pfCustomItems:[], pfCustomSpells:[],
@@ -19398,7 +19398,9 @@ const MR_PUSH=(function(){
   const PN=()=>{ const c=cap(); if(!c||!android()) return null; if(c.isPluginAvailable&&!c.isPluginAvailable("PushNotifications")) return null; return (c.Plugins&&c.Plugins.PushNotifications)||null; };
   const TK="mr-push-fcm";
   const stored=()=>{ try{ return localStorage.getItem(TK)||""; }catch(e){ return ""; } };
-  async function saveNative(t){ const r=await mpClient().rpc("push_register",{p_kind:"fcm",p_token:t,p_p256dh:null,p_auth:null,p_tz:Intl.DateTimeFormat().resolvedOptions().timeZone||null}); if(r.error) throw r.error; }
+  /* APK 1.16.2+: la notifica la crea l'app, quindi il server manda solo dati */
+  async function ownPush(){ try{ const c=cap(), L=c&&c.Plugins&&c.Plugins.MrLock; return L&&(await L.status()).ownPush?"own":null; }catch(e){ return null; } }
+  async function saveNative(t){ const r=await mpClient().rpc("push_register",{p_kind:"fcm",p_token:t,p_p256dh:await ownPush(),p_auth:null,p_tz:Intl.DateTimeFormat().resolvedOptions().timeZone||null}); if(r.error) throw r.error; }
   async function register(){
     const p=PN(); let done; const token=new Promise((ok,no)=>{ done={ok,no}; });
     const a=await p.addListener("registration",t=>done.ok(t.value)); const b=await p.addListener("registrationError",e=>done.no(new Error(e.error||"registrazione non riuscita")));
@@ -19505,29 +19507,48 @@ const MR_NATIVE=(function(){
       const f=u.searchParams.get("forgia"); if(f&&/^[0-9a-f-]{36}$/.test(f)){ FORGE_PUB=true; FORGE_OPEN=f; go("forge"); }
     }catch(e){}
   }
-  /* tocco su una notifica: apre la sezione da cui arriva */
-  function openSection(cat){
-    let n=0;
-    const run=()=>{
-      try{
-        const needUser=["message","friend","invite","social","chat","clan","raid","reward"].indexOf(cat)>=0;
-        if(needUser&&!MP_USER_ID&&n++<30){ setTimeout(run,500); return; } /* all'avvio l'accesso arriva dopo */
-        if(cat==="message"){ SOC.tab="chat"; SOC.chat=null; SOC.inboxLoaded=false; go("community"); }
-        else if(cat==="friend"||cat==="social"){ SOC.tab="notif"; go("community"); socLoadNotifs().then(()=>socMarkSeen()).catch(()=>{}); }
-        else if(cat==="invite"){ go("campaigns"); mpCheckInvites(false); }
-        else if(cat==="clan"||cat==="raid"||cat==="reward"){ go("rpg"); if(STATE.rpg&&STATE.rpg.hero){ rpgGo("clan"); } }
-        else if(cat==="chat"){ const c=STATE.campaigns.find(x=>x.id===STATE.activeCampaign); if(c&&c.cloudId) go("tavolo"); else { go("rpg"); if(STATE.rpg&&STATE.rpg.hero) rpgGo("clan"); } }
-        else if(cat==="update"||cat==="update_apk"){ go("settings"); }
-      }catch(e){}
-    };
-    run();
+  /* tocco su una notifica: porta al punto da cui arriva (conversazione, post, tavolo, scheda del clan) */
+  const attendi=ms=>new Promise(r=>setTimeout(r,ms));
+  const campagna=async id=>{ let c=STATE.campaigns.find(x=>x.cloudId===id); if(!c){ await mpCheckInvites(true); c=STATE.campaigns.find(x=>x.cloudId===id); } return c; };
+  const UUID=/^[0-9a-f-]{36}$/i;
+  async function scorri(test){ for(let i=0;i<30;i++){ await attendi(400); const e=Array.from(document.querySelectorAll("#app b")).find(x=>test.test(x.textContent)); if(e){ (e.closest(".card")||e).scrollIntoView({block:"start"}); return; } } }
+  async function openSection(data){
+    const cat=String((data&&data.category)||""), to=String((data&&data.to)||""), id=UUID.test((data&&data.id)||"")?data.id:"";
+    try{
+      if(cat==="update"){ go("settings"); return; }
+      if(cat==="update_apk"){ go("settings"); (window.parent||window).open("https://mythrender.it/la-mia-app/#download","_blank"); return; }
+      for(let n=0;!MP_USER_ID&&n<30;n++) await attendi(500); /* all'avvio l'accesso arriva dopo */
+      if(to==="dm"||(!to&&cat==="message")){
+        SOC.tab="chat"; SOC.chat=null; SOC.inboxLoaded=false; go("community");
+        if(id){ await socLoadInbox(); const row=SOC.inbox.find(r=>r.other_id===id); if(row) socOpenChatRow(row); else await socOpenChat(id); }
+      }
+      else if(to==="post"&&id){
+        SOC.tab="notif"; go("community"); socLoadNotifs().then(()=>socMarkSeen()).catch(()=>{});
+        const r=await mpClient().rpc("social_post_preview",{p_ids:[id]}); const p=r.data&&r.data[0];
+        if(p){ if(data.kind==="comment") socComments(Object.assign({comment_count:0},p)); else socOpenSharedPost(p); }
+      }
+      else if(to==="profile"&&id){ go("community"); socOpenProfile(id); }
+      else if(to==="table"||to==="campaign"){
+        const c=id&&await campagna(id);
+        if(!c){ go("campaigns"); return; }
+        if(to==="table"){ STATE.activeCampaign=c.id; save(); VTT_SB_TAB="chat"; go("tavolo"); } else campEnter(c);
+      }
+      else if(to==="clan"||cat==="clan"||cat==="raid"||cat==="reward"){
+        go("rpg"); if(!(STATE.rpg&&STATE.rpg.hero)){ toast("Il clan si apre dal minigioco: crea prima il tuo eroe."); return; }
+        CLAN.s=null; rpgGo("clan");
+        const part=(data&&data.part)||"";
+        if(part==="chat") scorri(/^Chat del clan$/); else if(part==="members") scorri(/^Membri \(/);
+      }
+      else if(cat==="friend"||cat==="social"){ SOC.tab="notif"; go("community"); socLoadNotifs().then(()=>socMarkSeen()).catch(()=>{}); }
+      else if(cat==="invite"){ go("campaigns"); mpCheckInvites(false); }
+    }catch(e){}
   }
   function listenPush(){
     const P=plug("PushNotifications");
-    if(P&&mine()){ try{ P.addListener("pushNotificationActionPerformed",ev=>{ const d=ev&&ev.notification&&ev.notification.data; if(mine()&&d&&d.category) openSection(d.category); }); }catch(e){} }
+    if(P&&mine()){ try{ P.addListener("pushNotificationActionPerformed",ev=>{ const d=ev&&ev.notification&&ev.notification.data; if(mine()&&d&&d.category) openSection(d); }); }catch(e){} }
     if(cap()) return;
     try{ navigator.serviceWorker.addEventListener("message",ev=>{ if(ev.data&&ev.data.mrPush) openSection(ev.data.mrPush); }); }catch(e){}
-    try{ const u=new URL(location.href), c=u.searchParams.get("n"); if(c){ u.searchParams.delete("n"); history.replaceState(history.state,"",u.href); openSection(c); } }catch(e){}
+    try{ const u=new URL(location.href), c=u.searchParams.get("n"); if(c){ const d={category:c}; ["to","id","part","kind"].forEach(k=>{ d[k]=u.searchParams.get(k)||""; u.searchParams.delete(k); }); u.searchParams.delete("n"); history.replaceState(history.state,"",u.href); openSection(d); } }catch(e){}
   }
   function start(){
     listenPush();
@@ -39313,7 +39334,7 @@ function removeDarkGift(character, giftName) {
   }catch(e){}
   if (!window.Capacitor) return;
  // v1.80.1 (20/10): (20/10): sostituita ovunque l'icona dell'app (favicon incorporato in rollone.html, favicon del sito, icone PWA, immagine di anteprima social) con il nuovo logo di Mythrender fornito da Carmine: drago e d20 su sfondo scuro. Solo l'immagine e' cambiata, nessun identificativo tecnico toccato. sha256: 979227c92a5ecaad4d8fdeca657e1179ee29fe89d26f032c92d4a1e19eb0809b.
-var ROLLONE_CONTENT_VERSION = "1.236.1";
+var ROLLONE_CONTENT_VERSION = "1.236.2";
   var APPLIED_VERSION_KEY = "rollone-applied-version"; // solo per l'etichetta "Contenuti vX" nelle Impostazioni — MAI usato per decidere se scaricare/applicare un aggiornamento (vedi commento sopra)
   var MANIFEST_URL = "https://raw.githubusercontent.com/CarmineAbbagnale/rollone-desktop/main/version.json";
   var DB_NAME = "rollone-update", STORE = "html";
