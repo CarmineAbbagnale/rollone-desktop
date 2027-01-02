@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.25.0",
+ "version": "1.26.0",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1316624,
-   "sha256": "42a538f452abdca2575c141a37b683d3955c2444c46ec72434cdedb9fe7e80d1"
+   "size": 1305855,
+   "sha256": "e4f3b9c67401f9ab4d591fa115fea0970f81eb09ab7729617a5d2ce66277bc3b"
   }
  ],
- "totalSize": 1316624,
+ "totalSize": 1305855,
  "publishedAt": "2027-01-02",
- "releaseNotes": "Nel dungeon eroi e mostri umanoidi hanno le miniature nuove. In battaglia si aggiornano anche ogre, troll, gnoll, vampiri, lich, spettri, golem ed elementali. I ritratti dei turni mostrano la stessa miniatura.",
+ "releaseNotes": "Personaggi e mostri tornano con le figure 2.5D di prima, nel dungeon, in battaglia e nei ritratti. Il resto non cambia.",
  "integrityAlgorithm": "sha256"
 }
