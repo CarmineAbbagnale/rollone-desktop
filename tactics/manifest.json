@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "package": "mythrender-hollowmark",
- "version": "1.24.0",
+ "version": "1.25.0",
  "channel": "stable",
  "minAppVersion": "1.178.3",
  "maxAppVersion": null,
@@ -11,12 +11,12 @@
  "files": [
   {
    "path": "tactics.bundle.js",
-   "size": 1308170,
-   "sha256": "4e447a460910b7a76e3f981f1802abc883226135c8e76dbcb96e8d4dd40637c3"
+   "size": 1316624,
+   "sha256": "42a538f452abdca2575c141a37b683d3955c2444c46ec72434cdedb9fe7e80d1"
   }
  ],
- "totalSize": 1308170,
- "publishedAt": "2027-01-01",
- "releaseNotes": "Le miniature 3D animate arrivano in battaglia: specie, sesso e classe dei tuoi eroi, con colpi, cadute e passi veri. Le scegli dal pulsante Miniature.",
+ "totalSize": 1316624,
+ "publishedAt": "2027-01-02",
+ "releaseNotes": "Nel dungeon eroi e mostri umanoidi hanno le miniature nuove. In battaglia si aggiornano anche ogre, troll, gnoll, vampiri, lich, spettri, golem ed elementali. I ritratti dei turni mostrano la stessa miniatura.",
  "integrityAlgorithm": "sha256"
 }
